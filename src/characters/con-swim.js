@@ -1,5 +1,3 @@
-import {regalia,train} from './beast-frames.js';
-import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {riderSheet} from './ride-poses.js';
 import {drawKunRider} from './mounted-rider.js';
 import {createKunMotion} from './kun-motion.js';
@@ -53,9 +51,7 @@ export function createConRenderer(ctx, atlases) {
     const {direction, stride, player} = hero;
     const {row,shadow,flip,forelock} = views[direction] ?? south;
     const axis = directions[direction] ?? directions[2];
-    const sprint=hero.kunMode==='sprint'||hero.lootSpeedBoost;
-    const rate=hero.ridePath===1?1.2:hero.ridePath===2 ? .82 : 1;
-    const frame=motion(now,stride>0,reduced,rate*(hero.ridePath && sprint?1.35:1));
+    const frame = motion(now,stride>0,reduced);
     const tier=kunMountIds.indexOf(hero.mounted)+1;
     const [shadowX,shadowY] = shadow;
     const shadowScale=tier && tier<5 ? .39+tier*.11 : 1;
@@ -67,12 +63,10 @@ export function createConRenderer(ctx, atlases) {
     ctx.fill();
     if (tier) drawTide(ctx,tier,hero,now,reduced);
     if (tier && tier<5) {
-      drawYoungKun(ctx,atlases,hero,tier,youngMotion(hero,tier-1,now,reduced),withRider,now,reduced);
+      drawYoungKun(ctx,atlases,hero,tier,youngMotion(hero,tier-1,now,reduced),withRider);
       ctx.restore();
       return;
     }
-    const colors=rideMotion(ctx,hero,'kun',now,reduced,-conSeatHeight,frame/conSwimFrames);
-    train(ctx,atlases.branchRegalia,hero,'kun',tier,0,-conSeatHeight,now,reduced);
     const wake=equippedHuntLook(player,'mountWake');
     if (wake && stride>0) drawTideWake(ctx,axis,now,reduced);
     const fin=equippedHuntLook(player,'mountFin');
@@ -84,7 +78,7 @@ export function createConRenderer(ctx, atlases) {
     ctx.imageSmoothingQuality = 'medium';
     if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
     const customRider = withRider && riderSheet(atlases,player);
-    const paired = !colors && withRider && !customRider && conPairImage(player);
+    const paired = withRider && !customRider && conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];
       const [sourceX,sourceY] = conPairAtlasOrigin(row,frame);
@@ -95,23 +89,18 @@ export function createConRenderer(ctx, atlases) {
       ctx.restore();
       return;
     }
-    const fallback=frame<conSwimFrames?frame:
-      colors && !reduced?[0,1,0,conSwimFrames-1][frame-conSwimFrames]:0;
+    const fallback = frame < conSwimFrames ? frame : 0;
     const [seatX,seatY] = swimSeats[row];
     const [left,top,width,height] = swimBounds[row];
     const [sourceX,sourceY] = swimAtlasOrigin(row,fallback);
     const seat = seatPose(row,fallback);
     ctx.imageSmoothingEnabled = screenScale < swimDensity;
     // con-swim.webp loads on demand (mount-art.js); callers wait for it first.
-    bodyFrame(ctx,colors,atlases.conSwim,sourceX,sourceY,width*swimDensity,height*swimDensity,
+    ctx.drawImage(atlases.conSwim,sourceX,sourceY,width*swimDensity,height*swimDensity,
       left-seatX,top-seatY,width,height);
 
     ctx.save();
     if (fin) drawJadeFins(ctx,row,now,reduced);
-    ctx.save();
-    ctx.scale(flip?-1:1,1);
-    regalia(ctx,atlases.branchRegalia,hero,'kun',tier,flip?-seat.x:seat.x,seat.y,now,reduced);
-    ctx.restore();
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row,!customRider);
@@ -122,7 +111,7 @@ export function createConRenderer(ctx, atlases) {
     // Only the blue center horn occludes the rider, using its painted silhouette.
     if (forelock) {
       const [x,y,w,h] = crestBox;
-      bodyFrame(ctx,colors,conCrest,fallback*w*swimDensity,0,w*swimDensity,h*swimDensity,x-seatX,y-seatY,w,h);
+      ctx.drawImage(conCrest,fallback*w*swimDensity,0,w*swimDensity,h*swimDensity,x-seatX,y-seatY,w,h);
     }
     ctx.restore();
   };

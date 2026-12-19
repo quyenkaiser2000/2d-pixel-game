@@ -1,4 +1,3 @@
-import {resonate} from "./resonance.js";
 import { foundationTier, mortalTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
 import { spiritRoots } from './spirit-roots.js';
 
@@ -69,7 +68,7 @@ export function rootStatContributions(player) {
 }
 
 // Chỉ số gốc của nhân vật trước khi cộng trang bị và pháp bảo.
-export function rootBaseStats(player) {
+export function cultivationBaseStats(player) {
   const tier = player.tier;
   if (tier === mortalTier || !player.spiritRoots?.awakened) return {...tier.stats};
   const stats = {...statsOf(mortalTier)};
@@ -77,8 +76,4 @@ export function rootBaseStats(player) {
     for (const key of rootStatKeys) stats[key] += extra[key];
   }
   return stats;
-}
-
-export function cultivationBaseStats(player) {
-  return resonate(player,rootBaseStats(player));
 }

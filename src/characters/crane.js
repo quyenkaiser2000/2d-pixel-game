@@ -1,4 +1,3 @@
-import {growth} from "./spirit-growth.js";
 export const craneMap = 'khe-truc';
 export const craneFlightMs = 1200;
 export const craneFlightCooldown = 12_000;
@@ -99,7 +98,6 @@ export function restoreCrane(data) {
   const potential=Array.from({length:cranePotentialParts},(_,index)=>
     Math.max(cranePotentialMin,cap(data?.potential?.[index],cranePotentialMax)));
   return {
-    ...(data?.spirit?{spirit:growth(data)}:{}),
     id:validCraneId(data?.id)?data.id:legacyCraneId,
     trait:[1,2,3].includes(data?.trait)?data.trait:0,
     tier,xp:cap(data?.xp,craneXpThresholds.at(-1)),

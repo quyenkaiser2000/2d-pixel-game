@@ -236,7 +236,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     if (!state.hp) return;
     const dealt=Math.min(state.hp,damage);
     state.hp=Math.max(0,state.hp-damage);
-    if (drainGuard(state,dealt*(1+(player.spiritLink?.poise??0)/100))) {
+    if (drainGuard(state,dealt)) {
       attack=participants=undefined; state.lift=0;
       setPhase('broken',now,2000);
     }

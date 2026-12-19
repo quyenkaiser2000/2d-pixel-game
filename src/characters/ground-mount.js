@@ -1,4 +1,3 @@
-import {growth} from "./spirit-growth.js";
 import {craneAptitude,craneAptitudeFactor,craneCustomName,cranePotentialMax,cranePotentialMin,
   cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount} from './crane.js';
 
@@ -14,7 +13,7 @@ export function groundMountBranch(config) {
       Math.max(cranePotentialMin,cap(data.potential?.[i],cranePotentialMax)));
     const gear=Object.fromEntries(equipment.map(({id})=>[id,cap(data.gear?.[id],4)]));
     const skills=abilities.filter(skill=>skill.tier<=tier && Array.isArray(data.skills) && data.skills.includes(skill.id)).map(skill=>skill.id);
-    return {...(data.spirit?{spirit:growth(data)}:{}),id:data.id,trait:[1,2,3].includes(data.trait)?data.trait:1,tier,potential,
+    return {id:data.id,trait:[1,2,3].includes(data.trait)?data.trait:1,tier,potential,
       xp:cap(data.xp,craneXpThresholds.at(-1)),name:craneCustomName(data.name),bond:cap(data.bond,100),
       healed:data.healed===true,trail:trails.map((route,i)=>cap(data.trail?.[i],route.points.length)),
       practice:cap(data.practice,100),talent:tier>=3?cap(data.talent,2):0,

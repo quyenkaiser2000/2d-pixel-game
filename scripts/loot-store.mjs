@@ -1,8 +1,3 @@
-import {gearAction} from './beast-gear.mjs';
-import {restoreArmory} from '../src/characters/beast-gear.js';
-import {mountStableSlots as roster} from '../src/characters/mount-stable.js';
-import {recipes} from '../src/characters/spirit-growth.js';
-import {spiritAction} from './spirit-trials.mjs';
 import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
@@ -104,11 +99,6 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
     if (Number(row.total)>=source.limit) return;
   }
   const gifts=markerOnly?[]:rollLoot(source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
-  const drop=mutant?4:({'tuyet-lang':6,'ice-boss':7,'kun-boss':8})[sourceId];
-  if (!markerOnly && Number.isInteger(drop)) {
-    const item=recipes[drop];
-    gifts.push({id:item.id,name:item.label,count:1});
-  }
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
   // Nhật Vụ: chỉ phần thưởng máy chủ vừa ghi mới được tính tiến độ (đúng một lần cho mỗi sự kiện).
@@ -242,14 +232,7 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
   let destination=location;
   let gifts,claimedIds,marker,supply,message,training,released,comprehension;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
-  if ((branch || action==='crane') && typeof id==='string' && id.startsWith('spirit-')) {
-    const animal=branch?branch.activeRecord(player):activeCraneRecord(player);
-    if (!animal || animal.id!==birdId) return failure('Hãy chọn lại Linh Thú.');
-    const result=id.startsWith('spirit-kit:')?gearAction(player,animal,action,branch,id.slice(11)):
-      spiritAction(player,animal,action,branch,id.slice(7),now);
-    if (result.error) return failure(result.error);
-    ({gifts,message}=result);
-  } else if (action==='crane') {
+  if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
     if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
     if (wildCraneSite(id) && !validateCapture?.()) return failure('Đã hủy thuần hóa Hạc.');
@@ -426,7 +409,6 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
     if (!latest || latest.mounted!==live?.mounted || latest.mountId!==live?.mountId) return failure('Thú đang cưỡi đã thay đổi. Hãy thử lại.');
   }
   if (validateCapture && !validateCapture()) return failure('Đã hủy thuần hóa.');
-  if (id==='release-'+action && player.journeys.armory) player.journeys.armory=restoreArmory(player.journeys.armory,roster(player));
   if (released) yield* retireCraneProofs(accountId,released,now);
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
@@ -434,7 +416,7 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
     now,accountId,...claimedIds);
   if (['harvest','brew','smith'].includes(action)) yield* recordDaily(accountId,`${action}:${id}:${now}`,{kind:action,target:id},now);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
-    ...((action==='crane' || branch) && {message,training,armory:player.journeys.armory,crane:player.journeys[craneJourney],
+    ...((action==='crane' || branch) && {message,training,crane:player.journeys[craneJourney],
       ...Object.fromEntries(groundBranches.map(({kind,journey})=>[kind,player.journeys[journey]]))}),
     ...(action==='use' && {effect:supply.effect}),
     ...(action==='comprehend' && {comprehension}),

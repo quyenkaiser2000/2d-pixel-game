@@ -3000,7 +3000,6 @@ async function submitLoot(command) {
       const branch=groundByMount(liveHero?.mounted);
       const profile=branch?.profile??craneProfile;
       const previous=profile(player)?.id;
-      if (response.result.armory) player.journeys.armory=response.result.armory;
       if (response.result.crane) player.journeys[craneJourney]=response.result.crane;
       for (const {kind,journey} of groundBranches) {
         if (response.result[kind]) player.journeys[journey]=response.result[kind];

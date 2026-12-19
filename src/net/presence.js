@@ -741,7 +741,6 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.deerBoost=state.deerBoost??1;
       hero.craneEscort=state.he;
       hero.craneRibbon=state.hw;
-      hero.remoteRidePath=state.ridePath===1||state.ridePath===2?state.ridePath:0;
       hero.realm = state.r;
       hero.realmLevel=state.r?.startsWith('Trúc Cơ') ? 11 : state.r?.includes('Viên Mãn') ? 10 : Number(state.r?.match(/tầng (\d+)$/)?.[1]??0);
       hero.power = state.cp;

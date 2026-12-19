@@ -54,9 +54,7 @@ for (const source of Object.values(lootSources)) {
   }
 }
 
-import {recipes} from './spirit-growth.js';
 export const equipmentMaterials = Object.freeze([
-  ...recipes,
   ...[...craneMaterials,...deerMaterials,...tigerMaterials,...kunBranch.materials].map(material=>({...material,available:true})),
   // Retain inventory entries from saves made before bait-free capture.
   ...[[craneBait,'Hạc'],[deerBait,'Lộc'],[tigerBait,'Hổ']].map(([id,name])=>({

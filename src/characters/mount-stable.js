@@ -7,7 +7,7 @@ export const groundBranches=[deerBranch,tigerBranch,kunBranch];
 export const groundByKind=kind=>groundBranches.find(branch=>branch.kind===kind);
 export const groundByMount=id=>groundBranches.find(branch=>branch.mountIds.includes(id));
 export const groundBySite=site=>groundBranches.find(branch=>branch.sites.includes(site));
-export const journeyKeys=['armory',craneJourney,...groundBranches.map(branch=>branch.journey)];
+export const journeyKeys=[craneJourney,...groundBranches.map(branch=>branch.journey)];
 
 // Use the same active animal for the stable badge and the ride hotkey, even
 // after the previous default has been released.

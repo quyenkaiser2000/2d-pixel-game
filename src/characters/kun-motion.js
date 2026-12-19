@@ -20,14 +20,14 @@ export function createKunMotion() {
     const mode=kunGait(actor);
     const cycle=kunCycles[mode];
     const previous=states.get(key);
-    const period=cycle.period*(1+rank*.09)*(actor.ridePath===1 ? .84 : actor.ridePath===2 ? 1.18 : 1);
+    const period=cycle.period*(1+rank*.09);
     const phase=reduced?0:previous && time>=previous.time
       ? (previous.phase+(time-previous.time)/period)%1 : time/period%1;
     states.set(key,{time,phase});
     const angle=kunAngles.indexOf(actor.direction);
     const step=Math.floor(phase*cycle.count);
     return {
-      phase,index:(angle<0?3:angle)*kunStride+cycle.start+step,
+      index:(angle<0?3:angle)*kunStride+cycle.start+step,
       lean:mode==='rest'?0:(mode==='sprint'?.12:.045)+.025*Math.sin(phase*2*Math.PI),
       lift:Math.sin(phase*2*Math.PI)*(mode==='rest'?.35:mode==='swim'?.6:.8)
     };

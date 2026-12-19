@@ -1,5 +1,3 @@
-import {restoreArmory} from './beast-gear.js';
-import {mountStableSlots} from './mount-stable.js';
 import {kunBranch} from './kun.js';
 import {tigerJourney,restoreTigerRoster} from './tiger.js';
 import {craneJourney,restoreCraneRoster} from './crane.js';
@@ -86,6 +84,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Cảnh giới Luyện Khí lấy theo tầng cao nhất của các Linh căn.
   if (player.spiritRoots.awakened) syncCultivationRealm(player);
   currency.linhThach = count(save?.currency?.linhThach);
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
 
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];
@@ -100,7 +99,6 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (tiger) player.journeys[tigerJourney]=tiger;
   const kun=kunBranch.restoreRoster(save?.journeys?.kun,stable,deer,tiger);
   if (kun) player.journeys.kun={...kun,legacy:save.journeys.kun.legacy===true};
-  if (save?.journeys?.armory) player.journeys.armory=restoreArmory(save.journeys.armory,mountStableSlots(player));
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),
@@ -124,7 +122,6 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Tham Ngộ: ngộ tính, Tâm Đắc và tẩu hỏa. Chỉ máy chủ ghi khi chơi online.
   const insight = restoreComprehension(save?.journeys?.[comprehensionJourney]);
   if (insight) player.journeys[comprehensionJourney] = insight;
-  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)
     ? {map:location.map, x:location.x, y:location.y} : undefined};

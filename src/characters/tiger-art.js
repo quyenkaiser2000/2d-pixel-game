@@ -1,5 +1,3 @@
-import {regalia,swordWheel} from './beast-frames.js';
-import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {directions} from './directions.js';
 import {tigerMountIds} from './tiger.js';
 import {tigerAtlasNames} from './mounts.js';
@@ -26,7 +24,7 @@ function pose(actor,rank,direction,moving,time,reduced) {
     state={rank,phase:0,last:time,stop:-1,moving,steps:[],next:time,paw:1};
     motion.set(actor,state);
   }
-  const period=strides[rank]*(actor.ridePath===1 ? 1.08 : actor.ridePath===2 ? .88 : 1)/(actor.tigerBoost>1?1.23:1);
+  const period=strides[rank]/(actor.tigerBoost>1?1.23:1);
   if (moving!==state.moving) {
     state.moving=moving;
     state.phase=0;
@@ -36,21 +34,20 @@ function pose(actor,rank,direction,moving,time,reduced) {
   state.last=time;
   // Use full painted strides. In axial views the front and rear legs overlap in perspective.
   const phase=state.phase%1;
-  const gait=actor.ridePath===1?[1,2,2,3,4]:actor.ridePath===2?[1,1,2,3,4,4]:[1,2,3,4];
-  const run=keys[4]?gait[Math.floor(phase*gait.length)]:1+Math.floor(phase*3);
-  const alert=keys[5] && (actor.ridePath===2 ? state.phase%7>6 : state.phase%11>9.65);
+  const run=keys[4]?1+Math.floor(phase*4):1+Math.floor(phase*3);
+  const alert=keys[5] && state.phase%11>9.65;
   const key=reduced?(moving?1:0):moving?run:time-state.stop<.085?3:alert?5:0;
   return {row,view,state,period,frame:keys[key],key};
 }
 
-function paint(ctx,art,frame,mirror,colors) {
+function paint(ctx,art,frame,mirror) {
   const [x,y,w,h,,,,scale]=frame;
   ctx.save();
   if (mirror) ctx.scale(-1,1);
   const transform=ctx.getTransform();
   ctx.imageSmoothingEnabled=Math.abs(transform.a*scale)<.55;
   ctx.imageSmoothingQuality='high';
-  bodyFrame(ctx,colors,art,x,y,w,h,...tigerBounds(transform,frame));
+  ctx.drawImage(art,x,y,w,h,...tigerBounds(transform,frame));
   ctx.restore();
 }
 
@@ -88,17 +85,9 @@ function pawMarks(ctx,art,actor,time,rank,{state,period}) {
 }
 
 export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tigerMountIds.indexOf(hero.mounted)) {
-  // The wings are baked into the high tier sheets. Use Linh Hổ's complete
-  // wingless gait and matching rider pivots, at the evolved body size.
-  const evolved=rank>=3 && (hero.ridePath===1 || hero.ridePath===2);
-  const bodyRank=evolved?1:rank;
-  const art=atlases[tigerAtlasNames[bodyRank]];
+  const art=atlases[tigerAtlasNames[rank]];
   if (!art) return;
-  const current=pose(hero,bodyRank,hero.direction,hero.stride>0,time,reduced);
-  if (evolved) {
-    const scale=rank===4?1.65:1.38;
-    current.frame=current.frame.map((v,i)=>i<4?v:v*scale);
-  }
+  const current=pose(hero,rank,hero.direction,hero.stride>0,time,reduced);
   const {row,frame}=current;
   const mirror=row>4;
   ctx.save();
@@ -106,19 +95,16 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
   ctx.setTransform(a,b,c,d,Math.round(e),Math.round(f));
   ellipse(ctx,'#14253365',0,0,23+rank*4,5+rank);
   if (atlases.tigerEffects && !reduced) pawMarks(ctx,atlases.tigerEffects,hero,time,rank,current);
-  const colors=rideMotion(ctx,hero,"tiger",time,reduced,frame[6],current.state.phase);
-  if (evolved) swordWheel(ctx,atlases.branchRegalia,hero,rank+1,frame[6],time,reduced);
   const front=withRider && row===0;
   // Let the animal's actual silhouette cover the far leg, even as the shoulders move.
-  if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,bodyRank,current,true,atlases);
+  if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,true,atlases);
   // In front view the crest, ears and face pass in front of the rider.
   // Sơn Hổ and Linh Hổ have a raised tail which must stay behind the rider.
-  if (!front || bodyRank<2) paint(ctx,art,frame,mirror,colors);
-  if (!front) regalia(ctx,atlases.branchRegalia,hero,'tiger',rank+1,0,frame[6],time,reduced);
-  if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,bodyRank,current,false,atlases);
+  if (!front || rank<2) paint(ctx,art,frame,mirror);
+  if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,false,atlases);
   if (front) {
-    if (bodyRank<2) {
-      const crest=frame[6]+(bodyRank===0?[4,4,4,4,4,0]:[-1,-2,0,-2,0,-5])[current.key];
+    if (rank<2) {
+      const crest=frame[6]+(rank===0?[4,4,4,4,4,0]:[-1,-2,0,-2,0,-5])[current.key];
       ctx.beginPath();
       ctx.moveTo(-50,crest+9);
       ctx.quadraticCurveTo(0,crest-10,50,crest+9);
@@ -126,8 +112,7 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
       ctx.lineTo(-50,50);
       ctx.clip();
     }
-    paint(ctx,art,frame,false,colors);
-    regalia(ctx,atlases.branchRegalia,hero,'tiger',rank+1,0,frame[6],time,reduced);
+    paint(ctx,art,frame,false);
   }
   ctx.restore();
 }

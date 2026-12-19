@@ -1,5 +1,3 @@
-import {regalia} from './beast-frames.js';
-import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {kunFrames} from './kun-frames.js';
 import {drawKunRider} from './mounted-rider.js';
 import {kunFiles} from './mounts.js';
@@ -103,15 +101,13 @@ export function drawTide(ctx,tier,actor,time,reduced) {
   ctx.restore();
 }
 
-export function drawYoungKun(ctx,atlases,actor,tier,pose,rider,time=0,reduced=false) {
+export function drawYoungKun(ctx,atlases,actor,tier,pose,rider) {
   const rank=tier-1;
   const [x,y,w,h,left,top]=kunFrames[rank][pose.index];
   const image=atlases[kunMountIds[rank]];
   ctx.save();
-  const colors=rideMotion(ctx,actor,'kun',time,reduced,-kunHeights[rank],pose.phase);
   ctx.translate(0,-kunHeights[rank]+pose.lift);
-  bodyFrame(ctx,colors,image,x,y,w,h,left/1.5,top/1.5,w/1.5,h/1.5);
-  regalia(ctx,atlases.branchRegalia,actor,'kun',tier,0,0,time,reduced);
+  ctx.drawImage(image,x,y,w,h,left/1.5,top/1.5,w/1.5,h/1.5);
   if (rider) drawKunRider(ctx,atlases,actor,pose.lean,1);
   ctx.restore();
 }

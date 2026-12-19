@@ -1,6 +1,3 @@
-import {drawLinkPulse} from './spirit-sprites.js';
-import {groundByMount} from './mount-stable.js';
-import {activeCraneRecord} from './crane.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
@@ -303,13 +300,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     }
     if (hero.craneEscort && mountArtReady(atlases,craneMounts[0].id)) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
-    const branch=groundByMount(hero.mounted);
-    const animal=isCrane(hero.mounted)?activeCraneRecord(hero.player):branch?.activeRecord(hero.player);
-    const tier=(branch?.mountIds.indexOf(hero.mounted)??craneMounts.findIndex(m=>m.id===hero.mounted))+1;
-    hero.ridePath=tier>=4?(hero.remoteRidePath??animal?.spirit?.path??0):0;
-    if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp>0 &&
-        kunReady(atlases,hero.mounted) && mountArtReady(atlases,hero.mounted) &&
-        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true,hero.ridePath))) {
+    if (!hit && drawMount && isMounted(hero.mounted) && kunReady(atlases,hero.mounted) && !hero.ko && hero.hp > 0 &&
+        mountArtReady(atlases,hero.mounted) &&
+        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
       ctx.globalAlpha *= opacity();
       if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
@@ -317,7 +310,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else drawMount(hero, now, reducedEffects.matches);
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
-      if (drawSpirit) drawLinkPulse(ctx,hero,project,now,reducedEffects.matches);
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
@@ -410,7 +402,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
-    if (drawSpirit) drawLinkPulse(ctx,hero,project,now,reducedEffects.matches);
   }
 
   function drawPvpDodge(remaining) {

@@ -6,9 +6,9 @@ const requests=new WeakMap();
 
 // Render the character on foot while its mount loads. Other actors on the
 // same map share the request and the engine caches decoded images across maps.
-export function tigerReady(atlases,mountOrTier,riding,path=0) {
+export function tigerReady(atlases,mountOrTier,riding) {
   const rank=riding?tigerMountIds.indexOf(mountOrTier):mountOrTier-1;
-  const name=tigerAtlasNames[path && rank>=3 ? 1 : rank];
+  const name=tigerAtlasNames[rank];
   if (!name) return false;
   if (atlases[name] && atlases.tigerEffects && (!riding || atlases.tigerRiders)) return true;
   let pending=requests.get(atlases);

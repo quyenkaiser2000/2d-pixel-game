@@ -1,5 +1,3 @@
-import {regalia,train} from './beast-frames.js';
-import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {directions} from './directions.js';
 import {deerAtlasNames} from './mounts.js';
 import {deerMountIds} from './deer.js';
@@ -79,7 +77,7 @@ const frontSilk=[
   {span:678,edge:[[240,278],[239,318],[221,340],[211,377],[203,404],[185,448],[176,544]]}
 ];
 
-function drawRightSilk(ctx,art,body,scale,key,colors) {
+function drawRightSilk(ctx,art,body,scale,key) {
   const [sx,sy,w,h,x,y]=body;
   const silk=frontSilk[key];
   if (!silk.clip) {
@@ -96,7 +94,7 @@ function drawRightSilk(ctx,art,body,scale,key,colors) {
   ctx.clip(silk.clip);
   ctx.imageSmoothingEnabled=Math.abs(ctx.getTransform().a)<.5;
   ctx.imageSmoothingQuality='high';
-  bodyFrame(ctx,colors,art,sx,sy,w,h,0,0,w,h);
+  ctx.drawImage(art,sx,sy,w,h,0,0,w,h);
   ctx.restore();
 }
 
@@ -111,9 +109,9 @@ function choosePose(actor,time,rank,row,moving,reduced) {
     if (moving) state.start=state.nextStep=time;
     else state.stop=time;
   }
-  const period=strides[rank]*(actor.ridePath===1 ? .94 : actor.ridePath===2 ? 1.14 : 1)/(actor.deerBoost>1?1.2:1);
+  const period=strides[rank]/(actor.deerBoost>1?1.2:1);
   const cycle=(time-state.start)/period;
-  const sequence=row===4?backKeys:actor.ridePath===1?[1,2,3,3]:actor.ridePath===2?[1,2,2,3]:keys;
+  const sequence=row===4?backKeys:keys;
   const key=moving?(reduced?3:sequence[Math.floor(cycle*sequence.length)%sequence.length])
     :reduced || time-state.stop>=.10 ? 0 : 3;
   state.time=time;
@@ -158,7 +156,7 @@ function clipAntler(ctx,key,left,top,unitX,unitY) {
   ctx.clip();
 }
 
-function paintFrame(ctx,art,rect,scale,mirrored,antlerKey,colors) {
+function paintFrame(ctx,art,rect,scale,mirrored,antlerKey) {
   if (!rect) return;
   const [sx,sy,w,h,x,y]=rect;
   if (mirrored) ctx.scale(-1,1);
@@ -173,7 +171,7 @@ function paintFrame(ctx,art,rect,scale,mirrored,antlerKey,colors) {
     ctx.save();
     clipAntler(ctx,antlerKey,left,top,(right-left)/w,(bottom-top)/h);
   }
-  bodyFrame(ctx,colors,art,sx,sy,w,h,left,top,right-left,bottom-top);
+  ctx.drawImage(art,sx,sy,w,h,left,top,right-left,bottom-top);
   if (antlerKey!==undefined) ctx.restore();
   if (mirrored) ctx.scale(-1,1);
 }
@@ -234,21 +232,12 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   if (atlases.deerEffects && !reduced) hoofEffects(ctx,atlases.deerEffects,hero,time,rank,state,period);
   const transform=ctx.getTransform();
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,Math.round(transform.e),Math.round(transform.f));
-  const colors=rideMotion(ctx,hero,'deer',time,reduced,seat,(time-state.start)/period);
-  train(ctx,atlases.branchRegalia,hero,'deer',rank+1,0,seat,time,reduced);
-  if (rank===tienLocRank && row===0) drawRightSilk(ctx,art,body,scale,key,colors);
-  paintFrame(ctx,down || art,body,scale,mirrored,undefined,colors);
-  regalia(ctx,atlases.branchRegalia,hero,'deer',rank+1,0,seat,time,reduced);
+  if (rank===tienLocRank && row===0) drawRightSilk(ctx,art,body,scale,key);
+  paintFrame(ctx,down || art,body,scale,mirrored);
   if (withRider) {
     drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),state.moving ? .085 : 0,.92,'deer');
-    // Let the antlers frame the face while the chest still covers the far leg.
-    if (colors && (view===0 || down)) {
-      ctx.beginPath();
-      ctx.rect(-150,seat-15,300,200);
-      ctx.clip();
-    }
-    if (down) paintFrame(ctx,down,body,scale,mirrored,key,colors);
-    else paintFrame(ctx,art,near,scale,mirrored,undefined,colors);
+    if (down) paintFrame(ctx,down,body,scale,mirrored,key);
+    else paintFrame(ctx,art,near,scale,mirrored);
   }
   ctx.restore();
 }

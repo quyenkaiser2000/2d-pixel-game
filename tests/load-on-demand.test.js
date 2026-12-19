@@ -58,12 +58,12 @@ test('Costume and talisman sheets load only for the looks in use', async () => {
   const {costumeArtFiles} = await import('../src/characters/atlas.js');
   const {costumeArtKeys, ownCostumeFiles} = await import('../src/characters/costume-art.js');
   for (const key of Object.keys(costumeArtFiles)) assert.ok(!(key in swordsmanFiles), key);
-  assert.deepEqual(costumeArtKeys({appearance:'male', skin:'default'}), ['cloudWalk','cloudFight','cloudAction','cloudMagic','cloudRide']);
+  assert.deepEqual(costumeArtKeys({appearance:'male', skin:'default'}), ['cloudWalk','cloudFight','cloudAction','cloudMagic','cloudRide','cloudFlight']);
   assert.deepEqual(costumeArtKeys({appearance:'male', skin:'lam-phong'}), ['azureMotion', 'azureAttack', 'azureIdle','azureMove','azureExtra','azureReaction','azureRide','azureFlight']);
-  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'default'}), ['jadeWalk','jadeFight','jadeAction','jadeMagic','jadeRide']);
-  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'nguyet-hoa'}), ['moonWalk','moonFight','moonAction','moonMagic','moonRide']);
-  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'truc-anh'}), ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'default'}), ['jadeWalk','jadeFight','jadeAction','jadeMagic','jadeRide','jadeFlight']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'nguyet-hoa'}), ['moonWalk','moonFight','moonAction','moonMagic','moonRide','moonFlight']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'truc-anh'}), ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide','heroineBambooFlight']);
   assert.deepEqual(Object.keys(ownCostumeFiles({appearance:'female', skin:'truc-anh'}, 'talisman')),
-    ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide', 'talisman']);
+    ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide','heroineBambooFlight', 'talisman']);
   for (const url of Object.values(ownCostumeFiles({appearance:'female'}, 'talisman'))) assert.ok(url);
 });

@@ -1,7 +1,7 @@
 import {groundBranches} from '../src/characters/mount-stable.js';
 import {craneProfile,craneJourney} from '../src/characters/crane.js';
 import {petStats} from '../src/characters/linh-thu.js';
-import {calculateCombatPower} from '../src/skills/combat-stats.js';
+import {totalCombatPower} from '../src/characters/character-power.js';
 import {cultivationTiers,mortalTier} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 
@@ -28,12 +28,15 @@ export function* saveRank(id,player,initial=false) {
       if(a) best=Math.max(best,petStats((branch?.profile??craneProfile)(player,a),branch?.kind??'crane').power);
     }
   }
+  const total=totalCombatPower(player);
+  // Backfill characters ranked before pets existed. Never overwrite a newer live save.
+  if(initial && best) yield q('update @realm_rankings set power=? where account_id=? and not exists (select 1 from @pet_rankings where account_id=?)',total,id,id);
   yield q('insert into @pet_rankings(account_id,power) values(?,?) on conflict(account_id) do '+
     (initial?'nothing':'update set power=excluded.power where pet_rankings.power<>excluded.power'),id,best);
   const stage=tiers.findIndex(t=>t.id===player.tier.id);
   const conflict=initial?'nothing':'update set power=excluded.power,stage=excluded.stage where realm_rankings.power<>excluded.power or realm_rankings.stage<>excluded.stage';
   yield q('insert into @realm_rankings(account_id,power,stage) values(?,?,?) on conflict(account_id) do '+conflict,
-    id,calculateCombatPower(player.stats),stage);
+    id,total,stage);
 }
 
 export function* rankingQuery(id,{order,initial}) {

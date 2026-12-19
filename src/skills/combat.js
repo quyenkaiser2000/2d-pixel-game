@@ -1,3 +1,4 @@
+import {totalCombatPower} from '../characters/character-power.js';
 import {drawDaoEffects} from '../effects/dao-fx.js';
 import {createDaoClient} from './dao-client.js';
 import { swordSkillPower } from './sword-study.js';
@@ -16,7 +17,7 @@ import { createTalismanCombat, returnTalisman } from './talisman.js';
 import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
 import { strikeTrainingTarget, tickTrainingTargets, trainingTargetKey } from '../npcs/training-target.js';
-import { calculateCombatPower, calculateHitDamage, dashStaminaCost } from './combat-stats.js';
+import { calculateHitDamage, dashStaminaCost } from './combat-stats.js';
 import { castFoundationEffect, foundationDashCost, foundationSwift, foundationValues, tickFoundation } from './foundation-skills.js';
 import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate, swordInputWindow as inputWindow} from './sword-motion.js';
 import {swordCastPose, castPoseDuration, riftChargePose} from './sword-poses.js';
@@ -1591,7 +1592,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function updateHUD() {
-    showHero(hero, calculateCombatPower(hero.player.stats));
+    showHero(hero, totalCombatPower(hero.player));
     const dashUnavailable = String(hero.stamina < dashCost());
     if (dashButton.getAttribute('aria-disabled') !== dashUnavailable) {
       dashButton.setAttribute('aria-disabled', dashUnavailable);

@@ -56,7 +56,7 @@ export function createTowerSession(player,options){
           until=event.at+(event.type==='phase'?2.5:1.05);
         }
       }
-      if(graphics.damageText && ['damage','hurt','heal'].includes(event.type)) numbers.push(event);
+      if(graphics.damageText && event.skill!=='pet' && ['damage','hurt','heal'].includes(event.type)) numbers.push(event);
     }
     while(numbers.length && state.elapsed-numbers[0].at>.78) numbers.shift();
   }

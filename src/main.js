@@ -72,7 +72,7 @@ import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivati
 import { retreatInteraction } from './maps/tieu-vu/interactions.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, featureUnlocked, recordFeatureControl, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
-import { calculateCombatPower } from './skills/combat-stats.js';
+import {totalCombatPower} from './characters/character-power.js';
 import { acceptComprehendedSkill, availableSwordStudies, comprehendSwordSkill, learnSwordSkill, swordQiCost, swordStudy } from './skills/sword-study.js';
 import { comprehensionJourney, comprehensionRules } from './skills/comprehension.js';
 import { foundationValues, isFoundationAction } from './skills/foundation-skills.js';
@@ -1750,7 +1750,7 @@ const advanceMessages = {
 };
 
 function refreshHeroHud(noticeOptions) {
-  showHero(liveHero, calculateCombatPower(player.stats), noticeOptions);
+  showHero(liveHero, totalCombatPower(player), noticeOptions);
 }
 
 const progressionAdminButton = document.querySelector('#open-progression-admin');
@@ -1764,7 +1764,7 @@ progressionDebugDialog = bindProgressionDebug({
     openDialog(dialog);
   },
   getHero: () => game && !pendingMap ? liveHero : undefined,
-  getCombatPower: calculateCombatPower,
+  getCombatPower: totalCombatPower,
   getSpiritRootView,
   changeSpiritRoots(action, id) {
     const activePlayer = game && !pendingMap && liveHero?.player;

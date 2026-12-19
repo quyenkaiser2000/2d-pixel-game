@@ -57,3 +57,71 @@ test('Linh thú · Hạc tăng tốc, Côn tạo khiên, không tấn công lúc
   player.health.meditator={};player.kun.spirit.mode=1;
   battle.tick(player,5000);assert.equal(hits.length,0);
 });
+
+test('Linh thú · Hổ Vồ, Liệt Trảo và ba nhịp chảy máu giữ nguyên hệ số khi PvP',t=>{
+  t.mock.method(Math,'random',()=>.9);
+  function duel(pvp){
+    const {player,animal}=fixture('tiger');
+    const strikes=[];
+    const targets=()=>[{key:'enemy',x:60,y:0,hit:(n,info)=>{strikes.push([info.skill,n]);return n;}}];
+    const battle=createPetBattle({targets:pvp?()=>assert.fail('Không đánh lẫn quái'):targets,pvpTargets:targets,combat(){}});
+    animal.spirit.mode=1;
+    if(pvp)player.health.lastPvpAt=1000;
+    for(const at of [1000,2600,3600,4200,4600,5600]) battle.tick(player,at);
+    return strikes;
+  }
+  const n=petStats(fixture('tiger').animal,'tiger').attack;
+  const actual=duel(true);
+  assert.deepEqual(actual,duel(false));
+  assert.deepEqual(actual.map(([,amount])=>amount),[1.8,1.2,.4,.4*1.15,.4*1.15,1.15].map(m=>Math.round(n*m)));
+  assert.deepEqual(actual.map(([name])=>name),['Hổ Vồ','Liệt Trảo',...Array(3).fill('Liệt Trảo · Chảy máu'),'Đánh thường']);
+});
+
+test('Linh thú · PvP tuân thủ Bị động, phạm vi 180 và hiển thị sát thương thực sau khiên',()=>{
+  const {player,animal}=fixture('kun');
+  const enemy={key:'p',x:200,y:0,hit:()=>7};
+  const battle=createPetBattle({pvpTargets:()=>[enemy],combat(){}});
+  player.health.lastPvpAt=1000;
+  player.health.hp=900;
+  battle.tick(player,1000);
+  assert.equal(battle.view(player,1000).fx,undefined);
+  animal.spirit.mode=2;
+  enemy.x=50;
+  battle.tick(player,1500);
+  assert.equal(battle.view(player,1500).fx,undefined);
+  animal.spirit.mode=0;
+  battle.tick(player,2000);
+  const {events}=battle.view(player,2000);
+  assert.equal(events[0].i,1);
+  assert.equal(events[0].damage,7);
+  assert.equal(battle.view(player,2700).events,undefined);
+});
+
+test('Linh thú · chỉ tính con xuất chiến kể cả khi xem con khác cùng loài',async()=>{
+  const {totalCombatPower}=await import('../src/characters/character-power.js');
+  const {craneProfile}=await import('../src/characters/crane.js');
+  const {publicProfile}=await import('../scripts/accounts.mjs');
+  const birds=[{id:'21bc30de-48d4-414c-99e2-100000000003',trait:1,tier:1,xp:0},
+    {id:'21bc30de-48d4-414c-99e2-100000000004',trait:1,tier:4,xp:2000}];
+  const {player}=restorePlayer({tier:'truc-co-1',journeys:{hac:{slots:birds,activeId:birds[1].id}}});
+  const [first,second]=player.journeys.hac.slots;
+  const base=totalCombatPower(player);
+  const power=a=>petStats(craneProfile(player,a),'crane').power;
+  assert.ok(power(first)<power(second));
+  first.deployed=true;
+  assert.equal(totalCombatPower(player),base+power(first));
+  assert.equal(publicProfile(snapshotPlayer(player)).power,base+power(first));
+  first.deployed=false;
+  second.deployed=true;
+  assert.equal(totalCombatPower(player),base+power(second));
+});
+
+test('Linh thú · không lặp chữ khi nhận lại cùng gói, tách các đòn cùng mục tiêu',async()=>{
+  const {updatePetReadout}=await import('../src/effects/pet-readout.js');
+  const actor={},event={at:12500,id:1,x:10,y:12,i:0,damage:40};
+  updatePetReadout(actor,[event],1);
+  updatePetReadout(actor,[event,{...event,id:2,i:-2,damage:12}],1.1);
+  assert.deepEqual(actor.labels.map(x=>x.lane),[0,1]);
+  updatePetReadout(actor,undefined,2.2);
+  assert.equal(actor.labels.length,0);
+});

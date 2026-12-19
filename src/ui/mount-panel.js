@@ -530,7 +530,7 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
     metrics.replaceChildren();
     if(animal){
       fact(metrics,'Cấp độ',animal.level+'/'+Math.max(animal.level,animal.tier*10));
-      fact(metrics,'Lực chiến',number.format(petStats(animal,kind).power));
+      fact(metrics,animal.deployed?'Cộng chiến lực':'Lực chiến',(animal.deployed?'+':'')+number.format(petStats(animal,kind).power));
       fact(metrics,'Thân mật',animal.bond+'/100');
     }
     action.hidden=!mount || inspecting;

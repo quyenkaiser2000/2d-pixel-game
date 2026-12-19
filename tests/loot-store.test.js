@@ -550,9 +550,10 @@ test('Linh thú · rèn, nâng cấp, chuyển chế độ và xếp hạng dùn
   const cmd=(id,targetId,revision=who.read().revision)=>store.loot(who.hash,who.tab,{action:'crane',id,live:{},birdId,targetId,revision});
   const load=()=>craneProfile(restorePlayer(who.read().progress).player);
   const rank=async()=> (await store.social(who.id,{op:'ranking',order:'pet'}))[0];
-  const power=(await rank()).pet;
+  const {pet:power,power:base}=await rank();
   assert.equal((await cmd('deploy',birdId)).status,200);
   assert.equal(load().deployed,true);
+  assert.equal((await rank()).power,base+power);
   const rev=who.read().revision;
   for(const id of ['pet-forge-5','pet-forge-0','pet-revive','pet-mode-3','pet-temper-1'])assert.equal((await cmd(id)).status,409,id);
   assert.equal((await cmd('pet-forge-0','1',rev)).status,200);
@@ -566,9 +567,12 @@ test('Linh thú · rèn, nâng cấp, chuyển chế độ và xếp hạng dùn
   assert.deepEqual(s.gear[0],{rank:2,grade:1,set:1,on:true});
   assert.deepEqual([s.grade,s.mode,s.threshold,s.off,s.priority],[1,2,70,2,2]);
   assert.ok((await rank()).pet>power);
+  assert.equal((await rank()).power,base+(await rank()).pet);
   assert.equal((await cmd('pet-equip-0')).status,200);
   assert.equal(load().spirit.gear[0].on,false);
   assert.equal((await cmd('pet-convert-0')).status,200);
   assert.deepEqual(load().spirit.gear[0],{set:0,on:false,rank:2,grade:1});
   assert.equal((await cmd('pet-evolution')).status,409);
+  assert.equal((await cmd('recall',birdId)).status,200);
+  assert.equal((await rank()).power,base);
 });

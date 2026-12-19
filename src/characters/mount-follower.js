@@ -1,3 +1,4 @@
+import {updatePetReadout} from '../effects/pet-readout.js';
 import {directions,directionFromVector} from './directions.js';
 
 // Each local or remote renderer owns one follower in world coordinates.
@@ -63,6 +64,7 @@ export function createMountFollower() {
     actor.deerCompanion=hero.deerCompanion;
     actor.tigerBoost=hero.tigerBoost;
     actor.deerBoost=hero.deerBoost;
+    updatePetReadout(actor,hero.spiritPet?.events,now);
     const fx=hero.spiritPet?.fx;
     if(fx && actor.fx?.at!==fx.at){
       actor.fx=fx;

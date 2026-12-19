@@ -1,6 +1,6 @@
 // Persist only player choices and investment. Combat values are always derived.
 export const modes=['Hộ chủ','Chủ động','Bị động'];
-export const instructions=['Phản kích kẻ đánh bạn hoặc mục tiêu bạn vừa đánh.','Tự tìm quái trong 180 bước quanh bạn.','Chỉ dùng chiêu hỗ trợ, không tấn công.'];
+export const instructions=['Phản kích kẻ đánh bạn hoặc mục tiêu bạn vừa đánh.','Tự tìm quái trong 180 bước, đánh đối thủ đang giao tranh.','Chỉ dùng chiêu hỗ trợ, không tấn công.'];
 export const grades=['Phàm','Linh','Huyền','Địa','Thiên'];
 export const roles={crane:'Tăng tốc · Giải hiệu ứng',deer:'Trị liệu · Hồi phục',tiger:'Đột kích · Phá giáp',kun:'Che chắn · Khống chế'};
 export const unlock=[1,2,4,3,5];
@@ -34,6 +34,9 @@ export const abilities={
     ['Côn Bằng','con-bang-ngu-hai','Tăng 25% sinh lực.']
   ]
 };
+export function petSkillName(kind,i) {
+  return i===-2?'Liệt Trảo · Chảy máu':abilities[kind]?.[i]?.[0]??'Đánh thường';
+}
 export const slots=[
   ['Linh Giáp','tiger-giap','Thủ',3],['Linh Châu','kun-chau','Linh lực',4],
   ['Linh Hoàn','lien-tam-chau','Công',3],['Hộ Tâm Ngọc','trieu-ngoc','Máu',24]

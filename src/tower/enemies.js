@@ -234,7 +234,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     }
   }
 
-  function hit(id,amount,critical=false) {
+  function hit(id,amount,critical=false,source='') {
     const enemy=enemies.find(e=>e.id===id);
     if(!enemy?.hp || enemy.hidden || enemy.shield || enemy.changing || !Number.isFinite(amount) || amount<=0) return 0;
     if (!critical && enemy.boss && !enemy.poise && enemy.stun>0) {
@@ -246,7 +246,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     if(dealt<=0) return 0;
     enemy.hp-=dealt;
     enemy.hurt=.15;
-    notify('damage',enemy,'',String(dealt),enemy,{amount:dealt,critical});
+    notify('damage',enemy,source,String(dealt),enemy,{amount:dealt,critical});
     if(!enemy.hp) defeat(enemy);
     else {
       const state=ai.get(enemy);

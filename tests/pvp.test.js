@@ -1,4 +1,4 @@
-import {restoreSpirit} from '../src/characters/linh-thu.js';
+import {restoreSpirit,petStats} from '../src/characters/linh-thu.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
@@ -1208,4 +1208,41 @@ test('Côn xuất chiến chặn sát thương PvP và đồng bộ hiệu lực
   await victim.next(event=>event.me?.kunSupport?.effect?.shield===50);
   await strike();
   await victim.next(event=>event.me?.kunSupport?.remaining>0 && !event.me.kunSupport.effect);
+});
+
+test('Linh thú · hai phía PvP thấy cùng đòn phản kích, đúng 100% sát thương và máu còn lại',async t=>{
+  const deer={...combatDeer,spirit:restoreSpirit({}),name:'Ngọc Lộc',level:20};
+  const {victim,attacker,strike,advance}=await mountDuel(t,undefined,'lien-vu',deer);
+  const opening=await strike();
+  assert.equal(opening.s,undefined);
+  const petHit=e=>e.t==='hit'&&e.s==='pet';
+  const [a,b]=await Promise.all([attacker.next(petHit),victim.next(petHit)]);
+  assert.deepEqual(a,b);
+  assert.equal(a.a,opening.v);
+  assert.equal(a.v,opening.a);
+  assert.equal(a.pet.name,'Ngọc Lộc');
+  assert.equal(a.pet.skill,'Đánh thường');
+  assert.equal(a.dmg,Math.round(petStats(deer,'deer').attack*(a.critical?1.5:1)));
+  assert.equal(a.hp,1000-a.dmg);
+  const self=await victim.next(e=>e.me?.spiritPet?.events?.some(v=>v.damage===a.dmg));
+  const peer=await attacker.next(e=>e.p?.some(p=>p.spiritPet?.events?.some(v=>v.damage===a.dmg)));
+  assert.deepEqual(self.me.spiritPet.events,peer.p[0].spiritPet.events);
+  advance(13000);
+  await attacker.next(e=>e.t==='w'&&e.me?.h===a.hp&&!e.p[0].spiritPet?.events);
+  assert.equal(attacker.inbox.some(petHit),false);
+});
+
+test('Linh thú · Hổ Vồ dùng công của Hổ trong PvP và ngừng tấn công khi thu về',async t=>{
+  const {update,strike,attacker,victim,advance}=await mountDuel(t,'bang-doc','lien-vu',combatDeer);
+  const tiger={id:'ho',tier:5,level:35,deployed:true,skills:[],attributes:{},gearOn:[],name:'Thần Hổ',spirit:restoreSpirit({})};
+  update({deer:null,tiger});
+  const opening=await strike();
+  const hit=await attacker.next(e=>e.t==='hit'&&e.s==='pet');
+  assert.equal(hit.v,opening.a);
+  assert.equal(hit.pet.skill,'Hổ Vồ');
+  assert.equal(hit.dmg,Math.round(petStats(tiger,'tiger').attack*1.8*(hit.critical?1.5:1)));
+  update({tiger:{...tiger,deployed:false}});
+  advance(1800);
+  await victim.next(e=>e.t==='w'&&!e.me.spiritPet&&!e.me.tc&&!e.me.lc);
+  assert.equal(attacker.inbox.some(e=>e.t==='hit'&&e.s==='pet'),false);
 });

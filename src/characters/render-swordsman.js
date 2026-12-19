@@ -1,3 +1,4 @@
+import {drawPetReadout} from '../effects/pet-readout.js';
 import {directionFromVector} from './directions.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
@@ -365,6 +366,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else drawMount(hero, now, reducedEffects.matches);
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+    drawPetReadout(ctx,pet,project,now,reducedEffects.matches);
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
@@ -457,6 +459,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+    drawPetReadout(ctx,pet,project,now,reducedEffects.matches);
   }
 
   function drawPvpDodge(remaining) {

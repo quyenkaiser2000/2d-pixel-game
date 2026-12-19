@@ -101,7 +101,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const distance=e=>Math.hypot(e.x-hero.x,e.y-hero.y);
   const pets=createPetBattle({
     combat:()=>{},allies:()=>[],cleanse(){status().root=0;},
-    targets:()=>available().map(e=>({key:e.id,x:e.x,y:e.y,boss:Boolean(e.boss),hit:amount=>battle.hit(e.id,amount)}))
+    targets:()=>available().map(e=>({key:e.id,x:e.x,y:e.y,boss:Boolean(e.boss),defeated:()=>!e.hp,hit:(amount,pet)=>battle.hit(e.id,amount,pet.critical,'pet')}))
   });
   actor.petQi={qi:()=>hero.qi,restoreQi:actor.restoreElementQi};
   function updatePet(view){

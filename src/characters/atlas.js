@@ -76,7 +76,7 @@ export const costumeArtFiles = {
   azureReaction: new URL('../../assets/characters/lam-phong/reaction-288.webp', import.meta.url).href,
   azureRide: new URL('../../assets/characters/lam-phong/ride-288.webp?v=2', import.meta.url).href,
   azureExtra: new URL('../../assets/characters/lam-phong/extra-288.webp?v=4', import.meta.url).href,
-  azureFlight: new URL('../../assets/characters/lam-phong/flight-288.webp', import.meta.url).href,
+  azureFlight: new URL('../../assets/characters/lam-phong/flight-288.webp?v=2', import.meta.url).href,
   azureIdle: new URL('../../assets/characters/lam-phong/dung-288.webp', import.meta.url).href,
   azureMotion: new URL('../../assets/characters/lam-phong/walk-288.webp', import.meta.url).href,
   azureAttack: new URL('../../assets/characters/lam-phong/fight-288.webp', import.meta.url).href,

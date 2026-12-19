@@ -24,15 +24,14 @@ export function drawPetReadout(ctx,pet,project,now,reduced) {
     const age=now-e.start;
     const [x,y]=project(e.x,e.y);
     const color=colors[pet.kind];
-    const amount=e.heal?'+'+e.heal:e.shield?'Khiên +'+e.shield:e.damage===0?'Đỡ':
-      e.damage?(e.critical?'Bạo kích −':'−')+e.damage:'';
+    const amount=e.heal?'+'+e.heal:e.shield?'Khiên +'+e.shield:'';
     const skill=petSkillName(pet.kind,e.i);
     ctx.save();
     // Flip to the left of targets close to the right edge, including zoomed maps.
     const transform=ctx.getTransform();
     const right=(ctx.canvas.width-transform.e)/transform.a;
     const left=-transform.e/transform.a;
-    const numberFont=e.critical?'bold 16px serif':'bold 14px serif';
+    const numberFont='bold 14px serif';
     ctx.font=numberFont;
     const amountWidth=ctx.measureText(amount).width;
     ctx.globalAlpha*=Math.min(1,(1-age)*4);
@@ -47,7 +46,7 @@ export function drawPetReadout(ctx,pet,project,now,reduced) {
     ctx.fillRect(-2,-12,width,16);
     ctx.fillStyle=color;
     ctx.fillRect(-2,-12,2,16);
-    // Pixel paw identifies companion attacks, including ordinary hits.
+    // Mark support from the companion separately from the hero’s own skills.
     ctx.fillRect(4,-5,7,4);
     ctx.fillRect(3,-8,2,2);
     ctx.fillRect(6,-10,2,3);
@@ -57,7 +56,7 @@ export function drawPetReadout(ctx,pet,project,now,reduced) {
       ctx.font=numberFont;
       ctx.strokeStyle='#101723';
       ctx.lineWidth=3;
-      ctx.fillStyle=e.heal?'#84ffad':e.shield?'#95efff':e.critical?'#ffdc65':'#fff0cd';
+      ctx.fillStyle=e.heal?'#84ffad':'#95efff';
       ctx.strokeText(amount,width+2,1);
       ctx.fillText(amount,width+2,1);
     }

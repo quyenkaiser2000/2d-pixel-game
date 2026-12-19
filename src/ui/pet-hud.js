@@ -1,18 +1,16 @@
 import {groundBranches} from '../characters/mount-stable.js';
 import {craneJourney,craneProfile} from '../characters/crane.js';
 import {getMount,craneMounts} from '../characters/mounts.js';
-import {modes} from '../characters/linh-thu.js';
 
 export function bindPetHud(panel,open,send,report){
   const host=document.createElement('div');
   host.className='pet-hud';host.hidden=true;
   host.innerHTML=`<button type="button" aria-expanded="false" aria-label="Linh thú đồng hành">
     <img alt=""><span></span><progress aria-label="Sinh lực linh thú"></progress></button>
-    <div hidden><button type="button">Thông tin</button><button type="button"></button>
-    <button type="button">Chế độ</button></div>`;
+    <div hidden><button type="button">Thông tin</button><button type="button"></button></div>`;
   panel.append(host);
   const [toggle,menu]=host.children,[image,label,hp]=toggle.children;
-  const [details,recall,mode]=menu.children;
+  const [details,recall]=menu.children;
   let current,busy=false,previous;
   function setMenu(show){
     menu.hidden=!show;
@@ -33,7 +31,6 @@ export function bindPetHud(panel,open,send,report){
     finally{busy=false;}
   }
   recall.onclick=()=>act(current.animal.deployed?'recall':'deploy');
-  mode.onclick=()=>act('pet-mode-'+((current.animal.spirit.mode+1)%3));
   return (player,live)=>{
     if(previous===player&&current?.animal.deployed&&current.roster===player.journeys[current.key]&&
        live?.kind===current.kind&&live.name===current.name&&live.hp===current.hp&&live.wait===current.wait&&live.max===current.max)return;
@@ -59,7 +56,5 @@ export function bindPetHud(panel,open,send,report){
     hp.hidden=!shown;hp.max=shown?.max??1;hp.value=shown?.hp??0;
     toggle.title=name+(shown?' · '+shown.hp+'/'+shown.max:'');
     recall.textContent=animal.deployed?'Thu về':'Xuất chiến';
-    mode.hidden=animal.id!==chosen.active||!animal.spirit;
-    mode.textContent=modes[animal.spirit?.mode??0]+' ↻';
   };
 }

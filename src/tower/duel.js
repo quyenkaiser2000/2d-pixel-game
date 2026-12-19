@@ -1,4 +1,4 @@
-import {createPetBattle} from '../characters/pet-battle.js';
+import {createPetBattle,petAttackRate} from '../characters/pet-battle.js';
 import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
 import {artifactActivate,artifactGuard,artifactHit,artifactStatus} from '../skills/artifact-combat.js';
 import {createSwordsman} from '../characters/swordsman.js';
@@ -99,10 +99,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const casting=createSkillCasting(elapsed);
   const available=()=>introLeft()>0?[]:state().enemies.filter(e=>e.hp>0 && !e.hidden && !e.shield && !e.changing);
   const distance=e=>Math.hypot(e.x-hero.x,e.y-hero.y);
-  const pets=createPetBattle({
-    combat:()=>{},allies:()=>[],cleanse(){status().root=0;},
-    targets:()=>available().map(e=>({key:e.id,x:e.x,y:e.y,boss:Boolean(e.boss),defeated:()=>!e.hp,hit:(amount,pet)=>battle.hit(e.id,amount,pet.critical,'pet')}))
-  });
+  const pets=createPetBattle({cleanse(){status().root=0;}});
   actor.petQi={qi:()=>hero.qi,restoreQi:actor.restoreElementQi};
   function updatePet(view){
     if(!pet)return;
@@ -126,7 +123,6 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     const defense=player.stats.defense*(status().armorBreak?.5:1);
     const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
     const remaining=absorbElementShield(actor,hit,elementTime());
-    actor.petEnemy=attack.owner;
     hero.lastCombatAt=elementTime();
     const covered=pets.absorb(actor,remaining,elementTime());
     const unguarded=combat.absorbMonsterDamage(remaining-covered-absorbCraneShield(actor,remaining,elementTime()),{
@@ -157,13 +153,13 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       const tick=Math.round(remainder);
       remainder-=tick;
       if(tick>0) battle.hit(e.id,tick);
-    },pierce=>calculateHitDamage(multiplier*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
+    },pierce=>calculateHitDamage(multiplier*petAttackRate(actor,elementTime())*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
       {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp}));
     // Resolve once per confirmed strike, never on delayed elemental burn ticks.
     const strike=artifactHit(artifactState,artifact,elementTime(),hero,player.stats,e,raw);
     const dealt=battle.hit(e.id,strike.damage,critical);
     if(strike.heal>0) battle.artifactHeal(hero,strike.heal);
-    if(dealt){actor.petEnemy=e.id;hero.lastCombatAt=elementTime();}
+    if(dealt) hero.lastCombatAt=elementTime();
     if(dealt && strike.cast) hero.artifactCast={...strike.cast,at:elapsed(),tx:e.x,ty:e.y-e.lift};
     if(dealt) kunHit(actor,dealt,elapsed()*1000);
     return dealt>0;

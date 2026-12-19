@@ -188,41 +188,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const artifactCooldowns = new Map();
   const mountCombat=createMountCombat();
   const pets=createPetBattle({
-    combat:markCombat,
-    pvpTargets(player,now){
-      // Only a real player hit opens this window. Pets cannot start or sustain a duel alone.
-      const duel=player.petDuel;
-      if(!duel||now>=duel.until||player.safeUntil>now||safeMaps.has(player.map)) return [];
-      const target=players.get(duel.socket);
-      if(!target?.state||target.health===player.health||target.health.deadUntil||target.disconnectUntil||
-          target.mapChanging||target.map!==player.map||roomKey(target)!==roomKey(player)||towerRooms.active(target.ws)||
-          target.safeUntil>now||allied(player,target)) return [];
-      const {x,y,da}=target.state;
-      if(da&&da[1]+(now-target.stateAt)/1000<dashDodgeSeconds) return [];
-      const walk=terrainFor(player),from=player.state;
-      if(Math.hypot(x-from.x,y-from.y)>180||walk&&traceWalk(walk,from.x,from.y,x-from.x,y-from.y).blocked) return [];
-      return [{key:'p:'+target.id,x,y,defeated:()=>!!target.health.deadUntil,hit(amount,pet){
-        if(player.health.deadUntil||target.health.deadUntil) return false;
-        if(guarded(player,target,'pet:'+player.id+':'+now,now)) return 0;
-        const before=target.health.hp;
-        dealDamage(player,target,0,{i:-1,s:'pet',petDamage:amount,pet,critical:pet.critical},now);
-        return before-target.health.hp;
-      }}];
-    },
-    targets(player,now){
-      const foes=[];
-      for(const {key,encounter} of pveEncounters(player)){
-        const t=encounter.target(player.state);
-        if(t) foes.push({...t,key,boss:!!encounter.elite||sharedPveMaps.get(player.map)?.boss.id===key,
-          pull:encounter.pull,defeated:()=>!encounter.target(player.state),hit:amount=>{
-            const hp=encounter.snapshot(now).hp;
-            return encounter.hit(player,0,now,{reflected:amount})&&hp-encounter.snapshot(now).hp;
-          }});
-      }
-      const wolf=player.wolfBattle?.target();
-      if(wolf) foes.push({...wolf,key:'wolf',boss:true,defeated:()=>!player.wolfBattle.target(),hit:amount=>player.wolfBattle.reflect(amount,now)});
-      return foes;
-    },
     *allies(player){
       for(const ally of players.values()) if(ally!==player&&ally.state&&ally.map===player.map&&
         ally.dungeonRoom===player.dungeonRoom&&allied(player,ally)) yield ally;
@@ -788,7 +753,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
                 ...(player.state && Number.isFinite(player.state.x) && Number.isFinite(player.state.y) && {x:player.state.x,y:player.state.y})});
             }
           } else if (!sharedPveMaps.has(input.m) && player.accountId!=null) returnPoints.delete(player.accountId);
-          player.petDuel=undefined;
           player.map = input.m;
           const terrain=terrainFor(player);
           if (landing && terrain && !terrain(landing.x,landing.y)) {
@@ -1135,8 +1099,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       return result;
     }),
     delivered:deliverLoot,
-    playerMultiplier(player,key) {
-      player.petEnemy=key;
+    playerMultiplier(player) {
       const now=Date.now();
       markCombat(player,now);
       const pet=pets.view(player,now)?.wait?undefined:companion(player);
@@ -1622,20 +1585,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!contacted) send(ws, {t:'melee-result', m:map, result:'miss', i:index});
   }
 
-  function dealDamage(attacker, target, multiplier, {cast, direct=false, opening=direct, critical, reflected, petDamage, ...detail}, now, contact) {
+  function dealDamage(attacker, target, multiplier, {cast, direct=false, opening=direct, critical, reflected, ...detail}, now, contact) {
     if (allied(attacker,target)) return;
-    if(!petDamage&&!reflected){
-      attacker.petDuel={socket:target.ws,until:now+12000};
-      target.petDuel={socket:attacker.ws,until:now+12000};
-    }
     attacker.health.lastPvpAt=target.health.lastPvpAt=now;
     markCombat(attacker, now);
     markCombat(target, now);
     // Lực bất tòng tâm: chiêu học trước mốc phát huy đủ chỉ ra một phần uy lực.
-    const hit=petDamage?{critical}:swordOffense(attacker,cast,{id:target.id,x:target.state.x,y:target.state.y,
+    const hit=swordOffense(attacker,cast,{id:target.id,x:target.state.x,y:target.state.y,
       hp:target.health.hp,maxHp:target.stats.maxHp},multiplier,now,critical);
-    const scaled = petDamage?0:hit.multiplier * swordSkillPower(attacker.points ?? 0, cast?.swordId, attacker.earlySkills);
-    const incoming = petDamage ?? reflected ?? calculateHitDamage(scaled, attacker.stats.attack, target.stats.defense, {
+    const scaled = hit.multiplier * swordSkillPower(attacker.points ?? 0, cast?.swordId, attacker.earlySkills);
+    const incoming = reflected ?? calculateHitDamage(scaled, attacker.stats.attack, target.stats.defense, {
       attackerRoots:attacker.spiritRoots, defenderRoots:target.spiritRoots,
       targetHp:target.health.hp, targetMaxHp:target.stats.maxHp, direct, opening
     });
@@ -1650,16 +1609,15 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       deflected=shielded-absorbed-net;
       return net;
     }
-    const damage=!petDamage && !reflected && attacker.artifact && attacker.health!==target.health
+    const damage=!reflected && attacker.artifact && attacker.health!==target.health
       ? artifactStrike(attacker,{...target.state,hp:target.health.hp,spiritRoots:target.spiritRoots,mitigate},
           now,incoming,target.stats.defense,target.stats.maxHp,true) : mitigate(incoming);
-    if (!petDamage && damage > 0 && attacker.health !== target.health) practiceSword(attacker,cast,'p:'+target.id,multiplier,direct);
-    const slow=!petDamage && !reflected && kunHit(attacker,Math.min(target.health.hp,damage),now);
+    if (damage > 0 && attacker.health !== target.health) practiceSword(attacker,cast,'p:'+target.id,multiplier,direct);
+    const slow=!reflected && kunHit(attacker,Math.min(target.health.hp,damage),now);
     if (slow) {
       target.tideUntil=Math.max(target.tideUntil??0,now+slow);
       send(target.ws,{t:'status',m:target.map,stun:0,slow,fraction:.2});
     }
-    const dealt=petDamage?Math.min(target.health.hp,damage):damage;
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
     if (damage > 0) interruptFoundationHeal(target);
@@ -1671,8 +1629,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         .catch(error=>console.error('Không lưu được Ấn Kiếm Đấu',error));
     }
     if (ko) {
-      target.petDuel=undefined;
-      if(attacker.petDuel?.socket===target.ws) attacker.petDuel=undefined;
       target.health.deadUntil = now + respawnMs;
       target.swordIntent = 0;
     }
@@ -1690,7 +1646,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [ws] of inPlayerRoom(attacker)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
         x:contact?.point.x ?? target.state?.x, y:contact?.point.y ?? target.state?.y, at:contact?.at,
-        critical:hit.critical||undefined,dmg:dealt, craneAbsorbed:absorbed || undefined, artifactAbsorbed:deflected || undefined, shieldAbsorbed:warded || undefined, hp:target.health.hp, mh:target.stats.maxHp, ko});
+        critical:hit.critical||undefined,dmg:damage, craneAbsorbed:absorbed || undefined, artifactAbsorbed:deflected || undefined, shieldAbsorbed:warded || undefined, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
     void healthStore.flush(attacker.health);
     void healthStore.flush(target.health);
@@ -2403,7 +2359,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
     markCombat(player,now);
     if (attackerId) {
-      player.petEnemy=attackerId;
       const defense=dao.defense(player,damage,now,{attackerId,projectile});
       damage=defense.damage;
       if (defense.reflect) counters.push({player,attackerId,amount:defense.reflect});
@@ -2671,13 +2626,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       tickWorldBossFlyingSword(player,now);
       if (player.bossSkills) { player.bossNow=now; player.bossSkills.tick(tickMs/1000); }
       tickMountSupport(player,now);
-      if(player.petDuel?.until<=now) player.petDuel=undefined;
-      if(strict(player)&&!towerRooms.active(ws)){
-        // Pet hits have their own readout and must not add to the hero's combo counter.
-        const previous=player.lastImpact;
-        pets.tick(player,now);
-        player.lastImpact=previous;
-      }
+      if(strict(player)&&!towerRooms.active(ws)) pets.tick(player,now);
       const {health}=player;
       if (updated.has(health)) continue;
       updated.add(health);

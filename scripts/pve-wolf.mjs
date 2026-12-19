@@ -224,12 +224,10 @@ function createWolfBattle(player,{withActor,targetFor,targetAt,enemy}) {
   function reflect(amount,now) {
     const life=enemy();
     if (!life.wolf.hp || player.health.deadUntil) return;
-    const hp=life.wolf.hp;
     withActor(player,now,()=>{
       life.wolf.critical=false;
       life.damageWolf(amount);
     });
-    return hp-life.wolf.hp;
   }
 
   return {tick,strike,cast,targetAt,reflect,guardDamage:body.guardDamage,stun:duration=>enemy().stun(duration),target:()=>select('flyingSwordTarget'),

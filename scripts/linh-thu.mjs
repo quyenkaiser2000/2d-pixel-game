@@ -6,16 +6,14 @@ export function managePet(player,branch,command,birdId,targetId) {
   const fail=error=>({error});
   if(!animal||animal.id!==birdId) return fail('Hãy chọn lại linh thú.');
   const s=animal.spirit??=restoreSpirit(animal);
-  const change=/^(mode|threshold|priority|auto|equip)-([0-3])$/.exec(command);
+  const change=/^(threshold|auto|equip)-([0-3])$/.exec(command);
   if(change) {
     const [,op,key]=change,i=Number(key);
     if(op==='equip'&&s.gear[i].rank) s.gear[i].on=!s.gear[i].on;
     else if(i>2||op==='equip') return fail('Lựa chọn không hợp lệ.');
     else if(op==='auto') s.off^=1<<i;
-    else if(op==='threshold') s.threshold=30+i*20;
-    else s[op]=i;
-  } else if(command==='boss') s.boss=!s.boss;
-  else {
+    else s.threshold=30+i*20;
+  } else {
     const cost=recipe(s,command,branch?.fiber??craneFeather,animal.tier);
     const stock=player.equipment.materials;
     if(!cost||Object.entries(cost).some(([id,n])=>!(stock[id]>=n))) return fail('Thiếu nguyên liệu hoặc đã đạt tối đa.');

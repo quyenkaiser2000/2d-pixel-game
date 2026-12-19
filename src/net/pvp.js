@@ -344,18 +344,16 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const at = Number.isFinite(event.x) && Number.isFinite(event.y) ? event : actor;
     const technique = techniques[event.i];
     const wolfBite = event.s === 'golden-wolf';
-    const pet=event.s==='pet'&&event.pet;
-    const petHit=pet&&pet.name+' · '+pet.skill+(event.critical?' · Bạo kích':'')+(event.dmg?' −'+event.dmg:' · Đỡ');
     const art = swordArts[event.s];
     const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || wolfBite || art;
     const heavy = Boolean(art && event.b==='x' || wolfBite || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
     const pulse = (art || event.s === 'fs' || event.s === 'kv') && !heavy;
-    if ((ownHit || event.a === me?.id) && !pulse && !wolfBite && !pet) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
+    if ((ownHit || event.a === me?.id) && !pulse && !wolfBite) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
     const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;
-    if (!pet && event.a===me?.id) recordImpact(hero,performance.now(),event.dmg);
+    if (event.a===me?.id) recordImpact(hero,performance.now(),event.dmg);
     if (actor) {
       const now = performance.now();
       const existingDown = actor.pvpReaction?.down && actor.pvpReaction.until > now;
@@ -370,7 +368,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       }
     }
     if (at) effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? (pulse ? 4 : 10), false, heavy);
-    if (!pet && !pulse && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
+    if (!pulse && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
       const {impact} = effects;
       if (swordFighter(hero)) {
         const kind=technique?.id ?? (event.s==='fs' ? 'flying-blast' : event.s==='kv' ? 'domain-blast'
@@ -391,13 +389,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
         : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
-      if (pet) hud.showStatus(event.ko?`Bị ${pet.name} của ${event.an} hạ gục · ${pet.skill}`:`${event.an} · ${petHit}`);
-      else if (event.ko) hud.showStatus(`Bị ${event.an} hạ gục`);
+      if (event.ko) hud.showStatus(`Bị ${event.an} hạ gục`);
       else if (event.artifactAbsorbed) hud.showStatus(artifactShieldHit(event));
       else if (event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
       else hud.showStatus(verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
-    } else if (pet && event.a===me?.id) hud.showStatus(petHit+(event.ko?' · Hạ gục '+event.vn:''));
-    else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
+    } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
     else if (event.a===me?.id && event.artifactAbsorbed) hud.showStatus(artifactShieldHit(event));
     else if (event.a===me?.id && event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
     else if (arena() && event.a === me?.id && contact) {

@@ -540,7 +540,7 @@ test('Nhận nhiều gói rơi đồ trong một lần chỉ lưu tiến độ m
   assert.equal((await store.loot(who.hash,who.tab)).receipts.length,0);
 });
 
-test('Linh thú · rèn, nâng cấp, chuyển chế độ và xếp hạng dùng tiến độ do máy chủ lưu',async t=>{
+test('Linh thú · rèn, nâng cấp, cấu hình hỗ trợ và xếp hạng dùng tiến độ do máy chủ lưu',async t=>{
   const {store,playerAccount}=await fixture(t);
   const birdId='21bc30de-48d4-414c-99e2-100000000003';
   const who=await playerAccount('ngulinh',player=>{
@@ -555,17 +555,17 @@ test('Linh thú · rèn, nâng cấp, chuyển chế độ và xếp hạng dùn
   assert.equal(load().deployed,true);
   assert.equal((await rank()).power,base+power);
   const rev=who.read().revision;
-  for(const id of ['pet-forge-5','pet-forge-0','pet-revive','pet-mode-3','pet-temper-1'])assert.equal((await cmd(id)).status,409,id);
+  for(const id of ['pet-forge-5','pet-forge-0','pet-revive','pet-mode-1','pet-boss','pet-priority-2','pet-temper-1'])assert.equal((await cmd(id)).status,409,id);
   assert.equal((await cmd('pet-forge-0','1',rev)).status,200);
   assert.equal((await cmd('pet-forge-0','1',rev)).status,409);
   assert.equal((await cmd('pet-forge-0','1')).status,409);
-  for(const id of ['pet-temper-0','pet-refine-0','pet-mode-2','pet-threshold-2','pet-auto-1','pet-priority-2','pet-quality','pet-evolution']){
+  for(const id of ['pet-temper-0','pet-refine-0','pet-threshold-2','pet-auto-1','pet-quality','pet-evolution']){
     assert.equal((await cmd(id)).status,200,id);
   }
   assert.equal(load().tier,2);
   const s=load().spirit;
   assert.deepEqual(s.gear[0],{rank:2,grade:1,set:1,on:true});
-  assert.deepEqual([s.grade,s.mode,s.threshold,s.off,s.priority],[1,2,70,2,2]);
+  assert.deepEqual([s.grade,s.threshold,s.off],[1,70,2]);
   assert.ok((await rank()).pet>power);
   assert.equal((await rank()).power,base+(await rank()).pet);
   assert.equal((await cmd('pet-equip-0')).status,200);

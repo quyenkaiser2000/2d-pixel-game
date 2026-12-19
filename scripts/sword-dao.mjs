@@ -1,3 +1,4 @@
+import {petAttackRate} from '../src/characters/pet-battle.js';
 import {
   createDaoState, daoActive, daoDefense, daoImpact, daoRangeScale, daoStatus,
   releaseDaoGuard, startDaoCast, tickDao
@@ -27,6 +28,7 @@ export const swordAreaScale=player=>daoRangeScale(options(player));
 // Only enter this path AFTER the target has validated reach, lifetime and line of sight.
 // All pulses of a cast share the same object, even when it hits players and monsters.
 export function swordOffense(player,cast,target,multiplier,now,critical=false,noCrit=false) {
+  multiplier*=petAttackRate(player,now);
   if (!cast?.swordId || (!player.sword?.dao && !skills.has(cast.swordId) && !player.sword?.passives?.length)) {
     return {multiplier,critical};
   }
@@ -42,9 +44,8 @@ export function swordOffense(player,cast,target,multiplier,now,critical=false,no
 
 export function pveSwordOffense(player,target,multiplier,noCrit=false) {
   const {cast,now}=player.elementCast??{};
-  if (!cast?.swordId) return {multiplier,critical:false};
-  const hit=swordOffense(player,cast,target,multiplier,now,cast.daoCritical,noCrit);
-  if (skills.has(cast.swordId)) {
+  const hit=swordOffense(player,cast,target,multiplier,now,cast?.swordId?cast.daoCritical:false,noCrit);
+  if (skills.has(cast?.swordId)) {
     hit.multiplier*=swordSkillPower(player.points??0,cast.swordId,player.earlySkills);
   }
   return hit;

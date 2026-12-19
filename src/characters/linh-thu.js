@@ -1,8 +1,6 @@
 // Persist only player choices and investment. Combat values are always derived.
-export const modes=['Hộ chủ','Chủ động','Bị động'];
-export const instructions=['Phản kích kẻ đánh bạn hoặc mục tiêu bạn vừa đánh.','Tự tìm quái trong 180 bước, đánh đối thủ đang giao tranh.','Chỉ dùng chiêu hỗ trợ, không tấn công.'];
 export const grades=['Phàm','Linh','Huyền','Địa','Thiên'];
-export const roles={crane:'Tăng tốc · Giải hiệu ứng',deer:'Trị liệu · Hồi phục',tiger:'Đột kích · Phá giáp',kun:'Che chắn · Khống chế'};
+export const roles={crane:'Tăng tốc · Giải hiệu ứng',deer:'Trị liệu · Hồi phục',tiger:'Tăng sát thương · Hộ thân',kun:'Che chắn · Giảm sát thương'};
 export const unlock=[1,2,4,3,5];
 export const abilities={
   crane:[
@@ -20,22 +18,22 @@ export const abilities={
     ['Sinh Sinh','loc-an-tien','Tăng 25% hiệu quả hồi máu.']
   ],
   tiger:[
-    ['Hổ Vồ','ho-phach','Vồ mục tiêu, gây 180% công kích.',7],
-    ['Liệt Trảo','fang','Gây 120% công và chảy máu 40% công mỗi giây trong 3 giây.',12],
-    ['Bạch Hổ Khiếu','ho-an-than','Phá giáp, tăng 15% sát thương nhận từ linh thú trong 6 giây.',18],
-    ['Săn Mồi','ho-an-lam','Tăng 8% bạo kích.'],
-    ['Hổ Uy','ho-an-huyen','Tăng 20% công kích.']
+    ['Hổ Thế','ho-phach','Khi giao tranh, tăng 10% sát thương đòn đánh và kỹ năng của chủ nhân trong 4 giây.',7],
+    ['Hổ Bộ','fang','Khi di chuyển trong giao tranh, tăng 15% tốc độ cho chủ nhân trong 4 giây.',12],
+    ['Bạch Hổ Khiếu','ho-an-than','Khi máu thấp, tạo khiên bằng 10% máu tối đa của chủ nhân trong 6 giây.',18],
+    ['Săn Mồi','ho-an-lam','Tăng 8% bạo kích của Hổ để tính lực chiến.'],
+    ['Hổ Uy','ho-an-huyen','Tăng 20% công kích của Hổ để tính lực chiến.']
   ],
   kun:[
     ['Huyền Thủy Giáp','huyen-thuy-giap','Dựng khiên 14% máu tối đa trong 6 giây.',16],
-    ['Hải Triều','hai-trieu','Đánh tối đa 5 quái gần mục tiêu với 130% công.',12],
-    ['Bắc Minh Thôn Phệ','bac-minh-thon-phe','Hút quái nhỏ, giảm 20% sát thương nhận trong 4 giây.',24],
+    ['Hải Triều','hai-trieu','Khi máu thấp, hồi 8% máu tối đa cho chủ nhân.',12],
+    ['Bắc Minh Thôn Phệ','bac-minh-thon-phe','Khi giao tranh, giảm sát thương chủ nhân nhận trong 4 giây (20% khi đánh quái, 10% khi PvP).',24],
     ['Thủy Linh','thuy-linh','Phòng ngự tăng 12 điểm.'],
     ['Côn Bằng','con-bang-ngu-hai','Tăng 25% sinh lực.']
   ]
 };
 export function petSkillName(kind,i) {
-  return i===-2?'Liệt Trảo · Chảy máu':abilities[kind]?.[i]?.[0]??'Đánh thường';
+  return abilities[kind]?.[i]?.[0];
 }
 export const slots=[
   ['Linh Giáp','tiger-giap','Thủ',3],['Linh Châu','kun-chau','Linh lực',4],
@@ -51,8 +49,8 @@ export function restoreSpirit(data) {
     const rank=int(item?.rank??(old?data?.gear?.[old]:0),10);
     return {rank,set:int(item?.set,1),grade:int(item?.grade,4),on:rank>0 && (item?item.on!==false:!!data?.gearOn?.includes?.(old))};
   });
-  return {gear,mode:int(s.mode,2),grade:int(s.grade,4),threshold:[30,50,70].includes(s.threshold)?s.threshold:50,
-    boss:s.boss!==false,off:int(s.off,7),priority:int(s.priority,2),medicine:int(s.medicine,1e12)};
+  return {gear,grade:int(s.grade,4),threshold:[30,50,70].includes(s.threshold)?s.threshold:50,
+    off:int(s.off,7),medicine:int(s.medicine,1e12)};
 }
 export function petStats(a,kind) {
   const s=a.spirit??restoreSpirit(a);

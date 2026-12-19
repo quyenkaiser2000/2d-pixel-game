@@ -1,10 +1,18 @@
-import {abilities,petStats,unlock,petSkillName} from './linh-thu.js';
+import {abilities,petStats,unlock} from './linh-thu.js';
 import {companion} from './mount-combat.js';
 import {craneNames,craneXpThresholds} from './crane.js';
 import {groundByKind} from './mount-stable.js';
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export function createPetBattle({targets,pvpTargets=()=>[],allies,cleanse,combat}) {
+// Only amplify a hit already made by the player. A companion never creates a hit.
+export function petAttackRate(player,now=Date.now()) {
+  const buff=player.petFury;
+  if(!buff||buff.until<=now) return 1;
+  const pet=companion(player);
+  return pet?.kind==='tiger'&&pet.animal.id===buff.id?1.1:1;
+}
+
+export function createPetBattle({allies=()=>[],cleanse=()=>{}}={}) {
   // Retain wounds per animal, cooldowns per account, even across map changes.
   const accounts=new Map();
   function read(player,now) {
@@ -13,7 +21,7 @@ export function createPetBattle({targets,pvpTargets=()=>[],allies,cleanse,combat
     const {kind,animal:a}=pet,s=a.spirit;
     let owner=accounts.get(player.accountId);
     if(!owner) {
-      owner={animals:new Map(),ready:[0,0,0],next:0};
+      owner={animals:new Map(),ready:[0,0,0]};
       accounts.set(player.accountId,owner);
     }
     owner.last=now;
@@ -55,7 +63,7 @@ export function createPetBattle({targets,pvpTargets=()=>[],allies,cleanse,combat
     if(remaining>0){
       const share=Math.min(Math.ceil(r.ratio*r.stats.hp),Math.ceil(remaining*(pvp?.05:.15)));
       r.ratio=Math.max(0,r.ratio-Math.ceil(remaining*.35*80/(80+r.stats.defense))/r.stats.hp);
-      if(!r.ratio) r.rest=now+60000;
+      if(!r.ratio){r.rest=now+60000;player.petFury=undefined;}
       saved+=Math.min(share,Math.floor(remaining*.2));
     }
     return saved;
@@ -80,74 +88,56 @@ export function createPetBattle({targets,pvpTargets=()=>[],allies,cleanse,combat
       if(ally.health.hp>hp) report(i,ally.state,{heal:Math.ceil(ally.health.hp-hp)});
     };
     const fighting=now-h.lastCombatAt<6500;
-    if(!fighting) player.petEnemy=undefined;
     if(!fighting) r.ratio=Math.min(1,r.ratio+dt*(h.meditator?.00006:.00002));
     if(r.regen>now && now>=r.healAt){heal(player,.02,1);r.healAt=now+1000;}
     if(h.meditator||player.disconnectUntil||player.stunUntil>now) return;
-    const bleeding=r.ticks&&now>=r.bleedAt&&now<r.end;
-    if(now<owner.next&&!bleeding) return;
-    const foes=s.mode===2?[]:(pvp?pvpTargets(player,now):targets(player,now))
-      .filter(t=>dist(t,pos)<=180 && (pvp||s.mode===1||fighting&&(t.key===player.petEnemy||t.boss&&!player.petEnemy)))
-      .sort((u,v)=>(s.boss?Number(v.boss)-Number(u.boss):0)||dist(u,pos)-dist(v,pos));
-    // The same attack, skill and critical coefficients apply against monsters and players.
-    const strike=(t,m,i)=>{
-      const critical=Math.random()*100<stat.crit;
-      const amount=Math.max(1,Math.round(stat.attack*m*(critical?1.5:1)*(r.broken===t.key&&r.breakEnd>now?1.15:1)));
-      const dealt=t.hit(amount,{name:r.name,skill:petSkillName(kind,i),critical});
-      if(dealt===false||dealt==null) return false;
-      report(i,t,{damage:dealt===true?amount:dealt,critical:critical||undefined});
-      if(dealt) combat(player,now);
-      return !!dealt;
-    };
-    if(bleeding){
-      const victim=foes.find(t=>t.key===r.bleed);
-      if(victim) strike(victim,.4,-2);
-      r.ticks--;r.bleedAt=now+1000;
+    const qi=player.petQi??player.bossSkills??player.wolfBattle;
+    const moving=pos.st>0||pos.stride>0;
+    function triggered(i){
+      const hurt=h.hp<=stats.maxHp*s.threshold/100;
+      switch(kind){
+        case 'deer': return hurt;
+        case 'crane':
+          if(i===0) return fighting||moving;
+          if(i===1) return hurt;
+          return player.tideUntil>now||player.cranePveSlowUntil>now||qi?.qi()<stats.maxQi*.75;
+        case 'tiger': return i===2?hurt:fighting&&(i===0||moving);
+        case 'kun': return i===2?fighting:hurt;
+      }
     }
-    if(now<owner.next) return;
-    owner.next=now+300;
-    const enemy=foes.find(t=>!t.defeated?.());
-    const hurt=h.hp<=stats.maxHp*s.threshold/100;
-    const canUse=i=>{
-      if(a.tier<unlock[i]||(s.off&(1<<i))||now<owner.ready[i]) return false;
-      if(kind==='deer') return hurt;
-      if(kind==='crane') return i===0?fighting||pos.st>0:i===1?hurt:player.tideUntil>now||player.cranePveSlowUntil>now||
-        (player.petQi??player.bossSkills??player.wolfBattle)?.qi()<stats.maxQi*.75;
-      if(kind==='kun'&&i===0) return hurt;
-      return Boolean(enemy);
-    };
-    if(h.deadUntil||r.rest) return;
-    const i=[s.priority,0,1,2].find(canUse);
-    const aim=enemy&&(kind==='tiger'||kind==='kun'&&i>0||i===undefined)?enemy:pos;
-    if(i===undefined&&!enemy) return;
-    r.fx={at:now,i:i??-1,x:Math.round(aim.x),y:Math.round(aim.y)};
-    owner.next=now+Math.max(760,1550-stat.agility*5);
-    if(i===undefined){strike(enemy,1,-1);return;}
-    owner.ready[i]=now+abilities[kind][i][3]*1000*(kind==='crane'&&a.tier===5?.8:1)*(a.trait===2?.9:1);
-    if(kind==='deer'){
-      if(i===1){report(i,pos);r.regen=now+5700;r.healAt=now+1000;}
-      else {
-        heal(player,i===0?.1:.12,i);
-        if(i===2) for(const ally of allies(player)) if(dist(ally.state,pos)<=140) heal(ally,now-ally.health.lastPvpAt<12000&&!pvp?.06:.12,i);
-      }
-    }else if(kind==='crane'&&i===0){report(i,pos);r.speed=now+4000;}
-    else if(kind==='crane'&&i===2){
-      report(i,pos);
-      cleanse(player);
-      (player.petQi??player.bossSkills??player.wolfBattle)?.restoreQi(stats.maxQi*.1);
-    }else if(kind==='crane'||kind==='kun'&&i===0){
-      r.shield=Math.ceil(stats.maxHp*(kind==='crane'?.1:.14)*boost);r.shieldUntil=now+6000;
-      report(i,pos,{shield:r.shield});
-    }else if(kind==='tiger'){
-      if(i===2){report(i,enemy);r.broken=enemy.key;r.breakEnd=now+6000;}
-      else if(strike(enemy,i===0?1.8:1.2,i)&&i===1){
-        r.bleed=enemy.key;r.bleedAt=now+1000;r.ticks=3;r.end=now+5000;
-      }
-    }else{
-      if(i===2) r.ward=now+4000;
-      for(const t of foes.slice(0,5)) if(dist(t,enemy)<=95){
-        if(i===1) strike(t,1.3,i);
-        else if(!t.boss&&strike(t,.6,i)) t.pull?.(enemy);
+    // Each skill responds to its own condition. There is no attack cycle or target.
+    for(let i=0;i<3;i++){
+      if(a.tier<unlock[i]||(s.off&(1<<i))||now<owner.ready[i]||!triggered(i)) continue;
+      owner.ready[i]=now+abilities[kind][i][3]*1000*(kind==='crane'&&a.tier===5?.8:1)*(a.trait===2?.9:1);
+      r.fx={at:now,i};
+      if(kind==='deer'){
+        if(i===1){
+          report(i,pos);
+          r.regen=now+5700;
+          r.healAt=now+1000;
+        }else{
+          heal(player,i===0?.1:.12,i);
+          if(i===2) for(const ally of allies(player)) if(dist(ally.state,pos)<=140) heal(ally,now-ally.health.lastPvpAt<12000&&!pvp?.06:.12,i);
+        }
+      }else if((kind==='crane'&&i===0)||(kind==='tiger'&&i===1)){
+        r.speed=now+4000;
+        report(i,pos);
+      }else if(kind==='crane'&&i===2){
+        cleanse(player);
+        qi?.restoreQi(stats.maxQi*.1);
+        report(i,pos);
+      }else if(kind==='tiger'&&i===0){
+        player.petFury={id:a.id,until:now+4000};
+        report(i,pos);
+      }else if(kind==='kun'&&i===1){
+        heal(player,.08,i);
+      }else if(kind==='kun'&&i===2){
+        r.ward=now+4000;
+        report(i,pos);
+      }else{
+        r.shield=Math.ceil(stats.maxHp*(kind==='kun'?.14:.1)*boost);
+        r.shieldUntil=now+6000;
+        report(i,pos,{shield:r.shield});
       }
     }
   }

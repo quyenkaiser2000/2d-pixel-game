@@ -1,5 +1,4 @@
 import {drawPetReadout} from '../effects/pet-readout.js';
-import {directionFromVector} from './directions.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
@@ -294,15 +293,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const info=hero.spiritPet;
       const age=now-pet.cast;
       const phase=age<.48&&!reducedEffects.matches?Math.sin(age*Math.PI/.48):0;
-      let dx=0,dy=0;
-      if(phase){
-        const [tx,ty]=project(pet.fx.x,pet.fx.y);
-        const reach=pet.kind==='tiger'?.80:.24;
-        dx=(tx-px)*reach*phase;
-        dy=(ty-py)*reach*phase-9*phase;
-        pet.direction=directionFromVector(pet.fx.x-pet.x,pet.fx.y-pet.y);
-      }
-      ctx.translate(px-ground[0]+dx,py-ground[1]+dy);
+      ctx.translate(px-ground[0],py-ground[1]);
       if(!reducedEffects.matches&&(phase||now-pet.arrived<.45)){
         ctx.save();
         ctx.scale(companionScale,companionScale);
@@ -315,10 +306,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         }
         ctx.restore();
       }
-      if(info&&phase&&pet.fx.i>=0){
-        const [tx,ty]=project(pet.fx.x,pet.fx.y);
+      if(info&&phase){
         ctx.save();
-        ctx.translate(tx-px-dx,ty-py-dy-32);
+        ctx.translate(ground[0]-px,ground[1]-py-20);
         ctx.globalAlpha=phase;
         ctx.fillStyle=({crane:'#fff4ad',deer:'#9affac',tiger:'#ffa976',kun:'#87eaff'})[pet.kind];
         ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=6;
@@ -327,7 +317,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
           if(pet.kind==='deer'){
             ctx.fillRect(x-1,y-4,3,9);ctx.fillRect(x-4,y-1,9,3);
           }else if(pet.kind==='tiger'){
-            for(let k=0;k<12;k++)ctx.fillRect(x-2*k,2*k-12,4,2);
+            ctx.fillRect(x-1,y-4,3,8);
+            ctx.fillRect(x-3,y-2,7,3);
           }else if(pet.kind==='kun'){
             ctx.fillRect(x,y,5,5);ctx.fillRect(x+4,y-3,2,3);
           }else ctx.fillRect(x,y,20,2);
@@ -342,7 +333,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         ctx.strokeText(label,0,17,114);ctx.fillText(label,0,17,114);
         ctx.restore();
       }
-      // Scale around the feet, leaving the label and attack target in world coordinates.
+      // Scale around the feet without shrinking the nameplate.
       ctx.scale(companionScale,companionScale);
       if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1]) &&
           mountArtReady(atlases,kunMountIds[pet.kunCompanion-1])) {

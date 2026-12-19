@@ -1,4 +1,4 @@
-import {abilities,modes,instructions,petStats,restoreSpirit,roles,slots as gearSlots,sets,grades,unlock,recipe} from '../characters/linh-thu.js';
+import {abilities,petStats,restoreSpirit,roles,slots as gearSlots,sets,grades,unlock,recipe} from '../characters/linh-thu.js';
 import {kunMounts,craneMounts,deerMounts,tigerMounts} from '../characters/mounts.js';
 import {craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneAttributes,craneMaterials} from '../characters/crane.js';
 import {setText} from './hud.js';
@@ -340,14 +340,13 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
         fact(values,label,String(value),null,icon(art));
       }
       summary.append(values);
-      const stance=card(controls,'Chế độ chiến đấu',instructions[s.mode]);
-      options(stance,modes,s.mode,i=>isActive&&fire('mode-'+i));
+      card(controls,'Đồng hành','Cộng 100% lực chiến khi xuất chiến. Linh thú dùng kỹ năng hỗ trợ bạn và không tự tấn công.',icon('lien-tam-chau'));
       if(live?.wait){
         const heal=card(controls,'Đang hồi phục · '+live.wait+' giây','Tự động trở lại khi đủ máu.',icon('dai-hoi-xuan-dan'));
         heal.querySelector('h4').dataset.recoveryTime='';
         spend(heal,'revive','Hồi phục ngay');
       }
-      const identity=card(controls,'Khế ước','Khi xuất chiến, linh thú giúp bạn hồi máu nhanh hơn 5% lúc thiền.');
+      const identity=card(controls,'Khế ước','Linh thú gánh một phần sát thương cho bạn và giúp hồi máu nhanh hơn 5% lúc thiền.');
       fact(identity,'Tư chất',number.format(a.aptitude));
       fact(identity,'Tố chất',(branch?.traits??craneTraits)[a.trait]||'Bình thường',['','+5 thân pháp','Giảm 10% hồi chiêu','Tăng kinh nghiệm khi cho ăn'][a.trait]);
       meter(identity,'Thân mật',a.bond,100,a.bond+'/100');
@@ -390,9 +389,8 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
       if(s.grade===4) fact(quality,'Phẩm chất','Tối đa');
       else spend(quality,'quality','Nâng lên '+grades[s.grade+1]+' phẩm');
     }else if(tab==='skills'){
-      const config=card(controls,'Tự động thi triển','Ngưỡng máu chủ nhân để hồi máu hoặc dựng khiên.');
+      const config=card(controls,'Tự động thi triển','Chọn ngưỡng máu để hồi phục hoặc tạo khiên. Mỗi kỹ năng có thời gian hồi riêng.');
       options(config,['30%','50%','70%'],(s.threshold-30)/20,i=>isActive&&fire('threshold-'+i));
-      act(config,s.boss?'Ưu tiên boss · Bật':'Ưu tiên boss · Tắt',()=>isActive&&fire('boss'));
       abilities[kind].forEach(([name,art,desc,cd],i)=>{
         const locked=a.tier<unlock[i];
         const box=card(controls,name+'  ·  '+(locked?'Mở bậc '+unlock[i]:cd?cd+' giây':'Nội tại'),desc,icon(art));
@@ -402,8 +400,6 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
           const enabled=!(s.off&(1<<i));
           const on=act(row,enabled?'Tự động · Bật':'Tự động · Tắt',()=>isActive&&fire('auto-'+i));
           on.setAttribute('aria-pressed',String(enabled));
-          const first=act(row,i===s.priority?'Ưu tiên đầu':'Dùng trước',()=>isActive&&fire('priority-'+i));
-          first.setAttribute('aria-pressed',String(s.priority===i));first.disabled=busy||!enabled;
           box.append(row);
         }
       });

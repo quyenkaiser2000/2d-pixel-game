@@ -1,6 +1,6 @@
 import {encodePng} from './pixel-png.mjs';
 import {directions} from '../src/characters/directions.js';
-import {flightViews,bladeWidth,bladeHeight,bladeDensity,projection} from '../src/effects/wind-sword.js';
+import {flightViews,bladeWidth,bladeHeight,bladeDensity,projection,sealFrames,sealColumns,sealWidth,sealHeight} from '../src/effects/wind-sword.js';
 
 // Wind-swept jian. Coordinates are measured along and across the blade,
 // with the rider's feet at (0,0). Keep the facets flat like the HUD icon.
@@ -52,19 +52,23 @@ function paint(poly) {
 
 // Project a jade seal into the same pixel grid as the blade. Draw it first
 // so the solid blade and the rider always occlude its translucent strokes.
-function paintSeal(plot) {
-  const jade=0x65ffdfce, gold=0xffda82ee, pearl=0xfffbd4ff;
-  function line(c,...p) {
+const jade=0x65ffdfce, gold=0xffda82ee, pearl=0xfffbd4ff;
+function pixelLine(plot) {
+  return (c,...p)=>{
     for(let i=2;i<p.length;i+=2) {
       const a=p[i-2], b=p[i-1], da=p[i]-a, db=p[i+1]-b;
       const n=Math.ceil(Math.hypot(da,db)*bladeDensity*2);
       for(let j=0;j<=n;j++) plot(a+da*j/n,b+db*j/n,c);
     }
-  }
+  };
+}
+
+function paintSeal(plot,rotation) {
+  const line=pixelLine(plot);
   // Thin arcs, eight cloud petals and four gold cardinal points.
   const step=Math.PI/4;
   for(let i=0;i<8;i++) {
-    const angle=step*i, u=Math.cos(angle), v=Math.sin(angle);
+    const angle=step*i+rotation, u=Math.cos(angle), v=Math.sin(angle);
     const local=(c,...p)=>{
       const coords=[];
       for(let j=0;j<p.length;j+=2) coords.push(p[j]*u-p[j+1]*v,p[j]*v+p[j+1]*u);
@@ -79,6 +83,10 @@ function paintSeal(plot) {
     local(pearl,15.5,0,16.5,0);
     if(i%2===0) local(pearl,18,0,20,0);
   }
+}
+
+function paintClouds(plot) {
+  const line=pixelLine(plot);
   for(const s of [-1,1]) {
     line(jade,15,9*s,20,9*s,24,6*s,32,5*s,38,3*s);
     line(gold,19,7*s,21,7*s,24,5*s);
@@ -92,19 +100,17 @@ function paintSeal(plot) {
 // colours or partial alpha, including along the four diagonal silhouettes.
 export function renderFlightBlade() {
   const k=bladeDensity, w=bladeWidth*k, h=bladeHeight*k;
-  const rgba=new Uint8Array(w*h*4*flightViews.length);
+  const sw=sealWidth*k, sh=sealHeight*k;
+  const rows=h*flightViews.length+Math.ceil(sealFrames/sealColumns)*sh;
+  const rgba=new Uint8Array(w*rows*4);
   let offset=0;
   for(const dir of flightViews) {
     const {x,y}=directions[dir];
     const pixels=new Uint32Array(w*h);
-    const seal=new Uint32Array(w*h);
-    for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
-      const r=Math.hypot((i+.5-w/2)/k,(j+.5-h/2)/(k*projection));
-      if (r<16) seal[j*w+i]=r>13 ? 0x073a50ab : 0x09526064;
-    }
-    paintSeal((a,b,c)=>{
+    const clouds=new Uint32Array(w*h);
+    paintClouds((a,b,c)=>{
       const i=Math.floor(w/2+k*(x*a-y*b)),j=Math.floor(h/2+k*projection*(y*a+x*b));
-      seal[j*w+i]=c;
+      clouds[j*w+i]=c;
     });
     paint((color,...p)=>{
       const points=[];
@@ -126,10 +132,28 @@ export function renderFlightBlade() {
       }
     });
     for(let i=0;i<pixels.length;i++) {
-      const c=pixels[i] ? (pixels[i]<<8)|255 : seal[i];
+      const c=pixels[i] ? (pixels[i]<<8)|255 : clouds[i];
       if (c) rgba.set([c>>>24,(c>>>16)&255,(c>>>8)&255,c&255],offset);
       offset+=4;
     }
   }
-  return encodePng(w,h*flightViews.length,rgba);
+  // Rotate before projection so the ellipse stays level at every angle.
+  const base=new Uint32Array(sw*sh);
+  for(let j=0;j<sh;j++) for(let i=0;i<sw;i++) {
+    const r=Math.hypot((i+.5-sw/2)/k,(j+.5-sh/2)/(k*projection));
+    if (r<16) base[j*sw+i]=r>13 ? 0x073a50ab : 0x09526064;
+  }
+  for(let f=0;f<sealFrames;f++) {
+    const seal=base.slice();
+    paintSeal((a,b,c)=>{
+      const i=Math.floor(sw/2+k*a), j=Math.floor(sh/2+k*projection*b);
+      seal[j*sw+i]=c;
+    },f*Math.PI/(2*sealFrames));
+    const origin=offset+4*((f%sealColumns)*sw+Math.floor(f/sealColumns)*sh*w);
+    for(let j=0;j<sh;j++) for(let i=0;i<sw;i++) {
+      const c=seal[j*sw+i];
+      if(c) rgba.set([c>>>24,(c>>>16)&255,(c>>>8)&255,c&255],origin+4*(j*w+i));
+    }
+  }
+  return encodePng(w,rows,rgba);
 }

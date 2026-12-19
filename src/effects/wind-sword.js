@@ -1,8 +1,11 @@
 import {directions} from '../characters/directions.js';
 
-export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png?v=4',import.meta.url).href;
+export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png?v=5',import.meta.url).href;
 export const flightViews=[1,2,3,4,-1,-2,-3,-4];
 export const bladeWidth=88, bladeHeight=56, bladeDensity=2, projection=.62;
+// Fourfold symmetry lets one quarter turn loop without a visible seam.
+export const sealFrames=96, sealColumns=2, sealWidth=42, sealHeight=26;
+const turnSeconds=32;
 let blade;
 
 // Only the trail rotates. The blade is already projected in each view.
@@ -37,6 +40,11 @@ export function drawWindSword(ctx,direction,time,level,moving) {
   const view=flightViews.indexOf(direction);
   const w=bladeWidth*bladeDensity, h=bladeHeight*bladeDensity;
   ctx.imageSmoothingEnabled=false;
+  // Time is in seconds and stays at zero with reduced effects enabled.
+  const frame=Math.floor(time*4*sealFrames/turnSeconds)%sealFrames;
+  const sw=sealWidth*bladeDensity, sh=sealHeight*bladeDensity;
+  ctx.drawImage(blade,(frame%sealColumns)*sw,h*flightViews.length+Math.floor(frame/sealColumns)*sh,
+    sw,sh,-sealWidth/2,-sealHeight/2,sealWidth,sealHeight);
   ctx.drawImage(blade,0,(view<0?1:view)*h,w,h,-bladeWidth/2,-bladeHeight/2,bladeWidth,bladeHeight);
   ctx.restore();
 }

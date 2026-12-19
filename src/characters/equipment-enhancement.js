@@ -48,8 +48,8 @@ export function previewEnhancement(player, itemId, {useProtection = false, useFr
     stoneCost, stoneBalance, costs, materials, levelOnFailure,
     statsBefore:getEnhancedItemStats(equipment, item, level),
     statsAfter:getEnhancedItemStats(equipment, item, nextLevel),
-    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, equipment.artifacts, cultivationBaseStats(player))),
-    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, equipment.artifacts, cultivationBaseStats(player)))
+    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear)),
+    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear))
   };
 }
 
@@ -72,7 +72,7 @@ export function enhanceEquipment(player, itemId, {useProtection = false, useFros
     const enhancements = equipment.enhancements ??= {};
     if (levelAfter === 0) delete enhancements[item.id];
     else enhancements[item.id] = levelAfter;
-    if (equippedChanged) player.stats = collectEquipmentStats(player.tier, equipment.equipped, enhancements, equipment.artifacts, cultivationBaseStats(player));
+    if (equippedChanged) player.stats = collectEquipmentStats(player.tier, equipment.equipped, enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear);
   }
   return {status:success ? 'success' : 'failure', item, levelBefore:level, levelAfter,
     protected:usingProtection, equippedChanged};

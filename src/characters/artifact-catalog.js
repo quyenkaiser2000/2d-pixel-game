@@ -24,15 +24,27 @@ export const artifacts=[
     base:{maxHp:105,attack:11}, growth:{maxHp:32,attack:3}, bonus:{defense:3}}
 ].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
 
-// Independent flight slot. Speed bonuses are percentage points above Trúc Cơ flight.
+// Independent flight slot. Speed bonuses are percentage points added to the base movement rate.
 export const flightGear=[{
-  id:'thanh-phong-kiem', name:'Thanh Phong Kiếm', tier:'truc-co-1',
-  color:'#22dabe',light:'#bdfff2',seal:'Thanh Phong',stones:40,
-  recipe:{'linh-thiet':4,frost:2},base:{speed:5},growth:{speed:2},bonus:{speed:2}
+  id:'thanh-phong-kiem', name:'Thanh Phong Kiếm', tier:'luyen-khi-7',
+  color:'#22dabe',light:'#bdfff2',seal:'Thanh Phong',
+  attempts:[
+    {stones:60, iron:6, frost:3, chance:80},
+    {stones:90, iron:8, frost:4, chance:70},
+    {stones:130, iron:10, frost:5, chance:60},
+    {stones:180, iron:12, frost:6, chance:50},
+    {stones:250, iron:16, frost:8, chance:40}
+  ],
+  base:{speed:25,attack:6,defense:3},growth:{speed:5,attack:3,defense:2},bonus:{speed:5}
 }].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
 export const getFlightGear=id=>flightGear.find(item=>item.id===id);
 export const activeFlightGear=equipment=>activeArtifact(equipment,'flightGear');
 export const restoreFlightGear=raw=>restoreArtifacts(raw,flightGear);
+export function equippedFlightLevel(player) {
+  if (player.flightLevel!=null) return player.flightLevel;
+  const gear=activeFlightGear(player.equipment);
+  return gear && canUseArtifact(player.tier,gear) ? gear.level : 0;
+}
 export function flightBonus(level) {
   return artifactStats(flightGear[0],level).speed??0;
 }

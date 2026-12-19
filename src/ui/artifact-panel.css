@@ -110,6 +110,7 @@
 .bao-ingredient img {width:clamp(30px,4.4vh,42px);flex:none}
 .bao-ingredient small {display:block;color:#adcbc8;font-size:.8em}
 .bao-ingredient b {margin-left:auto;color:#98ecc5;white-space:nowrap}
+.bao-cost .bao-risk {color:#ffcd9e;font-size:.9em;margin-top:6px}
 .bao-info .short {color:#ffac90}
 .bao-actions {display:flex;gap:8px;margin-top:auto}
 .bao-actions button {flex:1;min-height:42px;padding-inline:6px}

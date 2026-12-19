@@ -1,5 +1,5 @@
 import {drawRobe,robeSheets} from './robe-poses.js';
-import {activeFlightGear} from './artifact-catalog.js';
+import {equippedFlightLevel} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
@@ -374,8 +374,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (hero.cultivationRite || hero.ko) ascension=undefined;
     const rite=riteFrame(hero.cultivationRite ?? ascension,now,reducedEffects.matches);
     if (!rite) ascension=undefined;
-    const flightLevel=hero.player.flightLevel??activeFlightGear(hero.player.equipment)?.level;
-    const flying=stage===11 && (hero.stride || flightLevel) && !rite && !hero.ko && !hero.meditating && !hero.stunned &&
+    const flightLevel=equippedFlightLevel(hero.player);
+    const flying=((stage===11 && hero.stride) || flightLevel) && !rite && !hero.ko && !hero.meditating && !hero.stunned &&
       !dash.active && fight.index<0 && hero.jumpProgress===undefined;
     const t=reducedEffects.matches ? 0 : now;
     if (!rite && stage>=4 && !hero.ko && hero.hp>0) drawRealmAura(ctx,stage,t);

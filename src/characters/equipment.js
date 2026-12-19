@@ -306,13 +306,19 @@ export function collectEquipmentSets(equipped) {
 }
 
 // base: chỉ số gốc từ cảnh giới và Linh căn (spirit-root-stats.js). Thiếu thì dùng bảng của cảnh giới.
-export function collectEquipmentStats(tier, equipped, enhancements, artifacts, base = tier.stats) {
+export function collectEquipmentStats(tier, equipped, enhancements, artifacts, base = tier.stats, flightGear) {
   const stats = {...base};
   const items = wornItems(equipped);
   const enhancementState = {enhancements};
   const bonuses = items.map(item => getEnhancedItemStats(enhancementState, item));
   const artifact=activeArtifact({artifacts});
   if (artifact && canUseArtifact(tier,artifact)) bonuses.push(artifactStats(artifact,artifact.level));
+  const flight=activeArtifact({flightGear},'flightGear');
+  if (flight && canUseArtifact(tier,flight)) {
+    // Travel speed is applied by movement, not a combat attribute.
+    const {speed,...combat}=artifactStats(flight,flight.level);
+    bonuses.push(combat);
+  }
   for (const entry of activeSetBonuses(items)) bonuses.push(...entry.bonuses.map(bonus => bonus.stats));
   for (const bonus of bonuses) {
     for (const [stat, amount] of Object.entries(bonus)) {
@@ -339,5 +345,5 @@ export function previewEquipment(player, slot, itemId) {
     if (item?.slot !== slot || !equipment.inventory.includes(itemId) || !canUseEquipment(tier,item)) return null;
     equipped[slot] = itemId;
   }
-  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player))};
+  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear)};
 }

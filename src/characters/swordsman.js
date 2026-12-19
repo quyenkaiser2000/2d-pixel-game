@@ -1,4 +1,4 @@
-import {activeFlightGear,flightBonus} from './artifact-catalog.js';
+import {equippedFlightLevel,flightBonus} from './artifact-catalog.js';
 import {isMounted, mountTravelRate} from './mounts.js';
 import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
@@ -31,9 +31,11 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
-    const flying=(player.tier?.realmId??player.realmId)==='truc-co' && !isMounted(hero.mounted) && !hero.meditating && !hero.ko;
+    const foundation=(player.tier?.realmId??player.realmId)==='truc-co';
+    const level=equippedFlightLevel(player);
+    const flying=(foundation || level>0) && !isMounted(hero.mounted) && !hero.meditating && !hero.ko;
     const groundBoost=(hero.deerBoost??1)*(hero.tigerBoost??1);
-    const flightRate=flying ? 1.18+flightBonus(player.flightLevel??activeFlightGear(player.equipment)?.level)/100 : 0;
+    const flightRate=flying ? 1+flightBonus(level)/100 : 0;
     const speed=(flying ? flightRate : movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneRate??1)*groundBoost*(hero.craneSlow?.78:1)*rate*mountTravelRate(hero);
     const targetX=dx/length*walkSpeedX*speed, targetY=dy/length*walkSpeedY*speed;
     if (waypoint) {

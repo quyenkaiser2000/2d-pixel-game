@@ -95,7 +95,7 @@ export function createPlayer(tier = mortalTier, {
 
 // Chỉ số đầy đủ: cảnh giới và từng Linh căn, rồi cộng trang bị, pháp bảo.
 export function playerStats(player, equipped = player.equipment.equipped, enhancements = player.equipment.enhancements, artifacts = player.equipment.artifacts) {
-  return collectEquipmentStats(player.tier, equipped, enhancements, artifacts, cultivationBaseStats(player));
+  return collectEquipmentStats(player.tier, equipped, enhancements, artifacts, cultivationBaseStats(player), player.equipment.flightGear);
 }
 
 // Tính lại chỉ số sau khi Linh căn lên tầng hoặc đổi cảnh giới.

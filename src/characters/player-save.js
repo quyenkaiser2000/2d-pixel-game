@@ -86,7 +86,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Cảnh giới Luyện Khí lấy theo tầng cao nhất của các Linh căn.
   if (player.spiritRoots.awakened) syncCultivationRealm(player);
   currency.linhThach = count(save?.currency?.linhThach);
-  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear);
 
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];

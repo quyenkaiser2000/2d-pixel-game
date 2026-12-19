@@ -6,6 +6,7 @@ import {activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, 
 import {collectEquipmentStats, equipmentMaterials} from '../characters/equipment.js';
 import {getSpiritStones} from '../characters/currency.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
+import {foundationStats} from '../skills/foundation-skills.js';
 import {calculateCombatPower} from '../skills/combat-stats.js';
 import {materialIconUrl} from './loot-icons.js';
 
@@ -42,16 +43,19 @@ function halo() {
   </svg>`;
 }
 
-function previewPower(player,id,level) {
-  const {equipped,enhancements}=player.equipment;
-  return calculateCombatPower(collectEquipmentStats(player.tier,equipped,enhancements,{active:id,levels:{[id]:level}}, cultivationBaseStats(player)));
+function previewPower(player,slot,id,level) {
+  const {equipped,enhancements,artifacts,flightGear}={
+    ...player.equipment,[slot]:{active:id,levels:{[id]:level}}
+  };
+  const stats=collectEquipmentStats(player.tier,equipped,enhancements,artifacts,cultivationBaseStats(player),flightGear);
+  return calculateCombatPower(foundationStats(stats,player.skillBook?.hasLearned('co-ban-boi-nguyen')?['co-ban-boi-nguyen']:[]));
 }
 
 export function bindArtifactPanel(panel,act,slot='artifacts') {
   const flight=slot==='flightGear';
   const catalog=flight?flightGear:artifacts;
   const noun=flight?'pháp khí':'pháp bảo';
-  const unit=flight?'%':'';
+  const unit=stat=>stat==='speed'?'%':'';
   let player, selected, busy=false;
   panel.innerHTML=`
     <div class="bao-top">
@@ -159,7 +163,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     stopPreview();
     const {equipment}=player;
     const active=activeArtifact(equipment,slot);
-    const {item,level,equipped,unlocked,maxed,stones,costs,canImprove}=previewArtifact(player,selected);
+    const {item,level,equipped,unlocked,maxed,stones,costs,chance,canImprove}=previewArtifact(player,selected);
     panel.style.setProperty('--gem',item.color);
     panel.style.setProperty('--gleam',item.light);
     panel.setAttribute('aria-busy',String(busy));
@@ -182,22 +186,25 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     showArts(item.id,level||1);
     const current=artifactStats(item,level||1);
     const next=level&&!maxed ? artifactStats(item,level+1) : current;
-    const delta=unlocked && !flight ? previewPower(player,selected,level||1)-calculateCombatPower(player.stats) : 0;
-    const power=!unlocked?'Chưa mở':equipped?'Đang mang':flight?'Phi hành':(delta>0?'+':'')+number(delta)+' chiến lực';
+    const delta=unlocked ? previewPower(player,slot,selected,level||1)-
+      (flight && equipped ? previewPower(player,slot,selected,0) : calculateCombatPower(player.stats)) : 0;
+    const power=!unlocked?'Chưa mở':equipped&&!flight?'Đang mang':(delta>0?'+':'')+number(delta)+' chiến lực';
     const [key,value]=Object.entries(item.bonus)[0];
     find('.bao-values').innerHTML=`
       <h4>${level?'Thuộc tính':'Thuộc tính tầng I'}<span class="${delta<0?'short':''}">${power}</span></h4>
-      ${Object.entries(next).map(([stat,n])=>`<div class="bao-stat"><span>${statName[stat]}</span><b>+${current[stat]??0}${unit}</b>${n!==(current[stat]??0)?`<em>→ +${n}${unit}</em>`:''}</div>`).join('')}
-      <p class="bao-seal"><b>✧ ${item.seal}</b> · Tầng III và V mỗi tầng thêm ${value}${unit} ${statName[key].toLowerCase()}.</p>`;
+      ${Object.entries(next).map(([stat,n])=>`<div class="bao-stat"><span>${statName[stat]}</span><b>+${current[stat]??0}${unit(stat)}</b>${n!==(current[stat]??0)?`<em>→ +${n}${unit(stat)}</em>`:''}</div>`).join('')}
+      <p class="bao-seal"><b>✧ ${item.seal}</b> · Tầng III và V mỗi tầng thêm ${value}${unit(key)} ${statName[key].toLowerCase()}.</p>`;
     const cost=find('.bao-cost');
     const entries=[['linh-thach',stones],...Object.entries(costs)];
     cost.innerHTML=maxed?'<h4>Viên mãn</h4><p>Đã mở trọn hai mốc linh ấn.</p>':
-      `<h4>${level?'Đột phá tầng '+steps[level+1]:'Nguyên liệu luyện hóa'}</h4>`+
+      `<h4>${level?'Đột phá tầng '+steps[level+1]:'Nguyên liệu luyện hóa'}${flight?'<span>Thành công '+chance+'%</span>':''}</h4>`+
       entries.map(([id,need])=>{
         const held=id==='linh-thach'?getSpiritStones(player):equipment.materials[id]??0;
         const {label,source}=materials.get(id);
         return `<div class="bao-ingredient" title="${source}"><img alt="" src="${materialIconUrl(id)}"><span>${label}<small>${source}</small></span><b class="${held<need?'short':''}">${number(held)}/${need}</b></div>`;
       }).join('');
+    if (flight && !maxed) cost.insertAdjacentHTML('beforeend',
+      '<p class="bao-risk">Thất bại mất Linh Thạch và nguyên liệu, giữ nguyên tầng.</p>');
     const actions=find('.bao-actions');
     actions.replaceChildren();
     function add(action,label,enabled,primary) {
@@ -213,6 +220,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     if (level) add(equipped?'unequip':'equip',equipped?'Tháo xuống':active?'Đổi '+noun:'Trang bị',equipped||unlocked,!equipped);
     if (!maxed) add(level?'upgrade':'craft',level?'Đột phá':'Luyện hóa',canImprove,!level||equipped);
     notice.textContent=message||(!unlocked?'Mở khi đạt '+item.minimumTier.label+'.':
+      flight&&!maxed?(canImprove?'Thành công '+chance+'% · '+(level?'Đột phá để tăng thuộc tính.':'Luyện hóa rồi trang bị để ngự kiếm.'):'Chưa đủ nguyên liệu hoặc Linh Thạch.'):
       !level&&!canImprove?'Thu thập đủ nguyên liệu để luyện hóa.':!level?'Luyện hóa thành công 100%. Trang bị sau khi luyện để kích hoạt.':
       !equipped?'Trang bị để kích hoạt thuộc tính. Đổi '+noun+' không mất tầng.':
       maxed?'Đã đạt tầng cao nhất.':'Đột phá thành công 100%. Chỉ số mới áp dụng ngay khi đang mang.');
@@ -228,7 +236,10 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     try {
       const result=await act({action,id});
       if (!result) message='Chưa thể thực hiện. Hãy kiểm tra nguyên liệu và thử lại.';
-      else {
+      else if (result.status==='failure') {
+        message=action==='craft'?'Luyện hóa thất bại. Đã tiêu hao nguyên liệu và Linh Thạch.':
+          'Đột phá thất bại · Giữ nguyên tầng '+steps[result.level]+'. Đã tiêu hao nguyên liệu và Linh Thạch.';
+      } else {
         message={equip:'Đã trang bị.',unequip:'Đã tháo '+noun+'.',craft:'Luyện hóa thành công! Chọn Trang bị để kích hoạt.',upgrade:'Đột phá thành công · Tầng '+steps[result.level]}[action];
         if (action!=='unequip') stage.classList.add('is-awakened');
       }

@@ -35,8 +35,8 @@ def run():
         female = browser.new_page(viewport={'width': 1280, 'height': 800})
         observe_character(male, url, 'remote_male', 'Lam Phong')
         observe_character(female, url, 'remote_female', 'Trúc Ảnh')
-        wait_for_sheet(female, 'thanh-van-di-bo.webp')
-        wait_for_sheet(male, 'nu-kiem-tu/mac-dinh.webp')
+        wait_for_sheet(female, 'thanh-van/walk-288.webp')
+        wait_for_sheet(male, 'nu-kiem-tu/mac-dinh-walk-288.webp')
 
         equip_skin(male, 'lam-phong')
         equip_skin(female, 'truc-anh')
@@ -47,7 +47,7 @@ def run():
         female.reload()
         wait_for_sheet(female, 'lam-phong/dung-288.webp')
         wait_for_sheet(female, 'nu-kiem-tu/truc-anh-dung-288.webp')
-        assert not female.evaluate('drawnCharacterSheets.has("/assets/characters/nu-kiem-tu/mac-dinh.webp")')
+        assert not female.evaluate('drawnCharacterSheets.has("/assets/characters/nu-kiem-tu/mac-dinh-walk-288.webp")')
         browser.close()
     print('Hai tài khoản thấy đúng Lam Phong và Trúc Ảnh khi đổi skin và tải lại.')
 

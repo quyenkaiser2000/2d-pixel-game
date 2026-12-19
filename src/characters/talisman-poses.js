@@ -27,6 +27,11 @@ export function talismanWalkPose(stride) {
 
 export function drawTalismanPose(ctx, sheet, player, direction, pose, atlases={}) {
   const art=robeSheets(atlases,player);
+  if (art?.magic && art.move) {
+    const frames=[['magic',0],['magic',1],['magic',3],['move',2],
+      ['move',1],['move',3],['walk',4],['magic',2]];
+    return drawRobe(ctx,art,direction,...frames[pose]);
+  }
   if (art?.reaction && art.move && art.extra) {
     const frames=[['reaction',2],['reaction',2],['reaction',3],['move',2],
       ['move',1],['extra',1],['extra',0],['reaction',3]];

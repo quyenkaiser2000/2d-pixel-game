@@ -55,6 +55,21 @@ export const lotusFiles = {
   'lien-fight-ne': new URL('../../assets/characters/thanh-lien/fight-ne.webp',import.meta.url).href
 };
 export const costumeArtFiles = {
+  cloudWalk: new URL('../../assets/characters/thanh-van/walk-288.webp', import.meta.url).href,
+  cloudFight: new URL('../../assets/characters/thanh-van/fight-288.webp', import.meta.url).href,
+  cloudAction: new URL('../../assets/characters/thanh-van/action-288.webp', import.meta.url).href,
+  cloudMagic: new URL('../../assets/characters/thanh-van/magic-288.webp', import.meta.url).href,
+  cloudRide: new URL('../../assets/characters/thanh-van/ride-288.webp?v=2', import.meta.url).href,
+  jadeWalk: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-walk-288.webp', import.meta.url).href,
+  jadeFight: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-fight-288.webp', import.meta.url).href,
+  jadeAction: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-action-288.webp', import.meta.url).href,
+  jadeMagic: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-magic-288.webp', import.meta.url).href,
+  jadeRide: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-ride-288.webp?v=2', import.meta.url).href,
+  moonWalk: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-walk-288.webp', import.meta.url).href,
+  moonFight: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-fight-288.webp', import.meta.url).href,
+  moonAction: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-action-288.webp', import.meta.url).href,
+  moonMagic: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-magic-288.webp', import.meta.url).href,
+  moonRide: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-ride-288.webp?v=2', import.meta.url).href,
   ...lotusFiles,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
   azureMove: new URL('../../assets/characters/lam-phong/move-288.webp', import.meta.url).href,

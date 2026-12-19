@@ -1,7 +1,10 @@
+import {robePrefix} from './robe-prefix.js';
 import {playerScale} from './player-scale.js';
 import {drawCostumeFrame} from './costume-frame.js';
 
 export function riderSheet(atlases,player) {
+  const prefix=robePrefix(player);
+  if (prefix) return atlases[prefix+'Ride'];
   if (player.skin==='lam-phong') return atlases.azureRide;
   if (player.skin==='truc-anh') return atlases.heroineBambooRide;
 }

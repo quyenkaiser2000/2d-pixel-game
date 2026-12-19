@@ -67,7 +67,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const lotusReady=()=>hero.player.skin==='thanh-lien'&&costumeArtReady(atlases,hero.player);
   // A costume is drawn once its sheets have loaded; until then the plain look.
   const costumeActive=()=>(hero.player.appearance==='female' ||
-    (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin)) && costumeArtReady(atlases,hero.player);
+    hero.player.appearance==='male') && costumeArtReady(atlases,hero.player);
   let swordsman;
   const poses=()=>costumeActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
     drawAura,drawBlade);
@@ -88,7 +88,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function visibleSwordVisual() {
-    if (!costumeActive()) return equippedSwordVisual();
+    if (!costumeActive() || (hero.player.appearance==='male' && hero.player.skin!==maleCosmeticSkin)) return equippedSwordVisual();
     const skinSword=`skin-${hero.player.skin}`;
     return Object.hasOwn(costumeSwordVisuals,skinSword) ? skinSword : 'skin-female';
   }

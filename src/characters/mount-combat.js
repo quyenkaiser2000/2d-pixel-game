@@ -86,6 +86,19 @@ export function kunHit(player,dealt,now) {
   if (!(dealt>0)) return slow;
   for (const effect of Object.values(player.mountEffects??{})) {
     if (now<effect.started || now>=effect.until) continue;
+    // One reaction per cast, even for area and multi-hit skills.
+    if (effect.path && !effect.reacted && now>=(effect.nextHit??0)) {
+      effect.nextHit=now+300;
+      effect.hits=(effect.hits??0)+1;
+      if (effect.hits===3) {
+        effect.reacted=true;
+        const offensive=effect.path===1;
+        if (effect.kind==='deer') heal(player,Math.ceil(player.stats.maxHp*(offensive ? .02:.04)));
+        if (effect.kind==='tiger') effect.boost+=offensive ? .08:.04;
+        if (effect.kind==='crane') effect.until+=offensive?1000:600;
+        if (effect.kind==='kun') heal(player,Math.min(dealt,player.stats.maxHp*(offensive ? .03:.015)));
+      }
+    }
     if (effect.id==='hai-trieu') slow=Math.max(slow,effect.until-now);
     if (effect.id==='bac-minh-thon-phe') {
       const restored=Math.min(effect.remainingHeal,dealt*.08);
@@ -168,8 +181,10 @@ export function createMountCombat() {
       if (!pet || timer(player,slot,pet.animal)?.readyAt>now) continue;
       if (pet.skill.id==='con-bang-ngu-hai' && player.health.hp>=player.stats.maxHp*.35) continue;
       const effect=makeEffect(player,pet,now);
+      if (pet.animal.spirit?.path) effect.path=pet.animal.spirit.path;
       (player.mountEffects??={})[slot]=effect;
-      const duration=effect.cooldown;
+      const rank=pet.animal.spirit?.rank??0;
+      const duration=Math.round(effect.cooldown*(1-rank*.01));
       const entry={accountId:player.accountId,readyAt:now+duration,duration};
       for (const key of keys(player,slot,pet.animal)) timers.set(key,entry);
       if (effect.id==='thanh-phong') cleanse=true;

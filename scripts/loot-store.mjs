@@ -1,3 +1,4 @@
+import {trainSpirit} from './spirit-training.mjs';
 import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
@@ -232,7 +233,13 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
   let destination=location;
   let gifts,claimedIds,marker,supply,message,training,released,comprehension;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
-  if (action==='crane') {
+  if ((branch || action==='crane') && typeof id==='string' && id.startsWith('spirit-')) {
+    const animal=branch?branch.activeRecord(player):activeCraneRecord(player);
+    if (!animal || animal.id!==birdId) return failure('Hãy chọn lại Linh Thú.');
+    const result=trainSpirit(player,animal,action,branch,id.slice(7));
+    if (result.error) return failure(result.error);
+    ({gifts,message}=result);
+  } else if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
     if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
     if (wildCraneSite(id) && !validateCapture?.()) return failure('Đã hủy thuần hóa Hạc.');

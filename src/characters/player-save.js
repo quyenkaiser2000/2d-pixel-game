@@ -84,7 +84,6 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Cảnh giới Luyện Khí lấy theo tầng cao nhất của các Linh căn.
   if (player.spiritRoots.awakened) syncCultivationRealm(player);
   currency.linhThach = count(save?.currency?.linhThach);
-  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
 
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];
@@ -122,6 +121,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Tham Ngộ: ngộ tính, Tâm Đắc và tẩu hỏa. Chỉ máy chủ ghi khi chơi online.
   const insight = restoreComprehension(save?.journeys?.[comprehensionJourney]);
   if (insight) player.journeys[comprehensionJourney] = insight;
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)
     ? {map:location.map, x:location.x, y:location.y} : undefined};

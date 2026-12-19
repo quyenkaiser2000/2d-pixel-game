@@ -18,8 +18,8 @@ export const huntLookNotes={
   frame:'Khung bao quanh bảng tên nhân vật.',
   sword:'Vệt hiệu ứng đi theo ba thức chém thường của Kiếm Khí.',
   trail:'Dấu chân băng để lại trên đường đi. Ẩn khi bật giảm chuyển động.',
-  mountWake:'Vệt sóng mở rộng phía sau khi cưỡi Côn di chuyển.',
-  mountFin:'Vây ngọc chuyển động theo nhịp bơi khi cưỡi Côn.',
+  mountWake:'Vệt sóng mở rộng phía sau khi Côn đồng hành di chuyển.',
+  mountFin:'Vây ngọc chuyển động theo nhịp bơi khi Côn đồng hành.',
   forge:'Mẫu búa và tia lửa hiện trong hoạt ảnh đập rèn.'
 };
 

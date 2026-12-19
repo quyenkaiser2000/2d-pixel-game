@@ -67,7 +67,7 @@ test('Thú xuất chiến chạy theo đường đi, không nhảy vị trí khi
       const d=Math.hypot(pet.x-last.x,pet.y-last.y);
       assert.ok(d<=410/60+.001);
       if (i===45) assert.equal(d,0);
-      if (i===110) assert.ok(pet.x>hero.x+59 && !pet.stride);
+      if (i===119) assert.ok(pet.x>hero.x+59 && !pet.stride);
       last={...pet};
     }
     assert.ok(last.x>hero.x+121 && !last.stride);
@@ -85,7 +85,7 @@ test('Thú theo sau giảm tốc khi đi bộ, giữ tốc độ cũ khi cưỡi
         const start=follow(hero,0).x;
         hero.x+=distance;
         const pet=follow(hero,.04);
-        const speed=mounted ? (distance===10?205:410) : (distance===10?160:220);
+        const speed=mounted ? (distance===10?205:410) : (distance===10?160:410);
         assert.ok(Math.abs(pet.x-start-speed*.04)<1e-6);
         assert.equal(pet.stride,speed*.04);
       }

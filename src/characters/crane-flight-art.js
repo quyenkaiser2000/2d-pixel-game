@@ -245,7 +245,7 @@ export function drawCraneCompanion(ctx,atlases,rank,direction,moving,time,reduce
   ctx.save();
   ellipse(ctx,'#192d374b',0,1,11,3);
   ctx.translate(0,-10);
-  ctx.scale(.47,.47);
+  ctx.scale(.70,.70);
   snapOrigin(ctx);
   sprite(ctx,art,craneFrame(rank-1,row,frame)[2],row>4);
   ctx.restore();

@@ -1,3 +1,4 @@
+import {directionFromVector} from './directions.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
@@ -287,12 +288,61 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (pet) {
       const [px,py]=project(pet.x,pet.y);
       ctx.save();
-      ctx.translate(px-ground[0],py-ground[1]);
+      const info=hero.spiritPet;
+      const age=now-pet.cast;
+      const phase=age<.48&&!reducedEffects.matches?Math.sin(age*Math.PI/.48):0;
+      let dx=0,dy=0;
+      if(phase){
+        const [tx,ty]=project(pet.fx.x,pet.fx.y);
+        const reach=pet.kind==='tiger'?.80:.24;
+        dx=(tx-px)*reach*phase;
+        dy=(ty-py)*reach*phase-9*phase;
+        pet.direction=directionFromVector(pet.fx.x-pet.x,pet.fx.y-pet.y);
+      }
+      ctx.translate(px-ground[0]+dx,py-ground[1]+dy);
+      if(!reducedEffects.matches&&(phase||now-pet.arrived<.45)){
+        ctx.save();
+        ctx.shadowBlur=8;
+        ctx.shadowColor=ctx.fillStyle=({crane:'#fff5af',deer:'#84ffbb',tiger:'#ff9853',kun:'#68dbff'})[pet.kind];
+        for(let i=0;i<10;i++){
+          const k=(now*2+i*.133)%1;
+          ctx.globalAlpha=1-k;
+          ctx.fillRect(Math.round(Math.cos(i*7)*38),Math.round(-k*63),3,5);
+        }
+        ctx.restore();
+      }
+      if(info&&phase&&pet.fx.i>=0){
+        const [tx,ty]=project(pet.fx.x,pet.fx.y);
+        ctx.save();
+        ctx.translate(tx-px-dx,ty-py-dy-32);
+        ctx.globalAlpha=phase;
+        ctx.fillStyle=({crane:'#fff4ad',deer:'#9affac',tiger:'#ffa976',kun:'#87eaff'})[pet.kind];
+        ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=6;
+        for(let j=-2;j<=2;j++){
+          const x=Math.round(16*j*phase),y=Math.round(-age*75+(j*j)*5);
+          if(pet.kind==='deer'){
+            ctx.fillRect(x-1,y-4,3,9);ctx.fillRect(x-4,y-1,9,3);
+          }else if(pet.kind==='tiger'){
+            for(let k=0;k<12;k++)ctx.fillRect(x-2*k,2*k-12,4,2);
+          }else if(pet.kind==='kun'){
+            ctx.fillRect(x,y,5,5);ctx.fillRect(x+4,y-3,2,3);
+          }else ctx.fillRect(x,y,20,2);
+        }
+        ctx.restore();
+      }
+      if(info){
+        ctx.save();
+        ctx.textAlign='center';ctx.font='bold 11px serif';
+        ctx.lineWidth=3;ctx.strokeStyle='#0c232b';ctx.fillStyle='#bff5da';
+        const label=info.name+' · '+info.level;
+        ctx.strokeText(label,0,17,114);ctx.fillText(label,0,17,114);
+        ctx.restore();
+      }
       if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1]) &&
           mountArtReady(atlases,kunMountIds[pet.kunCompanion-1])) {
-        ctx.scale(.54,.54);
+        ctx.scale(.55,.55);
         drawKunCompanion??=createConRenderer(ctx,atlases);
-        drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);
+        drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:hero.player??{}},now,reducedEffects.matches,false);
       }
       else if (pet.kind==='crane') mountArtReady(atlases,craneMounts[hero.craneCompanion-1]?.id) && drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
       else if (pet.kind==='tiger' && tigerReady(atlases,pet.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,pet,now,reducedEffects.matches);

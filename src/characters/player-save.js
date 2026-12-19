@@ -97,7 +97,14 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (deer) player.journeys[deerJourney]=deer;
   const tiger=restoreTigerRoster(save?.journeys?.[tigerJourney],stable,deer);
   if (tiger) player.journeys[tigerJourney]=tiger;
-  const kun=kunBranch.restoreRoster(save?.journeys?.kun,stable,deer,tiger);
+  const input=save?.journeys?.kun;
+  const kun=kunBranch.restoreRoster(input,stable,deer,tiger);
+  // Pre-taming accounts owned a permanent Côn, in addition to four capture slots.
+  if (kun && input.legacy===true && !kun.slots[4]) {
+    const gift=kunBranch.restoreRoster({slots:[{id:'00000000-0000-0000-0000-000000000005',tier:5}]}).slots[0];
+    kun.slots[4]=gift;
+    kun.activeId??=gift.id;
+  }
   if (kun) player.journeys.kun={...kun,legacy:save.journeys.kun.legacy===true};
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),

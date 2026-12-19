@@ -103,3 +103,8 @@
 @media (prefers-reduced-motion: reduce) {
   .achievement-preview-label .achievement-frame::after { animation: none }
 }
+.pet-achievements { padding:6px 10px; background:#102a31; color:#b4c8c4; font-size:.8rem; max-height:150px;overflow:auto }
+.pet-achievements summary {cursor:pointer;color:#efd299;font-weight:bold}
+.pet-achievements div {display:flex;align-items:center;gap:7px;margin-top:4px}
+.pet-achievements .earned {color:#abf5ce}
+.achievement-panel .appearance-library:has(.pet-achievements) {grid-template-rows:auto auto minmax(0,1fr)}

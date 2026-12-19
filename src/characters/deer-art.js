@@ -244,7 +244,7 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
 
 export function drawDeerCompanion(ctx,atlases,hero,time,reduced) {
   ctx.save();
-  ctx.scale(.52,.52);
+  ctx.scale(.70,.70);
   drawDeer(ctx,atlases,hero,time,reduced,false,hero.deerCompanion-1);
   ctx.restore();
 }

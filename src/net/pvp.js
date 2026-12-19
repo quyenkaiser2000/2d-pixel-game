@@ -762,6 +762,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     hero.kunCompanion=me?.kc;
     hero.tigerCompanion=me?.tc;
     hero.craneSlow=me?.craneSlow===true;
+    hero.spiritPet=me?.spiritPet;
     hero.craneCompanion=me?.hc;
     hero.deerCompanion=me?.lc;
     hero.craneEscort=me?.he;

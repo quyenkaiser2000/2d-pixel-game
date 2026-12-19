@@ -5,7 +5,7 @@ import { comprehensionEarly } from './comprehension.js';
 import { cultivationPoints } from './skill-grades.js';
 import {appendRemoteCast,createSwordCrowdFx} from '../effects/sword-crowd-fx.js';
 import {graphics} from '../engine/graphics.js';
-import {conMount,getMount,isMounted} from '../characters/mounts.js';
+import {isMounted} from '../characters/mounts.js';
 import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {swordFighter,swordKick} from '../effects/sword-response.js';
@@ -194,25 +194,6 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     hero.stride = 0;
     hero.moved = 0;
     stopSliding();
-  }
-
-  function toggleMount(id=conMount.id) {
-    if (isMounted(hero.mounted)) {
-      const mount=getMount(hero.mounted);
-      dismount();
-      showStatus(`Đã xuống ${mount.name}`);
-      return true;
-    }
-    if (!canAct() || hero.hp <= 0 || hero.meditating || hero.cultivationRite ||
-        hero.jumpProgress !== undefined || dash.active || dash.requested || fight.index >= 0 ||
-        windingUp() || body.busy()) return false;
-    stopSliding();
-    hero.combatMount = undefined;
-    hero.mounted = id;
-    hero.stride = 0;
-    hero.moved = 0;
-    showStatus(`Đang cưỡi ${getMount(id).name}`);
-    return true;
   }
 
   function markCombat(contact = false) {
@@ -1685,7 +1666,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       fight.queued.length=0;
     },
     advanceAmbient,toggleMeditation,meditationReady:meditation.ready,combatRecovery:meditation.remaining,
-    stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,toggleMount,dismount,
+    stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,dismount,
     absorbMonsterDamage:(damage,incoming)=>practicingSword() ? dao.defend(damage,incoming) : body.guardDamage(damage),
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals, bodyForm:body.form,

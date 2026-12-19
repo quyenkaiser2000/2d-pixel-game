@@ -19,16 +19,16 @@ function rider(player) {
 }
 
 export function companion(player) {
-  if (!available(player)) return;
+  if (!player.state || player.mapChanging || player.health.deadUntil || player.realmAccess?.mount===false) return;
   const other=player.otherCompanion;
-  if (other?.animal.deployed && other.animal.id!==player[other.kind]?.id && other.animal.tier>=(groundByKind(other.kind)?.companionTier??3)) return other;
+  if (other?.animal.deployed && other.animal.id!==player[other.kind]?.id) return other;
   const mount=rideOf(player);
-  if (player.crane?.deployed && player.crane.tier>=3 && !craneMountIds.includes(mount)) {
+  if (player.crane?.deployed && !craneMountIds.includes(mount)) {
     return {kind:'crane',animal:player.crane};
   }
   for (const {kind,companionTier,mountIds} of groundBranches) {
     const animal=player[kind];
-    if (animal?.deployed && animal.tier>=companionTier && !mountIds.includes(mount)) return {kind,animal};
+    if (animal?.deployed && !mountIds.includes(mount)) return {kind,animal};
   }
 }
 
@@ -46,6 +46,7 @@ function equipped(player,slot) {
   const pet=slot==='ride'?rider(player):companion(player);
   if (!pet) return;
   const {kind,animal}=pet;
+  if (animal.spirit) return;
   const branch=groundByKind(kind);
   if (branch && slot==='companion' && !branch.canUseDeployedSkill) return;
   const id=branch?animal.skill:animal.support;

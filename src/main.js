@@ -1,3 +1,4 @@
+import {bindPetHud} from './ui/pet-hud.js';
 import {canChooseDao} from './skills/sword-dao.js';
 import {bindDaoMeter} from './ui/dao-meter.js';
 import {bindMarket} from './ui/market.js';
@@ -801,7 +802,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return onTrainingAction('lesson-armor-defense');
   },
   trainingArmorDefense,
-  toggleMount:id => toggleMount(true,id),
+
   craneGuide:async id=>{
     featureDialog.close();
     await guideToItemPoint(id===craneFlockGuide.id?craneFlockGuide:craneSites.find(site=>site.id===id));
@@ -1049,7 +1050,7 @@ function showHero(hero, combatPower, noticeOptions) {
   const mounted = String(isMounted(hero.mounted));
   if (mountButton.dataset.riding !== mounted) {
     mountButton.dataset.riding = mounted;
-    mountButton.title = mounted === 'true' ? 'Thú cưỡi · R để xuống' : 'Thú cưỡi · R để cưỡi';
+    mountButton.title = 'Linh thú';
     if (featureDialog.open && !mountPanel.hidden) showFeature('mounts', hero, combatPower);
   }
   // Chiến lực đổi (thay đồ, cường hoá, đột phá): lưu ngay để chỉ số PK trên server cập nhật luôn.
@@ -1404,23 +1405,17 @@ function resizeMap() {
 
 window.addEventListener('keydown', unlockCombatAudio, {once:true});
 window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
-let mounting=false, flyingCrane;
+let flyingCrane;
 
-function canToggleMount(fromPanel) {
-  return Boolean(game?.toggleMount) && Boolean(player) && featureUnlocked(player,'mounts') && !flyingCrane && !pendingMap && !playBlocked && !advancingCultivation &&
-    !followingRequiredTrainingRoute() && !trainingTarget() &&
-    (fromPanel ? featureDialog.open && !mountPanel.hidden : !isDialogOpen());
-}
-
-// The mount the R key boards when the player names none.
+// Preload the deployed companion first.
 function preferredMount(avatar) {
   const legacy=!onlineAccount || avatar.journeys.kun?.legacy;
-  const animal=defaultAnimal(avatar,legacy);
-  const branch=animal && groundBranches.find(b=>b.activeRecord(avatar)===animal);
+  const animal=mountStableSlots(avatar).find(a=>a?.deployed)??defaultAnimal(avatar,legacy);
+  const branch=animal && groundBranches.find(b=>avatar.journeys[b.journey]?.slots?.includes(animal));
   return {legacy,mount:animal ? (branch?branch.mountIds[animal.tier-1]:craneMounts[animal.tier-1].id) : conMount.id};
 }
 
-// Fetch the player's own mount sheet once the map is up, so boarding is instant.
+// Defer sheet decoding until the map is ready.
 function preloadOwnMount(atlases,avatar) {
   if (!avatar) return;
   const {legacy,mount}=preferredMount(avatar);
@@ -1431,58 +1426,8 @@ function preloadOwnMount(atlases,avatar) {
     void loadMountArt(atlases,mount).catch(()=>{});
     // Kun and tiger sheets already load on demand; start theirs too.
     kunReady(atlases,mount);
-    if (isTiger(mount)) tigerReady(atlases,mount,true);
+    if (isTiger(mount)) tigerReady(atlases,mount,false);
   },{timeout:3000});
-}
-
-async function toggleMount(fromPanel = false, selected) {
-  if (mounting || !liveHero || !canToggleMount(fromPanel)) return false;
-  const session = game, avatar = liveHero.player, skin = avatar.skin;
-  const {legacy,mount:preferred}=preferredMount(avatar);
-  const mount=selected??liveHero.mounted??preferred;
-  const owner=groundByMount(mount);
-  if (mount===conMount.id && !legacy) {
-    hud.showStatus('Mở Thú cưỡi và chọn ô trống để tìm thú.');
-    return false;
-  }
-  if (owner && (!onlineAccount || owner.mountIds[owner.activeRecord(avatar)?.tier-1]!==mount)) return false;
-  if (isCrane(mount) && (!onlineAccount || craneMounts[craneProfile(avatar)?.tier-1]?.id!==mount)) return false;
-  const boarding=!isMounted(liveHero.mounted);
-  if (boarding && kunFiles[mount]) {
-    mounting=true;
-    try {
-      await loadAtlases({[mount]:kunFiles[mount]});
-    } catch {
-      hud.showStatus('Chưa tải được hoạt ảnh Côn. Hãy thử lại.');
-      return false;
-    } finally { mounting=false; }
-    if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
-  }
-  if (mount!==liveHero.mounted && currentAtlases && mountArtKeys(mount).required.length) {
-    mounting=true;
-    try {
-      await loadMountArt(currentAtlases,mount);
-    } catch {
-      hud.showStatus('Chưa tải được hình thú cưỡi. Hãy thử lại.');
-      return false;
-    } finally { mounting=false; }
-    if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
-  }
-  if (boarding && (mount===conMount.id || mount===kunMountIds[4])) {
-    mounting = true;
-    try {
-      if (!Object.keys(riderFiles(avatar)).length && !await preloadConPair(avatar)) return false;
-    } finally {
-      mounting = false;
-    }
-    if (game !== session || liveHero?.player !== avatar || avatar.skin !== skin ||
-        !canToggleMount(fromPanel)) return false;
-  }
-  if (!session.toggleMount(mount)) return false;
-  swordAim.clear();
-  if (practicePath==='sword') session.clearInputs?.();
-  if (fromPanel) featureDialog.close();
-  return true;
 }
 
 const huntSettings=bindHuntSettings(()=>huntCamps.get(activeMap)??[],()=>stopAutoForManualMove());
@@ -1673,7 +1618,7 @@ const input = createInput(hud, {
   castArtifact: () => castArtifactSkill(),
   dash: () => { autoCombat.interrupt(); if (!pendingMap) game?.dash(); },
   jump: () => { autoCombat.interrupt(); if (!pendingMap) game?.jump(); },
-  mount:() => toggleMount(),
+
   meditate: () => {
     autoCombat.interrupt();
     if (pendingMap || !liveHero) return;
@@ -2812,7 +2757,7 @@ function tick(now, simulationOnly = false) {
       const axes=input.axes();
       // Tự di chuyển bằng phím AWSD / cần điều khiển: tắt Auto.
       if (axes.x || axes.y) stopAutoForManualMove();
-      // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
+
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
         followingRequiredTrainingRoute() || (liveHero?.meditating && !autoCombat.resting) || axes.x || axes.y),castAutoSkill);
       const resumed = previousHiddenTick !== undefined;
@@ -3101,8 +3046,7 @@ const wildMountName=animal=>groundByKind(animal.kind)?.names[0]??'Dã Hạc';
 
 function captureIssue(animal) {
   const name=wildMountName(animal);
-  if (!mountStableSlots(player).includes(null)) return 'Cần một ô thú cưỡi trống.';
-  if (isMounted(liveHero.mounted)) return `Hãy xuống thú cưỡi để bắt ${name}.`;
+  if (!mountStableSlots(player).includes(null)) return 'Cần một ô linh thú trống.';
   if (presence.me()?.wildCranes?.busy?.includes(animal.id)) return `${name} này đang được thuần hóa.`;
   if (Math.hypot(animal.x-liveHero.x,animal.y-liveHero.y)>craneCaptureRange) return `Đến gần ${name} đang khóa.`;
 }
@@ -3194,7 +3138,7 @@ function availableItemPoints() {
       (!site.route.escort || site.route.escort===profile.escort);
     if (site.id==='hac-linh-vu') return profile?.tier===1 && !profile.healed;
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
-    if (site.id==='hac-ho-tong') return profile?.tier===4 && !profile.escort;
+    if (site.id==='hac-ho-tong') return false;
     if (site.id==='hac-bao-ve-bai-dap') return profile?.escort===3;
     return Boolean(profile);
   });
@@ -3208,8 +3152,8 @@ presence.onCraneFlight(({from,to,ms,direction,landed,birdId,message})=>{
     const site=craneSites.find(site=>site.id===landed);
     if (!site || !bird || birdId!==bird.id || (site.route.escort ? bird.escort!==site.route.escort : bird.routes.includes(landed))) return;
     void submitLoot({action:'crane',id:'land-'+landed,birdId}).then(result=>{
-      hud.showStatus(result?.message??'Ghi nhận tuyến gió trong bảng Thú cưỡi.');
-    }).catch(()=>hud.showStatus('Ghi nhận tuyến gió trong bảng Thú cưỡi.'));
+      hud.showStatus(result?.message??'Ghi nhận tuyến gió trong bảng Linh thú.');
+    }).catch(()=>hud.showStatus('Ghi nhận tuyến gió trong bảng Linh thú.'));
     return;
   }
   if (!from || !to) return;
@@ -3218,8 +3162,16 @@ presence.onCraneFlight(({from,to,ms,direction,landed,birdId,message})=>{
   flyingCrane={from,to,ms:ms??craneFlightMs,direction:direction??1,at:performance.now()};
   hud.showStatus('Đạp Gió');
 });
+const updatePetHud=bindPetHud(document.querySelector('#player-panel'),id=>{
+  mountPanel.dataset.focusPet=id;
+  mountButton.click();
+},submitLoot,message=>hud.showStatus(message));
 function syncMountSupportButton() {
   const view=onlineAccount && liveHero?.hp>0 && !pendingMap && !playBlocked ? presence.me() : undefined;
+  updatePetHud(view&&featureUnlocked(player,'mounts')?player:null,view?.spiritPet);
+  if(featureDialog.open&&!mountPanel.hidden&&(view?.spiritPet?.wait||mountPanel.dataset.resting==='true')){
+    mountPanel.dispatchEvent(new Event('pet-recovery'));
+  }
   renderMountSupportStatus(view);
   const skill=view?.secondSupport?.returning?view.secondSupport:view?.craneSupport;
   const visible=Boolean(skill?.returning && touchControls.matches);

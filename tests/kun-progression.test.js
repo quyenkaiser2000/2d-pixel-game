@@ -57,6 +57,7 @@ test('Bắt không cần mồi, tiến hóa đủ năm bậc, cần Vảy Côn T
   while (branch.profile(player).level<5) run('feed');
   run('kun-cham-soc');
   run('evolve');
+  run('deploy');
   for (const trail of branch.trails) {
     const mountId=kunMountIds[pet.tier-1];
     for (const point of trail.points) run(point.id,{mountId});
@@ -85,6 +86,7 @@ test('Bắt không cần mồi, tiến hóa đủ năm bậc, cần Vảy Côn T
 test('Năm kỹ năng tự kích hoạt khi cưỡi hoặc xuất chiến, giới hạn hồi máu và thời lượng',()=>{
   for (const deployed of [false,true]) for (const {id,duration} of branch.skills) {
     const kun=branch.restore({id:'pet',tier:5,skills:[id],skill:id,deployed,trait:1});
+    delete kun.spirit; // Compatibility with the archived tower combat format.
     const player={accountId:1,kun,stats:{maxHp:1000},health:{hp:500},state:{mt:deployed?undefined:kunMountIds[4]}};
     const battle=createMountCombat();
     if (id==='con-bang-ngu-hai') {

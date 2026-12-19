@@ -72,7 +72,7 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   assert.equal((await act('talent-2')).status,200);
   const player=read();
   const {tier,trait,level,xp,talent,bond,selected}=craneProfile(player);
-  assert.deepEqual({tier,trait,level,xp,talent,bond,selected},{tier:2,trait:3,level:5,xp:140,talent:2,bond:20,selected:'hac'});
+  assert.deepEqual({tier,trait,level,xp,talent,bond,selected},{tier:2,trait:3,level:5,xp:144,talent:2,bond:20,selected:'hac'});
   assert.equal(player.equipment.materials[craneQuill],0);
   assert.equal(player.equipment.materials[craneFeather],0);
   const snapshot=who.read().progress;
@@ -88,7 +88,7 @@ test('Bồi dưỡng Lộc theo lô giới hạn thức ăn, kiểm tra điểm 
   const who=await playerAccount('loc-boi-duong',player=>{
     player.equipment.materials[deerFood]=4;
     player.journeys[deerJourney]=restoreDeerRoster({activeId:birdId,slots:[
-      {id:birdId,trait:3,tier:1,xp:50,bond:87}
+      {id:birdId,trait:3,tier:1,xp:350,bond:87}
     ]});
   });
   const command=(id,extra={})=>store.loot(who.hash,who.tab,{action:'deer',id,live:{},birdId,
@@ -101,13 +101,13 @@ test('Bồi dưỡng Lộc theo lô giới hạn thức ăn, kiểm tra điểm 
   assert.equal(fed.status,200);
   assert.match(fed.result.message,/Đã cho Lộc ăn 3 phần · \+90 EXP · \+13 thân mật/);
   assert.equal(read().equipment.materials[deerFood],1);
-  assert.equal(deerProfile(read()).points,4);
+  assert.equal(deerProfile(read()).points,9);
   assert.equal((await command('feed')).status,409);
   const revision=who.read().revision;
-  for (const allocations of [{life:1},{agility:1,spirit:-1},{spirit:3,stamina:2}]) {
+  for (const allocations of [{life:1},{agility:1,spirit:-1},{spirit:8,stamina:2}]) {
     assert.equal((await command('allocate-points',{allocations})).status,409);
   }
-  const allocations={agility:1,spirit:2,stamina:1};
+  const allocations={agility:6,spirit:2,stamina:1};
   assert.equal((await command('allocate-points',{birdId:'other',allocations})).status,409);
   assert.equal(who.read().revision,revision);
   assert.equal((await command('allocate-points',{revision,allocations})).status,200);
@@ -132,7 +132,7 @@ test('Bồi dưỡng Hổ theo lô giữ nguyên Lộc cùng chuồng và kiểm
   assert.equal((await command('feed',{birdId:deerId,amount:3})).status,409);
   assert.equal((await command('feed',{amount:3})).status,200);
   const fed=tigerProfile(read());
-  assert.deepEqual([fed.xp,fed.bond,fed.points],[140,15,4]);
+  assert.deepEqual([fed.xp,fed.bond,fed.points],[182,15,4]);
   assert.equal(read().equipment.materials[tigerFood],2);
   assert.equal((await command('allocate-points',{allocations:{stamina:5}})).status,409);
   const allocations={spirit:1,agility:1,stamina:2};
@@ -149,8 +149,8 @@ test('Cho Hạc ăn nhiều phần chỉ tiêu thức ăn hữu ích và giữ n
   const who=await playerAccount('hac-cho-an-nhieu',player=>{
     player.equipment.materials[craneFood]=4;
     player.journeys[craneJourney]=restoreCraneRoster({activeId:birdId,slots:[
-      {id:birdId,trait:3,tier:1,xp:119,bond:87},
-      {id:secondId,trait:1,tier:2,xp:maxXp-7,bond:99}
+      {id:birdId,trait:3,tier:1,xp:419,bond:87},
+      {id:secondId,trait:1,tier:5,xp:maxXp-7,bond:99}
     ]});
   });
   const command=(id,extra={})=>store.loot(who.hash,who.tab,{action:'crane',id,live:{},
@@ -538,4 +538,37 @@ test('Nhận nhiều gói rơi đồ trong một lần chỉ lưu tiến độ m
   const again=await store.loot(who.hash,who.tab,{action:'claim',id:events[1],ids:events,revision:after.revision});
   assert.equal(again.status,409);
   assert.equal((await store.loot(who.hash,who.tab)).receipts.length,0);
+});
+
+test('Linh thú · rèn, nâng cấp, chuyển chế độ và xếp hạng dùng tiến độ do máy chủ lưu',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const birdId='21bc30de-48d4-414c-99e2-100000000003';
+  const who=await playerAccount('ngulinh',player=>{
+    Object.assign(player.equipment.materials,{[craneFeather]:60,'linh-thiet':35,[craneFood]:10,'vay-con-to':2});
+    player.journeys.hac=restoreCraneRoster({slots:[{id:birdId,trait:1,tier:1,xp:craneXpThresholds[9]}]});
+  });
+  const cmd=(id,targetId,revision=who.read().revision)=>store.loot(who.hash,who.tab,{action:'crane',id,live:{},birdId,targetId,revision});
+  const load=()=>craneProfile(restorePlayer(who.read().progress).player);
+  const rank=async()=> (await store.social(who.id,{op:'ranking',order:'pet'}))[0];
+  const power=(await rank()).pet;
+  assert.equal((await cmd('deploy',birdId)).status,200);
+  assert.equal(load().deployed,true);
+  const rev=who.read().revision;
+  for(const id of ['pet-forge-5','pet-forge-0','pet-revive','pet-mode-3','pet-temper-1'])assert.equal((await cmd(id)).status,409,id);
+  assert.equal((await cmd('pet-forge-0','1',rev)).status,200);
+  assert.equal((await cmd('pet-forge-0','1',rev)).status,409);
+  assert.equal((await cmd('pet-forge-0','1')).status,409);
+  for(const id of ['pet-temper-0','pet-refine-0','pet-mode-2','pet-threshold-2','pet-auto-1','pet-priority-2','pet-quality','pet-evolution']){
+    assert.equal((await cmd(id)).status,200,id);
+  }
+  assert.equal(load().tier,2);
+  const s=load().spirit;
+  assert.deepEqual(s.gear[0],{rank:2,grade:1,set:1,on:true});
+  assert.deepEqual([s.grade,s.mode,s.threshold,s.off,s.priority],[1,2,70,2,2]);
+  assert.ok((await rank()).pet>power);
+  assert.equal((await cmd('pet-equip-0')).status,200);
+  assert.equal(load().spirit.gear[0].on,false);
+  assert.equal((await cmd('pet-convert-0')).status,200);
+  assert.deepEqual(load().spirit.gear[0],{set:0,on:false,rank:2,grade:1});
+  assert.equal((await cmd('pet-evolution')).status,409);
 });

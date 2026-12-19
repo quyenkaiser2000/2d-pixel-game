@@ -121,7 +121,7 @@ function showProfile(entry) {
   if(!gear.length) details.append(node('p','tt-muted','Chưa trang bị'));
   const skills=(entry.skills??[]).map(id=>skillNames.get(id)??id);
   details.append(node('h3','tt-section','Kỹ năng'),node('p','',skills.join(' · ')||'Chưa chọn kỹ năng'),
-    node('h3','tt-section','Thú cưỡi'),node('p','',entry.mount||'Chưa có'));
+    node('h3','tt-section','Linh thú'),node('p','',entry.mount||'Chưa có'));
   info.append(image,details);
   return info;
 }

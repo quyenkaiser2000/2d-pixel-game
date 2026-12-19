@@ -12,6 +12,7 @@ const limits=new Map();
 function band(min,max,daily,ids) {
   for (const id of ids.split(' ')) limits.set(id,{min,max,daily});
 }
+band(3,12,10,'son-loc-thao ho-nha-thach thuy-lan');
 band(2,8,12,'fang hide truc-bi tung-moc-tam long-hac-rung thuc-an-linh-thu');
 band(2,10,10,'linh-lo da-suong-bi thanh-lien-tu vu-lan hai-diem vo-hai-loa vun-linh-thiet');
 band(3,14,10,'frost moon thorn scale day-hai-dang thuy-tuc-nang sa-thiet xich-sa-thach');

@@ -1,3 +1,4 @@
+import {createPetBattle} from '../src/characters/pet-battle.js';
 import {createSocial} from './social.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {artifactStatus} from '../src/skills/artifact-combat.js';
@@ -186,6 +187,28 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const elementCooldowns = new Map();
   const artifactCooldowns = new Map();
   const mountCombat=createMountCombat();
+  const pets=createPetBattle({
+    combat:markCombat,
+    targets(player,now){
+      const foes=[];
+      for(const {key,encounter} of pveEncounters(player)){
+        const t=encounter.target(player.state);
+        if(t) foes.push({...t,key,boss:!!encounter.elite||sharedPveMaps.get(player.map)?.boss.id===key,
+          pull:encounter.pull,hit:amount=>encounter.hit(player,0,now,{reflected:amount})});
+      }
+      const wolf=player.wolfBattle?.target();
+      if(wolf) foes.push({...wolf,key:'wolf',boss:true,hit:amount=>{player.wolfBattle.reflect(amount,now);return true;}});
+      return foes;
+    },
+    *allies(player){
+      for(const ally of players.values()) if(ally!==player&&ally.state&&ally.map===player.map&&
+        ally.dungeonRoom===player.dungeonRoom&&allied(player,ally)) yield ally;
+    },
+    cleanse(player){
+      player.cranePveSlowUntil=player.tideUntil=0;
+      send(player.ws,{t:'status',m:player.map,cleanseSlow:true});
+    }
+  });
   const pendingMelee = [];
   const dungeonRooms=new Map();
   const sectorWalk=new Map([...walkableByMap,['tong-mon',createSectWalkability()],['tieu-vu',retreatWalk],
@@ -584,7 +607,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (!strict(player) || player.map!==craneMap || player.mapChanging || !route ||
               (bird?.tier??0)<route.tier || !isCrane(state?.mt) || health.deadUntil || health.meditator ||
               player.stunUntil>now || player.craneFlight || Math.hypot(state.x-route.x,state.y-route.y)>22) {
-            send(ws,{t:'crane-flight',m:player.map,message:'Cưỡi Hạc đúng bậc và đứng sát luồng gió.'});
+            send(ws,{t:'crane-flight',m:player.map,message:'Đã ngừng cưỡi Hạc. Hãy mở Linh thú để xuất chiến.'});
             return;
           }
           if (route.escort && bird.escort!==route.escort) {
@@ -779,12 +802,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (player.riftDash || player.daoMoveUntil) return;
           reconcilePull(player,input,now);
-          if (isCrane(input.mt) && craneMounts[(player.crane?.tier??0)-1]?.id!==input.mt) input.mt=undefined;
-          if (isDeer(input.mt) && (!strict(player) || deerMountIds[(player.deer?.tier??0)-1]!==input.mt)) input.mt=undefined;
-          if (player.realmAccess?.mount===false) input.mt=undefined;
-          if (input.mt==='con-bac-minh' && strict(player) && !player.legacyCon) input.mt=undefined;
-          if (kunMountIds.includes(input.mt) && (!strict(player) || kunMountIds[(player.kun?.tier??0)-1]!==input.mt)) input.mt=undefined;
-          if (isTiger(input.mt) && (!strict(player) || tigerMountIds[(player.tiger?.tier??0)-1]!==input.mt)) input.mt=undefined;
+          input.mt=input.cm=undefined;
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
           const cave=sharedPveMaps.get(player.map);
@@ -812,7 +830,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           rememberRide(player,previous,input,now+meditationCombatDelayMs);
           if (movementLimit && !cave && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
-            const boost=mountBoost(player,'deer',now)*mountBoost(player,'tiger',now)*mountBoost(player,'crane',now);
+            const boost=mountBoost(player,'deer',now)*mountBoost(player,'tiger',now)*mountBoost(player,'crane',now)*pets.speed(player,now);
             const swift=foundationSwift(player,health.lastCombatAt,now)?foundationValues.swiftSpeed:1;
             const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost*swift*(player.tideUntil>now ? .8 : 1);
             const cap=moveBurst*scale;
@@ -1093,10 +1111,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       return result;
     }),
     delivered:deliverLoot,
-    playerMultiplier(player) {
+    playerMultiplier(player,key) {
+      player.petEnemy=key;
       const now=Date.now();
       markCombat(player,now);
-      const pet=companion(player);
+      const pet=pets.view(player,now)?.wait?undefined:companion(player);
       if (pet?.kind==='crane' && pveSupportAllowed(player,now)) return 1+(pet.animal.attributes.power??0)*.004+craneAptitudeFactor(pet.animal)*.04;
       if (pet?.kind==='deer') return 1+deerBranch.huntBonus(pet.animal);
       if (pet?.kind==='kun') return 1+kunBranch.huntBonus(pet.animal);
@@ -1301,7 +1320,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const elapsed=Math.max(0,now-meditating.at)/1000;
     const {stats,spiritRoots}=meditating.player;
     const {healingBonus}=spiritRootModifiers(spiritRoots);
-    const recovery=stats.maxHp*meditationHpFractionPerSecond*(1+healingBonus);
+    const guard=pets.view(meditating.player,now);
+    const recovery=stats.maxHp*meditationHpFractionPerSecond*(1+healingBonus+(guard?.hp?.05:0));
     health.hp=Math.min(stats.maxHp,health.hp+elapsed*recovery);
     meditating.at=now;
   }
@@ -1597,6 +1617,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const shielded=absorbFoundationShield(target,defense.damage,now);
       warded=defense.damage-shielded;
       absorbed=absorbCraneShield(target,shielded,contact?.at ?? now);
+      absorbed+=pets.absorb(target,shielded-absorbed,now,true);
       const net=artifactProtection(target,now,shielded-absorbed,true);
       deflected=shielded-absorbed-net;
       return net;
@@ -2314,11 +2335,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function mountView(player,now) {
-    const pet=companion(player);
-    const crane=mountBoost(player,'crane',now);
+    const spiritPet=pets.view(player,now);
+    const pet=spiritPet?.wait?undefined:companion(player);
+    const crane=pets.speed(player,now)*mountBoost(player,'crane',now);
     const deer=mountBoost(player,'deer',now);
     const tiger=mountBoost(player,'tiger',now);
-    return {hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
+    return {spiritPet,hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
       kc:pet?.kind==='kun'?pet.animal.tier:undefined,tc:pet?.kind==='tiger'?pet.animal.tier:undefined,craneBoost:crane>1 || undefined,
       craneRate:crane>1.15?crane:undefined,deerBoost:deer>1?deer:undefined,tigerBoost:tiger>1?tiger:undefined};
   }
@@ -2350,6 +2372,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
     markCombat(player,now);
     if (attackerId) {
+      player.petEnemy=attackerId;
       const defense=dao.defense(player,damage,now,{attackerId,projectile});
       damage=defense.damage;
       if (defense.reflect) counters.push({player,attackerId,amount:defense.reflect});
@@ -2358,11 +2381,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const ward=element && player.lootWard?.kind===element && player.lootWard.expires>now;
     let remaining=absorbElementShield(player,ward?Math.max(1,Math.round(damage*.8)):damage,now);
     remaining=absorbFoundationShield(player,remaining,now);
-    const pet=companion(player);
+    const pet=pets.view(player,now)?.wait?undefined:companion(player);
     if (pet?.kind==='crane' && pveSupportAllowed(player,now)) {
       remaining=Math.max(0,Math.ceil(remaining*(1-(pet.animal.attributes.guard??0)*.003)));
     }
     remaining-=absorbCraneShield(player,remaining,now);
+    remaining-=pets.absorb(player,remaining,now);
     remaining=artifactProtection(player,now,remaining);
     if (remaining > 0) interruptFoundationHeal(player);
     player.health.hp = Math.max(0, player.health.hp - remaining);
@@ -2597,6 +2621,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (time<=now) elementCooldowns.delete(account);
     }
     mountCombat.expire(now);
+    pets.expire(now);
     const updated=new Set();
     for (const [ws, player] of players) {
       if (player.disconnectUntil <= now) {
@@ -2615,6 +2640,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       tickWorldBossFlyingSword(player,now);
       if (player.bossSkills) { player.bossNow=now; player.bossSkills.tick(tickMs/1000); }
       tickMountSupport(player,now);
+      if(strict(player)&&!towerRooms.active(ws)) pets.tick(player,now);
       const {health}=player;
       if (updated.has(health)) continue;
       updated.add(health);
@@ -2915,6 +2941,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         (position.map===seaMapId && !bossSchedule(Date.now()).open)) return;
     if (player?.craneFlight) return;
     return {...position, runId:room && !room.preview ? room.id : undefined,
+      restingPet:player&&pets.view(player,Date.now())?.wait?companion(player)?.animal.id:undefined,
       mounted:Boolean(player?.state?.mt),mountId:player?.state?.mt,
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }

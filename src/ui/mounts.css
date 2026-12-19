@@ -625,3 +625,100 @@ span.mount-slot-icon { font-size: 1.35rem }
 .mount-distribution { display: grid; gap: 6px }
 .mount-distribution-actions { display: flex; flex-wrap: wrap; gap: 6px }
 .mount-distribution .mount-fact > strong { white-space: nowrap }
+
+/* Companion book */
+#feature-dialog:has(.mount-panel:not([hidden])) {
+  border-image: var(--frame) 48 78 48 78 / 18px 30px / 0 stretch;
+}
+.mount-stage[data-habitat] {
+  background: linear-gradient(#1027355c,#10273530 38%,#071c2870),url("../../assets/ui/character-creation-stage.webp") center bottom / cover;
+}
+.mount-stage::before,.mount-stage::after { display:none }
+.mount-stage canvas { image-rendering:pixelated }
+.mount-stage p { background:#102530cc; padding:8px }
+.mount-tabs { grid-template-columns:repeat(5,minmax(0,1fr)) }
+.mount-tabs button { font-size: .78rem; padding:2px }
+.mount-panel .mount-card-heading { align-items:center }
+.mount-panel .mount-card-heading img { object-fit:contain; width:46px;height:46px }
+.pet-values,.pet-gear { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px }
+.pet-values .mount-fact { border-bottom:1px solid #b7bf9f24;border-top:none;gap:6px; padding:5px 0 }
+.pet-values .mount-fact img { width:28px;height:28px }
+.pet-values .mount-fact strong { font-size:.84rem }
+.pet-options,.pet-gallery { display:flex;gap:5px }
+.pet-options button,.pet-gallery button { flex:1; min-width:0;padding:4px }
+.pet-gallery img { display:block;width:100%;height:54px;object-fit:contain }
+.pet-options button[aria-pressed=true],.pet-gallery button[aria-pressed=true],.pet-gear button[aria-pressed=true] {
+  border-color:#efc880;color:#ffe7b3;background:linear-gradient(120deg,#465949,#2c504a);box-shadow:inset 0 -2px #dcb478;
+}
+.pet-cost { display:flex;gap:5px 12px;flex-wrap:wrap }
+.pet-cost>span { display:flex;align-items:center;gap:5px;font-size:.76rem }
+.pet-cost img { width:27px;height:27px;object-fit:contain }
+.pet-cost b { color:#93e1ba }
+.pet-cost .short { color:#ffac91 }
+.pet-gear button.mount-secondary { display:grid;grid-template-columns:30% 1fr;align-items:center;text-align:left;gap:3px;min-height:68px }
+.pet-gear img { grid-row:span 2;width:100%;height:48px;object-fit:contain }
+.pet-gear small { color:var(--mount-muted);font-weight:400 }
+.pet-locked { filter:saturate(.4) }
+.mount-status { font-size:.77rem; padding:4px }
+@media(min-width:1000px){
+  .mount-layout { grid-template-columns: .72fr 1.5fr 1.65fr }
+  .mount-options button { grid-template-columns: 36% 1fr; min-height:80px }
+  .mount-slot-icon { width:100%;height:60px }
+  .mount-slot-label strong { font-size:.92rem;color:#f8e8bf }
+  .mount-slot-label small { font-size:.77rem }
+  .mount-layout .mount-management { height:min(630px,calc(100dvh - 120px)) }
+  .mount-stage { height:clamp(205px,calc(100dvh - 375px),375px) }
+  .mount-panel .mount-card { padding:12px;gap:9px }
+}
+@media(max-width:999px){
+  .mount-tabs button {font-size: .7rem}
+  .pet-values .mount-fact img { width:22px;height:22px }
+  .pet-values .mount-fact span { font-size:.72rem }
+  .pet-values .mount-fact { gap:3px }
+  .mount-options { grid-template-columns:repeat(auto-fit,minmax(56px,1fr)) }
+}
+@media(max-height:600px) and (orientation:landscape){
+  #feature-dialog:has(.mount-panel:not([hidden])) { width:calc(100% - 10px);max-height:calc(100dvh - 6px);padding:8px 12px }
+  #feature-dialog:has(.mount-panel:not([hidden])) > .hud-dialog-heading {padding:0 4px 4px;min-height:0;margin-bottom:4px}
+  #feature-dialog:has(.mount-panel:not([hidden])) .hud-dialog-heading h2 {font-size:17px}
+  #feature-dialog:has(.mount-panel:not([hidden])) .hud-dialog-close {width:32px;height:30px;min-height:0}
+  .mount-layout { grid-template-columns: 17% 35% minmax(0,1fr);gap:5px }
+  .mount-layout>section { max-height:calc(100dvh - 68px); overflow:auto }
+  .mount-layout .mount-management {height:calc(100dvh - 68px);max-height:none;gap:4px;padding:4px}
+  .mount-library>header {padding:5px}
+  .mount-library h3 {font-size:.78rem}
+  .mount-options {grid-template-columns:1fr;gap:4px;padding:4px}
+  .mount-options button {grid-template-columns:35% 1fr;min-height:52px;align-items:center;gap:4px;padding:3px;text-align:left}
+  .mount-slot-icon {width:100%;height:38px}
+  .mount-slot-label strong {font-size:.71rem}
+  .mount-slot-label small {font-size:.62rem}
+  .mount-exhibit-title {padding:5px 7px;min-height:40px}
+  .mount-exhibit-title h3 {font-size:16px;margin-top:0}
+  .mount-exhibit-title p {font-size:.63rem}
+  .mount-stage {height:max(105px,calc(100dvh - 246px))}
+  .mount-stage-actions,.mount-preview-toolbar {padding:3px 5px;gap:4px}
+  .mount-stage-actions .mount-primary {min-height:32px}
+  .mount-exhibit [data-mount-collapse] {display:none}
+  .mount-stats .mount-fact {min-height:38px;padding:3px}
+  .mount-stats .mount-fact strong {font-size:.79rem}
+  .mount-stats .mount-fact span {font-size:.62rem}
+  .mount-tabs button {min-height:34px}
+  .mount-content {overflow:auto}
+  .mount-panel .mount-card {padding:7px;gap:4px}
+  .mount-panel .mount-card-heading img {width:32px;height:32px}
+}
+.pet-hud {position:absolute;top:100%;left:0;z-index:3;pointer-events:auto;font:600 12px var(--ui-font)}
+.pet-hud button {color:#ffecb9;font:inherit;border:1px solid #b69b62;border-radius:3px;background:linear-gradient(#214348,#0d232b);padding:4px 7px}
+.pet-hud>button {display:grid;grid-template-columns:32px 1fr;align-items:center;gap:1px 4px;min-height:37px;max-width:145px}
+.pet-hud img {grid-row:span 2;width:32px;height:28px;object-fit:contain}
+.pet-hud span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pet-hud progress {width:100%;height:6px;accent-color:#78dfaa}
+.pet-hud>div:not([hidden]) {display:flex;flex-direction:column;gap:2px;position:absolute;min-width:105px;padding-top:3px}
+.pet-hud>div button {min-height:34px}
+.pet-hud button:hover {border-color:#f5d58b}
+#player-panel:has(.pet-hud:not([hidden])) {margin-bottom:36px;z-index:2}
+.pet-hud>div:not([hidden]) {left:calc(100% + 3px);top:0;padding-top:0}
+@media(max-height:540px){
+  .pet-hud>button {min-height:30px;padding:2px 5px;font-size:11px}
+  .pet-hud>div:not([hidden]) {top:-48px}
+}

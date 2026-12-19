@@ -1,3 +1,6 @@
+import {groundBranches} from '../src/characters/mount-stable.js';
+import {craneProfile,craneJourney} from '../src/characters/crane.js';
+import {petStats} from '../src/characters/linh-thu.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {cultivationTiers,mortalTier} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -5,6 +8,11 @@ import {restorePlayer} from '../src/characters/player-save.js';
 const tiers=[mortalTier,...cultivationTiers];
 const q=(sql,...params)=>({sql,params});
 export const rankingSchema=`
+create table if not exists pet_rankings (
+  account_id integer primary key references accounts(id) on delete cascade,
+  power integer not null
+);
+create index if not exists rankings_pet on pet_rankings(power desc,account_id);
 create table if not exists realm_rankings (
   account_id integer primary key references accounts(id) on delete cascade,
   power integer not null, stage integer not null
@@ -14,6 +22,14 @@ create index if not exists rankings_stage on realm_rankings(stage desc,power des
 `;
 
 export function* saveRank(id,player,initial=false) {
+  let best=0;
+  for(const branch of [null,...groundBranches]){
+    for(const a of player.journeys?.[branch?.journey??craneJourney]?.slots??[]){
+      if(a) best=Math.max(best,petStats((branch?.profile??craneProfile)(player,a),branch?.kind??'crane').power);
+    }
+  }
+  yield q('insert into @pet_rankings(account_id,power) values(?,?) on conflict(account_id) do '+
+    (initial?'nothing':'update set power=excluded.power where pet_rankings.power<>excluded.power'),id,best);
   const stage=tiers.findIndex(t=>t.id===player.tier.id);
   const conflict=initial?'nothing':'update set power=excluded.power,stage=excluded.stage where realm_rankings.power<>excluded.power or realm_rankings.stage<>excluded.stage';
   yield q('insert into @realm_rankings(account_id,power,stage) values(?,?,?) on conflict(account_id) do '+conflict,
@@ -24,6 +40,15 @@ export function* rankingQuery(id,{order,initial}) {
   if (initial) {
     for (const entry of initial) yield* saveRank(entry.id,restorePlayer(entry.progress).player,true);
     return;
+  }
+  if(order==='pet'){
+    const rows=yield q(`select ranked.*,r.stage,r.power,coalesce(c.name,a.username) as name from
+      (select account_id,power as pet,row_number() over (order by power desc,account_id) as position
+       from @pet_rankings where power>0) ranked join @accounts a on a.id=ranked.account_id
+       join @realm_rankings r on r.account_id=ranked.account_id
+       left join @character_appearances c on c.account_id=ranked.account_id
+       where position<=50 or ranked.account_id=? order by position`,id);
+    return rows.map(r=>({id:Number(r.account_id),name:r.name,pet:Number(r.pet),realm:tiers[r.stage].label,power:Number(r.power),rank:Number(r.position)}));
   }
   const primary=order==='realm'?'stage desc,power desc':'power desc,stage desc';
   const rows=yield q(`select ranked.*,coalesce(c.name,a.username) as name from

@@ -9,8 +9,7 @@ export const groundByMount=id=>groundBranches.find(branch=>branch.mountIds.inclu
 export const groundBySite=site=>groundBranches.find(branch=>branch.sites.includes(site));
 export const journeyKeys=[craneJourney,...groundBranches.map(branch=>branch.journey)];
 
-// Use the same active animal for the stable badge and the ride hotkey, even
-// after the previous default has been released.
+// Fall back to a stable selection for players with no companion in the field.
 export function defaultAnimal(player,legacy) {
   const crane=player.journeys[craneJourney];
   const bird=crane?.slots?.find(slot=>slot && slot.id===crane.activeId);
@@ -30,10 +29,10 @@ export function setDefaultMount(player,kind) {
 
 export function mountStableSlots(player) {
   const rosters=journeyKeys.map(key=>player?.journeys?.[key]?.slots).filter(Boolean);
-  return Array.from({length:mountSlotCount-1},(_,index)=>rosters.find(slots=>slots[index])?.[index]??null);
+  return Array.from({length:mountSlotCount-1+Number(player?.journeys?.kun?.legacy===true)},(_,index)=>rosters.find(slots=>slots[index])?.[index]??null);
 }
 
-// The companion can occupy another stable slot of the ridden species.
+// Inspecting another animal must not change the companion in the field.
 export function otherCompanion(player) {
   for (const {kind,journey} of [{kind:'crane',journey:craneJourney},...groundBranches]) {
     const stable=player.journeys[journey];

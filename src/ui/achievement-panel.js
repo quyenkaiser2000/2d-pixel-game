@@ -1,3 +1,5 @@
+import {mountStableSlots} from '../characters/mount-stable.js';
+import {materialIcon} from './loot-icons.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 
 const rarityNames = {
@@ -7,6 +9,26 @@ const rarityNames = {
 
 export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}) {
   const list = panel.querySelector('[data-achievement-list]');
+  const milestones=document.createElement('details');
+  milestones.className='pet-achievements';
+  list.before(milestones);
+  function showMilestones(player){
+    const owned=mountStableSlots(player).filter(Boolean);
+    const rows=[
+      ['Khế ước đầu tiên','Sở hữu một linh thú',owned.length>0,'thuc-an-linh-thu'],
+      ['Tri kỷ','Đạt 100 thân mật',owned.some(a=>a.bond===100),'thanh-lien-tu'],
+      ['Ngự linh','Sở hữu linh thú bậc 5',owned.some(a=>a.tier===5),'loc-an-tien'],
+      ['Đủ bộ','Mặc 4 món cùng bộ',owned.some(a=>a.spirit?.gear.every(g=>g.on&&g.set===a.spirit.gear[0].set)),'ho-an-huyen']
+    ];
+    const title=document.createElement('summary');
+    title.textContent='Linh thú · '+rows.filter(r=>r[2]).length+'/'+rows.length;
+    milestones.replaceChildren(title);
+    for(const [name,desc,done,icon] of rows){
+      const row=document.createElement('div');
+      row.append(materialIcon(icon),document.createTextNode((done?'✓ ':'')+name+' · '+desc));
+      row.classList.toggle('earned',done);milestones.append(row);
+    }
+  }
   const frame = panel.querySelector('[data-preview-frame]');
   const figure = panel.querySelector('[data-preview-figure]');
   const rarity = panel.querySelector('[data-preview-rarity]');
@@ -91,6 +113,7 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
   });
 
   return async function showAchievements({player}) {
+    showMilestones(player);
     const current = ++view;
     loading = true;
     buildChoices([]);

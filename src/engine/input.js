@@ -50,9 +50,6 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
       if (event.repeat || !actions.interact) return;
       event.preventDefault();
       actions.interact();
-    } else if (event.code === 'KeyR' && actions.mount) {
-      event.preventDefault();
-      if (!event.repeat) actions.mount();
     } else if (event.code === 'KeyV') {
       event.preventDefault();
       if (!event.repeat) actions.meditate?.();

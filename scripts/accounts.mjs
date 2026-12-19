@@ -51,7 +51,7 @@ export function publicProfile(progress) {
     tiger:tigerProfile(player)??null,
     mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
-    flightLevel:equippedFlightLevel(player),
+    flightLevel:equippedFlightLevel(player),flightId:player.equipment.flightGear.active,
     artifact:equippedArtifact && canUseArtifact(player.tier,equippedArtifact) ? [equippedArtifact.id,equippedArtifact.level] : null,
     learnedSkills:player.skillBook.snapshot().learned,
     sword:player.skillBook.sword.snapshot()

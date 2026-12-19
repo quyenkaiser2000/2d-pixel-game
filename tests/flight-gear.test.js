@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyArtifact,flightBonus,previewArtifact} from '../src/characters/artifacts.js';
+import {applyArtifact,flightBonus,previewArtifact,lotusId} from '../src/characters/artifacts.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {inventoryRows,readInventory} from '../scripts/account-store.mjs';
@@ -33,7 +33,7 @@ test('Thanh Phong Kiếm adds stats and seals, keeps Pháp Bảo and persists fl
   assert.equal(act('equip').level,1);
   for (const level of [2,3,4,5]) assert.equal(act('upgrade').level,level);
   assert.equal(act('upgrade'),null);
-  assert.deepEqual([1,2,3,4,5].map(flightBonus),[25,30,40,45,55]);
+  assert.deepEqual([1,2,3,4,5].map(level=>flightBonus(level)),[25,30,40,45,55]);
   const saved=snapshotPlayer(player);
   const restored=readInventory(Array.from(inventoryRows(saved.equipment),([material,quantity])=>({material,quantity})));
   assert.deepEqual(restored.flightGear,{active:id,levels:{[id]:5}});
@@ -95,4 +95,37 @@ test('Tốc độ chỉ cộng theo kiếm, Trúc Cơ không hưởng thêm 18%'
       }
     }
   }
+});
+
+test('Phi Đài unlocks at LK9, replaces only the sword and survives a server round trip',()=>{
+  const {player:locked}=restorePlayer({...starter,tier:'luyen-khi-8'});
+  assert.equal(previewArtifact(locked,lotusId).unlocked,false);
+  const {player}=restorePlayer({...starter,tier:'luyen-khi-9'});
+  const act=(action,key=lotusId)=>applyArtifact(player,{id:key,action},()=>0);
+  const base=player.stats;
+  act('craft',id);
+  act('equip',id);
+  act('craft');
+  assert.equal(player.equipment.flightGear.active,id);
+  act('equip');
+  for(const [i,bonus] of [30,35,45,50,60].entries()) {
+    if(i) assert.equal(act('upgrade').level,i+1);
+    const saved=snapshotPlayer(player);
+    const profile=publicProfile(saved);
+    assert.equal(profile.flightId,lotusId);
+    assert.equal(profile.flightLevel,i+1);
+    assert.equal(player.stats.maxHp,base.maxHp+90+35*i);
+    assert.equal(player.stats.maxQi,base.maxQi+35+15*i);
+    assert.equal(player.stats.attack,base.attack);
+    for(const actor of [player,profile]) {
+      const motion=createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})},undefined,actor);
+      motion.move(.1);
+      assert.ok(Math.abs(motion.hero.x-13.65*(1+bonus/100))<1e-6);
+    }
+    const rows=Array.from(inventoryRows(saved.equipment),([material,quantity])=>({material,quantity}));
+    assert.deepEqual(readInventory(rows).flightGear,{active:lotusId,levels:{[id]:1,[lotusId]:i+1}});
+  }
+  act('equip',id);
+  assert.equal(player.stats.maxHp,base.maxHp);
+  assert.equal(publicProfile(snapshotPlayer(player)).flightId,id);
 });

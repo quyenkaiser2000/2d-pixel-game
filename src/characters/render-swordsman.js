@@ -1,5 +1,6 @@
 import {drawRobe,robeSheets} from './robe-poses.js';
-import {equippedFlightLevel} from './artifact-catalog.js';
+import {drawLotusFlight,drawLotusFront} from '../effects/lotus-flight.js';
+import {equippedFlightLevel,equippedFlightId,lotusId} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
@@ -375,6 +376,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const rite=riteFrame(hero.cultivationRite ?? ascension,now,reducedEffects.matches);
     if (!rite) ascension=undefined;
     const flightLevel=equippedFlightLevel(hero.player);
+    const onLotus=flightLevel && equippedFlightId(hero.player)===lotusId;
     const flying=((stage===11 && hero.stride) || flightLevel) && !rite && !hero.ko && !hero.meditating && !hero.stunned &&
       !dash.active && fight.index<0 && hero.jumpProgress===undefined;
     const t=reducedEffects.matches ? 0 : now;
@@ -383,7 +385,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const sword=!hero.bodyStance && !hero.talismanStance;
     const casting=sword && !hero.meditating && !hero.ko && !hero.stunned && !dash.active &&
       hero.jumpProgress===undefined && fight.index<0 ? combat.spiritCasterPose?.() : undefined;
-    const height=flying ? 10+Math.sin(t*4) : bodyPose?.lift ?? casting?.height ?? hero.jumpHeight ?? 0;
+    const hover=onLotus ? 23+Math.sin(t*2)*1.25 : 10+Math.sin(t*4);
+    const height=flying ? hover : bodyPose?.lift ?? casting?.height ?? hero.jumpHeight ?? 0;
     if (flying) hero.flightLift=height;
     if (height>0) {
       ctx.save();
@@ -394,7 +397,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     const flightDirection=hero.stride ? hero.moveDirection??hero.direction : hero.direction;
-    if (flying && flightLevel) drawWindSword(ctx,flightDirection,t,flightLevel,hero.stride);
+    if (flying && onLotus) drawLotusFlight(ctx,flightDirection,t,flightLevel,hero.stride);
+    else if (flying && flightLevel) drawWindSword(ctx,flightDirection,t,flightLevel,hero.stride);
     else if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
     if (!rite && stage===11 && !hero.ko && hero.hp>0) {
       ctx.save();
@@ -423,10 +427,20 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(Math.round(hit.axis.x*push),Math.round(hit.axis.y*push));
     }
     ctx.scale(spriteScale,spriteScale);
-    const flightArt=flying && sword && !casting && costumeActive() && robeSheets(atlases,hero.player);
+    const flightArt=flying && (sword || onLotus) && !casting && !bodyPose && !(hero.talismanStance && combat.talismanCastingDirection?.()) &&
+      costumeActive() && robeSheets(atlases,hero.player);
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
-    else if (flightArt?.flight) {
+    else if (onLotus && flightArt?.seat) {
+      ctx.scale(1/spriteScale,1/spriteScale);
+      ellipse(ctx,'#07252f50',0,-4,18,2.5);
+      ellipse(ctx,'#03192c80',0,-4,13,1.5);
+      ctx.save();
+      ctx.scale(spriteScale,spriteScale);
+      drawRobe(ctx,flightArt,flightDirection,'seat',0,0,-3.7/spriteScale);
+      ctx.restore();
+      drawLotusFront(ctx,flightLevel);
+    } else if (flightArt?.flight) {
       drawRobe(ctx,flightArt,flightDirection,'flight',0,0,-.65);
     } else if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);

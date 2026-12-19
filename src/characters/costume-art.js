@@ -11,11 +11,11 @@ const requests=new WeakMap();
 export function costumeArtKeys(player) {
   if (!player) return [];
   const prefix=robePrefix(player);
-  if (prefix) return ['Walk','Fight','Action','Magic','Ride','Flight'].map(part=>prefix+part);
-  if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack','azureIdle','azureMove','azureExtra','azureReaction','azureRide','azureFlight'] : [];
+  if (prefix) return ['Walk','Fight','Action','Magic','Ride','Flight','LotusSeat'].map(part=>prefix+part);
+  if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack','azureIdle','azureMove','azureExtra','azureReaction','azureRide','azureFlight','azureLotusSeat'] : [];
   if (player.appearance!=='female') return [];
   if (player.skin==='thanh-lien') return Object.keys(lotusFiles);
-  if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack','heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide','heroineBambooFlight'];
+  if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack','heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide','heroineBambooFlight','heroineBambooLotusSeat'];
   return ['heroine','heroineAttack'];
 }
 

@@ -1,3 +1,4 @@
+import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {directions} from './directions.js';
 import {tigerMountIds} from './tiger.js';
 import {tigerAtlasNames} from './mounts.js';
@@ -24,7 +25,7 @@ function pose(actor,rank,direction,moving,time,reduced) {
     state={rank,phase:0,last:time,stop:-1,moving,steps:[],next:time,paw:1};
     motion.set(actor,state);
   }
-  const period=strides[rank]/(actor.tigerBoost>1?1.23:1);
+  const period=strides[rank]*(actor.ridePath===1 ? 1.08 : actor.ridePath===2 ? .88 : 1)/(actor.tigerBoost>1?1.23:1);
   if (moving!==state.moving) {
     state.moving=moving;
     state.phase=0;
@@ -34,20 +35,21 @@ function pose(actor,rank,direction,moving,time,reduced) {
   state.last=time;
   // Use full painted strides. In axial views the front and rear legs overlap in perspective.
   const phase=state.phase%1;
-  const run=keys[4]?1+Math.floor(phase*4):1+Math.floor(phase*3);
-  const alert=keys[5] && state.phase%11>9.65;
+  const gait=actor.ridePath===1?[1,2,2,3,4]:actor.ridePath===2?[1,1,2,3,4,4]:[1,2,3,4];
+  const run=keys[4]?gait[Math.floor(phase*gait.length)]:1+Math.floor(phase*3);
+  const alert=keys[5] && (actor.ridePath===2 ? state.phase%7>6 : state.phase%11>9.65);
   const key=reduced?(moving?1:0):moving?run:time-state.stop<.085?3:alert?5:0;
   return {row,view,state,period,frame:keys[key],key};
 }
 
-function paint(ctx,art,frame,mirror) {
+function paint(ctx,art,frame,mirror,colors) {
   const [x,y,w,h,,,,scale]=frame;
   ctx.save();
   if (mirror) ctx.scale(-1,1);
   const transform=ctx.getTransform();
   ctx.imageSmoothingEnabled=Math.abs(transform.a*scale)<.55;
   ctx.imageSmoothingQuality='high';
-  ctx.drawImage(art,x,y,w,h,...tigerBounds(transform,frame));
+  bodyFrame(ctx,colors,art,x,y,w,h,...tigerBounds(transform,frame));
   ctx.restore();
 }
 
@@ -95,12 +97,13 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
   ctx.setTransform(a,b,c,d,Math.round(e),Math.round(f));
   ellipse(ctx,'#14253365',0,0,23+rank*4,5+rank);
   if (atlases.tigerEffects && !reduced) pawMarks(ctx,atlases.tigerEffects,hero,time,rank,current);
+  const colors=rideMotion(ctx,hero,"tiger",time,reduced,frame[6],current.state.phase);
   const front=withRider && row===0;
   // Let the animal's actual silhouette cover the far leg, even as the shoulders move.
   if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,true,atlases);
   // In front view the crest, ears and face pass in front of the rider.
   // Sơn Hổ and Linh Hổ have a raised tail which must stay behind the rider.
-  if (!front || rank<2) paint(ctx,art,frame,mirror);
+  if (!front || rank<2) paint(ctx,art,frame,mirror,colors);
   if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,false,atlases);
   if (front) {
     if (rank<2) {
@@ -112,7 +115,7 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
       ctx.lineTo(-50,50);
       ctx.clip();
     }
-    paint(ctx,art,frame,false);
+    paint(ctx,art,frame,false,colors);
   }
   ctx.restore();
 }

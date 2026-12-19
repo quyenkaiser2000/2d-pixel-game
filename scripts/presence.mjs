@@ -2318,7 +2318,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const crane=mountBoost(player,'crane',now);
     const deer=mountBoost(player,'deer',now);
     const tiger=mountBoost(player,'tiger',now);
-    return {hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
+    const mt=player.state?.mt;
+    const ridden=isCrane(mt)?player.crane:isTiger(mt)?player.tiger:isDeer(mt)?player.deer:kunMountIds.includes(mt)?player.kun:null;
+    return {ridePath:ridden?.tier>=4 && ridden.spirit?.path || undefined,hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
       kc:pet?.kind==='kun'?pet.animal.tier:undefined,tc:pet?.kind==='tiger'?pet.animal.tier:undefined,craneBoost:crane>1 || undefined,
       craneRate:crane>1.15?crane:undefined,deerBoost:deer>1?deer:undefined,tigerBoost:tiger>1?tiger:undefined};
   }

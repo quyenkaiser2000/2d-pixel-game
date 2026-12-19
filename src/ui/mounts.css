@@ -625,3 +625,9 @@ span.mount-slot-icon { font-size: 1.35rem }
 .mount-distribution { display: grid; gap: 6px }
 .mount-distribution-actions { display: flex; flex-wrap: wrap; gap: 6px }
 .mount-distribution .mount-fact > strong { white-space: nowrap }
+
+.mount-preview-toolbar .mount-variants {
+  flex: 1 0 100%;
+  justify-content: space-between;
+}
+.mount-variants select { min-width: 0; max-width: 76%; }

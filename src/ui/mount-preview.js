@@ -1,3 +1,4 @@
+import {paths} from '../characters/spirit-growth.js';
 import {seal} from './spirit-art.js';
 import {riderFiles} from '../characters/costume-art.js';
 import {drawTiger} from '../characters/tiger-art.js';
@@ -25,6 +26,18 @@ export function bindMountPreview(panel) {
   const modes=panel.querySelector('[data-mount-motion]');
   const changeDirection=panel.querySelector('[data-mount-turn]');
   const rider=panel.querySelector('[data-mount-rider]');
+  const variants=document.createElement('label');
+  variants.className='mount-motion-label mount-variants';
+  const select=document.createElement('select');
+  select.setAttribute('aria-label','Xem trước nhánh tiến hóa');
+  variants.append('Xem thử ',select);
+  toolbar.append(variants);
+  let previewKey;
+  select.addEventListener('change',()=>{
+    path=Number(select.value);
+    actor.ridePath=path;
+    reset();
+  });
   const ctx=surface.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let path=0,burstUntil=0;
@@ -38,7 +51,7 @@ export function bindMountPreview(panel) {
     changeDirection.title=heading;
     changeDirection.setAttribute('aria-label','Đổi hướng xem · '+heading);
     surface.setAttribute('aria-label',[
-      mount.name, modes.selectedOptions[0]?.textContent, heading, rider.checked?'có người cưỡi':''
+      mount.name, path?select.selectedOptions[0]?.textContent:'', modes.selectedOptions[0]?.textContent, heading, rider.checked?'có người cưỡi':''
     ].filter(Boolean).join(' · '));
   }
 
@@ -84,11 +97,11 @@ export function bindMountPreview(panel) {
       if (mode==='wind') actor.craneFlight=.53;
     }
     // Leave room for the tallest upstroke, the rider and Đạp Gió's vertical lift.
-    const scale=crane
+    const scale=(path && deer ? .91 : 1)*(crane
       ? Math.min(w/(rank>=3 && mode!=='rest'?250:196),h/(mode==='wind'?260:174))
       : tiger ? Math.min(w/316,h/212)
       : deer ? Math.min(w/(rank>=4?210:164),h/(rank>=4?145:123))
-      : mount.id==='hai-kinh' ? Math.min(w/278,h/190) : Math.min(w/254,h/174);
+      : mount.id==='hai-kinh' ? Math.min(w/278,h/190) : Math.min(w/254,h/174));
     ctx.resetTransform();
     ctx.clearRect(0,0,w,h);
     // Leave the front of the ground seal visible below the hooves.
@@ -125,16 +138,29 @@ export function bindMountPreview(panel) {
   }).observe(stage);
 
   async function show(next, player, bird) {
-    path=bird?.spirit?.path??0;
+    const key=[next?.id,bird?.id,bird?.tier,bird?.spirit?.path].join('/');
+    if (key!==previewKey) {
+      previewKey=key;
+      variants.hidden=!(next && bird?.tier>=4);
+      path=variants.hidden?0:bird.spirit?.path??0;
+      if (!variants.hidden) {
+        const kind=isCrane(next.id)?'crane':isTiger(next.id)?'tiger':isDeer(next.id)?'deer':'kun';
+        select.replaceChildren(...['Nguyên bản',...paths[kind]].map((name,i)=>
+          new Option(name+(i===path?' · Đang dùng':''),String(i))));
+        select.value=String(path);
+      }
+    }
     if (reduced.matches) play();
     if (mount?.id===next?.id && (!next || actor?.player===player && rank===(bird?.tier??0) && (atlases || loading))) {
+      if (actor) actor.ridePath=path;
+      label();
       if (actor) actor.craneRibbon=Boolean(bird?.ribbon);
       return;
     }
     const ticket=++generation;
     mount=next;
     rank=bird?.tier??0;
-    actor=next?{player,mounted:next.id,craneRibbon:Boolean(bird?.ribbon)}:undefined;
+    actor=next?{player,ridePath:path,mounted:next.id,craneRibbon:Boolean(bird?.ribbon)}:undefined;
     atlases=undefined;
     since=undefined;
     const crane=Boolean(next && isCrane(next.id));
@@ -151,7 +177,7 @@ export function bindMountPreview(panel) {
     loading=Boolean(next);
     if (!next) return;
     const options=crane ? [...flightModes,...(rank>=2?[['wind','Đạp Gió']]:[])] : deer || tiger ? landModes :
-      kunFiles[next.id] ? [...conModes,['sprint','Tăng tốc']] : conModes;
+      kunFiles[next.id] || rank>=4 ? [...conModes,['sprint','Tăng tốc']] : conModes;
     modes.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
     if (deer || tiger) {
       direction=1;

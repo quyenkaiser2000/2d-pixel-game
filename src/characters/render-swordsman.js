@@ -308,16 +308,17 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         mountArtReady(atlases,hero.mounted) &&
         (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
       ctx.globalAlpha *= opacity();
+      if (hero.remoteRidePath!==undefined) hero.ridePath=hero.remoteRidePath;
+      else {
+        const animal=isCrane(hero.mounted)?activeCraneRecord(hero.player):groundByMount(hero.mounted)?.activeRecord(hero.player);
+        hero.ridePath=animal?.tier>=4?animal.spirit?.path??0:0;
+      }
       if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isDeer(hero.mounted)) drawDeer(ctx,atlases,hero,now,reducedEffects.matches);
       else drawMount(hero, now, reducedEffects.matches);
-      if (hero.player?.journeys) {
-        const branch=groundByMount(hero.mounted);
-        const animal=branch?.activeRecord(hero.player)??(isCrane(hero.mounted)?activeCraneRecord(hero.player):null);
-        if (animal?.spirit?.path) seal(ctx,branch?.kind==='kun'?'con':branch?.kind??'crane',
-          animal.spirit.path,reducedEffects.matches?0:now,0);
-      }
+      if (hero.ridePath) seal(ctx,isCrane(hero.mounted)?'crane':isTiger(hero.mounted)?'tiger':isDeer(hero.mounted)?'deer':'con',
+        hero.ridePath,reducedEffects.matches?0:now,0);
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
       if (drawSpirit) drawLinkPulse(ctx,hero,project,now,reducedEffects.matches);

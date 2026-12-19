@@ -15,7 +15,7 @@ export function robeSheets(atlases,player) {
       magic:atlases[prefix+'Magic'],scale:prefix==='cloud' ? .5 : .47};
   }
   if (player.skin==='lam-phong') return {
-    idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
+    flight:atlases.azureFlight,idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
     fight:atlases.azureAttack,extra:atlases.azureExtra,reaction:atlases.azureReaction,scale:.5
   };
   if (player.skin==='truc-anh') return {

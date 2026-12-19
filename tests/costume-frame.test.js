@@ -271,3 +271,15 @@ test('Thanh Vân, default heroine and Nguyệt Hoa keep their own frames in all 
   assert.equal(riderSheet(atlases,player),undefined);
   assert.deepEqual(riderFiles(player),{});
 });
+
+test('Lam Phong uses the unarmed flight sheet and mirrors the three westward views',async()=>{
+  const {drawRobe,robeSheets}=await import('../src/characters/robe-poses.js');
+  const azureFlight={}, art=robeSheets({azureFlight},{skin:'lam-phong'});
+  for (const [i,d] of [2,3,1,4,-2,-3,-1,-4].entries()) {
+    let mirrored=false;
+    const ctx={...context(8),save(){},restore(){},scale(x){ mirrored=x<0; }};
+    drawRobe(ctx,art,d,'flight',0);
+    assert.deepEqual(ctx.draw.slice(0,5),[azureFlight,0,336*Math.min(i,8-i),288,336]);
+    assert.equal(mirrored,i>4);
+  }
+});

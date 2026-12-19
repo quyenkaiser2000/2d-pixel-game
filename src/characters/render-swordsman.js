@@ -1,3 +1,4 @@
+import {drawRobe,robeSheets} from './robe-poses.js';
 import {activeFlightGear} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
@@ -392,7 +393,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const elevated=project(hero.x,hero.y,height);
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
-    if (flying && flightLevel) drawWindSword(ctx,hero.stride?hero.moveDirection??hero.direction:hero.direction,t,flightLevel,hero.stride);
+    const flightDirection=hero.stride ? hero.moveDirection??hero.direction : hero.direction;
+    if (flying && flightLevel) drawWindSword(ctx,flightDirection,t,flightLevel,hero.stride);
     else if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
     if (!rite && stage===11 && !hero.ko && hero.hp>0) {
       ctx.save();
@@ -423,7 +425,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.scale(spriteScale,spriteScale);
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
-    else if (dash.active && dash.swordLunge) {
+    else if (flying && sword && !casting && hero.player.skin===maleCosmeticSkin && costumeActive()) {
+      drawRobe(ctx,robeSheets(atlases,hero.player),flightDirection,'flight',0,0,-2);
+    } else if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);
     } else if (hero.bodyStance) {
       const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);

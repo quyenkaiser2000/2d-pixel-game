@@ -21,6 +21,7 @@ test('The blade stays axis-aligned even when the particle trail rotates',t=>{
     createLinearGradient(){return {addColorStop(){}};},
     drawImage(image,x,y,width,height){
       assert.equal(angle,0);
+      assert.equal(this.imageSmoothingEnabled,false);
       assert.deepEqual([x,y,width,height],[0,flightViews.indexOf(direction)*h,w,h]);
       frames.add(y);
     }

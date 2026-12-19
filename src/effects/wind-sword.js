@@ -1,8 +1,8 @@
 import {directions} from '../characters/directions.js';
 
-export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png?v=2',import.meta.url).href;
+export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png?v=3',import.meta.url).href;
 export const flightViews=[1,2,3,4,-1,-2,-3,-4];
-export const bladeWidth=88, bladeHeight=56, bladeDensity=4, projection=.62;
+export const bladeWidth=88, bladeHeight=56, bladeDensity=2, projection=.62;
 let blade;
 
 // Only the trail rotates. The blade is already projected in each view.
@@ -36,8 +36,7 @@ export function drawWindSword(ctx,direction,time,level,moving) {
   }
   const view=flightViews.indexOf(direction);
   const w=bladeWidth*bladeDensity, h=bladeHeight*bladeDensity;
-  ctx.imageSmoothingEnabled=true;
-  ctx.imageSmoothingQuality='high';
+  ctx.imageSmoothingEnabled=false;
   ctx.drawImage(blade,0,(view<0?1:view)*h,w,h,-bladeWidth/2,-bladeHeight/2,bladeWidth,bladeHeight);
   ctx.restore();
 }

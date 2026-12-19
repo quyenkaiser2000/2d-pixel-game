@@ -5,8 +5,8 @@ import {flightViews,bladeWidth,bladeHeight,bladeDensity,projection} from '../src
 // Wind-swept jian. Coordinates are measured along and across the blade,
 // with the rider's feet at (0,0). Keep the facets flat like the HUD icon.
 function paint(poly) {
-  const ink=0x10253b, gold=0xffc461, shadow=0x91502b, light=0xfff2b0;
-  const teal=0x096474, jade=0x10cbb2, mint=0x9fffe9, white=0xf5ffff;
+  const ink=0x17152e, gold=0xeaa53f, shadow=0x91502b, light=0xfff2b0;
+  const teal=0x11556a, jade=0x17b499, mint=0x73e4cc, white=0xdafbf1;
   const gem=(x,r)=>{
     poly(ink,x-r,0,x,-r,x+r,0,x,r);
     poly(gold,x-r+.5,0,x,.5-r,x+r-.5,0,x,r-.5);
@@ -25,13 +25,15 @@ function paint(poly) {
   gem(-31,2.8);
 
   // Tapered silver edges and two jade facets meeting along a central ridge.
-  poly(ink,-17,-4.5,28,-3.3,43,0,28,3.3,-17,4.5);
-  poly(white,-17,-3.8,28,-2.6,40,0,28,2.6,-17,3.8);
-  poly(mint,-16,-2.9,27,-1.9,38,0,-16,0);
-  poly(0x3695ad,-16,0,38,0,27,2,-16,3.1);
-  poly(teal,-16,-1.6,24,-.75,36,0,24,.75,-16,1.6);
-  poly(jade,-16,-1,30,0,-16,1);
-  poly(white,-10,-.35,28,0,-10,.35);
+  poly(ink,-17,-4.8,25,-3.8,43,0,25,3.8,-17,4.8);
+  poly(white,-17,-3.8,25,-2.8,39,0,25,2.8,-17,3.8);
+  poly(mint,-16,-2.9,24,-2,35,0,-16,0);
+  poly(0x3688a1,-16,0,36,0,25,2.2,-16,3.1);
+  poly(teal,-16,-1.3,23,-.8,32,0,23,.8,-16,1.3);
+  poly(jade,-16,-.8,23,-.8,29,0,-16,0);
+  // Short bands of reflected light instead of a continuous polished sheen.
+  for(const a of [6,8,17]) poly(white,a,-2.9,a+1,-2.9,a+3,-1,a+2,-1);
+  poly(mint,10,1,19,1,16,2,9,2);
 
   // Paired gold cloud quillons with jade inlay.
   for (const side of [-1,1]) {
@@ -48,12 +50,11 @@ function paint(poly) {
   gem(-10,2.2);
 }
 
-// Rasterize polygons after projection, then average 4×4 coverage samples.
-// This avoids rotating already quantized pixels at runtime.
+// Snap each projected view directly to the pixel grid. No interpolated
+// colours or partial alpha, including along the four diagonal silhouettes.
 export function renderFlightBlade() {
-  const n=4, k=bladeDensity*n;
-  const w=bladeWidth*k, h=bladeHeight*k;
-  const rgba=new Uint8Array(w*h*4*flightViews.length/(n*n));
+  const k=bladeDensity, w=bladeWidth*k, h=bladeHeight*k;
+  const rgba=new Uint8Array(w*h*4*flightViews.length);
   let offset=0;
   for(const dir of flightViews) {
     const {x,y}=directions[dir];
@@ -77,16 +78,10 @@ export function renderFlightBlade() {
         for(let i=0;i<hits.length;i+=2) pixels.fill(color,j*w+Math.round(hits[i]),j*w+Math.round(hits[i+1]));
       }
     });
-    for(let j=0;j<h;j+=n) for(let i=0;i<w;i+=n) {
-      let r=0,g=0,b=0,count=0;
-      for(let v=0;v<n;v++) for(let u=0;u<n;u++) {
-        const c=pixels[(j+v)*w+i+u];
-        if (!c) continue;
-        r+=c>>16; g+=(c>>8)&255; b+=c&255; count++;
-      }
-      if (count) rgba.set([r/count,g/count,b/count,Math.round(255*count/(n*n))],offset);
+    for(const c of pixels) {
+      if (c) rgba.set([c>>16,(c>>8)&255,c&255,255],offset);
       offset+=4;
     }
   }
-  return encodePng(w/n,h/n*flightViews.length,rgba);
+  return encodePng(w,h*flightViews.length,rgba);
 }

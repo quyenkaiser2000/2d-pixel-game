@@ -1,4 +1,3 @@
-import {drawBeast} from '../characters/beast-frames.js';
 import {paths} from '../characters/spirit-growth.js';
 import {seal} from './spirit-art.js';
 import {riderFiles} from '../characters/costume-art.js';
@@ -98,7 +97,7 @@ export function bindMountPreview(panel) {
       if (mode==='wind') actor.craneFlight=.53;
     }
     // Leave room for the tallest upstroke, the rider and Đạp Gió's vertical lift.
-    const scale=(path && deer ? .91 : 1)*(crane
+    const scale=(crane
       ? Math.min(w/(rank>=3 && mode!=='rest'?250:196),h/(mode==='wind'?260:174))
       : tiger ? Math.min(w/316,h/212)
       : deer ? Math.min(w/(rank>=4?210:164),h/(rank>=4?145:123))
@@ -107,12 +106,11 @@ export function bindMountPreview(panel) {
     ctx.clearRect(0,0,w,h);
     // Leave the front of the ground seal visible below the hooves.
     ctx.setTransform(scale,0,0,scale,w/2,h*(tiger ? .82 : kunFiles[mount.id] ? .74 : deer && rank>=3 ? .83 : .88));
-    if (path) drawBeast(ctx,atlases,actor,tiger?'tiger':deer?'deer':crane?'crane':'kun',rank,time,reduced.matches,rider.checked);
-    else if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
+    if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (tiger) drawTiger(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
-    seal(ctx,tiger?'tiger':crane?'crane':deer?'deer':'con',path,reduced.matches?0:time,Math.max(0,(burstUntil-now)/1500));
+    if (now<burstUntil) seal(ctx,tiger?'tiger':crane?'crane':deer?'deer':'con',path,reduced.matches?0:time,Math.max(0,(burstUntil-now)/1500));
     if (surface.hidden) surface.hidden=false;
     if (!pending.hidden) pending.hidden=true;
     if (!reduced.matches || mode==='fly' && age<.34) play();
@@ -192,7 +190,8 @@ export function bindMountPreview(panel) {
       : tiger ? [tigerAtlasNames[rank-1],'tigerEffects','tigerRiders']
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] :
         kunFiles[next.id] ? [next.id,'deerIdleRiders','craneRiders'] : ['conSwim','deerIdleRiders','craneRiders','conCrest'];
-    if(rank>=4) for(const name of ['craneRiders','craneDiagonalRiders','deerIdleRiders']) if(!names.includes(name)) names.push(name);
+    if(rank>=4) names.push('branchRegalia');
+    if(tiger && rank>=4) names.push(tigerAtlasNames[1]);
     if (crane && rank>=3) names.push('craneEffects');
     if (next.id==='tien-loc') names.push('tienDeerDown');
     if (deer && rank>=3) names.push('deerFormations');

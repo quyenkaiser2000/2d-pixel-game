@@ -1,6 +1,4 @@
-import {drawBeast} from './beast-frames.js';
 import {drawLinkPulse} from './spirit-sprites.js';
-import {seal} from '../ui/spirit-art.js';
 import {groundByMount} from './mount-stable.js';
 import {activeCraneRecord} from './crane.js';
 import {playerScale} from './player-scale.js';
@@ -310,16 +308,13 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const tier=(branch?.mountIds.indexOf(hero.mounted)??craneMounts.findIndex(m=>m.id===hero.mounted))+1;
     hero.ridePath=tier>=4?(hero.remoteRidePath??animal?.spirit?.path??0):0;
     if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp>0 &&
-        (hero.ridePath || (kunReady(atlases,hero.mounted) && mountArtReady(atlases,hero.mounted) &&
-        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))))) {
+        kunReady(atlases,hero.mounted) && mountArtReady(atlases,hero.mounted) &&
+        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true,hero.ridePath))) {
       ctx.globalAlpha *= opacity();
-      if (hero.ridePath) drawBeast(ctx,atlases,hero,branch?.kind??'crane',tier,now,reducedEffects.matches);
-      else if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
+      if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isDeer(hero.mounted)) drawDeer(ctx,atlases,hero,now,reducedEffects.matches);
       else drawMount(hero, now, reducedEffects.matches);
-      if (hero.ridePath) seal(ctx,isCrane(hero.mounted)?'crane':isTiger(hero.mounted)?'tiger':isDeer(hero.mounted)?'deer':'con',
-        hero.ridePath,reducedEffects.matches?0:now,0);
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
       if (drawSpirit) drawLinkPulse(ctx,hero,project,now,reducedEffects.matches);

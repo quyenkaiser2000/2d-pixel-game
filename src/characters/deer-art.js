@@ -1,3 +1,4 @@
+import {regalia,train} from './beast-frames.js';
 import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {directions} from './directions.js';
 import {deerAtlasNames} from './mounts.js';
@@ -234,10 +235,18 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   const transform=ctx.getTransform();
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,Math.round(transform.e),Math.round(transform.f));
   const colors=rideMotion(ctx,hero,'deer',time,reduced,seat,(time-state.start)/period);
+  train(ctx,atlases.branchRegalia,hero,'deer',rank+1,0,seat,time,reduced);
   if (rank===tienLocRank && row===0) drawRightSilk(ctx,art,body,scale,key,colors);
   paintFrame(ctx,down || art,body,scale,mirrored,undefined,colors);
+  regalia(ctx,atlases.branchRegalia,hero,'deer',rank+1,0,seat,time,reduced);
   if (withRider) {
     drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),state.moving ? .085 : 0,.92,'deer');
+    // Let the antlers frame the face while the chest still covers the far leg.
+    if (colors && (view===0 || down)) {
+      ctx.beginPath();
+      ctx.rect(-150,seat-15,300,200);
+      ctx.clip();
+    }
     if (down) paintFrame(ctx,down,body,scale,mirrored,key,colors);
     else paintFrame(ctx,art,near,scale,mirrored,undefined,colors);
   }

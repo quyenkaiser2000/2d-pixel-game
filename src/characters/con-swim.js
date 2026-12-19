@@ -1,3 +1,4 @@
+import {regalia,train} from './beast-frames.js';
 import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {riderSheet} from './ride-poses.js';
 import {drawKunRider} from './mounted-rider.js';
@@ -71,6 +72,7 @@ export function createConRenderer(ctx, atlases) {
       return;
     }
     const colors=rideMotion(ctx,hero,'kun',now,reduced,-conSeatHeight,frame/conSwimFrames);
+    train(ctx,atlases.branchRegalia,hero,'kun',tier,0,-conSeatHeight,now,reduced);
     const wake=equippedHuntLook(player,'mountWake');
     if (wake && stride>0) drawTideWake(ctx,axis,now,reduced);
     const fin=equippedHuntLook(player,'mountFin');
@@ -106,6 +108,10 @@ export function createConRenderer(ctx, atlases) {
 
     ctx.save();
     if (fin) drawJadeFins(ctx,row,now,reduced);
+    ctx.save();
+    ctx.scale(flip?-1:1,1);
+    regalia(ctx,atlases.branchRegalia,hero,'kun',tier,flip?-seat.x:seat.x,seat.y,now,reduced);
+    ctx.restore();
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row,!customRider);

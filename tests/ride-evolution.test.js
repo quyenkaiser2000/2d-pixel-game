@@ -41,7 +41,7 @@ test('Hổ, Hạc và Lộc có chu kỳ khung riêng cho bậc IV và V',()=>{
     for (const rank of [3,4]) {
       const sample=ridePath=>{
         const hero={mounted:mounts[rank].id,ridePath,stride:1,direction:1};
-        const art={[names[rank]]:{}};
+        const art={[names[rank]]:{},[names[1]]:{}};
         const log=[],ctx=context(log),frames=[];
         for(let i=0;i<40;i++){
           log.length=0;

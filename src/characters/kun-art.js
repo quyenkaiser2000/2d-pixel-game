@@ -1,3 +1,4 @@
+import {regalia} from './beast-frames.js';
 import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {kunFrames} from './kun-frames.js';
 import {drawKunRider} from './mounted-rider.js';
@@ -110,6 +111,7 @@ export function drawYoungKun(ctx,atlases,actor,tier,pose,rider,time=0,reduced=fa
   const colors=rideMotion(ctx,actor,'kun',time,reduced,-kunHeights[rank],pose.phase);
   ctx.translate(0,-kunHeights[rank]+pose.lift);
   bodyFrame(ctx,colors,image,x,y,w,h,left/1.5,top/1.5,w/1.5,h/1.5);
+  regalia(ctx,atlases.branchRegalia,actor,'kun',tier,0,0,time,reduced);
   if (rider) drawKunRider(ctx,atlases,actor,pose.lean,1);
   ctx.restore();
 }

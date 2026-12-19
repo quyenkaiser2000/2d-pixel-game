@@ -1,3 +1,4 @@
+import {regalia,train} from './beast-frames.js';
 import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {craneFlightHeight,craneEscortLanding} from './crane.js';
 import {craneSpriteFrames} from './crane-sprite-frames.js';
@@ -229,7 +230,9 @@ export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {
   }
   snapOrigin(ctx);
   const colors=rideMotion(ctx,hero,'crane',time,reduced,seatY,(time-pose.since)/(hero.ridePath===1?1.501:.56));
+  train(ctx,atlases.branchRegalia,hero,'crane',rank+1,seatX,seatY,time,reduced);
   sprite(ctx,art,body,row>4,colors);
+  regalia(ctx,atlases.branchRegalia,hero,'crane',rank+1,seatX,seatY,time,reduced);
 
   if (withRider) drawMountedRider(ctx,atlases,hero.player,row,seatX,seatY,pose.lean,1,'crane');
 

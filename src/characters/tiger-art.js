@@ -1,3 +1,4 @@
+import {regalia,swordWheel} from './beast-frames.js';
 import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {directions} from './directions.js';
 import {tigerMountIds} from './tiger.js';
@@ -87,9 +88,17 @@ function pawMarks(ctx,art,actor,time,rank,{state,period}) {
 }
 
 export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tigerMountIds.indexOf(hero.mounted)) {
-  const art=atlases[tigerAtlasNames[rank]];
+  // The wings are baked into the high tier sheets. Use Linh Hổ's complete
+  // wingless gait and matching rider pivots, at the evolved body size.
+  const evolved=rank>=3 && (hero.ridePath===1 || hero.ridePath===2);
+  const bodyRank=evolved?1:rank;
+  const art=atlases[tigerAtlasNames[bodyRank]];
   if (!art) return;
-  const current=pose(hero,rank,hero.direction,hero.stride>0,time,reduced);
+  const current=pose(hero,bodyRank,hero.direction,hero.stride>0,time,reduced);
+  if (evolved) {
+    const scale=rank===4?1.65:1.38;
+    current.frame=current.frame.map((v,i)=>i<4?v:v*scale);
+  }
   const {row,frame}=current;
   const mirror=row>4;
   ctx.save();
@@ -98,16 +107,18 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
   ellipse(ctx,'#14253365',0,0,23+rank*4,5+rank);
   if (atlases.tigerEffects && !reduced) pawMarks(ctx,atlases.tigerEffects,hero,time,rank,current);
   const colors=rideMotion(ctx,hero,"tiger",time,reduced,frame[6],current.state.phase);
+  if (evolved) swordWheel(ctx,atlases.branchRegalia,hero,rank+1,frame[6],time,reduced);
   const front=withRider && row===0;
   // Let the animal's actual silhouette cover the far leg, even as the shoulders move.
-  if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,true,atlases);
+  if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,bodyRank,current,true,atlases);
   // In front view the crest, ears and face pass in front of the rider.
   // Sơn Hổ and Linh Hổ have a raised tail which must stay behind the rider.
-  if (!front || rank<2) paint(ctx,art,frame,mirror,colors);
-  if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,false,atlases);
+  if (!front || bodyRank<2) paint(ctx,art,frame,mirror,colors);
+  if (!front) regalia(ctx,atlases.branchRegalia,hero,'tiger',rank+1,0,frame[6],time,reduced);
+  if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,bodyRank,current,false,atlases);
   if (front) {
-    if (rank<2) {
-      const crest=frame[6]+(rank===0?[4,4,4,4,4,0]:[-1,-2,0,-2,0,-5])[current.key];
+    if (bodyRank<2) {
+      const crest=frame[6]+(bodyRank===0?[4,4,4,4,4,0]:[-1,-2,0,-2,0,-5])[current.key];
       ctx.beginPath();
       ctx.moveTo(-50,crest+9);
       ctx.quadraticCurveTo(0,crest-10,50,crest+9);
@@ -116,6 +127,7 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
       ctx.clip();
     }
     paint(ctx,art,frame,false,colors);
+    regalia(ctx,atlases.branchRegalia,hero,'tiger',rank+1,0,frame[6],time,reduced);
   }
   ctx.restore();
 }

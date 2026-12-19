@@ -151,6 +151,7 @@ const featureDialog = document.querySelector('#feature-dialog');
 const mountPanel = featureDialog.querySelector('[data-hud-panel="mounts"]');
 const mountButton = document.querySelector('#mount-button');
 const featureControls = {
+  flightGear:'#hud-shortcuts [data-hud-page="flightGear"]',
   artifacts:'[data-open-artifacts], #hud-shortcuts [data-hud-page="artifacts"]', decompose:'[data-equipment-action="decompose"]', refine:'[data-forge-mode="refine"]',
   skills:'#hud-shortcuts [data-hud-page="skills"]', enhancement:'#hud-shortcuts [data-hud-page="enhancement"]',
   mounts:'#mount-button', achievements:'#achievements-button', appearance:'[data-open-appearance]',
@@ -639,7 +640,7 @@ function rollForge() {
 
 function refreshForgedEquipment() {
   const {equipped, enhancements} = player.equipment;
-  player.stats = collectEquipmentStats(player.tier, equipped, enhancements, player.equipment.artifacts, cultivationBaseStats(player));
+  player.stats = collectEquipmentStats(player.tier, equipped, enhancements, player.equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear);
   if (liveHero) {
     clampPlayerResources(liveHero);
     refreshHeroHud();

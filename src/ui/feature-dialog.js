@@ -17,6 +17,7 @@ import { featureUnlocked } from '../quests/chapter-one.js';
 
 const pageNames = {
   artifacts: 'Pháp Bảo',
+  flightGear: 'Pháp Khí',
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', alchemy: 'Đan Phòng', enhancement: 'Rèn đồ',
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
   quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Linh thú'
@@ -67,6 +68,7 @@ export function bindFeatureDialog(dialog, actions) {
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
   const artifactPanel=dialog.querySelector('[data-hud-panel="artifacts"]');
+  const showFlightGear=bindArtifactPanel(dialog.querySelector('[data-hud-panel="flightGear"]'),actions.artifactAction,'flightGear');
   const showArtifacts=bindArtifactPanel(artifactPanel,actions.artifactAction);
   const artifactsLink=dialog.querySelector('[data-open-artifacts]');
   artifactsLink.addEventListener('click',()=>{
@@ -143,6 +145,7 @@ export function bindFeatureDialog(dialog, actions) {
       }
     }
     if (page === 'equipment') showEquipment(hero);
+    if (page === 'flightGear') showFlightGear(hero);
     if (page === 'artifacts') {
       artifactBack.hidden=!artifactFromEquipment;
       showArtifacts(hero);

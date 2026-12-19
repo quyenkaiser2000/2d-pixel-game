@@ -1,0 +1,98 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {applyArtifact,flightBonus,previewArtifact} from '../src/characters/artifacts.js';
+import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
+import {createSwordsman} from '../src/characters/swordsman.js';
+import {inventoryRows,readInventory} from '../scripts/account-store.mjs';
+import {publicProfile} from '../scripts/accounts.mjs';
+import {guardProgress} from '../scripts/progress-guard.mjs';
+
+const id='thanh-phong-kiem';
+const starter={tier:'luyen-khi-7',currency:{linhThach:2000},equipment:{
+  artifacts:{active:'thanh-lien',levels:{'thanh-lien':1}},materials:{'linh-thiet':120,frost:60}}};
+
+test('Pháp Khí requires Luyện Khí 7 and cannot be granted by autosave',()=>{
+  const {player}=restorePlayer({...starter,tier:'luyen-khi-6'});
+  assert.equal(applyArtifact(player,{id,action:'craft'}),null);
+  const fake=structuredClone(starter);
+  fake.equipment.flightGear={active:id,levels:{[id]:5}};
+  fake.equipment.materials['khi-'+id]=5;
+  const saved=guardProgress(starter,fake,1).progress;
+  assert.deepEqual(saved.equipment.flightGear,{levels:{},active:null});
+  assert.equal(saved.equipment.materials['khi-'+id],undefined);
+});
+
+test('Thanh Phong Kiếm adds stats and seals, keeps Pháp Bảo and persists flight speed',()=>{
+  const {player}=restorePlayer(starter);
+  const act=action=>applyArtifact(player,{action,id},()=>0);
+  assert.equal(act('equip'),null);
+  assert.equal(act('craft').level,1);
+  assert.equal(player.currency.linhThach,1940);
+  assert.equal(player.equipment.materials['linh-thiet'],114);
+  assert.equal(act('craft'),null);
+  assert.equal(act('equip').level,1);
+  for (const level of [2,3,4,5]) assert.equal(act('upgrade').level,level);
+  assert.equal(act('upgrade'),null);
+  assert.deepEqual([1,2,3,4,5].map(flightBonus),[25,30,40,45,55]);
+  const saved=snapshotPlayer(player);
+  const restored=readInventory(Array.from(inventoryRows(saved.equipment),([material,quantity])=>({material,quantity})));
+  assert.deepEqual(restored.flightGear,{active:id,levels:{[id]:5}});
+  assert.deepEqual(restored.artifacts,starter.equipment.artifacts);
+  const profile=publicProfile(saved);
+  assert.equal(profile.flightLevel,5);
+  function travel(actor) {
+    const motion=createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})},undefined,actor);
+    motion.move(.1);
+    return motion.hero.x;
+  }
+  assert.equal(travel(player),travel(profile));
+  assert.ok(Math.abs(travel(player)-13.65*1.55)<1e-6);
+  assert.equal(act('unequip').level,5);
+  assert.ok(Math.abs(travel(player)-13.65)<1e-6);
+});
+
+test('Thất bại trừ đúng chi phí một lần, giữ cấp, trang bị và chiến lực',()=>{
+  const {player}=restorePlayer(starter);
+  const before=player.stats;
+  const power=()=>publicProfile(snapshotPlayer(player)).power;
+  const base=power();
+  for (const [level,chance] of [80,70,60,50,40].entries()) {
+    const action=level?'upgrade':'craft';
+    const view=previewArtifact(player,id);
+    assert.equal(view.chance,chance);
+    const old=structuredClone(player.equipment.flightGear);
+    const materials={...player.equipment.materials};
+    const stones=player.currency.linhThach;
+    const previous=power();
+    assert.equal(applyArtifact(player,{id,action},()=>chance/100).status,'failure');
+    assert.equal(player.currency.linhThach,stones-view.stones);
+    for (const [key,n] of Object.entries(view.costs)) assert.equal(player.equipment.materials[key],materials[key]-n);
+    assert.deepEqual(player.equipment.flightGear,old);
+    assert.equal(power(),previous);
+    assert.equal(applyArtifact(player,{id,action},()=>0).status,'success');
+    if (!level) {
+      assert.equal(power(),base);
+      applyArtifact(player,{id,action:'equip'});
+    }
+    assert.ok(power()>previous);
+    assert.equal(player.stats.attack,before.attack+6+3*level);
+    assert.equal(player.stats.defense,before.defense+3+2*level);
+    assert.deepEqual(restorePlayer(snapshotPlayer(player)).player.stats,player.stats);
+  }
+  applyArtifact(player,{id,action:'unequip'});
+  assert.equal(power(),base);
+});
+
+test('Tốc độ chỉ cộng theo kiếm, Trúc Cơ không hưởng thêm 18%',()=>{
+  for(const tier of ['luyen-khi-7','truc-co-1']) {
+    for(const [level,rate] of [1,1.25,1.30,1.40,1.45,1.55].entries()) {
+      const flightGear={active:id,levels:{[id]:level}};
+      const {player}=restorePlayer({...starter,tier,equipment:{...starter.equipment,flightGear}});
+      for(const actor of [player,publicProfile(snapshotPlayer(player))]) {
+        const motion=createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})},undefined,actor);
+        motion.move(.1);
+        assert.ok(Math.abs(motion.hero.x-13.65*rate)<1e-6);
+      }
+    }
+  }
+});

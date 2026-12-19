@@ -4,7 +4,7 @@ import {craneJourney,restoreCraneRoster} from './crane.js';
 import {deerJourney,restoreDeerRoster} from './deer.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
-import {restoreArtifacts} from './artifact-catalog.js';
+import {restoreArtifacts,restoreFlightGear} from './artifact-catalog.js';
 import {forgeBoosters} from './equipment-crafting.js';
 import {restoreIntroCultivation, syncCultivationRealm} from './intro-cultivation.js';
 import {cultivationBaseStats} from './spirit-root-stats.js';
@@ -38,6 +38,7 @@ export function snapshotPlayer(player, location) {
     equipment: {
       ...player.equipment,
       artifacts:restoreArtifacts(player.equipment.artifacts),
+      flightGear:restoreFlightGear(player.equipment.flightGear),
       materials:{...player.equipment.materials, [bagExtraKey]:player.equipment.bagExtra ?? 0}
     },
     journeys: JSON.parse(JSON.stringify(player.journeys ?? {}, (_, value) =>
@@ -58,6 +59,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const {equipment, cultivation, currency} = player;
   if(save?.tower) player.tower=restoreTower(save.tower);
   const savedEquipment = save?.equipment;
+  equipment.flightGear = restoreFlightGear(savedEquipment?.flightGear);
   equipment.artifacts = restoreArtifacts(savedEquipment?.artifacts);
   equipment.inventory = Array.isArray(savedEquipment?.inventory)
     ? [...new Set(savedEquipment.inventory.filter(id => getEquipmentItem(id)))] : [];
@@ -84,7 +86,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Cảnh giới Luyện Khí lấy theo tầng cao nhất của các Linh căn.
   if (player.spiritRoots.awakened) syncCultivationRealm(player);
   currency.linhThach = count(save?.currency?.linhThach);
-  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear);
 
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];

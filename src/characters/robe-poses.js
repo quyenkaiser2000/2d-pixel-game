@@ -11,15 +11,15 @@ export function robeSheets(atlases,player) {
   const prefix=robePrefix(player);
   if (prefix && atlases[prefix+'Walk']) {
     const walk=atlases[prefix+'Walk'];
-    return {idle:walk,walk,fight:atlases[prefix+'Fight'],move:atlases[prefix+'Action'],
+    return {flight:atlases[prefix+'Flight'],idle:walk,walk,fight:atlases[prefix+'Fight'],move:atlases[prefix+'Action'],
       magic:atlases[prefix+'Magic'],scale:prefix==='cloud' ? .5 : .47};
   }
   if (player.skin==='lam-phong') return {
-    idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
+    flight:atlases.azureFlight,idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
     fight:atlases.azureAttack,extra:atlases.azureExtra,reaction:atlases.azureReaction,scale:.5
   };
   if (player.skin==='truc-anh') return {
-    idle:atlases.heroineBambooIdle,walk:atlases.heroineBamboo,move:atlases.heroineBambooMove,
+    flight:atlases.heroineBambooFlight,idle:atlases.heroineBambooIdle,walk:atlases.heroineBamboo,move:atlases.heroineBambooMove,
     fight:atlases.heroineBambooAttack,extra:atlases.heroineBambooExtra,reaction:atlases.heroineBambooReaction,scale:.47
   };
 }

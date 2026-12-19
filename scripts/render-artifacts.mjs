@@ -1,6 +1,7 @@
 // Rebuild the orbit and inventory sprites with node scripts/render-artifacts.mjs.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {encodePng} from './pixel-png.mjs';
+import {renderFlightBlade} from './render-flight-blade.mjs';
 
 const palette=s=>s.split(' ').map(c=>parseInt(c,16));
 const gold=palette('4b1f20 8b3b19 d47a22 ffb836 ffe59a fffff3');
@@ -344,3 +345,50 @@ const output=new URL('../assets/ui/artifacts/',import.meta.url);
 mkdirSync(output,{recursive:true});
 const designs={'thanh-lien':lotus,'huyen-chung':bell,'xich-ho-lo':gourd,'bang-kinh':mirror,'loi-an':seal,'nhat-nguyet':sphere};
 for(const [id,fn] of Object.entries(designs)) writeFileSync(new URL(id+'.png',output),render(fn));
+
+// Thanh Phong Kiếm. The blade follows the rising diagonal so it also
+// reads as a long, slender sword in the 32px equipment slot.
+function windSword() {
+  // Split silk streamers and pommel cord.
+  poly(jade[2],jade[0],6,53,3,45,6,37,5,31,2,28,8,30,10,36,6,44);
+  line(jade[4],4,45,8,35,7,32,4,29);
+  poly(jade[3],jade[0],7,55,15,57,26,52,34,54,38,58,29,56,17,61,11,60);
+  line(jade[5],10,57,16,58,26,53,32,54);
+  line(cyan[2],17,61,27,57,33,58);
+  // Wrapped grip.
+  poly(jade[1],gold[0],4,55,20,39,24,43,8,59);
+  for(let i=0;i<12;i+=3) {
+    line(gold[3],7+i,52-i,11+i,56-i);
+    line(jade[4],8+i,51-i,10+i,53-i);
+  }
+  gem(6,57,4,jade);
+  // Two polished facets, white bevel and inset fuller.
+  poly(cyan[2],cyan[0],16,39,48,7,61,2,56,15,24,47);
+  poly(jade[4],null,17,39,49,8,60,3,21,42);
+  line(white,18,39,49,8,60,3,54,13,24,43);
+  line(cyan[4],24,45,55,14,59,5);
+  poly(jade[1],null,20,40,46,16,55,8,47,18,23,43);
+  line(jade[3],24,40,50,13);
+  line(white,31,32,43,20);
+  // Paired cloud wings curl around the jade heart.
+  for (const flip of [false,true]) {
+    const wing=(...xy)=>flip?xy.map((_,i)=>63-xy[i^1]):xy;
+    poly(gold[2],gold[0],...wing(20,44,11,41,9,36,12,29,15,33,21,34,26,29,25,37));
+    poly(gold[4],null,...wing(11,37,12,31,15,35,22,35,18,39,14,39));
+    line(white,...wing(12,32,13,35,17,37,21,36));
+    line(gold[1],...wing(12,36,14,39,18,40));
+    poly(jade[2],gold[0],...wing(21,39,27,30,32,28,27,37));
+    line(jade[5],...wing(23,37,29,31));
+  }
+  gem(21,42,7,jade);
+  gem(29,34,3,cyan);
+  flare(18,39,2);
+  flare(45,12,3,cyan);
+  flare(48,27,2,jade);
+  flare(33,18,1,jade);
+}
+writeFileSync(new URL('thanh-phong-kiem.png',output),render(windSword));
+
+// The inventory icon stays on its original grid. The world sprite needs
+// enough samples for the largest camera zoom, especially on the diagonals.
+writeFileSync(new URL('../assets/effects/thanh-phong-kiem.png',import.meta.url),renderFlightBlade());

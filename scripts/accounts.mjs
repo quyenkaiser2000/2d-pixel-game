@@ -15,7 +15,7 @@ import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
-import {activeArtifact, applyArtifact, canUseArtifact} from '../src/characters/artifacts.js';
+import {equippedFlightLevel, activeArtifact, applyArtifact, canUseArtifact} from '../src/characters/artifacts.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, featureUnlocked, recordInitiationLesson} from '../src/quests/chapter-one.js';
 import {craneProfile,wildCraneSite} from '../src/characters/crane.js';
@@ -51,6 +51,7 @@ export function publicProfile(progress) {
     tiger:tigerProfile(player)??null,
     mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
+    flightLevel:equippedFlightLevel(player),
     artifact:equippedArtifact && canUseArtifact(player.tier,equippedArtifact) ? [equippedArtifact.id,equippedArtifact.level] : null,
     learnedSkills:player.skillBook.snapshot().learned,
     sword:player.skillBook.sword.snapshot()

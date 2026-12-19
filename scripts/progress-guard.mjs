@@ -29,7 +29,7 @@ export function guardProgress(saved, incoming, accountId, {swordLocked = false} 
   const {player:base} = restorePlayer(saved ?? undefined);
   // Only the revision-checked artifact endpoint may change ownership, levels or the active slot.
   const {player, location:claimed} = restorePlayer({
-    ...incoming, equipment:{...incoming?.equipment, artifacts:base.equipment.artifacts}
+    ...incoming, equipment:{...incoming?.equipment, artifacts:base.equipment.artifacts, flightGear:base.equipment.flightGear}
   });
   // The tower settles its rewards and times on the server, independently of autosave.
   player.tower=base.tower;

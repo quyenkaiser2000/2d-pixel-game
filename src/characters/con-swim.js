@@ -38,7 +38,7 @@ export function mountNameplateHeight(hero) {
   if (isCrane(hero.mounted)) return craneNameplateHeight(hero);
   if (isTiger(hero.mounted)) return tigerNameplateHeight(hero);
   if (isDeer(hero.mounted)) return deerNameplateHeight(hero);
-  return isMounted(hero.mounted) ? conSeatHeight - 3 : hero.jumpHeight;
+  return isMounted(hero.mounted) ? conSeatHeight - 3 : hero.flightLift || hero.jumpHeight;
 }
 
 export function createConRenderer(ctx, atlases) {

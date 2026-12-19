@@ -24,13 +24,38 @@ export const artifacts=[
     base:{maxHp:105,attack:11}, growth:{maxHp:32,attack:3}, bonus:{defense:3}}
 ].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
 
+// Independent flight slot. Speed bonuses are percentage points added to the base movement rate.
+export const flightGear=[{
+  id:'thanh-phong-kiem', name:'Thanh Phong Kiếm', tier:'luyen-khi-7',
+  color:'#22dabe',light:'#bdfff2',seal:'Thanh Phong',
+  attempts:[
+    {stones:60, iron:6, frost:3, chance:80},
+    {stones:90, iron:8, frost:4, chance:70},
+    {stones:130, iron:10, frost:5, chance:60},
+    {stones:180, iron:12, frost:6, chance:50},
+    {stones:250, iron:16, frost:8, chance:40}
+  ],
+  base:{speed:25,attack:6,defense:3},growth:{speed:5,attack:3,defense:2},bonus:{speed:5}
+}].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
+export const getFlightGear=id=>flightGear.find(item=>item.id===id);
+export const activeFlightGear=equipment=>activeArtifact(equipment,'flightGear');
+export const restoreFlightGear=raw=>restoreArtifacts(raw,flightGear);
+export function equippedFlightLevel(player) {
+  if (player.flightLevel!=null) return player.flightLevel;
+  const gear=activeFlightGear(player.equipment);
+  return gear && canUseArtifact(player.tier,gear) ? gear.level : 0;
+}
+export function flightBonus(level) {
+  return artifactStats(flightGear[0],level).speed??0;
+}
+
 const byId=new Map(artifacts.map(item=>[item.id,item]));
 export const getArtifact=id=>byId.get(id);
 export const createArtifacts=()=>({levels:{},active:null});
 
-export function restoreArtifacts(raw) {
+export function restoreArtifacts(raw,catalog=artifacts) {
   const state=createArtifacts();
-  for (const {id} of artifacts) {
+  for (const {id} of catalog) {
     const level=raw?.levels?.[id];
     if (Number.isInteger(level) && level>0 && level<=maxArtifactLevel) {
       state.levels[id]=level;
@@ -40,9 +65,9 @@ export function restoreArtifacts(raw) {
   return state;
 }
 
-export function activeArtifact(equipment) {
-  const state=equipment?.artifacts;
-  const item=getArtifact(state?.active);
+export function activeArtifact(equipment,slot='artifacts') {
+  const state=equipment?.[slot];
+  const item=(slot==='flightGear'?getFlightGear:getArtifact)(state?.active);
   const level=item && state.levels?.[item.id];
   if (!Number.isInteger(level) || level<1 || level>maxArtifactLevel) return null;
   return {...item,level};
@@ -57,6 +82,6 @@ export function artifactStats(item,level) {
   const stats={};
   for (const [key,value] of Object.entries(item.base)) stats[key]=value+item.growth[key]*(level-1);
   const seals=Number(level>=3)+Number(level>=5);
-  if (seals) for(const [key,value] of Object.entries(item.bonus)) stats[key]=value*seals;
+  if (seals) for(const [key,value] of Object.entries(item.bonus)) stats[key]=(stats[key]??0)+value*seals;
   return stats;
 }

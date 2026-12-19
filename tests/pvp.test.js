@@ -1,3 +1,4 @@
+import {restoreSpirit} from '../src/characters/linh-thu.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
@@ -520,29 +521,19 @@ async function mountDuel(t, support, map='lien-vu', deer) {
 const combatDeer={id:'loc',tier:4,deployed:true,skills:['bang-doc','van-bo'],skill:'bang-doc',
   attributes:{agility:0,spirit:0,stamina:0},gearOn:[]};
 
-test('Cưỡi Hổ và triệu Lộc tự dùng hai kỹ năng sau khi giao chiến, hồi độc lập',async t=>{
+test('Hai người chơi thấy cùng một linh thú, không thể gửi lệnh cưỡi để kích hoạt con thứ hai',async t=>{
   const map='lien-vu';
-  const {victim,attacker,update,advance,strike}=await mountDuel(t,'bang-doc',map,combatDeer);
-  update({tiger:{id:'ho',tier:4,skills:['loi-anh'],skill:'loi-anh',trait:2,
-    attributes:{agility:0,spirit:5,stamina:10},gearOn:['giap'],gear:{giap:2}}});
-  const ride=(mt,cm)=>victim.send({t:'s',m:map,x:1040,y:970,mt,cm});
-  ride('than-ho');
-  await victim.next(e=>e.me?.lc===4 && !e.me.tigerSupport);
-  ride('bach-ho');
-  await attacker.next(e=>e.p?.some(p=>p.mt==='bach-ho' && p.lc===4 && !p.tigerBoost && !p.deerBoost));
-  ride(undefined,'bach-ho');
-  await strike();
-  const {me}=await victim.next(e=>e.me?.tigerBoost===1.16 && e.me.deerBoost===1.18);
-  assert.equal(me.tigerSupport.duration,16860);
-  assert.equal(me.tigerSupport.effect.duration,5180);
-  assert.equal(me.deerSupport.duration,15000);
-  await attacker.next(e=>e.p?.some(p=>p.lc===4 && p.tigerBoost===1.16 && p.deerBoost===1.18));
-  advance(3200);
-  await victim.next(e=>!e.me?.deerBoost && e.me?.tigerBoost===1.16);
-  advance(11800);
-  ride('bach-ho');
-  await strike();
-  await victim.next(e=>e.me?.deerBoost && e.me.tigerSupport?.remaining>0 && !e.me.tigerBoost);
+  const deer={...combatDeer,spirit:restoreSpirit({}),name:'Ngọc Lộc',level:20};
+  const {victim,attacker,update,strike}=await mountDuel(t,undefined,map,deer);
+  update({tiger:{id:'ho',tier:4,skills:['loi-anh'],skill:'loi-anh',attributes:{},gearOn:[]}});
+  victim.send({t:'s',m:map,x:1040,y:970,mt:'bach-ho',cm:'bach-ho'});
+  const hit=await strike();
+  assert.ok(hit.dmg<50 && hit.dmg>=45);
+  const {me}=await victim.next(e=>e.me?.spiritPet?.hp<e.me?.spiritPet?.max);
+  assert.equal(me.spiritPet.name,'Ngọc Lộc');
+  assert.equal(me.tigerSupport,undefined);
+  const peer=await attacker.next(e=>e.p?.some(p=>p.lc===4 && p.spiritPet?.hp===me.spiritPet.hp));
+  assert.ok(peer.p.every(p=>!p.mt&&!p.tc));
 });
 
 test('Băng Dốc khi Lộc xuất chiến tăng tốc sau đòn PvP và không thể bỏ hồi chiêu bằng cách đổi sang Hạc',async t=>{
@@ -575,7 +566,7 @@ test('Vân Bộ tôn trọng choáng, thời lượng, thiên phú, Chuông Linh
   await victim.next(e=>e.me && !e.me.deerSupport && !e.me.deerBoost);
 });
 
-test('Linh Lộc chưa xuất chiến chỉ tự dùng kỹ năng khi cưỡi đúng bậc',async t=>{
+test('Linh Lộc chưa xuất chiến không thể dùng kỹ năng bằng gói cưỡi cũ',async t=>{
   const deer={...combatDeer,tier:2,deployed:false,skills:['bang-doc']};
   const {victim,strike}=await mountDuel(t,'bang-doc','lien-vu',deer);
   const ride=(mt,q)=>victim.send({t:'s',m:'lien-vu',x:1040,y:970,mt,q});
@@ -584,11 +575,7 @@ test('Linh Lộc chưa xuất chiến chỉ tự dùng kỹ năng khi cưỡi đ
   await victim.next(e=>e.me?.h===950 && !e.me.deerSupport);
   ride('linh-loc',2);
   await strike();
-  await victim.next(e=>e.me?.deerBoost===1.18);
-  ride(undefined,3);
-  await victim.next(e=>e.me?.h===900 && !e.me.deerSupport);
-  ride('linh-loc',4);
-  await victim.next(e=>e.me?.deerSupport?.remaining>0 && !e.me.deerBoost);
+  await victim.next(e=>e.me?.h===900 && !e.me.deerSupport && !e.me.deerBoost);
 });
 
 test('Vũ Hộ chặn sát thương PvP sau khi giao chiến, trừ khiên từng đòn và chỉ trừ máu phần dư', async t => {
@@ -1221,4 +1208,23 @@ test('Côn xuất chiến chặn sát thương PvP và đồng bộ hiệu lực
   await victim.next(event=>event.me?.kunSupport?.effect?.shield===50);
   await strike();
   await victim.next(event=>event.me?.kunSupport?.remaining>0 && !event.me.kunSupport.effect);
+});
+
+test('Linh thú · hai phía thấy Hổ Thế khi chủ vào PvP, không có đòn phản kích từ Hổ',async t=>{
+  const {update,strike,attacker,victim,advance}=await mountDuel(t,'bang-doc','lien-vu',combatDeer);
+  const tiger={id:'ho',tier:5,level:35,deployed:true,skills:[],attributes:{},gearOn:[],name:'Thần Hổ',spirit:restoreSpirit({})};
+  update({deer:null,tiger});
+  const opening=await strike();
+  const self=await victim.next(e=>e.me?.spiritPet?.events?.some(v=>v.i===0));
+  const peer=await attacker.next(e=>e.p?.some(p=>p.spiritPet?.events?.some(v=>v.i===0)));
+  assert.deepEqual(self.me.spiritPet.events,peer.p[0].spiritPet.events);
+  assert.equal(peer.me.h,1000);
+  assert.equal(opening.a,peer.me.id);
+  for(const ms of [1700,2300,3000]){
+    advance(ms);
+    const previous=attacker.inbox.at(-1);
+    const state=await attacker.next(e=>e.t==='w'&&e.p[0]?.tc===5&&attacker.inbox.indexOf(e)>attacker.inbox.indexOf(previous));
+    assert.equal(state.me.h,1000);
+    assert.ok(!attacker.inbox.some(e=>e.t==='hit'&&e.a===opening.v));
+  }
 });

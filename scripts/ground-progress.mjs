@@ -15,10 +15,10 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   const stable=player.journeys[journey];
   const animal=activeRecord(player);
   const patient=kind==='kun'?names[0]:label;
-  const firstSlot=player.journeys.kun?.legacy?2:1;
+  const firstSlot=1;
   const vacant=mountStableSlots(player).indexOf(null);
   const spend=(item,amount=1)=>{stock[item]-=amount;};
-  const addXp=(amount,limit=craneXpThresholds.at(-1))=>{animal.xp=Math.min(limit,animal.xp+amount);};
+  const addXp=(amount,limit=craneXpThresholds.at(-1))=>{animal.xp=Math.max(animal.xp,Math.min(craneXpThresholds[animal.tier*10-1],limit,animal.xp+amount));};
 
   if (wildSite(id)) {
     const {trait,potential}=captureProfile??{};
@@ -26,7 +26,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
         !potential.every(score=>Number.isInteger(score)&&score>=cranePotentialMin&&score<=cranePotentialMax)) {
       return fail(`Hãy thuần hóa ${names[0]} tại bãi ${label}.`);
     }
-    if (vacant<0) return fail('Cần một ô thú cưỡi trống.');
+    if (vacant<0) return fail('Cần một ô linh thú trống.');
     const roster=stable??(player.journeys[journey]=restoreRoster({slots:[]}));
     const captured=restore({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;
@@ -39,12 +39,13 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   if (id==='select-'+kind || id==='release-'+kind) {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail(`${label} này không còn trong danh sách.`);
-    if (!live || live.mounted && (id!=='select-'+kind || !live.mountId || mountIds.includes(live.mountId))) return fail('Hãy xuống thú cưỡi trước.');
+    if (!live || live.mounted && (id!=='select-'+kind || !live.mountId || mountIds.includes(live.mountId))) return fail('Hãy đợi nhân vật sẵn sàng.');
     const slot=stable.slots[index];
     if (id==='select-'+kind) {
       stable.activeId=slot.id;
       return ok(`Đã chọn ${label} ở ô ${index+firstSlot}.`);
     }
+    if (index===4) return fail('Không thể thả Côn truyền thừa.');
     if (slot.deployed) return fail(`Hãy thu ${label} về trước khi thả.`);
     stable.slots[index]=null;
     if (stable.activeId===targetId) stable.activeId=stable.slots.find(Boolean)?.id??null;
@@ -54,10 +55,10 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   if (!animal) return fail(`Hãy thuần hóa ${names[0]} trước.`);
   if (id==='deploy' || id==='recall') {
     const pet=targetId?stable.slots.find(slot=>slot?.id===targetId):animal;
-    if (!pet || pet.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
-    if (id==='deploy' && (!live || live.mounted && (!live.mountId || pet===animal && mountIds.includes(live.mountId)))) return fail(`Không thể vừa cưỡi vừa triệu cùng một ${label}.`);
+    if (!pet) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
+    if (id==='deploy' && (!live || live.mounted && (!live.mountId || pet===animal && mountIds.includes(live.mountId)))) return fail(`Chưa thể triệu ${label}.`);
     setMountCompanion(player,pet,id==='deploy');
-    const mode=branch.canUseDeployedSkill?'PvE và PvP':'PvE';
+    const mode='PvE và PvP';
     return ok(pet.deployed?`${label} đã xuất chiến hỗ trợ ${mode}.`:`Đã thu ${label} về.`);
   }
   const profile=branch.profile(player);
@@ -80,8 +81,8 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   if (trail) {
     const stage=trail.tier-2;
     const index=animal.trail[stage];
-    if (animal.tier!==trail.tier || live?.mountId!==mountIds[animal.tier-1]) {
-      return fail(`Hãy cưỡi đúng bậc ${label} để qua mốc.`);
+    if (animal.tier!==trail.tier || !animal.deployed) {
+      return fail(`Hãy triệu đúng bậc ${label} để qua mốc.`);
     }
     if (trail.points[index]?.id!==id) return fail('Hãy đi qua các mốc theo thứ tự trong tab Tiến hóa.');
     animal.trail[stage]++;
@@ -119,7 +120,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   }
   if (id==='default-'+kind || id==='default-con') {
     setDefaultMount(player,id==='default-con'?'con':kind);
-    return ok('Đã đổi thú cưỡi mặc định.');
+    return ok('Đã đổi linh thú mặc định.');
   }
   if (id==='talent-1' || id==='talent-2') {
     if (animal.tier<3) return fail(`Cần ${names[companionTier-1]} để chọn thiên phú.`);

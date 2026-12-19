@@ -1,3 +1,4 @@
+import {updatePetReadout} from '../effects/pet-readout.js';
 import {directions,directionFromVector} from './directions.js';
 
 // Each local or remote renderer owns one follower in world coordinates.
@@ -7,13 +8,13 @@ export function createMountFollower() {
   return (hero,now)=>{
     const kind=hero.kunCompanion?'kun':hero.craneCompanion?'crane':hero.tigerCompanion?'tiger':hero.deerCompanion?'deer':undefined;
     if (!kind || hero.ko || hero.hp<=0) { actor=undefined; return; }
-    const gap=hero.mounted?122:60;
+    const gap=hero.mounted?122:90;
     const {x,y}=hero;
     const moved=previous?Math.hypot(x-previous.x,y-previous.y):0;
     if (!actor || actor.kind!==kind || moved>300) {
       heading=directions[hero.direction]??directions[2];
       trail=[{x:x-heading.x*gap,y:y-heading.y*gap},{x,y}];
-      actor={kind,x:trail[0].x+heading.lx*(hero.mounted?70:25),y:trail[0].y,direction:hero.direction,stride:0};
+      actor={kind,arrived:now,x:trail[0].x+heading.lx*(hero.mounted?70:46),y:trail[0].y,direction:hero.direction,stride:0};
       length=gap;
       lastMove=now;
     } else {
@@ -44,10 +45,10 @@ export function createMountFollower() {
         trail=[{x:x-heading.x*gap,y:y-heading.y*gap},{x,y}];
         length=gap;
       }
-      const side=heading.lx*(hero.mounted?70:25);
+      const side=heading.lx*(hero.mounted?70:46);
       const dx=trail[0].x+side-actor.x,dy=trail[0].y-actor.y;
       const distance=Math.hypot(dx,dy);
-      const speed=hero.mounted ? 165+Math.min(distance*4,245) : Math.min(220,120+distance*4);
+      const speed=hero.mounted ? 165+Math.min(distance*4,245) : Math.min(410,120+distance*4);
       const step=Math.min(distance,speed*dt);
       actor.kunChasing=kind==='kun' && step>dt*200;
       if (distance>.5 && step>0) {
@@ -63,6 +64,12 @@ export function createMountFollower() {
     actor.deerCompanion=hero.deerCompanion;
     actor.tigerBoost=hero.tigerBoost;
     actor.deerBoost=hero.deerBoost;
+    updatePetReadout(actor,hero.spiritPet?.events,now);
+    const fx=hero.spiritPet?.fx;
+    if(fx && actor.fx?.at!==fx.at){
+      actor.fx=fx;
+      actor.cast=now;
+    }
     return actor;
   };
 }

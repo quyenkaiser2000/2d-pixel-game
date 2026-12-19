@@ -40,7 +40,7 @@ test('Hạc và Lộc chia bốn ô còn lại, thả đúng con rồi dùng l�
   assert.ok(mountStableSlots(player).every(Boolean));
 });
 
-test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với Lộc đang cưỡi',()=>{
+test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với Lộc xuất chiến',()=>{
   const {player}=restorePlayer({tier:'truc-co-1'});
   const stock=player.equipment.materials;
   const action=(id,live,targetId)=>{
@@ -54,7 +54,7 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
   assert.ok(action('rename',{},'Lộc Bạch Ngọc').message);
   assert.ok(action('loc-cham-soc').error);
   for (let i=0;i<5;i++) assert.ok(action('feed').message);
-  assert.equal(deerProfile(player).level,5);
+  assert.equal(deerProfile(player).level,6);
   assert.ok(action('loc-cham-soc').message);
   assert.ok(action('loc-cham-soc').error);
   assert.ok(action('evolve').message);
@@ -62,9 +62,11 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
   const deer=player.journeys.loc.slots[0];
   deer.xp=craneXpThresholds[34];
   for (const {tier,points} of deerTrails) {
-    const live={mountId:deerMountIds[tier-1]};
+    const live={};
+    assert.ok(action('recall',live).message);
     assert.ok(action(points[1].id,live).error);
     assert.ok(action(points[0].id,{mountId:'con-bac-minh'}).error);
+    assert.ok(action('deploy',live).message);
     for (const point of points) {
       assert.ok(action(point.id,live).message);
       assert.ok(action(point.id,live).error);
@@ -103,7 +105,7 @@ test('Lộc và Hạc dùng chung một lượt xuất chiến và lưu đúng t
   const [first,second]=player.journeys.loc.slots;
   player.journeys.hac.slots[2].tier=3;
   first.tier=2;
-  assert.ok(applyDeerAction(player,{id:'deploy',live}).error);
+  assert.ok(applyDeerAction(player,{id:'deploy',live}).message);
   first.tier=3;
   assert.ok(applyDeerAction(player,{id:'deploy',live:{...live,mounted:true}}).error);
   const riding={...live,mounted:true,mountId:'bach-loc'};

@@ -5,7 +5,7 @@ export const milestones = [
   'Vận khí · Tu luyện, rèn đồ, luyện đan và mở thêm Linh căn',
   'Dưỡng khí · Hồi Chân khí +5% · Cường hóa, phân giải và Nhật vụ',
   'Tụ khí · Thông Thiên Tháp',
-  'Khai thông kinh mạch · Hồi Chân khí +20% · Thú cưỡi và võ kỹ Trung kỳ',
+  'Khai thông kinh mạch · Hồi Chân khí +20% · Linh thú và võ kỹ Trung kỳ',
   'Thông mạch · Sát thương trực tiếp +5% · Tổ đội và Bí cảnh',
   'Điều khiển linh lực · Pháp bảo',
   'Linh lực hộ thể · Giảm 8% sát thương · Boss thế giới và võ kỹ Hậu kỳ',

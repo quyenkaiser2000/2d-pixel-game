@@ -131,7 +131,6 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     autoTarget:pvp.autoTarget, canAutoCombat:pvp.canAutoCombat, clearAutoTarget:pvp.unlockPlayer, lockedTargetId:pvp.lockedTargetId,
     meditationReady:combat.meditationReady,
     combatRecovery:combat.combatRecovery,
-    toggleMount:combat.toggleMount,
     castFoundationArt:skill=>!pvp.knockedOut() && combat.castFoundationArt(skill),
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,

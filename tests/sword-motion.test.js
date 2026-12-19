@@ -30,7 +30,8 @@ test('Đã xuống thú ngay khi gửi tư thế đầu tiên của Ngự Kiếm
   for (const [method,announce] of [['castFlyingSword','announceFlyingSword'],['castSwordGuard','announceGuard']]) {
     const sent=[];
     const {hero,combat,controls}=rig({[announce]:()=>sent.push(hero.mounted)});
-    assert.ok(combat.toggleMount());
+    assert.equal(combat.toggleMount,undefined);
+    hero.mounted='con-bac-minh'; // A stale local pose from before the conversion.
     assert.ok(hero.mounted);
     assert.ok(controls[method]());
     assert.deepEqual(sent,[undefined]);

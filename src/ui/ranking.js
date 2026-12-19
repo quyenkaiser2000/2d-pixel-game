@@ -10,6 +10,7 @@ const node=(tag,text='')=>{
 };
 const boards={
   power:{label:'Chiến lực',value:c=>c.power.toLocaleString('vi-VN'),secondary:'realm'},
+  pet:{label:'Linh thú',value:c=>c.pet.toLocaleString('vi-VN'),secondary:'realm'},
   realm:{label:'Cảnh giới',value:c=>c.realm,secondary:'power'}
 };
 
@@ -69,7 +70,7 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
     details(false);
     stage.querySelector('strong').textContent=c.name;
     stage.querySelector('span').textContent=c.realm;
-    stage.querySelector('b').textContent='Chiến lực · '+boards.power.value(c);
+    stage.querySelector('b').textContent=order==='pet'?'Lực chiến linh thú · '+boards.pet.value(c):'Chiến lực · '+boards.power.value(c);
     figure.hidden=toggle.disabled=true;
     status.textContent='Đang tải nhân vật…';
     if (me) {

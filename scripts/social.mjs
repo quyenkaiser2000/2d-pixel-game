@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {findPlayers,moderator,review,markRead,toolsSchema} from './chat-tools.mjs';
 import {getEquipmentItem,getEnhancementLevel} from '../src/characters/equipment.js';
 import {restorePlayer} from '../src/characters/player-save.js';
-import {calculateCombatPower} from '../src/skills/combat-stats.js';
+import {totalCombatPower} from '../src/characters/character-power.js';
 
 export const sqliteSocialSchema=rankingSchema+toolsSchema+`
 create table if not exists social_links (
@@ -32,7 +32,7 @@ export function* socialQuery(id,args) {
   const {op,target,post,now=Date.now()}=args;
   if (op==='field') return yield* fieldAction(id,args);
   if (op==='ranking') return yield* rankingQuery(id,args);
-  if (op==='unranked') return yield query('select c.account_id from @characters c left join @realm_rankings r on c.account_id=r.account_id where r.account_id is null limit 25');
+  if (op==='unranked') return yield query('select c.account_id from @characters c left join @realm_rankings r on c.account_id=r.account_id left join @pet_rankings p on c.account_id=p.account_id where r.account_id is null or p.account_id is null limit 25');
   if (op==='search') return yield* findPlayers(id,args.name);
   if (op==='read') return yield* markRead(id,target,args.key);
   if (['report','review','resolve','unmute'].includes(op)) return yield* review(id,args,now);
@@ -126,7 +126,7 @@ export function createSocial(players,send,roomKey,store) {
     const ask=args=>store.social(id,{...args,now});
     if (op==='field') return field.handle(p,input,now);
     if (op==='ranking' && store.ranking) {
-      const order=input.order==='realm'?'realm':'power';
+      const order=['realm','pet'].includes(input.order)?input.order:'power';
       return tell(p,{order,viewer:id,ranking:await store.ranking(id,order)});
     }
     if (op==='search') {
@@ -160,7 +160,7 @@ export function createSocial(players,send,roomKey,store) {
       const {player}=restorePlayer(account.progress);
       const gear=Object.values(player.equipment.equipped).filter(key=>getEquipmentItem(key)).map(key=>itemView(player.equipment,key));
       return reply({profile:{id:target,name:account.name,appearance:account.appearance,skin:account.skin,online:Boolean(peer),realm:player.tier.label,
-        power:calculateCombatPower(player.stats),roots:player.spiritRoots.rootIds,gear}});
+        power:totalCombatPower(player),roots:player.spiritRoots.rootIds,gear}});
     }
     if (op!=='post') {
       if (!['invite','accept','remove','block','unblock'].includes(op)) return;

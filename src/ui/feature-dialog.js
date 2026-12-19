@@ -1,6 +1,6 @@
 import {bindArtifactPanel} from './artifact-panel.js';
 import {bindAlchemyPanel} from './alchemy-panel.js';
-import {bindMountPanel,createCraneForgeView} from './mount-panel.js';
+import {bindMountPanel} from './mount-panel.js';
 import { calculateDamageReduction, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { bindEquipmentPanel } from './equipment-panel.js';
 import { bindEnhancementPanel } from './enhancement-panel.js';
@@ -19,7 +19,7 @@ const pageNames = {
   artifacts: 'Pháp Bảo',
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', alchemy: 'Đan Phòng', enhancement: 'Rèn đồ',
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
-  quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Thú cưỡi'
+  quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Linh thú'
 };
 const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:3});
 
@@ -63,8 +63,6 @@ export function bindFeatureDialog(dialog, actions) {
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
   const showAchievements = bindAchievementPanel(dialog.querySelector('[data-hud-panel="achievements"]'), actions);
-  const craneCraft=createCraneForgeView(dialog.querySelector('[data-hud-panel="craft"]'),'forge',actions.craneAction);
-  const craneEnhance=createCraneForgeView(dialog.querySelector('[data-hud-panel="enhancement"]'),'refine',actions.craneAction);
   const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
@@ -153,8 +151,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'craft') { showCraft(hero); craftTools.showMain(); }
     if (page === 'alchemy') showAlchemy(player);
     if (page === 'enhancement') { showEnhancement(hero); riftTools.showMain(); }
-    craneCraft(hero);
-    craneEnhance(hero);
+
     if (page === 'skills') showSkills(hero);
     if (page === 'appearance') showAppearance(hero,highlight);
     if (page === 'achievements') void showAchievements(hero);

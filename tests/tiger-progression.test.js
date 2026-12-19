@@ -114,7 +114,7 @@ test('Hạc, Lộc và Hổ dùng chung ô, thú mặc định và một lượt
   assert.deepEqual({...stock},before);
   const [,tiger,deer,second]=mountStableSlots(player);
   assert.equal(tigerProfile(player).id,tiger.id);
-  assert.ok(act('deploy').error);
+  assert.ok(act('deploy').message);
   tiger.tier=3;
   deer.tier=4;
   assert.ok(applyGroundAction(deerBranch,player,{id:'deploy',live}).message);
@@ -156,9 +156,11 @@ test('Hổ tiến hóa đủ 5 bậc, học kỹ năng, rèn đồ và giữ ngu
   assert.ok(act('learn:loi-anh').error);
   player.journeys.ho.slots[0].xp=craneXpThresholds[34];
   for (const {tier,points} of tigerTrails) {
-    const riding={mountId:tigerMountIds[tier-1]};
+    const riding={};
+    assert.ok(act('recall').message);
     assert.ok(act('evolve').error);
     assert.ok(act(points[0].id,{mountId:'bach-loc'}).error);
+    assert.ok(act('deploy',riding).message);
     assert.ok(act(points[1].id,riding).error);
     for (const {id} of points) {
       assert.ok(act(id,riding).message);

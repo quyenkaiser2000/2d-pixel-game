@@ -22,7 +22,7 @@ import {craneProfile,wildCraneSite} from '../src/characters/crane.js';
 import {deerProfile,wildDeerSite} from '../src/characters/deer.js';
 import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
-import {calculateCombatPower} from '../src/skills/combat-stats.js';
+import {totalCombatPower} from '../src/characters/character-power.js';
 import {cultivationPoints} from '../src/skills/skill-grades.js';
 import {comprehensionEarly} from '../src/skills/comprehension.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -39,7 +39,7 @@ export function publicProfile(progress) {
     realmId:player.tier.realmId,
     cultivationPoints:cultivationPoints(player.tier),
     earlySkills:comprehensionEarly(player),
-    power:calculateCombatPower(player.stats),
+    power:totalCombatPower(player),
     realmAccess:{boss:featureUnlocked(player,'world-boss'),mount:featureUnlocked(player,'mounts'),dungeon:featureUnlocked(player,'dungeons')},
     retreatReady:canEnterRetreat(player),
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),

@@ -1,3 +1,4 @@
+import {restoreSpirit} from './linh-thu.js';
 export const craneMap = 'khe-truc';
 export const craneFlightMs = 1200;
 export const craneFlightCooldown = 12_000;
@@ -106,7 +107,7 @@ export function restoreCrane(data) {
     skills:validList(data?.skills,craneSkills.map(skill=>skill.id)),
     manuals:validList(data?.manuals,craneSkills.map(skill=>skill.id)),
     support:craneSkills.some(skill=>skill.id===data?.support)?data.support:'',
-    practice:cap(data?.practice,100), deployed:data?.deployed===true,
+    spirit:restoreSpirit(data), practice:cap(data?.practice,100), deployed:data?.deployed===true,
     routes:validList(data?.routes,craneRoutes.map(route=>route.id)), highTalent:cap(data?.highTalent,2),
     healed:data?.healed===true, elite:data?.elite===true,
     escort:[0,1,2,3,4].includes(data?.escort)?data.escort:0,
@@ -123,7 +124,7 @@ export function restoreCraneRoster(saved,materials) {
       return restoreCrane(record);
     });
     const active=slots.find(bird=>bird?.id===saved.activeId && bird) ?? slots.find(Boolean);
-    const deployed=slots.find(bird=>bird?.deployed && bird.tier>=3);
+    const deployed=slots.find(bird=>bird?.deployed);
     for (const bird of slots) if (bird && bird!==deployed) bird.deployed=false;
     return {slots,activeId:active?.id??null,selected:active && saved.selected==='hac'?'hac':'con'};
   }
@@ -165,7 +166,7 @@ export function craneFeedPlan(bird) {
 }
 
 export function mountFeedPlan(animal,xpPerFood) {
-  const xpCap=animal.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
+  const xpCap=craneXpThresholds[animal.tier*10-1];
   const xpRemaining=Math.max(0,xpCap-animal.xp);
   const bondRemaining=Math.max(0,100-animal.bond);
   const useful=Math.max(Math.ceil(xpRemaining/xpPerFood),Math.ceil(bondRemaining/craneFeedBondPerFood));

@@ -103,7 +103,7 @@ export function createConRenderer(ctx, atlases) {
     if (fin) drawJadeFins(ctx,row,now,reduced);
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
-    drawConSaddle(ctx,row,!customRider);
+    if (withRider) drawConSaddle(ctx,row,!customRider);
     ctx.scale(flip ? -1 : 1, 1);
     if (withRider) drawKunRider(ctx,atlases,hero,0,1);
     ctx.restore();

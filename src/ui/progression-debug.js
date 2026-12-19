@@ -147,7 +147,7 @@ export function bindProgressionDebug({
     const isBreakthrough = Boolean(next && next.realmId !== tier.realmId);
     const values = {
       tier: tier.label,
-      power: formatNumber(getCombatPower(stats)),
+      power: formatNumber(getCombatPower(hero.player)),
       hp: formatMeterValue(hero.hp, stats.maxHp),
       qi: formatMeterValue(hero.qi, stats.maxQi),
       stamina: formatMeterValue(displayedStamina(hero.stamina, stats.maxStamina), stats.maxStamina),

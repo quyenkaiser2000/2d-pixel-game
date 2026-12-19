@@ -1,3 +1,4 @@
+import {totalCombatPower} from '../characters/character-power.js';
 import {activeArtifact} from '../characters/artifact-catalog.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
 import {
@@ -380,7 +381,7 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
     const wornId = equipped[selectedSlot];
     renderCharacterWeapon(characterImage, heldSword, swordGrip, player, getEquipmentItem(equipped.weapon));
     panel.querySelector('[data-equipment-realm]').textContent = player.tier.label;
-    panel.querySelector('[data-equipment-power]').textContent = formatNumber(calculateCombatPower(player.stats));
+    panel.querySelector('[data-equipment-power]').textContent = formatNumber(totalCombatPower(player));
     characterName.textContent = player.name;
     for (const {button, image, description} of slotChoices) {
       const slot = button.dataset.equipmentSlot;

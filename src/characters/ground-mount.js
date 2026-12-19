@@ -1,3 +1,4 @@
+import {restoreSpirit} from './linh-thu.js';
 import {craneAptitude,craneAptitudeFactor,craneCustomName,cranePotentialMax,cranePotentialMin,
   cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount} from './crane.js';
 
@@ -17,7 +18,7 @@ export function groundMountBranch(config) {
       xp:cap(data.xp,craneXpThresholds.at(-1)),name:craneCustomName(data.name),bond:cap(data.bond,100),
       healed:data.healed===true,trail:trails.map((route,i)=>cap(data.trail?.[i],route.points.length)),
       practice:cap(data.practice,100),talent:tier>=3?cap(data.talent,2):0,
-      deployed:tier>=companionTier && data.deployed===true,
+      spirit:restoreSpirit(data),deployed: data.deployed===true,
       attributes:Object.fromEntries(Object.keys(attributes).map(id=>[id,cap(data.attributes?.[id],49)])),
       gear,gearOn:equipment.filter(({id})=>gear[id] && Array.isArray(data.gearOn) && data.gearOn.includes(id)).map(({id})=>id),
       skills,skill:skills.includes(data.skill)?data.skill:''};
@@ -27,7 +28,7 @@ export function groundMountBranch(config) {
     if (!Array.isArray(data?.slots)) return;
     const occupied=others.flatMap(roster=>roster?.slots??[]).filter(Boolean);
     const ids=new Set(occupied.map(record=>record.id));
-    const slots=Array.from({length:mountSlotCount-1},(_,index)=>{
+    const slots=Array.from({length:mountSlotCount-1+Number(journey==='kun'&&data.legacy===true)},(_,index)=>{
       const animal=data.slots[index];
       if (others.some(roster=>roster?.slots?.[index]) || !validId(animal?.id) || ids.has(animal.id)) return null;
       ids.add(animal.id);
@@ -90,7 +91,7 @@ export function groundMountBranch(config) {
     if (!animal) return false;
     if (site.id===journey+'-cham-soc') return animal.tier===1 && !animal.healed;
     const trail=config.trailPoint(site.id);
-    return !trail || (animal.tier===trail.tier && (mounted===undefined || mounted===mountIds[animal.tier-1]) &&
+    return !trail || (animal.tier===trail.tier && (mounted===undefined || animal.deployed) &&
       trail.points[animal.trail[trail.tier-2]]===site);
   }
 

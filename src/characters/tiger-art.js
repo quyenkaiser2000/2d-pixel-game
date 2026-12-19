@@ -119,7 +119,7 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
 
 export function drawTigerCompanion(ctx,atlases,hero,time,reduced) {
   ctx.save();
-  ctx.scale(.50,.50);
+  ctx.scale(.65,.65);
   drawTiger(ctx,atlases,hero,time,reduced,false,hero.tigerCompanion-1);
   ctx.restore();
 }

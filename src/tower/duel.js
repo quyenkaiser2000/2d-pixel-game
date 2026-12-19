@@ -1,3 +1,4 @@
+import {createPetBattle,petAttackRate} from '../characters/pet-battle.js';
 import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
 import {artifactActivate,artifactGuard,artifactHit,artifactStatus} from '../skills/artifact-combat.js';
 import {createSwordsman} from '../characters/swordsman.js';
@@ -98,6 +99,13 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const casting=createSkillCasting(elapsed);
   const available=()=>introLeft()>0?[]:state().enemies.filter(e=>e.hp>0 && !e.hidden && !e.shield && !e.changing);
   const distance=e=>Math.hypot(e.x-hero.x,e.y-hero.y);
+  const pets=createPetBattle({cleanse(){status().root=0;}});
+  actor.petQi={qi:()=>hero.qi,restoreQi:actor.restoreElementQi};
+  function updatePet(view){
+    if(!pet)return;
+    hero.spiritPet=view;
+    hero[pet.kind+'Companion']=view?.wait?undefined:pet.animal.tier;
+  }
   function focus(){
     const enemies=available();
     const e=enemies.find(e=>e.id===lock)??enemies.sort((a,b)=>distance(a)-distance(b))[0];
@@ -115,7 +123,9 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     const defense=player.stats.defense*(status().armorBreak?.5:1);
     const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
     const remaining=absorbElementShield(actor,hit,elementTime());
-    const unguarded=combat.absorbMonsterDamage(remaining-absorbCraneShield(actor,remaining,elementTime()),{
+    hero.lastCombatAt=elementTime();
+    const covered=pets.absorb(actor,remaining,elementTime());
+    const unguarded=combat.absorbMonsterDamage(remaining-covered-absorbCraneShield(actor,remaining,elementTime()),{
       attackerId:attack.owner,projectile:Boolean(attack.travel),reflect:amount=>battle.hit(attack.owner,amount)
     });
     const damage=artifactGuard(artifactState,artifact,elementTime(),hero,player.stats,unguarded);
@@ -143,12 +153,13 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       const tick=Math.round(remainder);
       remainder-=tick;
       if(tick>0) battle.hit(e.id,tick);
-    },pierce=>calculateHitDamage(multiplier*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
+    },pierce=>calculateHitDamage(multiplier*petAttackRate(actor,elementTime())*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
       {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp}));
     // Resolve once per confirmed strike, never on delayed elemental burn ticks.
     const strike=artifactHit(artifactState,artifact,elementTime(),hero,player.stats,e,raw);
     const dealt=battle.hit(e.id,strike.damage,critical);
     if(strike.heal>0) battle.artifactHeal(hero,strike.heal);
+    if(dealt) hero.lastCombatAt=elementTime();
     if(dealt && strike.cast) hero.artifactCast={...strike.cast,at:elapsed(),tx:e.x,ty:e.y-e.lift};
     if(dealt) kunHit(actor,dealt,elapsed()*1000);
     return dealt>0;
@@ -258,10 +269,15 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       const {x,y}=hero;
       if(pet){
         const ms=elapsed()*1000;
+        if(!send){
+          pets.tick(actor,ms);
+          updatePet(pets.view(actor,ms));
+        }
         tickKunRecovery(actor,ms);
         pruneEffects(actor,ms);
         if(mount.cast(actor,ms) && !send) status().root=0;
         for(const kind of ['crane','deer','tiger']) hero[kind==='crane'?'craneRate':kind+'Boost']=mountBoost(actor,kind,ms);
+        hero.craneRate*=send?(remote?.hero?.petSpeed??1):pets.speed(actor,ms);
       }
       controls.advanceCombat(step);
       if(!mobile()) Object.assign(hero,{x,y});
@@ -291,11 +307,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     const dao=status.dao || status.defense || status.shield
       ? {...status,at:performance.now()} : undefined;
     return {...battle.snapshot(),...(intro>0 && {intro}),
-      hero:{hp,qi,stamina,x,y,direction,artifactCast,artifactStatus,intent:swordIntent(player),...elements(),...(dao && {dao})}};
+      hero:{hp,qi,stamina,x,y,direction,spiritPet:hero.spiritPet,petSpeed:pets.speed(actor,elementTime()),artifactCast,artifactStatus,intent:swordIntent(player),...elements(),...(dao && {dao})}};
   }
   function accept(data){
     if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
     remote=data;
+    updatePet(data.hero.spiritPet);
     if (data.hero.dao) combat.syncDao({...data.hero.dao,t:'dao-status',tower:true});
     intro=data.intro??0;
     const {hp,qi,stamina,x,y,intent,artifactCast,artifactStatus}=data.hero;

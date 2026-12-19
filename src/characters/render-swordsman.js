@@ -1,3 +1,4 @@
+import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
@@ -43,6 +44,8 @@ import { createHitPoseRenderer } from './hit-poses.js';
 import { costumeSwordVisuals, createHeldSwordArt } from './sword-visuals.js';
 
 import {drawTowerLook,drawTowerEffect} from '../ui/tower-title.js';
+
+const companionScale=.65;
 
 export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
   project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)],
@@ -287,12 +290,56 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (pet) {
       const [px,py]=project(pet.x,pet.y);
       ctx.save();
+      const info=hero.spiritPet;
+      const age=now-pet.cast;
+      const phase=age<.48&&!reducedEffects.matches?Math.sin(age*Math.PI/.48):0;
       ctx.translate(px-ground[0],py-ground[1]);
+      if(!reducedEffects.matches&&(phase||now-pet.arrived<.45)){
+        ctx.save();
+        ctx.scale(companionScale,companionScale);
+        ctx.shadowBlur=8;
+        ctx.shadowColor=ctx.fillStyle=({crane:'#fff5af',deer:'#84ffbb',tiger:'#ff9853',kun:'#68dbff'})[pet.kind];
+        for(let i=0;i<10;i++){
+          const k=(now*2+i*.133)%1;
+          ctx.globalAlpha=1-k;
+          ctx.fillRect(Math.round(Math.cos(i*7)*38),Math.round(-k*63),3,5);
+        }
+        ctx.restore();
+      }
+      if(info&&phase){
+        ctx.save();
+        ctx.translate(ground[0]-px,ground[1]-py-20);
+        ctx.globalAlpha=phase;
+        ctx.fillStyle=({crane:'#fff4ad',deer:'#9affac',tiger:'#ffa976',kun:'#87eaff'})[pet.kind];
+        ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=6;
+        for(let j=-2;j<=2;j++){
+          const x=Math.round(16*j*phase),y=Math.round(-age*75+(j*j)*5);
+          if(pet.kind==='deer'){
+            ctx.fillRect(x-1,y-4,3,9);ctx.fillRect(x-4,y-1,9,3);
+          }else if(pet.kind==='tiger'){
+            ctx.fillRect(x-1,y-4,3,8);
+            ctx.fillRect(x-3,y-2,7,3);
+          }else if(pet.kind==='kun'){
+            ctx.fillRect(x,y,5,5);ctx.fillRect(x+4,y-3,2,3);
+          }else ctx.fillRect(x,y,20,2);
+        }
+        ctx.restore();
+      }
+      if(info){
+        ctx.save();
+        ctx.textAlign='center';ctx.font='bold 11px serif';
+        ctx.lineWidth=3;ctx.strokeStyle='#0c232b';ctx.fillStyle='#bff5da';
+        const label=info.name+' · '+info.level;
+        ctx.strokeText(label,0,17,114);ctx.fillText(label,0,17,114);
+        ctx.restore();
+      }
+      // Scale around the feet without shrinking the nameplate.
+      ctx.scale(companionScale,companionScale);
       if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1]) &&
           mountArtReady(atlases,kunMountIds[pet.kunCompanion-1])) {
-        ctx.scale(.54,.54);
+        ctx.scale(.55,.55);
         drawKunCompanion??=createConRenderer(ctx,atlases);
-        drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);
+        drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:hero.player??{}},now,reducedEffects.matches,false);
       }
       else if (pet.kind==='crane') mountArtReady(atlases,craneMounts[hero.craneCompanion-1]?.id) && drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
       else if (pet.kind==='tiger' && tigerReady(atlases,pet.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
@@ -310,6 +357,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else drawMount(hero, now, reducedEffects.matches);
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+    drawPetReadout(ctx,pet,project,now,reducedEffects.matches);
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
@@ -402,6 +450,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+    drawPetReadout(ctx,pet,project,now,reducedEffects.matches);
   }
 
   function drawPvpDodge(remaining) {

@@ -1,3 +1,4 @@
+import {managePet} from './linh-thu.mjs';
 import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
@@ -228,11 +229,17 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   const branch=groundByKind(action);
-  if ((branch || action==='crane') && !realmAllows(player,'mounts')) return failure('Thú cưỡi mở từ Luyện Khí 4.',403);
+  if ((branch || action==='crane') && !realmAllows(player,'mounts')) return failure('Linh thú mở từ Luyện Khí 4.',403);
   let destination=location;
   let gifts,claimedIds,marker,supply,message,training,released,comprehension;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
-  if (action==='crane') {
+  if ((action==='crane'||branch) && id.startsWith('pet-')) {
+    if(id==='pet-revive' && live?.restingPet!==birdId) return failure('Chỉ dùng đan khi linh thú đang hồi phục.');
+    const result=managePet(player,branch,id.slice(4),birdId,targetId);
+    if(result.error) return failure(result.error);
+    message=result.message;
+    gifts=[];
+  } else if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
     if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
     if (wildCraneSite(id) && !validateCapture?.()) return failure('Đã hủy thuần hóa Hạc.');

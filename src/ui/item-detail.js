@@ -28,7 +28,7 @@ const alchemyStockKey=id=>id.startsWith('alchemy:') ? id.slice(8) : id!=='frost'
 const mapName=id=>maps.get(id)?.name??id;
 const costText=costs=>Object.entries(costs).map(([id,count])=>`${count} ${itemName(id)}`).join(' + ');
 const slotLabels={title:'Danh hiệu',frame:'Khung bảng tên',sword:'Ngoại hình kiếm',trail:'Vệt bước chân',
-  mountWake:'Vệt sóng thú cưỡi',mountFin:'Vây thú cưỡi',forge:'Hiệu ứng rèn'};
+  mountWake:'Vệt sóng linh thú',mountFin:'Vây linh thú',forge:'Hiệu ứng rèn'};
 
 function kindOf(id) {
   if (fieldSupplyById.has(id)) return fieldSupplyById.get(id).id.endsWith('-phu') ? 'Phù' : 'Đan dược · đồ tiêu hao';

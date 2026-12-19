@@ -147,7 +147,7 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   assert.equal(result.journeys.hac.slots[1],null);
 });
 
-test('Đạp Gió dùng vị trí máy chủ, người thứ hai thấy chuyến bay và chủ Hạc có thể nối lại',async t=>{
+test('Máy chủ bỏ yêu cầu cưỡi Hạc cũ, đồng bộ linh thú và giữ vị trí khi nối lại',async t=>{
   let offset=0;
   const clock=Date.now.bind(Date);
   t.mock.method(Date,'now',()=>clock()+offset);
@@ -158,7 +158,7 @@ test('Đạp Gió dùng vị trí máy chủ, người thứ hai thấy chuyến
   const presence=attachPresence(server,request=>{
     const id=Number(new URL(request.url,'http://test').searchParams.get('actor'));
     return {accountId:id, play:{hash:'hac'+id,tab:String(id).repeat(36)}, location,
-      crane:{tier:2,talent:1,trait:1}};
+      crane:{id:'pet',tier:2,talent:1,trait:1,deployed:true,attributes:{}}};
   },{
     play:async()=>({status:200}),
     recordCraneLanding:async(id,route)=>pending.set(id,[route]),
@@ -196,25 +196,21 @@ test('Đạp Gió dùng vị trí máy chủ, người thứ hai thấy chuyến
   assert.deepEqual(ownerFlock.me.wildCranes,publicFlock.me.wildCranes);
   assert.ok(publicFlock.me.wildCranes.birds.every(bird=>!Object.hasOwn(bird,'profile') && !Object.hasOwn(bird,'trait')));
   owner.send({t:'crane-flight',route:route.id});
-  assert.match((await owner.find(m=>m.t==='crane-flight'&&m.message)).message,/Cưỡi Hạc/);
+  assert.match((await owner.find(m=>m.t==='crane-flight'&&m.message)).message,/ngừng cưỡi Hạc/);
   offset=300;
   owner.send({t:'s',m:location.map,x:route.x,y:route.y,d:1,mt:'linh-hac'});
-  await viewer.find(m=>m.p?.some(p=>p.mt==='linh-hac'));
+  await viewer.find(m=>m.at>publicFlock.at && m.p?.some(p=>p.hc===2&&!p.mt));
   owner.send({t:'crane-flight',route:route.id,x:9999,y:9999});
-  const flight=await owner.find(m=>m.t==='crane-flight'&&m.to);
-  assert.deepEqual(flight.to,route.long);
-  assert.equal(presence.lootContext('hac1'),undefined);
-  offset=850;
-  await viewer.find(m=>m.p?.some(p=>p.cf>0 && p.cf<1));
+  await wait(80);
+  assert.equal(presence.lootContext('hac1').mounted,false);
   owner.socket.terminate();
   await wait(80);
   offset=1900;
-  for (let i=0;i<100 && !pending.has(1);i++) await wait(10);
-  assert.deepEqual(pending.get(1),[route.id]);
   const reconnected=await connect(1);
-  await reconnected.find(m=>m.me?.craneLandings?.includes(route.id));
+  await reconnected.find(m=>m.me?.hc===2);
+  assert.equal(pending.size,0);
   const live=presence.lootContext('hac1');
-  assert.deepEqual({x:live.x,y:live.y},route.long);
+  assert.deepEqual({x:live.x,y:live.y},{x:route.x,y:route.y});
   for (const candidate of craneRoutes) for (const point of [candidate,candidate.to,candidate.long]) {
     assert.ok(kheTrucCanWalk(point.x,point.y),candidate.id);
   }

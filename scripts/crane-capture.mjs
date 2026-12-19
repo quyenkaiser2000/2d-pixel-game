@@ -108,12 +108,12 @@ export function createCraneCapture({random=randomInt,includeDeer=false,includeTi
     if (!bird || bird.respawnAt) return {error:'Thú này đang hồi lại.'};
     const {name}=bird.flock;
     if (!player?.state) return {error:`Hãy đến gần ${name} để thuần hóa.`};
-    if (!player.mountSlotFree) return {error:'Cần một ô thú cưỡi trống.'};
+    if (!player.mountSlotFree) return {error:'Cần một ô linh thú trống.'};
     if (attempts.has(site.id)) return {error:`Đã có người đang thuần hóa con ${name} này.`};
     if (player.craneCapture) return {error:'Bạn đang thuần hóa một con thú khác.'};
     const {x,y}=player.state;
     const attempt={player,bird,x,y,start:now,hurtAt:player.health.hurtAt,cancelled:false};
-    if (!valid(attempt,now)) return {error:`Hãy xuống thú cưỡi, đứng yên gần ${name} rồi thử lại.`};
+    if (!valid(attempt,now)) return {error:`Hãy đứng yên gần ${name} rồi thử lại.`};
 
     const ready=new Promise(resolve=>{attempt.finish=resolve;});
     const cancel=()=>{ attempt.cancelled=true; attempt.finish(false); };

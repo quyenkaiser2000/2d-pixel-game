@@ -330,3 +330,6 @@
   .bao-stage .bao-caption {padding-block:5px}
   .bao-stage .bao-level {margin-block:5px}
 }
+#feature-icon[data-hud-page="flightGear"], [data-hud-page="flightGear"] .hud-shortcut-icon {
+  background:url(../../assets/ui/artifacts/thanh-phong-kiem.png) center / contain no-repeat;
+}

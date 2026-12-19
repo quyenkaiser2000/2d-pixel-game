@@ -2,13 +2,15 @@ import {realmAllows} from './realm.js';
 import { cultivationBaseStats } from './spirit-root-stats.js';
 import {getSpiritStones,spendSpiritStones} from './currency.js';
 import {collectEquipmentStats} from './equipment.js';
-import {canUseArtifact,getArtifact,maxArtifactLevel} from './artifact-catalog.js';
+import {canUseArtifact,getFlightGear,getArtifact,maxArtifactLevel} from './artifact-catalog.js';
 export * from './artifact-catalog.js';
 
 export function previewArtifact(player,id) {
-  const item=getArtifact(id);
+  const item=getArtifact(id)??getFlightGear(id);
   if (!item) return null;
-  const {artifacts,materials}=player.equipment;
+  const slot=getFlightGear(id)?'flightGear':'artifacts';
+  const {materials}=player.equipment;
+  const artifacts=player.equipment[slot];
   const level=artifacts.levels[id]??0;
   const equipped=artifacts.active===id;
   const unlocked=realmAllows(player,'artifacts') && canUseArtifact(player.tier,item);
@@ -17,7 +19,7 @@ export function previewArtifact(player,id) {
     {'linh-thiet':level, ...(level>=3?{frost:level-2}:{})};
   const stones=maxed ? 0 : level===0 ? item.stones : 5*level*(level+1)+Math.floor(item.stones/4);
   const enough=getSpiritStones(player)>=stones && Object.entries(costs).every(([key,n])=>(materials[key]??0)>=n);
-  return {item,level,equipped,unlocked,maxed,costs,stones,enough,canImprove:unlocked && !maxed && enough};
+  return {slot,item,level,equipped,unlocked,maxed,costs,stones,enough,canImprove:unlocked && !maxed && enough};
 }
 
 // Local play and the account API share all costs and checks. Crafting never
@@ -27,7 +29,8 @@ export function applyArtifact(player,command) {
   const view=previewArtifact(player,id);
   if (!view) return null;
   const {level,equipped,unlocked,canImprove,costs,stones}=view;
-  const {equipped:gear,enhancements,materials,artifacts}=player.equipment;
+  const {equipped:gear,enhancements,materials}=player.equipment;
+  const artifacts=player.equipment[view.slot];
   if (action==='craft' || action==='upgrade') {
     if (!canImprove || (action==='craft')!==(level===0)) return null;
     if (!spendSpiritStones(player,stones)) return null;
@@ -38,6 +41,6 @@ export function applyArtifact(player,command) {
   } else if (action==='unequip' && equipped) {
     artifacts.active=null;
   } else return null;
-  player.stats=collectEquipmentStats(player.tier,gear,enhancements,artifacts, cultivationBaseStats(player));
+  if (view.slot==='artifacts') player.stats=collectEquipmentStats(player.tier,gear,enhancements,artifacts, cultivationBaseStats(player));
   return {status:'success',action,id,level:artifacts.levels[id]};
 }

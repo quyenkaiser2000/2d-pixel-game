@@ -1,3 +1,5 @@
+import {activeFlightGear} from './artifact-catalog.js';
+import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
@@ -272,6 +274,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   let lastStage, ascension;
   const follow=createMountFollower();
   function drawHero(walkLift=0) {
+    hero.flightLift=0;
     if (hero.mounted || hero.talismanStance || hero.pvpReaction) costumeActive();
     const now=performance.now()/1000;
     const reaction = hero.pvpReaction;
@@ -370,7 +373,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (hero.cultivationRite || hero.ko) ascension=undefined;
     const rite=riteFrame(hero.cultivationRite ?? ascension,now,reducedEffects.matches);
     if (!rite) ascension=undefined;
-    const flying=stage===11 && hero.stride && !hero.ko && !hero.meditating && !hero.stunned &&
+    const flightLevel=hero.player.flightLevel??activeFlightGear(hero.player.equipment)?.level;
+    const flying=stage===11 && (hero.stride || flightLevel) && !rite && !hero.ko && !hero.meditating && !hero.stunned &&
       !dash.active && fight.index<0 && hero.jumpProgress===undefined;
     const t=reducedEffects.matches ? 0 : now;
     if (!rite && stage>=4 && !hero.ko && hero.hp>0) drawRealmAura(ctx,stage,t);
@@ -379,6 +383,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const casting=sword && !hero.meditating && !hero.ko && !hero.stunned && !dash.active &&
       hero.jumpProgress===undefined && fight.index<0 ? combat.spiritCasterPose?.() : undefined;
     const height=flying ? 10+Math.sin(t*4) : bodyPose?.lift ?? casting?.height ?? hero.jumpHeight ?? 0;
+    if (flying) hero.flightLift=height;
     if (height>0) {
       ctx.save();
       ctx.globalAlpha*=1-Math.min(.45,height/65);
@@ -387,7 +392,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const elevated=project(hero.x,hero.y,height);
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
-    if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
+    if (flying && flightLevel) drawWindSword(ctx,hero.stride?hero.moveDirection??hero.direction:hero.direction,t,flightLevel,hero.stride);
+    else if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
     if (!rite && stage===11 && !hero.ko && hero.hp>0) {
       ctx.save();
       ctx.globalAlpha*=.45;

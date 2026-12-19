@@ -1,7 +1,8 @@
 import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
-import {activeArtifact, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
+import {drawWindSword} from '../effects/wind-sword.js';
+import {activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
 import {collectEquipmentStats, equipmentMaterials} from '../characters/equipment.js';
 import {getSpiritStones} from '../characters/currency.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
@@ -9,7 +10,7 @@ import {calculateCombatPower} from '../skills/combat-stats.js';
 import {materialIconUrl} from './loot-icons.js';
 
 const sprite=id=>new URL(`../../assets/ui/artifacts/${id}.png`,import.meta.url).href;
-const statName={attack:'Tấn công', defense:'Phòng ngự', maxHp:'Máu', maxQi:'Chân khí', maxStamina:'Thể lực'};
+const statName={speed:'Tốc độ bay',attack:'Tấn công', defense:'Phòng ngự', maxHp:'Máu', maxQi:'Chân khí', maxStamina:'Thể lực'};
 const materials=new Map(equipmentMaterials.map(item=>[item.id,item]));
 materials.set('linh-thach',{label:'Linh Thạch',source:'Điểm danh, Nhật Vụ, săn Tuyết Lang'});
 const number=new Intl.NumberFormat('vi-VN').format;
@@ -17,6 +18,7 @@ const steps=['','I','II','III','IV','V'];
 
 // Small sigils stay distinct even when the item list collapses to icons.
 const sigils={
+  'thanh-phong-kiem':'M2 17L6 13L3 10L5 9L7 11L16 2L19 1L18 5L9 13L11 15L10 17L7 14L3 19Z',
   'thanh-lien':'M10 2Q4 8 10 14Q16 8 10 2M2 6Q2 15 9 15Q5 11 6 8ZM18 6Q18 15 11 15Q15 11 14 8ZM2 14L10 17L18 14L15 18H5Z',
   'huyen-chung':'M10 1L17 5V10L15 14L10 19L5 14L3 10V5ZM10 4L5 7V10L10 16L15 10V7ZM10 6L13 9L10 13L7 9Z',
   'xich-ho-lo':'M9 1Q12 8 5 10L4 6Q-1 17 9 19Q5 15 11 10Q10 14 14 15L12 19Q20 16 17 7L15 10Q16 5 9 1',
@@ -45,7 +47,11 @@ function previewPower(player,id,level) {
   return calculateCombatPower(collectEquipmentStats(player.tier,equipped,enhancements,{active:id,levels:{[id]:level}}, cultivationBaseStats(player)));
 }
 
-export function bindArtifactPanel(panel,act) {
+export function bindArtifactPanel(panel,act,slot='artifacts') {
+  const flight=slot==='flightGear';
+  const catalog=flight?flightGear:artifacts;
+  const noun=flight?'pháp khí':'pháp bảo';
+  const unit=flight?'%':'';
   let player, selected, busy=false;
   panel.innerHTML=`
     <div class="bao-top">
@@ -54,7 +60,7 @@ export function bindArtifactPanel(panel,act) {
       <b class="bao-wallet"><img alt="" src="${materialIconUrl('linh-thach')}"><span></span></b>
     </div>
     <div class="bao-layout">
-      <nav class="bao-list" aria-label="Chọn pháp bảo"></nav>
+      <nav class="bao-list" aria-label="Chọn ${noun}"></nav>
       <section class="bao-stage">
         <svg class="bao-hills" aria-hidden="true"><use href="#daily-summit" width="100%" height="100%"/></svg>
         <div class="bao-astral" aria-hidden="true">
@@ -66,10 +72,10 @@ export function bindArtifactPanel(panel,act) {
         </div>
         <div class="bao-plinth" aria-hidden="true"></div>
         <div class="bao-caption"><h3></h3><div class="bao-level"></div><p></p>
-          <button type="button" class="bao-play">Xem chiêu</button>
+          <button type="button" class="bao-play">${flight?'Xem phi hành':'Xem chiêu'}</button>
         </div>
       </section>
-      <div class="bao-switch" role="group" aria-label="Xem chi tiết pháp bảo">
+      <div class="bao-switch" role="group" aria-label="Xem chi tiết ${noun}">
         <button type="button" data-bao-view="arts" aria-pressed="true">Kỹ năng &amp; nội tại</button>
         <button type="button" data-bao-view="stats" aria-pressed="false">Thuộc tính</button>
       </div>
@@ -82,6 +88,7 @@ export function bindArtifactPanel(panel,act) {
     </div>
     <p class="bao-notice" role="status"></p>`;
   const find=selector=>panel.querySelector(selector);
+  if (flight) find('[data-bao-back]').hidden=true;
   const list=find('.bao-list'), notice=find('.bao-notice'), stage=find('.bao-stage');
   const canvas=find('.bao-sample'), play=find('.bao-play');
   let previewFrame;
@@ -96,13 +103,17 @@ export function bindArtifactPanel(panel,act) {
     const ctx=canvas.getContext('2d');
     const start=performance.now();
     stage.classList.add('is-previewing');
-    playCombatCue('bao-'+id);
+    if (!flight) playCombatCue('bao-'+id);
     function animate(now) {
       const age=(now-start)/1000;
       if (age>=1.6 || !stage.getClientRects().length) return stopPreview();
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.setTransform(2,0,0,2,0,0);
-      drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
+      if (flight) {
+        ctx.translate(reduced?120:60+age*85,100);
+        ctx.scale(1.9,1.9);
+        drawWindSword(ctx,1,reduced?0:age,level,true);
+      } else drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
       ctx.resetTransform();
       previewFrame=requestAnimationFrame(animate);
     }
@@ -114,20 +125,23 @@ export function bindArtifactPanel(panel,act) {
   });
 
   function showArts(id,level) {
-    const skill=artifactSkill(id,level);
+    const skill=flight ? {
+      name:'Ngự kiếm phi hành',description:'Đứng trên kiếm, tự bay theo hướng di chuyển. Thu kiếm khi thiền hoặc ra đòn.',
+      passive:'Đạp phong',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(catalog[0],level).speed+'% tốc độ đi bộ.'
+    } : artifactSkill(id,level);
     const arts=find('.bao-arts');
     arts.setAttribute('aria-label','Kỹ năng và nội tại tầng '+steps[level]);
     arts.innerHTML=[
-      [id,skill.name,'Hồi '+number(skill.cooldown)+' giây',skill.description],
+      [id,skill.name,flight?'Tự động':'Hồi '+number(skill.cooldown)+' giây',skill.description],
       ['passive',skill.passive,'Nội tại',skill.passiveDescription]
     ].map(([glyph,title,label,description])=>`
       <article>
         <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor" fill-rule="evenodd"><path d="${sigils[glyph]}"/></svg>
         <div><h4>${title}<small>${label}</small></h4><p>${description}</p></div>
-      </article>`).join('')+'<p class="bao-duel">Tự kích hoạt khi đánh trúng · Hiệu lực còn 50% trong PvP</p>';
+      </article>`).join('')+`<p class="bao-duel">${flight?'Có thể mang cùng Pháp Bảo':'Tự kích hoạt khi đánh trúng · Hiệu lực còn 50% trong PvP'}</p>`;
   }
 
-  const buttons=artifacts.map(item=>{
+  const buttons=catalog.map(item=>{
     const button=document.createElement('button');
     button.type='button';
     button.dataset.artifact=item.id;
@@ -144,15 +158,15 @@ export function bindArtifactPanel(panel,act) {
   function render(message='') {
     stopPreview();
     const {equipment}=player;
-    const active=activeArtifact(equipment);
+    const active=activeArtifact(equipment,slot);
     const {item,level,equipped,unlocked,maxed,stones,costs,canImprove}=previewArtifact(player,selected);
     panel.style.setProperty('--gem',item.color);
     panel.style.setProperty('--gleam',item.light);
     panel.setAttribute('aria-busy',String(busy));
     find('.bao-wallet span').textContent=number(getSpiritStones(player))+' Linh Thạch';
-    find('.bao-current').textContent=active?'Đang mang · '+active.name+' '+steps[active.level]:'Chỉ có thể mang một pháp bảo';
+    find('.bao-current').textContent=active?'Đang mang · '+active.name+' '+steps[active.level]:'Chỉ có thể mang một '+noun;
     buttons.forEach((b,i)=>{
-      const id=artifacts[i].id, view=previewArtifact(player,id);
+      const id=catalog[i].id, view=previewArtifact(player,id);
       b.setAttribute('aria-pressed',String(id===selected));
       b.classList.toggle('is-worn',view.equipped);
       b.classList.toggle('is-locked',!view.unlocked);
@@ -168,13 +182,13 @@ export function bindArtifactPanel(panel,act) {
     showArts(item.id,level||1);
     const current=artifactStats(item,level||1);
     const next=level&&!maxed ? artifactStats(item,level+1) : current;
-    const delta=unlocked ? previewPower(player,selected,level||1)-calculateCombatPower(player.stats) : 0;
-    const power=!unlocked?'Chưa mở':equipped?'Đang mang':(delta>0?'+':'')+number(delta)+' chiến lực';
+    const delta=unlocked && !flight ? previewPower(player,selected,level||1)-calculateCombatPower(player.stats) : 0;
+    const power=!unlocked?'Chưa mở':equipped?'Đang mang':flight?'Phi hành':(delta>0?'+':'')+number(delta)+' chiến lực';
     const [key,value]=Object.entries(item.bonus)[0];
     find('.bao-values').innerHTML=`
       <h4>${level?'Thuộc tính':'Thuộc tính tầng I'}<span class="${delta<0?'short':''}">${power}</span></h4>
-      ${Object.entries(next).map(([stat,n])=>`<div class="bao-stat"><span>${statName[stat]}</span><b>+${current[stat]??0}</b>${n!==(current[stat]??0)?`<em>→ +${n}</em>`:''}</div>`).join('')}
-      <p class="bao-seal"><b>✧ ${item.seal}</b> · Tầng III và V mỗi tầng thêm ${value} ${statName[key].toLowerCase()}.</p>`;
+      ${Object.entries(next).map(([stat,n])=>`<div class="bao-stat"><span>${statName[stat]}</span><b>+${current[stat]??0}${unit}</b>${n!==(current[stat]??0)?`<em>→ +${n}${unit}</em>`:''}</div>`).join('')}
+      <p class="bao-seal"><b>✧ ${item.seal}</b> · Tầng III và V mỗi tầng thêm ${value}${unit} ${statName[key].toLowerCase()}.</p>`;
     const cost=find('.bao-cost');
     const entries=[['linh-thach',stones],...Object.entries(costs)];
     cost.innerHTML=maxed?'<h4>Viên mãn</h4><p>Đã mở trọn hai mốc linh ấn.</p>':
@@ -196,11 +210,11 @@ export function bindArtifactPanel(panel,act) {
       button.addEventListener('click',()=>run(action));
       actions.append(button);
     }
-    if (level) add(equipped?'unequip':'equip',equipped?'Tháo xuống':active?'Đổi pháp bảo':'Trang bị',equipped||unlocked,!equipped);
+    if (level) add(equipped?'unequip':'equip',equipped?'Tháo xuống':active?'Đổi '+noun:'Trang bị',equipped||unlocked,!equipped);
     if (!maxed) add(level?'upgrade':'craft',level?'Đột phá':'Luyện hóa',canImprove,!level||equipped);
     notice.textContent=message||(!unlocked?'Mở khi đạt '+item.minimumTier.label+'.':
       !level&&!canImprove?'Thu thập đủ nguyên liệu để luyện hóa.':!level?'Luyện hóa thành công 100%. Trang bị sau khi luyện để kích hoạt.':
-      !equipped?'Trang bị để kích hoạt thuộc tính. Đổi pháp bảo không mất tầng.':
+      !equipped?'Trang bị để kích hoạt thuộc tính. Đổi '+noun+' không mất tầng.':
       maxed?'Đã đạt tầng cao nhất.':'Đột phá thành công 100%. Chỉ số mới áp dụng ngay khi đang mang.');
   }
 
@@ -215,7 +229,7 @@ export function bindArtifactPanel(panel,act) {
       const result=await act({action,id});
       if (!result) message='Chưa thể thực hiện. Hãy kiểm tra nguyên liệu và thử lại.';
       else {
-        message={equip:'Đã trang bị.',unequip:'Đã tháo pháp bảo.',craft:'Luyện hóa thành công! Chọn Trang bị để kích hoạt.',upgrade:'Đột phá thành công · Tầng '+steps[result.level]}[action];
+        message={equip:'Đã trang bị.',unequip:'Đã tháo '+noun+'.',craft:'Luyện hóa thành công! Chọn Trang bị để kích hoạt.',upgrade:'Đột phá thành công · Tầng '+steps[result.level]}[action];
         if (action!=='unequip') stage.classList.add('is-awakened');
       }
     } catch (error) { message=error.message; }
@@ -228,7 +242,7 @@ export function bindArtifactPanel(panel,act) {
 
   return hero=>{
     player=hero.player;
-    if (!busy) selected=activeArtifact(player.equipment)?.id??artifacts[0].id;
+    if (!busy) selected=activeArtifact(player.equipment,slot)?.id??catalog[0].id;
     stage.classList.remove('is-awakened');
     render();
   };

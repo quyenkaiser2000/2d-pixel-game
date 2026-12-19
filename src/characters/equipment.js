@@ -263,7 +263,7 @@ export function getEquipmentSet(id) {
 
 export function createEquipment() {
   return {
-    inventory:[], equipped:{}, enhancements:{}, bagExtra:0, artifacts:createArtifacts(),
+    inventory:[], equipped:{}, enhancements:{}, bagExtra:0, artifacts:createArtifacts(), flightGear:createArtifacts(),
     materials:Object.fromEntries(equipmentMaterials.map(({id}) => [id, 0]))
   };
 }

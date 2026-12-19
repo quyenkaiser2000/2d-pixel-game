@@ -344,3 +344,77 @@ const output=new URL('../assets/ui/artifacts/',import.meta.url);
 mkdirSync(output,{recursive:true});
 const designs={'thanh-lien':lotus,'huyen-chung':bell,'xich-ho-lo':gourd,'bang-kinh':mirror,'loi-an':seal,'nhat-nguyet':sphere};
 for(const [id,fn] of Object.entries(designs)) writeFileSync(new URL(id+'.png',output),render(fn));
+
+// Thanh Phong Kiếm. The blade follows the rising diagonal so it also
+// reads as a long, slender sword in the 32px equipment slot.
+function windSword() {
+  // Split silk streamers and pommel cord.
+  poly(jade[2],jade[0],6,53,3,45,6,37,5,31,2,28,8,30,10,36,6,44);
+  line(jade[4],4,45,8,35,7,32,4,29);
+  poly(jade[3],jade[0],7,55,15,57,26,52,34,54,38,58,29,56,17,61,11,60);
+  line(jade[5],10,57,16,58,26,53,32,54);
+  line(cyan[2],17,61,27,57,33,58);
+  // Wrapped grip.
+  poly(jade[1],gold[0],4,55,20,39,24,43,8,59);
+  for(let i=0;i<12;i+=3) {
+    line(gold[3],7+i,52-i,11+i,56-i);
+    line(jade[4],8+i,51-i,10+i,53-i);
+  }
+  gem(6,57,4,jade);
+  // Two polished facets, white bevel and inset fuller.
+  poly(cyan[2],cyan[0],16,39,48,7,61,2,56,15,24,47);
+  poly(jade[4],null,17,39,49,8,60,3,21,42);
+  line(white,18,39,49,8,60,3,54,13,24,43);
+  line(cyan[4],24,45,55,14,59,5);
+  poly(jade[1],null,20,40,46,16,55,8,47,18,23,43);
+  line(jade[3],24,40,50,13);
+  line(white,31,32,43,20);
+  // Paired cloud wings curl around the jade heart.
+  for (const flip of [false,true]) {
+    const wing=(...xy)=>flip?xy.map((_,i)=>63-xy[i^1]):xy;
+    poly(gold[2],gold[0],...wing(20,44,11,41,9,36,12,29,15,33,21,34,26,29,25,37));
+    poly(gold[4],null,...wing(11,37,12,31,15,35,22,35,18,39,14,39));
+    line(white,...wing(12,32,13,35,17,37,21,36));
+    line(gold[1],...wing(12,36,14,39,18,40));
+    poly(jade[2],gold[0],...wing(21,39,27,30,32,28,27,37));
+    line(jade[5],...wing(23,37,29,31));
+  }
+  gem(21,42,7,jade);
+  gem(29,34,3,cyan);
+  flare(18,39,2);
+  flare(45,12,3,cyan);
+  flare(48,27,2,jade);
+  flare(33,18,1,jade);
+}
+writeFileSync(new URL('thanh-phong-kiem.png',output),render(windSword));
+
+// The side view is drawn on-axis so the blade stays straight at world scale.
+function windSwordSide() {
+  poly(jade[2],jade[0],3,32,6,36,13,38,19,44,12,41,5,40,2,36);
+  line(jade[4],3,34,6,38,13,39,17,42);
+  poly(jade[1],gold[0],4,30,19,30,19,34,4,34);
+  for(let i=5;i<17;i+=3) {
+    line(jade[4],i,31,i+2,31);
+    line(gold[3],i,30,i+2,34);
+  }
+  gem(4,32,3,jade);
+  poly(cyan[2],cyan[0],19,27,52,27,62,32,52,37,19,37);
+  poly(jade[3],null,19,28,52,28,60,32,20,32);
+  line(white,22,28,52,28,60,32,52,36,21,36);
+  line(jade[5],26,29,51,29,56,31);
+  line(cyan[4],24,35,52,35,56,33);
+  poly(jade[1],null,21,30,44,31,57,32,44,33,21,34);
+  line(jade[4],27,32,53,32);
+  for (const s of [-1,1]) {
+    const wing=(...coords)=>coords.map((n,i)=>i%2?32+s*n:n);
+    poly(gold[2],gold[0],...wing(16,0,14,8,17,12,25,14,22,10,26,4,23,0));
+    poly(gold[4],null,...wing(16,6,16,9,23,13,20,9,22,5));
+    line(white,...wing(16,7,18,10,21,11));
+    poly(jade[2],gold[0],...wing(20,1,24,7,32,8,27,4));
+    line(jade[5],...wing(23,4,26,6,30,7));
+  }
+  gem(19,32,6,jade);
+  gem(28,32,3,cyan);
+  flare(17,29,2);
+}
+writeFileSync(new URL('../assets/effects/thanh-phong-kiem.png',import.meta.url),render(windSwordSide));

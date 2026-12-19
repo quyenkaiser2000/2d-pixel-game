@@ -5,7 +5,7 @@ import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
-import {artifacts,restoreArtifacts} from '../src/characters/artifact-catalog.js';
+import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
@@ -28,6 +28,10 @@ import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,save
 // rows private to storage so artefact levels never appear as loot or reagents.
 export function* inventoryRows(equipment) {
   yield* Object.entries(equipment.materials);
+  for (const [id,level] of Object.entries(equipment.flightGear?.levels??{})) {
+    yield ['khi-'+id,level];
+    if (equipment.flightGear.active===id) yield ['mac-khi-'+id,1];
+  }
   for (const [id, level] of Object.entries(equipment.artifacts.levels)) {
     yield ['bao-'+id, level];
     if (equipment.artifacts.active === id) yield ['mac-bao-'+id, 1];
@@ -45,7 +49,14 @@ export function readInventory(rows) {
     delete materials[key];
     delete materials[equipped];
   }
-  return {materials, artifacts:restoreArtifacts({levels,active})};
+  const gear={levels:{},active:null};
+  for (const {id} of flightGear) {
+    gear.levels[id]=materials['khi-'+id];
+    if (materials['mac-khi-'+id]===1) gear.active=id;
+    delete materials['khi-'+id];
+    delete materials['mac-khi-'+id];
+  }
+  return {materials, artifacts:restoreArtifacts({levels,active}),flightGear:restoreFlightGear(gear)};
 }
 
 // Keep Ice Vein locations in the original coordinate units on disk.

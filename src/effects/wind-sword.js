@@ -1,0 +1,38 @@
+import {directions} from '../characters/directions.js';
+
+export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png',import.meta.url).href;
+let blade;
+
+// Project the side sprite onto the ground plane.
+export function drawWindSword(ctx,direction,time,level,moving) {
+  if (!blade) {
+    blade=new Image();
+    blade.src=windSwordUrl;
+  }
+  if (!blade.naturalWidth) return;
+  const {x,y}=directions[direction]??directions[2];
+  ctx.save();
+  ctx.scale(1,.62);
+  ctx.rotate(Math.atan2(y,x));
+  ctx.imageSmoothingEnabled=false;
+  if (moving) {
+    const length=32+level*4;
+    const trail=ctx.createLinearGradient(-length-24,0,-14,0);
+    trail.addColorStop(0,'#20d6cb00');
+    trail.addColorStop(1,'#77ffebdd');
+    ctx.fillStyle=trail;
+    for (let i=-1;i<=1;i++) {
+      ctx.fillRect(-length-24+Math.abs(i)*10,i*4-1,length+10-Math.abs(i)*10,2);
+    }
+    ctx.fillStyle='#c4fff5';
+    for (let i=0;i<9;i++) {
+      const phase=(time*1.4+i/9)%1;
+      ctx.globalAlpha=1-phase;
+      ctx.fillRect(-20-Math.round(length*phase),Math.round(Math.sin(i*12+phase*4)*8),1,2);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  ctx.drawImage(blade,-36,-36,72,72);
+  ctx.restore();
+}

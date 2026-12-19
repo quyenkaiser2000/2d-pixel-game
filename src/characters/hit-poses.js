@@ -54,12 +54,13 @@ export function createHitPoseRenderer(ctx, atlas, hero, drawBlade, atlases={}) {
     const style=hero.bodyStance ? 5 : costume;
     const column=reactionFrame(hit,age,remaining);
     const art=!hero.bodyStance && robeSheets(atlases,hero.player);
-    const custom=art?.extra && art.reaction && art.move;
+    const custom=art?.move && (art.magic || (art.extra && art.reaction));
     let sheet=atlas, width=frameWidth*density, height=frameHeight*density;
     let sx=column*width, sy=style*height;
     let dest=[-anchorX,-anchorY,frameWidth,frameHeight];
     if (custom) {
-      const [action,cell]=[['extra',3],['move',0],['reaction',0],['reaction',1],['move',0],['reaction',1]][column];
+      const [action,cell]=art.magic ? ['move',[4,0,5,0,0,4][column]] :
+        [['extra',3],['move',0],['reaction',0],['reaction',1],['move',0],['reaction',1]][column];
       sheet=art[action];
       width=288;
       height=336;

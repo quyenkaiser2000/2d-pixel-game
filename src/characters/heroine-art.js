@@ -97,8 +97,10 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
     drawIdleBladeGlint(direction,now) {
       const phase=(now%3.1)/.64;
       if (phase>=1) return;
-      const [x1,y1,x2,y2]=moonBlade[rows[direction] ?? rows[2]];
-      const x=Math.round((x1+(x2-x1)*phase-anchorX)*scale);
+      const art=robes();
+      const [x1,y1,x2,y2]=art ? robeEdge(player,direction,0) : moonBlade[rows[direction] ?? rows[2]];
+      const sign=art && facingLeft(direction)?-1:1;
+      const x=Math.round(sign*(x1+(x2-x1)*phase-anchorX)*scale);
       const y=Math.round((y1+(y2-y1)*phase-anchorY)*scale);
       ctx.save();
       ctx.globalAlpha*=Math.sin(Math.PI*phase);

@@ -1,3 +1,4 @@
+import {robePrefix} from './robe-prefix.js';
 import {loadAtlases} from '../engine/assets.js';
 import {maleCosmeticSkin} from './appearance.js';
 import {costumeArtFiles,lotusFiles} from './atlas.js';
@@ -7,13 +8,13 @@ import {costumeArtFiles,lotusFiles} from './atlas.js';
 // look. Every actor on a map shares one request per sheet.
 const requests=new WeakMap();
 
-// Sheets a player's sword-stance look is drawn from. The plain male look needs none.
 export function costumeArtKeys(player) {
   if (!player) return [];
+  const prefix=robePrefix(player);
+  if (prefix) return ['Walk','Fight','Action','Magic','Ride'].map(part=>prefix+part);
   if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack','azureIdle','azureMove','azureExtra','azureReaction','azureRide'] : [];
   if (player.appearance!=='female') return [];
   if (player.skin==='thanh-lien') return Object.keys(lotusFiles);
-  if (player.skin==='nguyet-hoa') return ['heroineMoon','heroineMoonAttack'];
   if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack','heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide'];
   return ['heroine','heroineAttack'];
 }

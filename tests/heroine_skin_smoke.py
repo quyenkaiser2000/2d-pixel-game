@@ -148,9 +148,12 @@ def equip_skin(page, skin):
 
 def check_desktop_moves(page, move_sheet, attack_sheet):
     new = move_sheet.endswith('-288.webp')
+    action_sheet = 'truc-anh-move-288.webp' if move_sheet.startswith('truc-anh') else 'nguyet-hoa-action-288.webp'
     page.keyboard.press('KeyV')
     expect(page.locator('#hud-meditate')).to_have_attribute('aria-pressed', 'true')
-    if new:
+    if move_sheet.startswith('nguyet-hoa'):
+        wait_for_frames(page, move_sheet, 0, [4])
+    elif new:
         wait_for_frames(page, 'truc-anh-extra-288.webp', 0, [0])
     else:
         wait_for_frames(page, move_sheet, 0, range(12, 16))
@@ -184,12 +187,12 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
         page.keyboard.up('KeyS')
         page.keyboard.up('KeyA')
     if new:
-        wait_for_frames(page, 'truc-anh-move-288.webp', 1, [0, 2], mirrored=True)
+        wait_for_frames(page, action_sheet, 1, [0, 2], mirrored=True)
     else:
         wait_for_frames(page, move_sheet, 7, range(8, 12))
     page.keyboard.press('Shift')
     if new:
-        wait_for_frames(page, 'truc-anh-move-288.webp', 1, [0, 1], mirrored=True)
+        wait_for_frames(page, action_sheet, 1, [0, 1], mirrored=True)
     else:
         wait_for_frames(page, move_sheet, 7, range(5, 8))
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
@@ -198,7 +201,7 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
     page.evaluate('heroineFrames.clear()')
     page.keyboard.press('Space')
     if new:
-        wait_for_frames(page, 'truc-anh-move-288.webp', 1, [2], mirrored=True)
+        wait_for_frames(page, action_sheet, 1, [2], mirrored=True)
     else:
         wait_for_frames(page, move_sheet, 7, [9])
     page.keyboard.press('Shift')
@@ -219,9 +222,9 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
 
 def run(skin='truc-anh'):
     move_sheet, attack_sheet = f'{skin}.webp', f'{skin}-chem.webp'
-    new = skin == 'truc-anh'
+    new = skin in ('truc-anh', 'nguyet-hoa')
     if new:
-        move_sheet, attack_sheet = 'truc-anh-walk-288.webp', 'truc-anh-fight-288.webp'
+        move_sheet, attack_sheet = f'{skin}-walk-288.webp', f'{skin}-fight-288.webp'
     with serve_game() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv('BROWSER_EXECUTABLE'))
         desktop = browser.new_page(viewport={'width': 1280, 'height': 720})
@@ -229,11 +232,11 @@ def run(skin='truc-anh'):
         desktop.on('pageerror', lambda error: errors.append(str(error)))
         desktop.add_init_script(f'({TRACK_FRAMES})(); ({OBSERVE_HEROINE})()')
         login(desktop, url, 'skin_smoke')
-        wait_for_frames(desktop, 'mac-dinh.webp', 0, [0])
+        wait_for_frames(desktop, 'mac-dinh-walk-288.webp', 0, [0])
         equip_skin(desktop, skin)
         check_desktop_moves(desktop, move_sheet, attack_sheet)
         if new:
-            verify_atlas(desktop, move_sheet, 4, 5, 288, 336)
+            verify_atlas(desktop, move_sheet, 4 if skin == 'truc-anh' else 5, 5, 288, 336)
             verify_atlas(desktop, attack_sheet, 6, 5, 288, 336)
         else:
             move_height = desktop.evaluate('sheet => heroineSheets.get(sheet).naturalHeight / 8', move_sheet)
@@ -249,9 +252,9 @@ def run(skin='truc-anh'):
         mobile.goto(url + '/#khe-truc')
         expect(mobile.locator('#minimap-title')).to_have_text('Võ Quán Khê Trúc', timeout=25000)
         expect(mobile.locator('#map-transition')).to_be_hidden(timeout=15000)
-        wait_for_frames(mobile, 'truc-anh-dung-288.webp' if new else move_sheet, 0, [0])
+        wait_for_frames(mobile, 'truc-anh-dung-288.webp' if skin == 'truc-anh' else move_sheet, 0, [0])
         if new:
-            move_sheet = 'truc-anh-move-288.webp'
+            move_sheet = 'truc-anh-move-288.webp' if skin == 'truc-anh' else 'nguyet-hoa-action-288.webp'
         mobile.locator('#jump').tap()
         wait_for_frames(mobile, move_sheet, 0, [0, 2] if new else range(8, 12))
         mobile.locator('#dash').tap()

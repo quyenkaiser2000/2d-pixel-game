@@ -1,3 +1,4 @@
+import {robePrefix} from './robe-prefix.js';
 import {drawCostumeFrame} from './costume-frame.js';
 
 // Front, front-right, right, back-right, back. Mirror the entire pose,
@@ -7,6 +8,12 @@ export const robeView=direction=>views[direction]??0;
 export const facingLeft=direction=>direction<0 && direction!==-2;
 
 export function robeSheets(atlases,player) {
+  const prefix=robePrefix(player);
+  if (prefix && atlases[prefix+'Walk']) {
+    const walk=atlases[prefix+'Walk'];
+    return {idle:walk,walk,fight:atlases[prefix+'Fight'],move:atlases[prefix+'Action'],
+      magic:atlases[prefix+'Magic'],scale:prefix==='cloud' ? .5 : .47};
+  }
   if (player.skin==='lam-phong') return {
     idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
     fight:atlases.azureAttack,extra:atlases.azureExtra,reaction:atlases.azureReaction,scale:.5
@@ -39,6 +46,7 @@ const motion=[
   ['extra',0],['move',0],['extra',0],['extra',0]
 ];
 export function drawRobeMotion(ctx,art,direction,frame) {
+  if (art.magic && motion[frame][0]==='extra') return drawRobe(ctx,art,direction,'walk',4);
   drawRobe(ctx,art,direction,...motion[frame]);
 }
 
@@ -64,15 +72,22 @@ const trucTips=[
   [[13,-7],[16,-6],[15,-40],[9,-37]]
 ];
 export function robeTip(player,direction,combo,loaded) {
-  const tips=player.skin==='lam-phong'?lamTips:trucTips;
+  const tips=player.appearance==='male'?lamTips:trucTips;
   const [x,y]=tips[robeView(direction)][loaded?0:combo+1];
   return [facingLeft(direction)?-x:x,y];
 }
 
 const lamEdges=[[35,69,21,91],[35,69,21,91],[43,71,40,94],[60,71,71,91],[65,70,77,90]];
 const trucEdges=[[31,69,15,90],[34,69,18,90],[37,70,23,91],[59,69,70,90],[64,69,77,90]];
+const outfitEdges={
+  cloud:[[29,67,16,94],[28,69,15,94],[39,68,26,94],[54,68,66,92],[62,67,74,89]],
+  jade:[[35,65,22,86],[35,65,22,86],[46,66,35,89],[55,65,49,91],[61,66,68,88]],
+  moon:[[32,65,19,86],[37,65,25,86],[46,65,32,88],[60,63,72,85],[62,63,74,84]]
+};
 export function robeEdge(player,direction,frame) {
-  const male=player.skin==='lam-phong';
+  const edges=outfitEdges[robePrefix(player)];
+  if (edges) return edges[robeView(direction)];
+  const male=player.appearance==='male';
   const view=robeView(direction);
   const edge=(male?lamEdges:trucEdges)[view];
   if (frame && view===2) return male?[43,71,39,94]:[40,70,35,92];

@@ -14,6 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 COOLDOWN = re.compile(r'\bcooldown\b')
 OBSERVE_CANVAS = """() => {
+  const cloudFrames = new WeakSet();
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
     if (this.canvas.id === 'world' && image.dataset?.map === 'sa-mac') {
@@ -28,9 +29,15 @@ OBSERVE_CANVAS = """() => {
     if (this.canvas.id === 'world' && window.desertCamera && image.dataset?.oasisLayer) {
       window.desertLayers.push(image.dataset.oasisLayer);
     }
-    if (this.canvas.id === 'world' && (image.src?.endsWith('/hero.png') ||
+    const cloud = image.src?.includes('/characters/thanh-van/') && !image.src.includes('ride-288');
+    if (cloud && !this.canvas.id) cloudFrames.add(this.canvas);
+    const cached = cloudFrames.has(image);
+    if (this.canvas.id === 'world' && (cached || cloud || image.src?.endsWith('/hero.png') ||
         image.src?.endsWith('/thanh-van-di-bo.webp') || image.dataset?.atlas === 'hero')) {
-      const {e: x, f: y} = this.getTransform();
+      const {a,d,e,f} = this.getTransform();
+      // Cached frames are drawn from their upper-left corner. Recover the foot anchor.
+      const x = cached ? e+a*image.width/2 : e;
+      const y = cached ? f+d*image.height*294/336 : f;
       window.heroPosition = {x, y};
       window.heroDraws = (window.heroDraws ?? 0) + 1;
       window.desertLayers?.push('hero');
@@ -38,7 +45,7 @@ OBSERVE_CANVAS = """() => {
         const camera = window.desertCamera;
         window.desertHero = {x:(x-camera.e)/camera.a, y:(y-camera.f)/camera.d};
       }
-      if (image.dataset?.atlas === 'hero' && window.snowCamera) {
+      if ((cloud || cached || image.dataset?.atlas === 'hero') && window.snowCamera) {
         const camera = window.snowCamera;
         window.snowHero = {x: x/camera.scale+camera.x, y: y/camera.scale+camera.y};
       }

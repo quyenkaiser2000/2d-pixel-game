@@ -231,3 +231,43 @@ test('Projected side boots sit below the saddle, with a separate forward seat on
     assert.ok(view===1 ? Math.abs(footX)<2 : footX>0 && footX<11,mount+' stirrup');
   }
 });
+
+test('Thanh Vân, default heroine and Nguyệt Hoa keep their own frames in all eight directions',async()=>{
+  const {costumeArtKeys,riderFiles}=await import('../src/characters/costume-art.js');
+  const {riderSheet}=await import('../src/characters/ride-poses.js');
+  const {robeSheets}=await import('../src/characters/robe-poses.js');
+  const {drawTalismanPose}=await import('../src/characters/talisman-poses.js');
+  const {createHitPoseRenderer}=await import('../src/characters/hit-poses.js');
+  const atlases={},player={},hero={player};
+  const ctx={...context(8),save(){},restore(){},translate(){},scale(){}};
+  const art=createHeroineArt(ctx,atlases,player);
+  for (const [appearance,skin,prefix] of [['male','default','cloud'],['female','default','jade'],['female','nguyet-hoa','moon']]) {
+    Object.assign(player,{appearance,skin});
+    for (const key of costumeArtKeys(player)) atlases[key]={name:key};
+    assert.equal(riderSheet(atlases,player).name,prefix+'Ride');
+    assert.deepEqual(Object.keys(riderFiles(player)),[prefix+'Ride']);
+    const hit=createHitPoseRenderer(ctx,null,hero,()=>assert.fail('unexpected blade'),atlases);
+    for (const [row,d] of [2,3,1,4,-2,-3,-1,-4].entries()) {
+      hero.direction=d;
+      const check=(key,col)=>{
+        assert.equal(ctx.draw[0].name,prefix+key);
+        assert.deepEqual(ctx.draw.slice(1,5),[288*col,336*Math.min(row,8-row),288,336]);
+        ctx.draw=undefined;
+      };
+      art.drawWalkingHero(d,0); check('Walk',0);
+      art.drawMeditation(d,2); check('Walk',4);
+      art.drawDashPose(d,.5); check('Action',1);
+      art.drawJumpPose(d,.4); check('Action',2);
+      for (let combo=0;combo<3;combo++) {
+        art.drawAttackPose(d,combo,2); check('Fight',combo+1);
+      }
+      drawTalismanPose(ctx,null,player,d,1,atlases); check('Magic',1);
+      drawTalismanPose(ctx,null,player,d,5,atlases); check('Action',3);
+      hit({down:300,axis:{x:1,y:0}},100,200,120,false); check('Action',5);
+    }
+  }
+  player.skin='thanh-lien';
+  assert.equal(robeSheets(atlases,player),undefined);
+  assert.equal(riderSheet(atlases,player),undefined);
+  assert.deepEqual(riderFiles(player),{});
+});

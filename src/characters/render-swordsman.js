@@ -1,6 +1,7 @@
+import {drawMirror} from '../effects/ancient-mirror.js';
 import {drawRobe,robeSheets} from './robe-poses.js';
 import {drawLotusFlight,drawLotusFront} from '../effects/lotus-flight.js';
-import {equippedFlightLevel,equippedFlightId,lotusId} from './artifact-catalog.js';
+import {equippedFlightLevel,equippedFlightId,lotusId,mirrorId} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
@@ -376,7 +377,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const rite=riteFrame(hero.cultivationRite ?? ascension,now,reducedEffects.matches);
     if (!rite) ascension=undefined;
     const flightLevel=equippedFlightLevel(hero.player);
-    const onLotus=flightLevel && equippedFlightId(hero.player)===lotusId;
+    const flightId=flightLevel && equippedFlightId(hero.player);
+    const onLotus=flightId===lotusId;
+    const onMirror=flightId===mirrorId;
     const flying=((stage===11 && hero.stride) || flightLevel) && !rite && !hero.ko && !hero.meditating && !hero.stunned &&
       !dash.active && fight.index<0 && hero.jumpProgress===undefined;
     const t=reducedEffects.matches ? 0 : now;
@@ -385,7 +388,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const sword=!hero.bodyStance && !hero.talismanStance;
     const casting=sword && !hero.meditating && !hero.ko && !hero.stunned && !dash.active &&
       hero.jumpProgress===undefined && fight.index<0 ? combat.spiritCasterPose?.() : undefined;
-    const hover=onLotus ? 23+Math.sin(t*2)*1.25 : 10+Math.sin(t*4);
+    const hover=onLotus || onMirror ? 23+Math.sin(t*2)*1.25 : 10+Math.sin(t*4);
     const height=flying ? hover : bodyPose?.lift ?? casting?.height ?? hero.jumpHeight ?? 0;
     if (flying) hero.flightLift=height;
     if (height>0) {
@@ -397,7 +400,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     const flightDirection=hero.stride ? hero.moveDirection??hero.direction : hero.direction;
-    if (flying && onLotus) drawLotusFlight(ctx,flightDirection,t,flightLevel,hero.stride);
+    if (flying && onMirror) drawMirror(ctx,flightDirection,t,flightLevel,hero.stride);
+    else if (flying && onLotus) drawLotusFlight(ctx,flightDirection,t,flightLevel,hero.stride);
     else if (flying && flightLevel) drawWindSword(ctx,flightDirection,t,flightLevel,hero.stride);
     else if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
     if (!rite && stage===11 && !hero.ko && hero.hp>0) {
@@ -427,11 +431,22 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(Math.round(hit.axis.x*push),Math.round(hit.axis.y*push));
     }
     ctx.scale(spriteScale,spriteScale);
-    const flightArt=flying && (sword || onLotus) && !casting && !bodyPose && !(hero.talismanStance && combat.talismanCastingDirection?.()) &&
+    const flightArt=flying && (sword || onLotus || onMirror) && !casting && !bodyPose && !(hero.talismanStance && combat.talismanCastingDirection?.()) &&
       costumeActive() && robeSheets(atlases,hero.player);
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
-    else if (onLotus && flightArt?.seat) {
+    else if (onMirror && flightArt?.flight) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0,-1,26/spriteScale,11/spriteScale,0,0,Math.PI*2);
+      ctx.clip();
+      ctx.globalAlpha*=.32;
+      ctx.translate(0,-.65);
+      ctx.scale(1,-.58);
+      drawRobe(ctx,flightArt,flightDirection,'flight',0);
+      ctx.restore();
+      drawRobe(ctx,flightArt,flightDirection,'flight',0,0,-.65);
+    } else if (onLotus && flightArt?.seat) {
       ctx.scale(1/spriteScale,1/spriteScale);
       ellipse(ctx,'#07252f50',0,-4,18,2.5);
       ellipse(ctx,'#03192c80',0,-4,13,1.5);

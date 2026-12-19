@@ -1,12 +1,12 @@
 import {encodePng} from './pixel-png.mjs';
 import {directions} from '../src/characters/directions.js';
-import {flightViews,bladeWidth,bladeHeight,bladeDensity,projection,sealFrames,sealColumns,sealWidth,sealHeight} from '../src/effects/wind-sword.js';
+import {windStyles,flightViews,bladeWidth,bladeHeight,bladeDensity,projection,sealFrames,sealColumns,sealWidth,sealHeight} from '../src/effects/wind-sword.js';
 
 // Wind-swept jian. Coordinates are measured along and across the blade,
 // with the rider's feet at (0,0). Keep the facets flat like the HUD icon.
-function paint(poly) {
+function paint(poly,style) {
   const ink=0x17152e, gold=0xeaa53f, shadow=0x91502b, light=0xfff2b0;
-  const teal=0x11556a, jade=0x17b499, mint=0x73e4cc, white=0xdafbf1;
+  const {teal,jade,mint,white}=style;
   const gem=(x,r)=>{
     poly(ink,x-r,0,x,-r,x+r,0,x,r);
     poly(gold,x-r+.5,0,x,.5-r,x+r-.5,0,x,r-.5);
@@ -28,7 +28,7 @@ function paint(poly) {
   poly(ink,-17,-4.8,25,-3.8,43,0,25,3.8,-17,4.8);
   poly(white,-17,-3.8,25,-2.8,39,0,25,2.8,-17,3.8);
   poly(mint,-16,-2.9,24,-2,35,0,-16,0);
-  poly(0x3688a1,-16,0,36,0,25,2.2,-16,3.1);
+  poly(style.facet,-16,0,36,0,25,2.2,-16,3.1);
   poly(teal,-16,-1.3,23,-.8,32,0,23,.8,-16,1.3);
   poly(jade,-16,-.8,23,-.8,29,0,-16,0);
   // Short bands of reflected light instead of a continuous polished sheen.
@@ -63,7 +63,8 @@ function pixelLine(plot) {
   };
 }
 
-function paintSeal(plot,rotation) {
+function paintSeal(plot,rotation,style) {
+  const jade=style.mint<<8|206;
   const line=pixelLine(plot);
   // Thin arcs, eight cloud petals and four gold cardinal points.
   const step=Math.PI/4;
@@ -77,7 +78,7 @@ function paintSeal(plot,rotation) {
     for(const [r,c,gap] of [[13,jade,.02],[16,gold,.14]]) {
       for(let t=gap;t<=step-gap;t+=.012) plot(r*Math.cos(angle+t),r*Math.sin(angle+t),c);
     }
-    local(0x42ecc9b0,8,-3,11,0,8,3);
+    local(style.mint<<8|176,8,-3,11,0,8,3);
     local(jade,10,-4,14,0,10,4);
     local(gold,14,0,16,-1.6,18,0,16,1.6,14,0);
     local(pearl,15.5,0,16.5,0);
@@ -96,9 +97,54 @@ function paintClouds(plot) {
   }
 }
 
+// Draw the silhouette of each aura in blade space before projecting it.
+function paintAura(plot,level,style) {
+  if(level===1) return paintClouds(plot);
+  const line=pixelLine(plot), glow=style.mint<<8|245, core=style.white<<8|255;
+  const rim=style.teal<<8|230, body=style.jade<<8|205;
+  for(const side of [-1,1]) {
+    const stroke=(c,...p)=>line(c,...p.map((v,i)=>i%2?v*side:v));
+    const plume=(x,y,tip,height)=>{
+      stroke(rim,x,y,x-5,y+4,tip+6,height,tip,height,tip+8,height-3,x,y);
+      stroke(body,x,y+1,x-6,y+3,tip+5,height-1,tip+9,height-2,x,y+1);
+      stroke(glow,x,y,x-6,y+2,tip+6,height-1,tip,height);
+    };
+    if(level===2) {
+      for(let i=0;i<3;i++) plume(-10-i*4,9-i*2,-31-i*5,20-i*5);
+      stroke(glow,14,9,22,8,28,5,38,3);
+      stroke(core,17,7,22,6,25,5);
+    } else if(level===3) {
+      for(const path of [[-41,8,-30,13,-33,9,-23,12,-15,6],
+        [9,10,20,14,17,10,31,8,27,6,42,2],[22,9,26,14,32,15]]) {
+        for(const dy of [-1,1]) stroke(body,...path.map((v,i)=>i%2?v+dy:v));
+        stroke(core,...path);
+      }
+    } else if(level===4) {
+      for(const [x,y] of [[-14,8],[4,10],[23,5],[38,2]]) {
+        stroke(rim,x,y,x-10,y+8,x-9,y+4,x-20,y+9,x-12,y+1,x,y);
+        stroke(body,x,y,x-9,y+6,x-8,y+3,x-18,y+8,x-11,y+2,x,y);
+        stroke(glow,x,y,x-10,y+3,x-8,y+2,x-15,y+6);
+        stroke(core,x,y,x-6,y+1);
+      }
+    } else {
+      // Two pairs of short spirit blades, with separate guards and hilts.
+      for(const [x,y] of [[-28,18],[-11,24]]) {
+        stroke(rim,x-6,y,x+17,y,x+25,y,x+16,y+2,x,y+2,x,y-2,x+16,y-2,x+25,y);
+        stroke(gold,x-5,y,x+23,y);
+        stroke(glow,x,y-1,x+16,y-1,x+22,y,x+16,y+1,x,y+1);
+        stroke(core,x,y,x+19,y);
+        stroke(gold,x+2,y-4,x,y-2,x,y+2,x+2,y+4);
+        stroke(core,x,y-2,x,y+2);
+      }
+      stroke(glow,10,11,25,9,39,3,29,6,25,5,19,8);
+      stroke(gold,-17,10,-26,8,-40,6);
+    }
+  }
+}
+
 // Snap each projected view directly to the pixel grid. No interpolated
 // colours or partial alpha, including along the four diagonal silhouettes.
-export function renderFlightBlade() {
+function renderTier(level,style) {
   const k=bladeDensity, w=bladeWidth*k, h=bladeHeight*k;
   const sw=sealWidth*k, sh=sealHeight*k;
   const rows=h*flightViews.length+Math.ceil(sealFrames/sealColumns)*sh;
@@ -108,10 +154,10 @@ export function renderFlightBlade() {
     const {x,y}=directions[dir];
     const pixels=new Uint32Array(w*h);
     const clouds=new Uint32Array(w*h);
-    paintClouds((a,b,c)=>{
+    paintAura((a,b,c)=>{
       const i=Math.floor(w/2+k*(x*a-y*b)),j=Math.floor(h/2+k*projection*(y*a+x*b));
       clouds[j*w+i]=c;
-    });
+    },level,style);
     paint((color,...p)=>{
       const points=[];
       for(let i=0;i<p.length;i+=2) {
@@ -130,7 +176,7 @@ export function renderFlightBlade() {
         hits.sort((a,b)=>a-b);
         for(let i=0;i<hits.length;i+=2) pixels.fill(color,j*w+Math.round(hits[i]),j*w+Math.round(hits[i+1]));
       }
-    });
+    },style);
     for(let i=0;i<pixels.length;i++) {
       const c=pixels[i] ? (pixels[i]<<8)|255 : clouds[i];
       if (c) rgba.set([c>>>24,(c>>>16)&255,(c>>>8)&255,c&255],offset);
@@ -141,19 +187,31 @@ export function renderFlightBlade() {
   const base=new Uint32Array(sw*sh);
   for(let j=0;j<sh;j++) for(let i=0;i<sw;i++) {
     const r=Math.hypot((i+.5-sw/2)/k,(j+.5-sh/2)/(k*projection));
-    if (r<16) base[j*sw+i]=r>13 ? 0x073a50ab : 0x09526064;
+    if (r<16) base[j*sw+i]=r>13 ? style.teal<<8|190 : style.teal<<8|105;
   }
   for(let f=0;f<sealFrames;f++) {
     const seal=base.slice();
     paintSeal((a,b,c)=>{
       const i=Math.floor(sw/2+k*a), j=Math.floor(sh/2+k*projection*b);
       seal[j*sw+i]=c;
-    },f*Math.PI/(2*sealFrames));
+    },f*Math.PI/(2*sealFrames),style);
     const origin=offset+4*((f%sealColumns)*sw+Math.floor(f/sealColumns)*sh*w);
     for(let j=0;j<sh;j++) for(let i=0;i<sw;i++) {
       const c=seal[j*sw+i];
       if(c) rgba.set([c>>>24,(c>>>16)&255,(c>>>8)&255,c&255],origin+4*(j*w+i));
     }
   }
-  return encodePng(w,rows,rgba);
+  return rgba;
+}
+
+// One column per level keeps the same animation phase across upgrades.
+export function renderFlightBlade() {
+  const w=bladeWidth*bladeDensity, width=w*windStyles.length;
+  const columns=windStyles.map((style,i)=>renderTier(i+1,style));
+  const rows=columns[0].length/(4*w);
+  const atlas=new Uint8Array(width*rows*4);
+  columns.forEach((column,i)=>{
+    for(let y=0;y<rows;y++) atlas.set(column.subarray(y*w*4,(y+1)*w*4),(y*width+i*w)*4);
+  });
+  return encodePng(width,rows,atlas);
 }

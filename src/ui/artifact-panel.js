@@ -1,7 +1,7 @@
 import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
-import {drawWindSword} from '../effects/wind-sword.js';
+import {drawWindSword,windStyles} from '../effects/wind-sword.js';
 import {activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
 import {collectEquipmentStats, equipmentMaterials} from '../characters/equipment.js';
 import {getSpiritStones} from '../characters/currency.js';
@@ -114,7 +114,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.setTransform(2,0,0,2,0,0);
       if (flight) {
-        ctx.translate(reduced?120:60+age*85,100);
+        ctx.translate(reduced?120:100+age*30,100);
         ctx.scale(1.9,1.9);
         drawWindSword(ctx,1,reduced?0:age,level,true);
       } else drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
@@ -130,7 +130,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
 
   function showArts(id,level) {
     const skill=flight ? {
-      name:'Ngự kiếm phi hành',description:'Đứng trên kiếm, tự bay theo hướng di chuyển. Thu kiếm khi thiền hoặc ra đòn.',
+      name:'Ngự kiếm phi hành',description:'Kiếm khí '+windStyles[level-1].name+' · Tự bay theo hướng di chuyển. Thu kiếm khi thiền hoặc ra đòn.',
       passive:'Đạp phong',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(catalog[0],level).speed+'% tốc độ đi bộ.'
     } : artifactSkill(id,level);
     const arts=find('.bao-arts');

@@ -211,7 +211,58 @@ export function deerNameplateHeight(hero) {
   return poses.get(hero)?.nameplate??70;
 }
 
+// Nguyệt Lộc uses complete poses. The second half of each row is a
+// gallop. Seat offsets track the vertical displacement of the painted back.
+function drawMoonDeer(ctx,atlases,hero,time,reduced,withRider,rank,row) {
+  const {state,period}=choosePose(hero,time,rank,row,hero.stride>0,reduced);
+  const view=Math.min(row,8-row);
+  const dt=Math.min(.1,Math.max(0,time-(state.moonTime??time)));
+  state.moonTime=time;
+  if (state.gallop!==state.moving) {
+    state.gallop=state.moving;
+    state.phase=0;
+  } else if (!reduced) state.phase=(state.phase+dt/(state.moving?period:1.9))%1;
+  const pose=reduced?0:Math.floor(state.phase*8)+(state.moving?8:0);
+  const bob=[0,1,1,1,0,-1,-1,-1,3,1,-1,-3,-3,-1,1,3][pose];
+  const unit=rank===4 ? .85 : .77;
+  const seat=([-69,-70,-70,-70,-71][view]+bob)*unit;
+  state.nameplate=Math.ceil([107,134,141,138,132][view]*unit)-38;
+  ctx.save();
+  ellipse(ctx,'#17273365',0,1,30,7);
+  if (atlases.deerFormations) drawFormation(ctx,atlases.deerFormations,formations['van-loc'],time,reduced);
+  if (atlases.deerEffects && !reduced) hoofEffects(ctx,atlases.deerEffects,hero,time,3,state,period);
+  const {a,b,c,d,e,f}=ctx.getTransform();
+  ctx.setTransform(a,b,c,d,Math.round(e),Math.round(f));
+  ctx.save();
+  if (row>4) ctx.scale(-1,1);
+  ctx.imageSmoothingEnabled=Math.abs(a)*unit<1;
+  ctx.drawImage(atlases.moonDeer,pose*192,view*156,192,156,-96*unit,-140*unit,192*unit,156*unit);
+  ctx.restore();
+  if (withRider) {
+    if (view===0) {
+      // Hide only the rider's lap behind the forehead, keeping the shoulders visible.
+      ctx.beginPath();
+      ctx.moveTo(-50,seat-55);
+      ctx.lineTo(50,seat-55);
+      ctx.lineTo(50,seat+16);
+      ctx.lineTo(20*unit,seat-1);
+      ctx.lineTo(12*unit,seat-6);
+      ctx.quadraticCurveTo(0,seat+2,-12*unit,seat-6);
+      ctx.lineTo(-20*unit,seat-1);
+      ctx.lineTo(-50,seat+16);
+      ctx.closePath();
+      ctx.clip();
+    }
+    drawMountedRider(ctx,atlases,hero.player,row,0,seat,state.moving ? .055 : 0,.96,'deer');
+  }
+  ctx.restore();
+}
+
 export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerMountIds.indexOf(hero.mounted)) {
+  if (rank>=3 && hero.ridePath===2) {
+    if (!atlases.moonDeer) return;
+    return drawMoonDeer(ctx,atlases,hero,time,reduced,withRider,rank,Math.max(0,views.indexOf(hero.direction)));
+  }
   const art=atlases[deerAtlasNames[rank]];
   if (!art) return;
   const row=Math.max(0,views.indexOf(hero.direction));

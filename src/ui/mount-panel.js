@@ -18,6 +18,13 @@ import {bindMountPreview} from './mount-preview.js';
 
 import {defaultAnimal,mountStableSlots,groundBranches} from '../characters/mount-stable.js';
 
+const moonPortrait=new URL('../../assets/mounts/nguyet-loc-portrait.webp',import.meta.url).href;
+function stableLook(mount,animal,branch) {
+  if (branch?.kind==='deer' && animal?.tier>=4 && animal.spirit?.path===2) {
+    return {...mount,name:paths.deer[1],portrait:moonPortrait};
+  }
+  return mount;
+}
 const groundMounts={kun:kunMounts,deer:deerMounts,tiger:tigerMounts};
 const preferredBranch=player=>groundBranches.find(branch=>branch.profile(player)?.selected);
 const pages={overview:'Tổng quan',training:'Bồi dưỡng',path:'Tiến hóa',skills:'Kỹ năng',talents:'Thiên phú',gear:'Trang bị'};
@@ -901,7 +908,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     const isActive=Boolean(animal && animal.id===(branch?branch.activeRecord(hero.player):activeBird)?.id);
     const stock=hero.player.equipment.materials;
     const mounts=branch?groundMounts[branch.kind]:craneMounts;
-    const mount=isCon?conMount:animal?mounts[animal.tier-1]:undefined;
+    const mount=isCon?conMount:animal?stableLook(mounts[animal.tier-1],animal,branch):undefined;
     const riding=Boolean(mount && (isCon || isActive) && hero.mounted===mount.id);
     const mounted=isMounted(hero.mounted);
     const defaultMount=chosen===preferred;
@@ -912,13 +919,13 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     if (legacy) slotButton('con',1,conMount.name,hero.mounted===conMount.id?'Đang cưỡi':'Có sẵn',conMount);
     roster.forEach((slot,i)=>{
       const entry=slotBranch(i);
-      const mount=slot && (entry?groundMounts[entry.kind][slot.tier-1]:mountFor(slot));
+      const mount=slot && (entry?stableLook(groundMounts[entry.kind][slot.tier-1],slot,entry):mountFor(slot));
       const active=entry?entry.activeRecord(hero.player):activeBird;
       const detail=slot?slot.id===active?.id && hero.mounted===mount.id?'Đang cưỡi':slot.deployed?'Đang xuất chiến':slot.id===active?.id?'Sẵn sàng':`Tư chất ${number.format(craneAptitude(slot))}`:'Thuần hóa';
       slotButton(slot?.id??'empty-'+i,i+(legacy?2:1),slot?(slot.name||mount.name):'Ô trống',detail,mount);
     });
     const previewTier=animal && tab==='path' ? inspectingTier??animal.tier : undefined;
-    const previewMount=previewTier?mounts[previewTier-1]:mount;
+    const previewMount=previewTier && previewTier!==animal.tier?mounts[previewTier-1]:mount;
     void preview.show(previewMount,hero.player,previewTier?
       {...animal,tier:previewTier,ribbon:previewTier===animal.tier&&animal.ribbon}:animal);
     const inspecting=Boolean(previewTier && previewTier!==animal.tier);

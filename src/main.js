@@ -1428,7 +1428,7 @@ function preloadOwnMount(atlases,avatar) {
   const later=globalThis.requestIdleCallback ?? (run=>setTimeout(run,1500));
   later(()=>{
     if (currentAtlases!==atlases) return;
-    void loadMountArt(atlases,mount).catch(()=>{});
+    void loadMountArt(atlases,mount,groundByMount(mount)?.activeRecord(avatar)?.spirit?.path).catch(()=>{});
     // Kun and tiger sheets already load on demand; start theirs too.
     kunReady(atlases,mount);
     if (isTiger(mount)) tigerReady(atlases,mount,true);
@@ -1461,7 +1461,7 @@ async function toggleMount(fromPanel = false, selected) {
   if (mount!==liveHero.mounted && currentAtlases && mountArtKeys(mount).required.length) {
     mounting=true;
     try {
-      await loadMountArt(currentAtlases,mount);
+      await loadMountArt(currentAtlases,mount,owner?.activeRecord(avatar)?.spirit?.path);
     } catch {
       hud.showStatus('Chưa tải được hình thú cưỡi. Hãy thử lại.');
       return false;

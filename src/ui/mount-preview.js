@@ -192,6 +192,7 @@ export function bindMountPreview(panel) {
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] :
         kunFiles[next.id] ? [next.id,'deerIdleRiders','craneRiders'] : ['conSwim','deerIdleRiders','craneRiders','conCrest'];
     if(rank>=4) names.push('branchRegalia');
+    if(deer && rank>=4) names.push('moonDeer');
     if(tiger && rank>=4) names.push(tigerAtlasNames[1]);
     if (crane && rank>=3) names.push('craneEffects');
     if (next.id==='tien-loc') names.push('tienDeerDown');

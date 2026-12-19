@@ -6,7 +6,14 @@ const colors={
 };
 
 // Four species × two paths, fourteen poses sampled from the mounted renderers.
-let sheet;
+let sheet,moon;
+export function moonSheet() {
+  if (!moon && typeof Image!=='undefined') {
+    moon=new Image();
+    moon.src=new URL('../../assets/mounts/nguyet-loc.webp',import.meta.url).href;
+  }
+  return moon;
+}
 export function spiritSheet() {
   if (!sheet && typeof Image!=='undefined') {
     sheet=new Image();
@@ -15,13 +22,16 @@ export function spiritSheet() {
   return sheet;
 }
 
-export function drawSpirit(ctx,kind,path,x,y,scale=1,frame=0,atlas=spiritSheet()) {
+export function drawSpirit(ctx,kind,path,x,y,scale=1,frame=0,atlas) {
+  const lunar=kind==='deer' && path===2;
+  atlas??=lunar?moonSheet():spiritSheet();
   const row=['crane','deer','tiger','kun'].indexOf(kind)*2+(path===2?1:0);
   if (!atlas?.naturalWidth || row<0) return;
   const w=Math.round(40*scale),h=Math.round(30*scale);
   ctx.save();
   ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(atlas,(frame%14)*128,row*96,128,96,Math.round(x-w/2),Math.round(y-h),w,h);
+  const crop=lunar?[(8+frame%8)*192,312,192,156]:[(frame%14)*128,row*96,128,96];
+  ctx.drawImage(atlas,...crop,Math.round(x-w/2),Math.round(y-h),w,h);
   ctx.restore();
 }
 

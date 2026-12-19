@@ -47,3 +47,32 @@ test('mounted deer keep both downward diagonals distinct from side gallops',()=>
     }
   }
 });
+
+test('Nguyệt Lộc dùng một khung hoàn chỉnh cho mỗi tư thế, đủ tám hướng',async()=>{
+  const {mountArtKeys}=await import('../src/characters/mount-art.js');
+  const sheet={},old={},art={moonDeer:sheet,branchRegalia:old,tienDeerDown:old,tienDeer:old,vanDeer:old};
+  const calls=[],mirrors=[];
+  const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},setTransform(){},
+    getTransform:()=>({a:2,b:0,c:0,d:2,e:0,f:0}),scale:x=>mirrors.push(x),drawImage:(...args)=>calls.push(args)};
+  for (const mounted of ['van-loc','tien-loc']) {
+    assert.deepEqual(mountArtKeys(mounted,2).required,['moonDeer']);
+    assert.ok(!mountArtKeys(mounted,1).required.includes('moonDeer'));
+    for(const [i,direction] of [2,3,1,4,-2,-3,-1,-4].entries()) {
+      const actor={mounted,direction,ridePath:2,stride:0};
+      for (const stride of [0,1]) {
+        actor.stride=stride;
+        const seen=new Set();
+        for(let n=0;n<60;n++){
+          calls.length=mirrors.length=0;
+          drawDeer(ctx,art,actor,stride*3+n/30,false,false);
+          assert.equal(calls.length,1);
+          assert.equal(calls[0][0],sheet);
+          assert.deepEqual(calls[0].slice(2,5),[Math.min(i,8-i)*156,192,156]);
+          assert.equal(mirrors.includes(-1),i>4);
+          seen.add(calls[0][1]/192);
+        }
+        assert.deepEqual([...seen],Array.from({length:8},(_,k)=>stride*8+k));
+      }
+    }
+  }
+});

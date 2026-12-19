@@ -308,7 +308,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const tier=(branch?.mountIds.indexOf(hero.mounted)??craneMounts.findIndex(m=>m.id===hero.mounted))+1;
     hero.ridePath=tier>=4?(hero.remoteRidePath??animal?.spirit?.path??0):0;
     if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp>0 &&
-        kunReady(atlases,hero.mounted) && mountArtReady(atlases,hero.mounted) &&
+        kunReady(atlases,hero.mounted) && mountArtReady(atlases,hero.mounted,hero.ridePath) &&
         (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true,hero.ridePath))) {
       ctx.globalAlpha *= opacity();
       if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);

@@ -10,11 +10,12 @@ import {kunMountIds} from './kun.js';
 const requests=new WeakMap();
 
 // Sheets a mount cannot be drawn without, then sheets it draws when present.
-export function mountArtKeys(mountId) {
+export function mountArtKeys(mountId,path) {
   const crane=craneMounts.findIndex(mount=>mount.id===mountId);
   if (crane>=0) return {required:[craneAtlasNames[crane]],optional:crane>=2?['craneEffects']:[]};
   const deer=deerMountIds.indexOf(mountId);
   if (deer>=0) {
+    if (deer>=3 && path===2) return {required:['moonDeer'],optional:['deerFormations']};
     const optional=deer>=2?['deerFormations']:[];
     if (mountId==='tien-loc') optional.push('tienDeerDown');
     return {required:[deerAtlasNames[deer]],optional};
@@ -37,16 +38,16 @@ function request(atlases,keys) {
 }
 
 // True once the sheets this mount needs are in `atlases`; starts loading them otherwise.
-export function mountArtReady(atlases,mountId) {
-  const {required,optional}=mountArtKeys(mountId);
+export function mountArtReady(atlases,mountId,path) {
+  const {required,optional}=mountArtKeys(mountId,path);
   if (required.every(key=>atlases[key]) && optional.every(key=>atlases[key])) return true;
   request(atlases,[...required,...optional]);
   return required.every(key=>atlases[key]);
 }
 
 // Wait for a mount's sheets, for example before the player boards it.
-export async function loadMountArt(atlases,mountId) {
-  const {required,optional}=mountArtKeys(mountId);
+export async function loadMountArt(atlases,mountId,path) {
+  const {required,optional}=mountArtKeys(mountId,path);
   const missing=[...required,...optional].filter(key=>!atlases[key] && mountArtFiles[key]);
   if (!missing.length) return;
   const images=await loadAtlases(Object.fromEntries(missing.map(key=>[key,mountArtFiles[key]])));

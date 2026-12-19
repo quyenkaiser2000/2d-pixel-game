@@ -1,5 +1,5 @@
 import {arenaNames,laneNames,warning} from '../characters/spirit-arena.js';
-import {drawSpirit,spiritSheet} from '../characters/spirit-sprites.js';
+import {drawSpirit,spiritSheet,moonSheet} from '../characters/spirit-sprites.js';
 
 function surface(width,height,label) {
   const canvas=document.createElement('canvas');
@@ -10,7 +10,7 @@ function surface(width,height,label) {
   canvas.setAttribute('aria-label',label);
   return canvas;
 }
-function animate(canvas,paint) {
+function animate(canvas,kind,paint) {
   const ctx=canvas.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let request,last=-100,visible=false;
@@ -29,11 +29,12 @@ function animate(canvas,paint) {
     if (!canvas.isConnected) observer.disconnect();
     else if (visible) request=requestAnimationFrame(tick);
   });
-  spiritSheet().decode().catch(()=>{}).then(()=>{if(canvas.isConnected) observer.observe(canvas);});
+  const sheets=kind==='deer'?[spiritSheet(),moonSheet()]:[spiritSheet()];
+  Promise.allSettled(sheets.map(sheet=>sheet.decode())).then(()=>{if(canvas.isConnected) observer.observe(canvas);});
 }
 export function portraits(kind,paths) {
   const canvas=surface(360,132,paths.join(' · '));
-  animate(canvas,(ctx,frame)=>{
+  animate(canvas,kind,(ctx,frame)=>{
     for(let i=0;i<2;i++){
       const x=45+i*90;
       const sky=ctx.createRadialGradient(x,30,4,x,32,54);
@@ -54,7 +55,7 @@ export function arenaView(stage,kind,s,move,fact) {
   const canvas=surface(360,192,alert+' · Bạn ở làn '+laneNames[a.lane]);
   const backdrop=new Image();
   backdrop.src=new URL('../../assets/ui/character-creation-stage.webp',import.meta.url).href;
-  animate(canvas,(ctx,frame)=>{
+  animate(canvas,kind,(ctx,frame)=>{
     ctx.fillStyle='#121f35';
     ctx.fillRect(0,0,180,96);
     if (backdrop.naturalWidth) {

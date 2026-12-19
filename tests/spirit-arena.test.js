@@ -69,9 +69,12 @@ test('Cả tám linh ảnh có đường nét riêng',()=>{
   for (const kind of ['deer','tiger','crane','kun']) for(const path of [1,2]) {
     const frames=[];
     const ctx={save(){},restore(){},drawImage(_,x,y,w,h){frames.push([x,y,w,h]);}};
-    for(let i=0;i<=14;i++) drawSpirit(ctx,kind,path,0,0,1,i,{naturalWidth:1792});
+    const lunar=kind==='deer' && path===2;
+    const count=lunar?8:14;
+    for(let i=0;i<=count;i++) drawSpirit(ctx,kind,path,0,0,1,i,{naturalWidth:1792});
     assert.deepEqual(frames.pop(),frames[0]);
-    assert.equal(new Set(frames.map(f=>f[0])).size,14);
+    assert.equal(new Set(frames.map(f=>f[0])).size,count);
+    if (lunar) assert.deepEqual(frames[0],[1536,312,192,156]);
     forms.add(frames[0][1]);
   }
   assert.equal(forms.size,8);

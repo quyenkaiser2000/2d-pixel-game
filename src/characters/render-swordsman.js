@@ -45,6 +45,8 @@ import { costumeSwordVisuals, createHeldSwordArt } from './sword-visuals.js';
 
 import {drawTowerLook,drawTowerEffect} from '../ui/tower-title.js';
 
+const companionScale=.65;
+
 export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
   project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)],
   drawShadow,
@@ -302,6 +304,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(px-ground[0]+dx,py-ground[1]+dy);
       if(!reducedEffects.matches&&(phase||now-pet.arrived<.45)){
         ctx.save();
+        ctx.scale(companionScale,companionScale);
         ctx.shadowBlur=8;
         ctx.shadowColor=ctx.fillStyle=({crane:'#fff5af',deer:'#84ffbb',tiger:'#ff9853',kun:'#68dbff'})[pet.kind];
         for(let i=0;i<10;i++){
@@ -338,6 +341,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         ctx.strokeText(label,0,17,114);ctx.fillText(label,0,17,114);
         ctx.restore();
       }
+      // Scale around the feet, leaving the label and attack target in world coordinates.
+      ctx.scale(companionScale,companionScale);
       if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1]) &&
           mountArtReady(atlases,kunMountIds[pet.kunCompanion-1])) {
         ctx.scale(.55,.55);

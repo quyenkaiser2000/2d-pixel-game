@@ -50,6 +50,44 @@ function paint(poly) {
   gem(-10,2.2);
 }
 
+// Project a jade seal into the same pixel grid as the blade. Draw it first
+// so the solid blade and the rider always occlude its translucent strokes.
+function paintSeal(plot) {
+  const jade=0x65ffdfce, gold=0xffda82ee, pearl=0xfffbd4ff;
+  function line(c,...p) {
+    for(let i=2;i<p.length;i+=2) {
+      const a=p[i-2], b=p[i-1], da=p[i]-a, db=p[i+1]-b;
+      const n=Math.ceil(Math.hypot(da,db)*bladeDensity*2);
+      for(let j=0;j<=n;j++) plot(a+da*j/n,b+db*j/n,c);
+    }
+  }
+  // Thin arcs, eight cloud petals and four gold cardinal points.
+  const step=Math.PI/4;
+  for(let i=0;i<8;i++) {
+    const angle=step*i, u=Math.cos(angle), v=Math.sin(angle);
+    const local=(c,...p)=>{
+      const coords=[];
+      for(let j=0;j<p.length;j+=2) coords.push(p[j]*u-p[j+1]*v,p[j]*v+p[j+1]*u);
+      line(c,...coords);
+    };
+    for(const [r,c,gap] of [[13,jade,.02],[16,gold,.14]]) {
+      for(let t=gap;t<=step-gap;t+=.012) plot(r*Math.cos(angle+t),r*Math.sin(angle+t),c);
+    }
+    local(0x42ecc9b0,8,-3,11,0,8,3);
+    local(jade,10,-4,14,0,10,4);
+    local(gold,14,0,16,-1.6,18,0,16,1.6,14,0);
+    local(pearl,15.5,0,16.5,0);
+    if(i%2===0) local(pearl,18,0,20,0);
+  }
+  for(const s of [-1,1]) {
+    line(jade,15,9*s,20,9*s,24,6*s,32,5*s,38,3*s);
+    line(gold,19,7*s,21,7*s,24,5*s);
+    line(jade,-16,10*s,-20,9*s,-24,6*s,-33,5*s);
+    line(gold,-19,7*s,-23,5*s,-28,4*s);
+    line(pearl,27,6*s,29,6*s);
+  }
+}
+
 // Snap each projected view directly to the pixel grid. No interpolated
 // colours or partial alpha, including along the four diagonal silhouettes.
 export function renderFlightBlade() {
@@ -59,6 +97,15 @@ export function renderFlightBlade() {
   for(const dir of flightViews) {
     const {x,y}=directions[dir];
     const pixels=new Uint32Array(w*h);
+    const seal=new Uint32Array(w*h);
+    for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
+      const r=Math.hypot((i+.5-w/2)/k,(j+.5-h/2)/(k*projection));
+      if (r<16) seal[j*w+i]=r>13 ? 0x073a50ab : 0x09526064;
+    }
+    paintSeal((a,b,c)=>{
+      const i=Math.floor(w/2+k*(x*a-y*b)),j=Math.floor(h/2+k*projection*(y*a+x*b));
+      seal[j*w+i]=c;
+    });
     paint((color,...p)=>{
       const points=[];
       for(let i=0;i<p.length;i+=2) {
@@ -78,8 +125,9 @@ export function renderFlightBlade() {
         for(let i=0;i<hits.length;i+=2) pixels.fill(color,j*w+Math.round(hits[i]),j*w+Math.round(hits[i+1]));
       }
     });
-    for(const c of pixels) {
-      if (c) rgba.set([c>>16,(c>>8)&255,c&255,255],offset);
+    for(let i=0;i<pixels.length;i++) {
+      const c=pixels[i] ? (pixels[i]<<8)|255 : seal[i];
+      if (c) rgba.set([c>>>24,(c>>>16)&255,(c>>>8)&255,c&255],offset);
       offset+=4;
     }
   }

@@ -1,6 +1,6 @@
 import {directions} from '../characters/directions.js';
 
-export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png?v=3',import.meta.url).href;
+export const windSwordUrl=new URL('../../assets/effects/thanh-phong-kiem.png?v=4',import.meta.url).href;
 export const flightViews=[1,2,3,4,-1,-2,-3,-4];
 export const bladeWidth=88, bladeHeight=56, bladeDensity=2, projection=.62;
 let blade;

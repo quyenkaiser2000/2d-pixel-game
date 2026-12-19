@@ -31,11 +31,18 @@ const skills={
 };
 const valid=(id,level)=>getArtifact(id) && Number.isInteger(level) && level>=1 && level<=maxArtifactLevel;
 const cooldown=(skill,level)=>skill.seconds-(level-1)*.5;
+// An armed strike waits this long for a confirmed hit, then fades without
+// spending the cooldown.
+export const artifactArmMs=5000;
+export const artifactSkillKey='9';
+// Treasures without bonus damage act on their owner at once. The others
+// empower the next confirmed hit.
+const instant=id=>!skills[id].tune(1).power;
 
 export function artifactSkill(id,level=1) {
   if (!valid(id,level)) return;
   const skill=skills[id], values=skill.tune(level);
-  return {name:skill.name,passive:skill.passive,cooldown:cooldown(skill,level),
+  return {name:skill.name,passive:skill.passive,cooldown:cooldown(skill,level),instant:instant(id),
     description:skill.active(values),passiveDescription:skill.innate(values)};
 }
 
@@ -46,8 +53,46 @@ export function syncArtifactState(state,pair) {
   if (id!==state.id) {
     state.id=id;
     state.hits=state.shield=state.embers=0;
-    state.shieldUntil=state.emberUntil=0;
+    state.shieldUntil=state.emberUntil=state.armedUntil=0;
   }
+}
+
+function release(state,id,level,now,health,stats,scale) {
+  const skill=skills[id], s=skill.tune(level);
+  const hpAmount=percent=>Math.round(stats.maxHp*percent*scale/100);
+  state.readyAt=now+1000*cooldown(skill,level);
+  state.armedUntil=0;
+  let recovery=0, shield=0;
+  if (s.heal) recovery+=hpAmount(s.heal);
+  if (s.ward) {
+    shield=state.shield=hpAmount(s.ward);
+    state.shieldUntil=now+5000;
+  }
+  if (s.ember) {
+    state.embers=3;
+    state.emberUntil=now+5000;
+  }
+  return {recovery,shield};
+}
+
+// The treasure's skill is manual (slot 9). Self-only skills resolve at once.
+// Damage skills arm the next confirmed hit within artifactArmMs.
+export function artifactActivate(state,pair,now,health,stats,pvp=false) {
+  syncArtifactState(state,pair);
+  if (!valid(pair?.[0],pair?.[1])) return {status:'none'};
+  if (!(health.hp>0)) return {status:'down'};
+  const remaining=Math.max(0,(state.readyAt??0)-now);
+  if (remaining) return {status:'cooldown',remaining};
+  if (state.armedUntil>now) return {status:'armed'};
+  const [id,level]=pair;
+  if (!instant(id)) {
+    state.armedUntil=now+artifactArmMs;
+    return {status:'armed'};
+  }
+  const {recovery,shield}=release(state,id,level,now,health,stats,pvp ? .5 : 1);
+  const heal=Math.min(Math.max(0,stats.maxHp-health.hp),recovery);
+  if (heal>0) health.hp+=heal;
+  return {status:'cast',cast:{id,level,heal,shield,extra:0}};
 }
 
 export function artifactGuard(state,pair,now,health,stats,raw,pvp=false) {
@@ -73,7 +118,7 @@ export function artifactHit(state,pair,now,health,stats,target,raw,pvp=false) {
   const [id,level]=pair;
   const skill=skills[id], s=skill.tune(level);
   const scale=pvp ? .5 : 1;
-  const ready=now>=(state.readyAt??0);
+  const ready=state.armedUntil>now && now>=(state.readyAt??0);
   const hpAmount=percent=>Math.round(stats.maxHp*percent*scale/100);
   const bonus=percent=>calculateHitDamage(percent*scale/100,stats.attack,target.defense??0,{defenderRoots:target.spiritRoots});
   let damage=raw, recovery=0, shield=0;
@@ -89,17 +134,10 @@ export function artifactHit(state,pair,now,health,stats,target,raw,pvp=false) {
   if (id==='loi-an' && state.hits%3===0) damage+=bonus(s.third);
   if (id==='nhat-nguyet' && state.hits%2) damage+=Math.round(raw*s.sun*scale/100);
   if (ready) {
-    state.readyAt=now+1000*cooldown(skill,level);
     if (s.power) damage+=bonus(s.power);
-    if (s.heal) recovery+=hpAmount(s.heal);
-    if (s.ward) {
-      shield=state.shield=hpAmount(s.ward);
-      state.shieldUntil=now+5000;
-    }
-    if (s.ember) {
-      state.embers=3;
-      state.emberUntil=now+5000;
-    }
+    const released=release(state,id,level,now,health,stats,scale);
+    recovery+=released.recovery;
+    shield=released.shield;
   }
   // Only damage that reached HP can drain life. Resolve shields once, after bonuses.
   const extra=damage-raw;
@@ -113,9 +151,11 @@ export function artifactHit(state,pair,now,health,stats,target,raw,pvp=false) {
 }
 
 // A transient status for the local player's portrait. Never store it in saves.
+// [cooldown ms, shield, armed ms]
 export function artifactStatus(state,now) {
   if (!state) return;
   const remaining=Math.max(0,(state.readyAt??0)-now);
   const shield=state.shieldUntil>now ? state.shield : 0;
-  if (remaining || shield) return [remaining,shield];
+  const armed=Math.max(0,(state.armedUntil??0)-now);
+  if (remaining || shield || armed) return armed ? [remaining,shield,armed] : [remaining,shield];
 }

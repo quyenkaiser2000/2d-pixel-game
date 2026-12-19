@@ -1,4 +1,4 @@
-import {artifactGuard,artifactHit,syncArtifactState} from '../src/skills/artifact-combat.js';
+import {artifactActivate,artifactGuard,artifactHit,syncArtifactState} from '../src/skills/artifact-combat.js';
 
 // This is transient combat state shared with the character's health. Only
 // the server knows the character's gear and can emit a cast to their room.
@@ -20,4 +20,12 @@ export function artifactProtection(player,now,damage,pvp=false) {
 export function equipCombatArtifact(player,pair) {
   player.artifact=pair;
   if (player.health.artifactState) syncArtifactState(player.health.artifactState,pair);
+}
+
+// Slot 9 request from the client. The client sends no treasure or level.
+export function activateCombatArtifact(player,now) {
+  if (!player.artifact || player.health.deadUntil) return {status:'none'};
+  const result=artifactActivate(player.health.artifactState??={},player.artifact,now,player.health,player.stats);
+  if (result.cast) player.onArtifactCast?.(player,player.state,result.cast,now);
+  return result;
 }

@@ -1,7 +1,7 @@
 import {createSocial} from './social.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {artifactStatus} from '../src/skills/artifact-combat.js';
-import {artifactStrike,artifactProtection,equipCombatArtifact} from './artifact-combat.mjs';
+import {activateCombatArtifact,artifactStrike,artifactProtection,equipCombatArtifact} from './artifact-combat.mjs';
 import {kunBranch,kunMountIds} from '../src/characters/kun.js';
 import {kunHit,tickKunRecovery,companion,rememberRide,createMountCombat,absorbCraneShield,mountBoost,pruneEffects,returnMark} from './mount-combat.mjs';
 import {tigerBranch,tigerMountIds} from '../src/characters/tiger.js';
@@ -603,6 +603,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.craneReadyAt=now+(bird.talent===2?9000:craneFlightCooldown)-(bird.trait===2?1500:0);
           player.trail.length=0;
           send(ws,{t:'crane-flight',m:player.map,from:flight.from,to,ms:flight.ms,direction:flight.direction});
+          return;
+        }
+        if (input.t==='artifact-cast') {
+          if (input.m!==player.map) return;
+          const result=activateCombatArtifact(player,now);
+          send(ws,{t:'artifact-cast',m:player.map,status:result.status,remaining:result.remaining});
           return;
         }
         if (input.t==='crane-support') {

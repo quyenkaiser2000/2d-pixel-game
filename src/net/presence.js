@@ -40,6 +40,7 @@ const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
 const artifactListeners = new Set();
+const artifactCastListeners = new Set();
 const goldenWolfListeners = new Set();
 const daoListeners = new Set();
 const swordArtListeners = new Set();
@@ -181,6 +182,10 @@ function connect() {
     }
     if (data.t === 'artifact-skill') {
       for (const listener of artifactListeners) listener(data);
+      return;
+    }
+    if (data.t === 'artifact-cast') {
+      for (const listener of artifactCastListeners) listener(data);
       return;
     }
     if (data.t === 'golden-wolf') {
@@ -487,6 +492,12 @@ export const presence = {
   },
   arenaNow:() => performance.now() + arenaOffset,
   startCraneFlight(route) { if (ready()) socket.send(JSON.stringify({t:'crane-flight',m:mapId,route})); },
+  castArtifact() {
+    if (!ready()) return false;
+    socket.send(JSON.stringify({t:'artifact-cast',m:mapId}));
+    return true;
+  },
+  onArtifactCast(listener) { artifactCastListeners.add(listener); return () => artifactCastListeners.delete(listener); },
   useCraneSupport() { if (ready()) socket.send(JSON.stringify({t:'crane-support',m:mapId})); },
   onCraneFlight(listener) { craneFlightListeners.add(listener); },
   startKheDrill() { if (ready()) socket.send(JSON.stringify({t:'khe-drill',m:mapId})); },

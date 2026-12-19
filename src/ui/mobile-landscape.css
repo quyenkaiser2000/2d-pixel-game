@@ -322,6 +322,15 @@
     height: var(--control-size);
   }
 
+  /* Ô 9 pháp bảo: nút tròn riêng, phía trên cụm kỹ năng. */
+  .hud-artifact-dock {
+    position: absolute;
+    margin: 0;
+    padding: 2px;
+    right: calc(var(--mobile-right) + 4.85 * var(--slot) - var(--slot) / 2 - 2px);
+    bottom: calc(3.05 * var(--slot) - var(--slot) / 2 - 2px);
+  }
+  .hud-artifact-skill { width: var(--slot); height: var(--slot) }
   #mobile-primary-skill {
     --control-size: var(--mobile-primary-size);
     --control-right: 1.9;

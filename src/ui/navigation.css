@@ -100,6 +100,9 @@
   overflow-wrap: anywhere;
 }
 
+/* Nút ẩn/hiện khung chỉ dùng trên bố cục màn hình ngang rộng (hud-layout.css). */
+.hud-visibility { display: none }
+
 .hud-shortcuts {
   position: absolute;
   z-index: 1;

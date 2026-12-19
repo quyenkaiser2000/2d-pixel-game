@@ -1,5 +1,5 @@
 import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
-import {artifactGuard,artifactHit,artifactStatus} from '../skills/artifact-combat.js';
+import {artifactActivate,artifactGuard,artifactHit,artifactStatus} from '../skills/artifact-combat.js';
 import {createSwordsman} from '../characters/swordsman.js';
 import {directionFromVector,directionReach} from '../characters/directions.js';
 import {craneProfile} from '../characters/crane.js';
@@ -196,7 +196,19 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     if (accepted!==false) packet(act,aim,empowered);
     return accepted;
   }
-  const buttons={...controls,castSwordArt:perform,castDao:perform,releaseDao:()=>perform('dao-release')};
+  // Slot 9. The authority resolves the treasure; a remote client only asks.
+  function castArtifact(){
+    if (over() || !artifact || !(hero.hp>0) || introLeft()>0 || status().stun) return false;
+    if (send) {
+      packet('artifact');
+      return true;
+    }
+    const result=artifactActivate(artifactState,artifact,elementTime(),hero,player.stats);
+    if (result.cast?.heal>0) battle.artifactHeal(hero,result.cast.heal);
+    if (result.cast) hero.artifactCast={...result.cast,at:elapsed(),tx:hero.x,ty:hero.y};
+    return result.status==='cast' || result.status==='armed';
+  }
+  const buttons={...controls,castSwordArt:perform,castDao:perform,releaseDao:()=>perform('dao-release'),castArtifact};
   for (const [act,key] of Object.entries(actions)) buttons[key]=aim=>perform(act,aim);
   function receive({x,y,lock:id,act,center,charge,empowered}){
     if (over()) return false;
@@ -204,6 +216,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     move={x,y};
     if(available().some(e=>e.id===id)) lock=id;
     if(!act) return true;
+    if(act==='artifact') return castArtifact();
     if(act==='dao-release') return perform(act);
     if(!Object.hasOwn(actions,act) && !arts.includes(act) && !isDaoSkill(act)) return false;
     if (act==='dash'||act==='jump'||act==='cancel') {

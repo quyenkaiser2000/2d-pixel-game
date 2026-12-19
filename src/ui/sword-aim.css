@@ -140,7 +140,7 @@
   [data-sword-mode] .hud-shortcuts {
     width: calc(100% - 2 * var(--inset));
     display: grid;
-    grid-template-columns: repeat(7, minmax(0,1fr));
+    grid-template-columns: repeat(8, minmax(0,1fr));
     overflow: visible;
   }
   [data-sword-mode] .hud-shortcuts > button { width: 100%; touch-action: manipulation }

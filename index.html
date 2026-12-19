@@ -220,7 +220,7 @@
       </div>
     </div>
     <div id="hud-navigator" class="hud-navigator" hidden>
-      <div class="minimap-tools" role="group" aria-label="Tính năng">
+      <div id="hud-activities" class="minimap-tools" role="group" aria-label="Hoạt động">
         <button id="daily-button" type="button" aria-label="Nhật Vụ hằng ngày" title="Nhật Vụ hằng ngày"
           aria-haspopup="dialog" aria-controls="daily-dialog" hidden>
           <img src="./assets/ui/daily/daily.png" width="48" height="48" alt="">
@@ -298,6 +298,10 @@
       </div>
       <button id="account-button" type="button" aria-haspopup="dialog" hidden>Tài khoản</button>
       <button id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Cài đặt</button>
+      <div class="hud-visibility" role="group" aria-label="Ẩn hoặc hiện khung giao diện">
+        <button id="toggle-activities" type="button" aria-pressed="true" aria-controls="hud-activities" title="Ẩn/hiện các hoạt động">Hoạt động</button>
+        <button id="toggle-shortcuts" type="button" aria-pressed="true" aria-controls="hud-shortcuts" title="Ẩn/hiện cột tính năng">Tính năng</button>
+      </div>
       <button id="mobile-feature-toggle" type="button" aria-controls="hud-shortcuts" aria-expanded="false">
         <span class="hud-icon icon-quests" aria-hidden="true"></span>Tính năng
       </button>
@@ -312,12 +316,12 @@
     <p class="death-count">Truyền tống về Tông Môn sau <b data-death-count>3</b></p>
   </div>
   <p id="load-error" role="alert" hidden></p>
-  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt</p>
+  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt · <kbd>9</kbd> Pháp bảo</p>
   <p class="controls talisman-controls" hidden><kbd>1–4</kbd> Thi triển phù · <kbd>2 / 3</kbd> Chọn điểm đặt</p>
   <p class="controls body-controls" hidden><kbd>1 / J</kbd> Nối quyền · <kbd>2 / 4 / 7</kbd> Chọn điểm ngắm · <kbd>3</kbd> Thế thủ</p>
   <footer class="hud-dock" aria-label="Kỹ năng và thao tác chiến đấu">
     <div class="hud-skill-bar">
-      <ol class="hud-hotbar" aria-label="Tám ô kỹ năng">
+      <ol class="hud-hotbar" aria-label="Tám ô kỹ năng chung">
         <li class="hud-slot" data-hotbar-slot="1">
           <button id="strike" class="hud-skill poised" type="button" data-cast-slot="1" aria-label="Ô 1, Kiếm Khí" aria-keyshortcuts="1 J" title="Kiếm Khí · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
             <span class="hud-skill-art" aria-hidden="true"></span>
@@ -359,6 +363,16 @@
         <span id="hud-power-notice-status" class="hud-power-notice-status" role="status"></span>
       </section>
     </div>
+    <div class="hud-artifact-dock" role="group" aria-label="Ô kỹ năng pháp bảo">
+      <button id="artifact-skill" class="hud-artifact-skill" type="button" aria-keyshortcuts="9" data-empty
+        aria-label="Ô 9, kỹ năng pháp bảo" title="Ô 9 · Chưa mang pháp bảo">
+        <img class="hud-artifact-art" alt="" hidden>
+        <span class="hud-artifact-ring" aria-hidden="true"></span>
+        <small class="hud-artifact-timer" aria-hidden="true"></small>
+        <small class="hud-artifact-ward" aria-hidden="true"></small>
+        <kbd aria-hidden="true">9</kbd>
+      </button>
+    </div>
     <div class="hud-actions">
       <button id="mobile-primary-skill" class="hud-skill" type="button" data-cast-slot="1" aria-label="Chém" hidden>
         <span class="hud-skill-art" aria-hidden="true"></span>
@@ -397,6 +411,9 @@
     </button>
     <button type="button" data-hud-page="equipment" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Trang bị</span>
+    </button>
+    <button type="button" data-hud-page="artifacts" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Pháp bảo</span>
     </button>
     <button type="button" data-item-open="bag" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-bag-icon" aria-hidden="true"></span><span>Túi đồ</span>

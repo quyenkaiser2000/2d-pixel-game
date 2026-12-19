@@ -66,6 +66,10 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
     } else if (event.code === 'KeyJ') {
       event.preventDefault();
       if (!event.repeat) actions.useSkill(1,event);
+    } else if (event.code === 'Digit9') {
+      // Ô 9 là ô riêng của pháp bảo, không thuộc thanh kỹ năng chung.
+      event.preventDefault();
+      if (!event.repeat) actions.castArtifact?.();
     } else if (/^Digit[1-8]$/.test(event.code)) {
       event.preventDefault();
       if (!event.repeat) actions.useSkill(Number(event.code.at(-1)),event);

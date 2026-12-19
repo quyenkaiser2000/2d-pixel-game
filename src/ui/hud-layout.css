@@ -14,14 +14,20 @@
     --menu-gap: 4px;
     --menu-pad: 6px;
     --menu-cols: 2;
-    --menu-rows: 7;
-    --menu-tile-w: clamp(66px, 4.3cqw, 82px);
-    /* Bảng bắt đầu ngay dưới cụm bản đồ nhỏ (bản đồ + tên + hai hàng nút). */
-    --menu-top: calc(var(--inset) + var(--minimap-size) + 104px);
+    --menu-rows: 8;
+    --menu-tile-w: clamp(58px, 3.7cqw, 72px);
+    /* HUD gọn: thanh kỹ năng, bản đồ nhỏ và vòng tu luyện nhỏ hơn một bậc. */
+    --slot: clamp(28px, 3.1vw, 50px);
+    --action-size: clamp(32px, 2.8vw, 46px);
+    --cultivation-size: clamp(72px, 8.2vw, 128px);
+    --cultivation-gap: calc(.88 * var(--cultivation-size));
+    --minimap-size: clamp(80px, 8.4cqw, 138px);
+    /* Bảng bắt đầu ngay dưới cụm bản đồ nhỏ (bản đồ + tên + ba hàng nút). */
+    --menu-top: calc(var(--inset) + var(--minimap-size) + 128px);
     /* Chừa chỗ cho thanh kỹ năng, khung viền và dòng phím tắt dưới cùng. */
     --menu-bottom: calc(var(--inset) + 36px + max(var(--slot), var(--action-size)) + 44px);
-    --menu-tile-h: clamp(38px, calc((100dvh - var(--menu-top) - var(--menu-bottom)
-      - 2 * var(--menu-pad) - (var(--menu-rows) - 1) * var(--menu-gap)) / var(--menu-rows)), 64px);
+    --menu-tile-h: clamp(34px, calc((100dvh - var(--menu-top) - var(--menu-bottom)
+      - 2 * var(--menu-pad) - (var(--menu-rows) - 1) * var(--menu-gap)) / var(--menu-rows)), 54px);
     --menu-panel-w: calc(var(--menu-cols) * var(--menu-tile-w) + (var(--menu-cols) - 1) * var(--menu-gap)
       + 2 * var(--menu-pad) + 2px);
   }
@@ -44,10 +50,11 @@
   .hud-navigator > #minimap-title { grid-area: 2 / 1 / 3 / -1; justify-self: center; margin-top: -4px }
   .hud-navigator > .auto-combat-controls { grid-area: 3 / 1 }
   .hud-navigator > #settings-button { grid-area: 3 / 2 }
-  .hud-navigator > #account-button { grid-area: 4 / 1 / 5 / -1 }
-  .hud-navigator > #dungeon-leave-button { grid-area: 5 / 1 / 6 / -1 }
+  .hud-navigator > .hud-visibility { grid-area: 4 / 1 / 5 / -1 }
+  .hud-navigator > #account-button { grid-area: 5 / 1 / 6 / -1 }
+  .hud-navigator > #dungeon-leave-button { grid-area: 6 / 1 / 7 / -1 }
   .hud-navigator > :is(#settings-button, #account-button, #progression-debug-button),
-  .auto-combat-controls button {
+  .auto-combat-controls button, .hud-visibility button {
     width: 100%;
     min-height: 30px;
     padding: 3px 6px;
@@ -70,17 +77,47 @@
     color: #e2fff3;
   }
   .hud-navigator > :is(#settings-button, #account-button):is(:hover, :focus-visible),
+  .hud-visibility button:is(:hover, :focus-visible),
   .auto-combat-controls button:enabled:is(:hover, :focus-visible) {
     border-color: #e0b97c;
     background: linear-gradient(#3c6356, #25454a 68%, #1b363e);
     color: #fff4ce;
   }
+  /* Ẩn/hiện: cụm hoạt động bên trái bản đồ nhỏ và cột tính năng bên phải. */
+  .hud-visibility {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    pointer-events: auto;
+  }
+  .hud-visibility button { min-height: 24px; font-size: clamp(10px, .68cqw, 12px) }
+  .hud-visibility button::before { content: "▾ "; color: #9fe6cd }
+  .hud-visibility button[aria-pressed="false"] { opacity: .72; border-style: dashed }
+  .hud-visibility button[aria-pressed="false"]::before { content: "▸ "; color: #d8b67a }
+  .game-shell[data-hide-activities] .hud-navigator .minimap-tools,
+  .game-shell[data-hide-shortcuts] #hud-shortcuts { display: none !important }
+  .game-shell[data-tower-battle] .hud-visibility { display: none }
+
+  /* Hồ sơ nhân vật và khung nhiệm vụ gọn hơn. */
+  .hud-sidebar { gap: 6px }
+  .hud-player {
+    --plaque-offset: clamp(22px, 2.4cqw, 46px);
+    --plaque-corner: clamp(22px, 3.2cqw, 60px);
+    width: clamp(220px, 19cqw, 360px);
+    gap: 3px clamp(7px, .7cqw, 12px);
+    padding: clamp(8px, .62cqw, 12px) clamp(14px, 1.1cqw, 20px) clamp(8px, .6cqw, 11px) 0;
+  }
+  .hud-journey {
+    width: clamp(188px, 15cqw, 280px);
+    font-size: clamp(10px, .74cqw, 13px);
+  }
+  #achievements-button, #dungeons-button { --tool-size: clamp(30px, 2.9vw, 42px) }
+  .minimap-tools { inset-block-start: 6%; gap: 4px }
+
   /* Trong Thông Thiên Tháp chỉ còn nút Auto. */
   .game-shell[data-tower-battle] .hud-navigator { width: auto }
   .game-shell[data-tower-battle] .hud-navigator > .auto-combat-controls { grid-area: auto }
 
-  /* Các nút sự kiện thẳng hàng với mép trên bản đồ nhỏ. */
-  .minimap-tools { inset-block-start: 6%; gap: 6px }
 
   /* Bảng tính năng ở mép phải, dưới cụm bản đồ nhỏ. */
   .hud-shortcuts,

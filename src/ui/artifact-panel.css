@@ -18,7 +18,7 @@
   box-shadow:inset 0 0 0 3px #061622,inset 0 0 0 4px #a58a54,0 20px 80px #000a;
 }
 #feature-dialog:has(.bao-panel:not([hidden])) > .hud-dialog-heading {margin-bottom:0}
-#feature-icon[data-hud-page="artifacts"] {background:url(../../assets/ui/artifacts/nhat-nguyet.png) center / contain no-repeat}
+#feature-icon[data-hud-page="artifacts"], [data-hud-page="artifacts"] .hud-shortcut-icon {background:url(../../assets/ui/artifacts/nhat-nguyet.png) center / contain no-repeat}
 .bao-panel {font:500 clamp(14px,1.11vw,17px)/1.3 var(--ui-font);color:#e3ece1;--trim:#91784f}
 .bao-panel :is(h3,h4,p) {margin:0}
 .bao-panel button:disabled {opacity:.55;cursor:default}
@@ -183,24 +183,132 @@
   .bao-panel * {animation:none!important}
 }
 
-/* A small ready ring on the portrait leaves the skill hotbar unchanged. */
-.hud-portrait .bao-badge:not([hidden]) {
-  position:absolute;z-index:2;right:-3%;bottom:0;
-  display:grid;place-items:center;width:clamp(23px,48%,48px);aspect-ratio:1;
-  border-radius:50%;border:1px solid #e2c88c;
-  background:conic-gradient(var(--bao-color) var(--bao-charge),#30424e var(--bao-charge));
-  box-shadow:0 2px 3px #03131c,0 0 7px var(--bao-color);
+/* Ô 9: ô riêng của pháp bảo, đặt tách khỏi tám ô kỹ năng chung. */
+.hud-artifact-dock {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  position: relative;
+  margin-inline-end: clamp(26px, 2.6vw, 46px);
+  padding: 4px;
+  border: 1px solid #b99657;
+  border-radius: 50%;
+  background: radial-gradient(circle, #183039 55%, #0d1d24);
+  box-shadow: 0 0 0 2px #0b171d, 0 3px 6px #08141dba;
+  pointer-events: none;
 }
-.bao-badge::before {content:"";position:absolute;inset:2px;border-radius:50%;background:#092131}
-.bao-badge img {width:85%;position:absolute;image-rendering:pixelated}
-.bao-badge.is-charging {box-shadow:0 2px 3px #03131c}
-.bao-badge.is-charging img {opacity:.47}
-.bao-badge b {position:relative;color:#fff9dc;text-shadow:0 1px 3px black,1px 0 2px black;font:bold clamp(11px,1.06cqw,17px) system-ui}
-.bao-badge small:not(:empty) {
-  position:absolute;bottom:-3px;right:67%;padding:1px 4px;color:#eeffff;
-  font:bold clamp(9px,.78cqw,12px) system-ui;border:1px solid #9aedff;
-  border-radius:3px 3px 45% 45%;background:#103851;
+.hud-artifact-skill {
+  --bao-color: #6f8f8a;
+  --bao-charge: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--slot) * 1.08);
+  height: calc(var(--slot) * 1.08);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--bao-color) var(--bao-charge), #2a3b44 var(--bao-charge));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--bao-color) 60%, transparent);
+  pointer-events: auto;
+  touch-action: none;
 }
+.hud-artifact-skill::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #1c3a45, #0b1b24 70%);
+}
+.hud-artifact-art { position: relative; width: 78%; image-rendering: pixelated; filter: drop-shadow(0 0 4px var(--bao-color)) }
+.hud-artifact-ring { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none }
+.hud-artifact-skill[data-empty] { background: repeating-linear-gradient(135deg, #16272e 0 4px, #1b3036 4px 8px); box-shadow: none }
+.hud-artifact-skill[data-empty]::after {
+  content: "Pháp\Abảo";
+  position: relative;
+  white-space: pre;
+  color: #8fa39b;
+  font-size: clamp(8px, .62cqw, 11px);
+  line-height: 1.05;
+  text-align: center;
+}
+.hud-artifact-skill[data-locked] .hud-artifact-art { filter: grayscale(1) brightness(.5) }
+.hud-artifact-skill.is-charging { box-shadow: none }
+.hud-artifact-skill.is-charging .hud-artifact-art { opacity: .45 }
+.hud-artifact-skill.is-armed .hud-artifact-ring {
+  border: 2px solid var(--bao-color);
+  box-shadow: 0 0 10px var(--bao-color), inset 0 0 8px var(--bao-color);
+  animation: bao-armed .7s ease-in-out infinite alternate;
+}
+@keyframes bao-armed { from { opacity: .45 } to { opacity: 1 } }
+.hud-artifact-timer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff9dc;
+  font: 700 clamp(11px, 1.06cqw, 17px) system-ui;
+  text-shadow: 0 1px 3px black, 1px 0 2px black;
+  pointer-events: none;
+}
+.hud-artifact-ward:not(:empty) {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  padding: 0 4px;
+  color: #eeffff;
+  font: 700 clamp(9px, .78cqw, 12px) system-ui;
+  border: 1px solid #9aedff;
+  border-radius: 3px;
+  background: #103851;
+  pointer-events: none;
+}
+.hud-artifact-skill:enabled:is(:hover, :focus-visible) { filter: brightness(1.2) }
+.hud-artifact-skill:active { filter: brightness(1.3) }
+@media (max-width: 860px) {
+  .hud-artifact-dock { grid-row: 2; justify-self: start; margin-inline: 9px 0 }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .hud-artifact-dock { grid-row: 2; justify-self: start; margin-inline: 9px 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-artifact-skill.is-armed .hud-artifact-ring { animation: none }
+}
+
+/* Trang bị: hàng pháp bảo đang dùng ngay dưới hình nhân vật. */
+.equipment-artifact-row {
+  --bao-color: #6f8f8a;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid #a98a56;
+  border-radius: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bao-color) 22%, #10242c), #10242c 70%);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+.equipment-artifact-row:is(:hover, :focus-visible) { border-color: #ffe59a; filter: brightness(1.12) }
+.equipment-artifact-frame {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--bao-color);
+  border-radius: 50%;
+  background: radial-gradient(circle, #1b3a44, #0a1820 72%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--bao-color) 55%, transparent);
+}
+.equipment-artifact-frame img { width: 40px; height: 40px; image-rendering: pixelated }
+.equipment-artifact-copy { display: grid; gap: 1px; min-width: 0 }
+.equipment-artifact-label { color: #c5ae7c; font-size: .78em; letter-spacing: .02em }
+.equipment-artifact-copy strong { font-size: .98em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.equipment-artifact-copy small { color: #99e9d3; font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.equipment-artifact-row[data-empty] .equipment-artifact-copy strong { color: #a9b8b1 }
+.equipment-artifact-go { color: #ffe59a; font-size: 1.4em }
 
 .bao-stage .bao-play {
   position:absolute;z-index:3;right:12px;top:12px;display:flex;gap:6px;align-items:center;

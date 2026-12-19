@@ -72,11 +72,15 @@ export function bindFeatureDialog(dialog, actions) {
   const showArtifacts=bindArtifactPanel(artifactPanel,actions.artifactAction);
   const artifactsLink=dialog.querySelector('[data-open-artifacts]');
   artifactsLink.addEventListener('click',()=>{
+    artifactFromEquipment=true;
     showFeature('artifacts',viewedHero,viewedCombatPower);
     dialog.scrollTop=0;
     artifactPanel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   });
-  artifactPanel.querySelector('[data-bao-back]').addEventListener('click',()=>{
+  // Pháp Bảo là một tính năng riêng. Nút quay lại chỉ hiện khi mở từ Trang bị.
+  const artifactBack=artifactPanel.querySelector('[data-bao-back]');
+  let artifactFromEquipment=false;
+  artifactBack.addEventListener('click',()=>{
     showFeature('equipment',viewedHero,viewedCombatPower);
     dialog.scrollTop=0;
     artifactsLink.focus({preventScroll:true});
@@ -141,7 +145,11 @@ export function bindFeatureDialog(dialog, actions) {
       }
     }
     if (page === 'equipment') showEquipment(hero);
-    if (page === 'artifacts') showArtifacts(hero);
+    if (page === 'artifacts') {
+      artifactBack.hidden=!artifactFromEquipment;
+      showArtifacts(hero);
+    }
+    artifactFromEquipment=false;
     if (page === 'craft') { showCraft(hero); craftTools.showMain(); }
     if (page === 'alchemy') showAlchemy(player);
     if (page === 'enhancement') { showEnhancement(hero); riftTools.showMain(); }

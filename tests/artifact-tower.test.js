@@ -13,6 +13,8 @@ function duel(id,{tier='luyen-khi-8',send}={}) {
   return match;
 }
 
+const arm=match=>match.receive({x:0,y:0,act:'artifact'});
+
 function strike(match) {
   assert.ok(match.receive({x:0,y:0,act:'basic-attack'}));
   match.advance(.31);
@@ -25,9 +27,13 @@ test('Tháp chỉ tính chiêu ở máy chủ, hiệu ứng giữ nguyên mốc 
   const opening=authority.snapshot();
   client.accept(opening);
   assert.ok(client.buttons.attack());
+  assert.ok(client.buttons.castArtifact());
   client.advance(.31);
   assert.equal(client.hero.artifactCast,undefined);
   assert.equal(client.focus().hp,opening.enemies[0].hp);
+  // Không bấm ô 9 thì đòn đánh không kèm chiêu pháp bảo.
+  assert.equal(strike(duel('loi-an')).hero.artifactCast,undefined);
+  assert.ok(arm(authority));
   const frame=strike(authority);
   const cast=frame.hero.artifactCast;
   assert.equal(cast.id,'loi-an');
@@ -52,22 +58,24 @@ test('Tháp chỉ tính chiêu ở máy chủ, hiệu ứng giữ nguyên mốc 
 test('Thanh Liên hồi máu chủ động đúng một lần rồi nội tại ở lần trúng thứ tư',()=>{
   const match=duel('thanh-lien');
   match.hero.hp=100;
-  assert.ok(match.receive({x:0,y:0,act:'sword-domain'}));
-  match.advance(1);
+  assert.ok(arm(match));
   const cast=match.hero.artifactCast;
   assert.ok(cast.heal>0);
   assert.equal(match.hero.hp,100+cast.heal);
-  match.advance(.7);
-  const recovery=match.snapshot().events.find(e=>e.type==='heal' && e.skill==='artifact');
-  assert.ok(recovery.amount>0 && recovery.amount<cast.heal);
+  assert.equal(arm(match),false);
+  assert.ok(match.receive({x:0,y:0,act:'sword-domain'}));
+  match.advance(1.7);
+  const recovery=match.snapshot().events.find(e=>e.type==='heal' && e.skill==='artifact' && e.amount<cast.heal);
+  assert.ok(recovery.amount>0);
   assert.equal(match.hero.hp,100+cast.heal+recovery.amount);
-  assert.equal(match.hero.artifactCast.at,cast.at);
-  assert.ok(strike(duel('thanh-lien')).hero.artifactCast);
+  assert.equal(strike(duel('thanh-lien')).hero.artifactCast,undefined);
 });
 
 test('Khiên Huyền Kim Chung hấp thụ đòn đầu, pháp bảo chưa mở hoặc mục tiêu bất tử không kích hoạt',()=>{
   const protectedHero=duel('huyen-chung');
   const control=duel();
+  assert.ok(arm(protectedHero));
+  assert.equal(arm(control),false);
   const {artifactCast,artifactStatus}=strike(protectedHero).hero;
   assert.ok(artifactCast.shield>0);
   assert.equal(artifactStatus[1],artifactCast.shield);
@@ -77,8 +85,11 @@ test('Khiên Huyền Kim Chung hấp thụ đòn đầu, pháp bảo chưa mở 
   assert.ok(protectedHero.hero.artifactStatus[1]<artifactCast.shield);
   assert.ok(protectedHero.hero.artifactStatus[0]<artifactStatus[0]);
   assert.ok(control.hero.hp<control.hero.player.stats.maxHp);
-  assert.equal(strike(duel('nhat-nguyet')).hero.artifactCast,undefined);
+  const early=duel('nhat-nguyet');
+  assert.equal(arm(early),false);
+  assert.equal(strike(early).hero.artifactCast,undefined);
   const blocked=duel('bang-kinh');
+  assert.ok(arm(blocked));
   blocked.focus().shield=true;
   assert.equal(strike(blocked).hero.artifactCast,undefined);
 });
@@ -86,6 +97,7 @@ test('Khiên Huyền Kim Chung hấp thụ đòn đầu, pháp bảo chưa mở 
 test('Nhật Nguyệt Luân giữ hiệu ứng kết liễu sau khi sói đã gục',()=>{
   const match=duel('nhat-nguyet',{tier:'truc-co-1'});
   match.hero.hp-=50;
+  assert.ok(arm(match));
   const result=strike(match);
   assert.equal(result.won,true);
   assert.equal(result.hero.artifactCast.id,'nhat-nguyet');

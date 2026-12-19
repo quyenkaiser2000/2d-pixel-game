@@ -4,7 +4,9 @@ import {bindMarket} from './ui/market.js';
 import {bindRankings} from './ui/ranking.js';
 import {bindSocial} from './ui/social.js';
 import { cultivationBaseStats } from './characters/spirit-root-stats.js';
-import {bindArtifactBadge} from './ui/artifact-badge.js';
+import {bindArtifactSlot} from './ui/artifact-badge.js';
+import {activeArtifact,canUseArtifact} from './characters/artifact-catalog.js';
+import {artifactSkill} from './skills/artifact-combat.js';
 import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
@@ -129,7 +131,8 @@ const retryEncounter = document.querySelector('#retry-encounter');
 const showTarget = bindTargetHud(encounterPanel, targetButton, document.querySelector('#encounter-notice'));
 const playerPanel = document.querySelector('#player-panel');
 const showCharacterPortrait = bindCharacterPortrait(playerPanel);
-const showArtifactBadge=bindArtifactBadge(playerPanel);
+const artifactSkillButton=document.querySelector('#artifact-skill');
+const showArtifactSlot=bindArtifactSlot(artifactSkillButton);
 const rewards = bindRewardToasts(document.querySelector('#reward-toasts'), view.closest('.game-shell'));
 const mapName = document.querySelector('#hud-map-name');
 const status = document.querySelector('#combat-status');
@@ -147,7 +150,7 @@ const featureDialog = document.querySelector('#feature-dialog');
 const mountPanel = featureDialog.querySelector('[data-hud-panel="mounts"]');
 const mountButton = document.querySelector('#mount-button');
 const featureControls = {
-  artifacts:'[data-open-artifacts]', decompose:'[data-equipment-action="decompose"]', refine:'[data-forge-mode="refine"]',
+  artifacts:'[data-open-artifacts], #hud-shortcuts [data-hud-page="artifacts"]', decompose:'[data-equipment-action="decompose"]', refine:'[data-forge-mode="refine"]',
   skills:'#hud-shortcuts [data-hud-page="skills"]', enhancement:'#hud-shortcuts [data-hud-page="enhancement"]',
   mounts:'#mount-button', achievements:'#achievements-button', appearance:'[data-open-appearance]',
   hunts:'[data-item-open="hunts"]', rewards:'[data-item-open="rewards"]', exchange:'[data-item-open="exchange"]',
@@ -1054,7 +1057,7 @@ function showHero(hero, combatPower, noticeOptions) {
   liveCombatPower = combatPower;
   setText(heroName, name);
   showCharacterPortrait(hero.player);
-  showArtifactBadge(hero);
+  showArtifactSlot(hero);
   setText(heroPath, tier===mortalTier ? 'Đệ tử tập sự' : ({talisman:'Phù tu',body:'Thể tu'})[practicePath] ?? cultivationPath);
   setText(heroRealm, view.clientWidth<=950 && tier.realmId==='luyen-khi'
     ? tier.level===10 ? 'Viên Mãn' : 'Luyện Khí '+tier.level : tier.label);
@@ -1092,6 +1095,25 @@ foldQuest.addEventListener('click',()=>{
   foldQuest.setAttribute('aria-expanded',String(!folded));
   try { localStorage.setItem(playerDataKey('fold-quest',player),JSON.stringify(folded)); } catch {}
 });
+// Ẩn/hiện cụm nút hoạt động (Nhật Vụ, Boss, Tháp...) và cột tính năng bên phải.
+// Lưu theo trình duyệt để lần sau vào game vẫn giữ lựa chọn.
+const hudShell=view.closest('.game-shell');
+for (const [id,attribute] of [['#toggle-activities','data-hide-activities'],['#toggle-shortcuts','data-hide-shortcuts']]) {
+  const toggle=document.querySelector(id);
+  const storageKey='hud:'+attribute;
+  const apply=hidden=>{
+    hudShell.toggleAttribute(attribute,hidden);
+    toggle.setAttribute('aria-pressed',String(!hidden));
+  };
+  let saved=false;
+  try { saved=localStorage.getItem(storageKey)==='1'; } catch {}
+  apply(saved);
+  toggle.addEventListener('click',()=>{
+    const hidden=!hudShell.hasAttribute(attribute);
+    apply(hidden);
+    try { localStorage.setItem(storageKey,hidden?'1':'0'); } catch {}
+  });
+}
 const mainQuestButton = document.querySelector('#journey-objective');
 const mainQuestTitle = document.querySelector('#journey-main-title');
 const mainQuestProgress = document.querySelector('#journey-main-progress');
@@ -1180,6 +1202,9 @@ function trainingTarget() {
 function allowTrainingInteraction(event, target) {
   if (event.target instanceof Element && mobileFullscreenButton.contains(event.target) &&
       (event.type !== 'keydown' || ['Enter','Space'].includes(event.code))) return true;
+  // Nút ẩn/hiện khung giao diện luôn bấm được, kể cả trong phần hướng dẫn.
+  if (event.type !== 'keydown' && event.target instanceof Element &&
+      !event.target.closest('dialog') && event.target.closest('#toggle-activities, #toggle-shortcuts')) return true;
   if (requiresIntroductionStart()) return false;
   const lesson = chapterOneView(player).tutorial;
   const dialog = target.closest('dialog');
@@ -1589,6 +1614,46 @@ const swordAim=bindSwordAim({
   renderHotbar:()=>{ if (liveHero) showSkillHotbar(liveHero); },cast:castSwordSlot
 });
 
+// Ô 9: kỹ năng chủ động của pháp bảo, tách khỏi tám ô kỹ năng chung.
+// Máy chủ (online) hoặc trận tháp tự quyết định; máy khách chỉ gửi yêu cầu.
+function artifactArmedNotice(skill) {
+  return skill.name+' đã vận. Đòn đánh trúng kế tiếp trong 5 giây sẽ phát động.';
+}
+function castArtifactSkill() {
+  if (!game || pendingMap || !liveHero || isDialogOpen() || input.isBlocked()) return;
+  const relic=activeArtifact(liveHero.player.equipment);
+  if (!relic) return showStatus('Chưa mang pháp bảo. Mở Pháp Bảo để luyện và mang.');
+  const skill=artifactSkill(relic.id,relic.level);
+  if (!canUseArtifact(liveHero.player.tier,relic)) return showStatus(relic.name+' cần đạt '+relic.minimumTier.label+'.');
+  if (liveHero.hp<=0) return;
+  const [cooling=0,,armed=0]=liveHero.artifactStatus??[];
+  if (cooling>0) return showStatus(skill.name+' hồi sau '+Math.ceil(cooling/1000)+' giây.');
+  if (armed>0) return showStatus(artifactArmedNotice(skill));
+  if (game.castArtifact) {
+    const result=game.castArtifact();
+    const state=typeof result==='object' ? result.status : result ? 'sent' : 'none';
+    if (state==='armed') showStatus(artifactArmedNotice(skill));
+    else if (state==='cooldown') showStatus(skill.name+' hồi sau '+Math.ceil(result.remaining/1000)+' giây.');
+    else if (state==='none') showStatus('Pháp bảo chưa dùng được lúc này.');
+    return;
+  }
+  if (onlineAccount && presence.castArtifact()) return;
+  showStatus('Pháp bảo chỉ phát động khi đang đấu với quái hoặc người chơi.');
+}
+presence.onArtifactCast(({status:state,remaining})=>{
+  const relic=liveHero && activeArtifact(liveHero.player.equipment);
+  const skill=relic && artifactSkill(relic.id,relic.level);
+  if (!skill) return;
+  if (state==='armed') showStatus(artifactArmedNotice(skill));
+  else if (state==='cooldown') showStatus(skill.name+' hồi sau '+Math.ceil(remaining/1000)+' giây.');
+});
+artifactSkillButton.addEventListener('pointerdown',event=>{
+  if (event.button!==0) return;
+  event.preventDefault();
+  castArtifactSkill();
+});
+artifactSkillButton.addEventListener('click',event=>{ if (event.detail===0) castArtifactSkill(); });
+
 const input = createInput(hud, {
   isBlocked: () => Boolean(flyingCrane) || playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
@@ -1605,6 +1670,7 @@ const input = createInput(hud, {
     const state={session:game,hero:liveHero,skill,slot};
     if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
+  castArtifact: () => castArtifactSkill(),
   dash: () => { autoCombat.interrupt(); if (!pendingMap) game?.dash(); },
   jump: () => { autoCombat.interrupt(); if (!pendingMap) game?.jump(); },
   mount:() => toggleMount(),
@@ -2209,6 +2275,7 @@ function refreshQuestTracker() {
   // Bản đồ không có điểm nhiệm vụ vẫn bật nút: bấm sẽ dẫn về đúng bản đồ của nhiệm vụ.
   const chapter = player && game ? chapterOneView(player) : undefined;
   showTrainingPrompt(chapter);
+  // Khung nhiệm vụ thu gọn được khi đã qua phần hướng dẫn bắt buộc.
   const optional=Boolean(chapter && !chapter.tutorial);
   foldQuest.hidden=!optional;
   if (optional && !foldQuest.dataset.ready) {

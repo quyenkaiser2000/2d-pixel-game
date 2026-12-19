@@ -1,4 +1,5 @@
 import {activeArtifact} from '../characters/artifact-catalog.js';
+import {artifactSkill} from '../skills/artifact-combat.js';
 import {
   bagCapacity, bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, collectEquipmentSets, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
@@ -110,9 +111,6 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
   panel.innerHTML = `
     <div class="equipment-summary">
       <span data-equipment-realm></span>
-      <button type="button" class="bao-open" data-open-artifacts>
-        <img alt=""><span>Pháp Bảo</span><small></small> ›
-      </button>
       <span class="equipment-power" aria-live="polite">Chiến lực <strong data-equipment-power></strong>
         <span class="equipment-power-change" data-equipment-power-change hidden></span>
       </span>
@@ -131,6 +129,15 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
             <figcaption data-equipment-character-name></figcaption>
           </figure>
         </div>
+        <button type="button" class="equipment-artifact-row" data-open-artifacts aria-label="Pháp bảo đang dùng, mở Pháp Bảo">
+          <span class="equipment-artifact-frame"><img alt="" width="48" height="48" decoding="async"></span>
+          <span class="equipment-artifact-copy">
+            <span class="equipment-artifact-label">Pháp bảo đang dùng</span>
+            <strong></strong>
+            <small></small>
+          </span>
+          <span class="equipment-artifact-go" aria-hidden="true">›</span>
+        </button>
         <div class="equipment-set-panel">
           <h3 title="Mỗi mốc lấy phẩm thấp nhất trong nhóm món có phẩm cao nhất cùng bộ.">Hiệu ứng bộ</h3>
           <div class="equipment-set-list" data-equipment-active-sets></div>
@@ -361,8 +368,15 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
     const {inventory, equipped} = player.equipment;
     const relic=activeArtifact(player.equipment);
     const link=panel.querySelector('[data-open-artifacts]');
-    link.querySelector('img').src=new URL('../../assets/ui/artifacts/'+(relic?.id??'thanh-lien')+'.png',import.meta.url).href;
-    link.querySelector('small').textContent=relic ? relic.name+' · Tầng '+relic.level : 'Chưa trang bị';
+    const relicImage=link.querySelector('img');
+    relicImage.hidden=!relic;
+    if (relic) relicImage.src=new URL('../../assets/ui/artifacts/'+relic.id+'.png',import.meta.url).href;
+    link.toggleAttribute('data-empty',!relic);
+    if (relic) link.style.setProperty('--bao-color',relic.color);
+    else link.style.removeProperty('--bao-color');
+    link.querySelector('strong').textContent=relic ? relic.name+' · Tầng '+['','I','II','III','IV','V'][relic.level] : 'Chưa mang pháp bảo';
+    const art=relic && artifactSkill(relic.id,relic.level);
+    link.querySelector('small').textContent=art ? 'Ô 9 · '+art.name+' · hồi '+art.cooldown+' giây' : 'Mở Pháp Bảo để luyện và mang';
     const wornId = equipped[selectedSlot];
     renderCharacterWeapon(characterImage, heldSword, swordGrip, player, getEquipmentItem(equipped.weapon));
     panel.querySelector('[data-equipment-realm]').textContent = player.tier.label;

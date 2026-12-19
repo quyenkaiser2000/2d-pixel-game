@@ -25,6 +25,7 @@ export const artifacts=[
 ].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
 
 // Independent flight slot. Speed bonuses are percentage points added to the base movement rate.
+export const mirrorId='thai-hu-co-kinh';
 export const lotusId='thanh-lien-phi-dai';
 export const flightGear=[{
   id:'thanh-phong-kiem', name:'Thanh Phong Kiếm', tier:'luyen-khi-7',
@@ -48,6 +49,17 @@ export const flightGear=[{
     {stones:340,iron:20,frost:10,chance:40}
   ],
   base:{speed:30,maxHp:90,maxQi:35},growth:{speed:5,maxHp:35,maxQi:15},bonus:{speed:5}
+},{
+  id:mirrorId,name:'Thái Hư Cổ Kính',tier:'truc-co-1',
+  color:'#879aff',light:'#e4f9ff',seal:'Tinh Hà',
+  attempts:[
+    {stones:120,iron:10,frost:5,chance:75},
+    {stones:170,iron:12,frost:6,chance:65},
+    {stones:240,iron:16,frost:8,chance:55},
+    {stones:320,iron:20,frost:10,chance:45},
+    {stones:420,iron:24,frost:12,chance:35}
+  ],
+  base:{speed:35,defense:6,maxQi:45},growth:{speed:5,defense:3,maxQi:20},bonus:{speed:5}
 }].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
 export const getFlightGear=id=>flightGear.find(item=>item.id===id);
 export const activeFlightGear=equipment=>activeArtifact(equipment,'flightGear');

@@ -129,3 +129,27 @@ test('Phi Đài unlocks at LK9, replaces only the sword and survives a server ro
   assert.equal(player.stats.maxHp,base.maxHp);
   assert.equal(publicProfile(snapshotPlayer(player)).flightId,id);
 });
+
+test('Thái Hư Cổ Kính mở ở Trúc Cơ, giữ đúng tầng và chỉ số khi lưu',()=>{
+  const key='thai-hu-co-kinh';
+  const locked=restorePlayer({...starter,tier:'luyen-khi-9'}).player;
+  assert.equal(previewArtifact(locked,key).unlocked,false);
+  const {player}=restorePlayer({...starter,tier:'truc-co-1'});
+  const act=action=>applyArtifact(player,{id:key,action},()=>0);
+  const base={...player.stats};
+  act('craft');
+  act('equip');
+  for (const [i,speed] of [35,40,50,55,65].entries()) {
+    if (i) act('upgrade');
+    assert.equal(flightBonus(i+1,key),speed);
+    assert.equal(player.stats.maxQi,base.maxQi+45+i*20);
+    assert.equal(player.stats.defense,base.defense+6+i*3);
+    const saved=snapshotPlayer(player);
+    const profile=publicProfile(saved);
+    assert.equal(profile.flightId,key);
+    assert.equal(profile.flightLevel,i+1);
+    const rows=Array.from(inventoryRows(saved.equipment),([material,quantity])=>({material,quantity}));
+    assert.deepEqual(readInventory(rows).flightGear,{active:key,levels:{[key]:i+1}});
+  }
+  assert.equal(act('upgrade'),null);
+});

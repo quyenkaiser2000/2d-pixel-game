@@ -3,7 +3,8 @@ import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {drawLotusFlight,lotusStyles} from '../effects/lotus-flight.js';
 import {drawWindSword,windStyles} from '../effects/wind-sword.js';
-import {lotusId,activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
+import {drawMirror,mirrorStyles} from '../effects/ancient-mirror.js';
+import {mirrorId,lotusId,activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
 import {collectEquipmentStats, equipmentMaterials} from '../characters/equipment.js';
 import {getSpiritStones} from '../characters/currency.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
@@ -20,6 +21,7 @@ const steps=['','I','II','III','IV','V'];
 
 // Small sigils stay distinct even when the item list collapses to icons.
 const sigils={
+  [mirrorId]:'M10 1a9 9 0 1 1 0 18a9 9 0 1 1 0-18M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M10 4L12 9L16 10L12 11L10 16L8 11L4 10L8 9Z',
   'thanh-phong-kiem':'M2 17L6 13L3 10L5 9L7 11L16 2L19 1L18 5L9 13L11 15L10 17L7 14L3 19Z',
   'thanh-lien':'M10 2Q4 8 10 14Q16 8 10 2M2 6Q2 15 9 15Q5 11 6 8ZM18 6Q18 15 11 15Q15 11 14 8ZM2 14L10 17L18 14L15 18H5Z',
   'huyen-chung':'M10 1L17 5V10L15 14L10 19L5 14L3 10V5ZM10 4L5 7V10L10 16L15 10V7ZM10 6L13 9L10 13L7 9Z',
@@ -116,9 +118,9 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       ctx.setTransform(2,0,0,2,0,0);
       if (flight) {
         ctx.translate(reduced?120:100+age*30,100);
-        const scale=id===lotusId ? 1.5 : 1.9;
+        const scale=id===lotusId || id===mirrorId ? 1.5 : 1.9;
         ctx.scale(scale,scale);
-        (id===lotusId?drawLotusFlight:drawWindSword)(ctx,1,reduced?0:age,level,true);
+        (id===mirrorId?drawMirror:id===lotusId?drawLotusFlight:drawWindSword)(ctx,1,reduced?0:age,level,true);
       } else drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
       ctx.resetTransform();
       previewFrame=requestAnimationFrame(animate);
@@ -131,7 +133,10 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
   });
 
   function showArts(id,level) {
-    const skill=id===lotusId ? {
+    const skill=id===mirrorId ? {
+      name:'Ngự kính phi hành',description:mirrorStyles[level-1]+' · Đứng trên mặt kính. Thu kính khi thiền hoặc ra đòn.',
+      passive:'Tinh quang',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(flightGear.find(item=>item.id===id),level).speed+'% tốc độ đi bộ.'
+    } : id===lotusId ? {
       name:'Liên hoa phi hành',description:lotusStyles[level-1].name+' · Ngồi trên đài sen. Thu đài khi thiền hoặc ra đòn.',
       passive:'Liên bộ',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(flightGear.find(item=>item.id===id),level).speed+'% tốc độ đi bộ.'
     } : flight ? {

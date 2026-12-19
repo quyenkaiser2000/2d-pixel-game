@@ -76,6 +76,22 @@ export function bodyFrame(ctx,colors,image,sx,sy,sw,sh,x,y,w,h) {
   ctx.drawImage(tile,x,y,w,h);
 }
 
+// Integrate gait changes once per actor and frame, shared by all attachments.
+const clocks=new WeakMap();
+export function ornamentTime(actor,time,reduced) {
+  if (reduced) return 0;
+  let clock=clocks.get(actor);
+  if (!clock) {
+    clock={at:time,phase:0,speed:.5};
+    clocks.set(actor,clock);
+  }
+  const dt=Math.max(0,Math.min(.1,time-clock.at));
+  clock.at=time;
+  clock.speed+=((actor.stride>0?1:.5)-clock.speed)*(1-Math.exp(-10*dt));
+  clock.phase+=dt*clock.speed;
+  return clock.phase;
+}
+
 const tau=Math.PI*2;
 // Leave the painted formations and wings unobscured. Motes follow the
 // longitudinal axis of the animal, drifting up as it comes to a stop.
@@ -84,8 +100,7 @@ export function rideMotion(ctx,actor,kind,time,reduced,seat,phase=0) {
   const colors=rideStyle(kind,path);
   if (!colors) return;
   const axis=directions[actor.direction]??directions[2];
-  const speed=actor.stride>0?1:.45;
-  const t=reduced?0:time*speed;
+  const t=ornamentTime(actor,time,reduced);
   const radius={tiger:95,crane:64,deer:72,kun:108}[kind];
   ctx.save();
   const alpha=ctx.globalAlpha;

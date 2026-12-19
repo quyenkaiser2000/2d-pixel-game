@@ -2,7 +2,7 @@
   width: min(calc(100% - 28px), 1190px);
   padding: clamp(12px, 1.65vw, 22px);
   border: 2px solid #a48859;
-  border-image: none;
+  border-image: var(--frame) 48 78 48 78 / 18px 30px / 0 stretch;
   background:
     radial-gradient(ellipse at 46% -32%, #3d615c 0%, transparent 69%),
     linear-gradient(135deg, #1d3638, #0e242e 56%, #10242c);
@@ -198,28 +198,17 @@ span.mount-slot-icon { font-size: 1.35rem }
     linear-gradient(155deg, #254443, #19343a 54%, #0e242c);
 }
 
-.mount-stage::before {
+.mount-stage:not([data-habitat="empty"])::before {
   position: absolute;
   z-index: -1;
-  inset: 10%;
-  border: 1px solid #b5c2a228;
-  border-radius: 50%;
-  box-shadow: 0 0 0 5px #c1b18311, inset 0 0 55px #aaddbb0e;
+  inset: 0;
   content: '';
-  pointer-events: none;
+  background: linear-gradient(#102c3938, #11283882 60%, #081e2c2e),
+    url("../../assets/ui/character-creation-stage.webp") center bottom / cover;
+  opacity: .77;
+  box-shadow: inset 0 0 46px #041726;
 }
-
-.mount-stage::after {
-  position: absolute;
-  z-index: -1;
-  inset: 73% 17% 6%;
-  border: 1px solid #d3ddbc32;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #4e83814d, #89a4a517 60%, transparent 71%);
-  box-shadow: 0 0 0 5px #a4c4bb0d, 0 0 0 11px #a8af9f13;
-  content: '';
-  pointer-events: none;
-}
+.mount-stage canvas { filter: drop-shadow(0 3px 4px #041721a6) }
 
 .mount-stage[data-habitat="empty"] {
   height: clamp(125px, 24dvh, 200px);
@@ -554,7 +543,7 @@ span.mount-slot-icon { font-size: 1.35rem }
   #feature-dialog:has(.mount-panel:not([hidden])) { width: calc(100% - 18px); padding: 9px }
   .mount-layout { grid-template-columns: minmax(0, 1fr); gap: 9px }
   .mount-library > header { padding: 8px }
-  .mount-options { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 5px }
+  .mount-options { grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 4px; padding: 5px }
   .mount-options button {
     min-height: 70px;
     grid-template-columns: minmax(0, 1fr);
@@ -632,20 +621,136 @@ span.mount-slot-icon { font-size: 1.35rem }
 }
 .mount-variants select { min-width: 0; max-width: 76%; }
 
-.mount-panel .kit-select {
+.spirit-nav, .spirit-actions {
+  display: flex;
+  gap: 4px;
+}
+.spirit-nav { border-bottom: 1px solid var(--mount-line) }
+.spirit-nav button, .spirit-actions button { flex: 1; min-width: 0 }
+.spirit-nav button, .mount-panel .spirit-tile {
+  font: 600 .8rem/1.2 var(--ui-font);
+  color: var(--mount-muted);
+  background: transparent;
+  border: 0;
+  padding: 5px 2px;
+  min-height: 35px;
+}
+.spirit-nav button[aria-pressed=true] {
+  color: var(--mount-gold);
+  background: linear-gradient(transparent,#bc904d2b);
+  box-shadow: inset 0 -2px #e9bd78;
+}
+.spirit-grid, .supply-grid, .spirit-costs {
   display: grid;
-  grid-template-columns: auto minmax(0,1fr);
-  align-items: center;
-  gap: 8px;
-  color: var(--mount-jade);
+  grid-template-columns: repeat(var(--cols,2),minmax(0,1fr));
+  gap: 5px;
 }
-.mount-panel .kit-select select {
+.supply-grid { --cols: 5 }
+.mount-panel .spirit-tile {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse at top,#244448,#0c212c);
+  border: 1px solid #73968973;
+  border-radius: 3px;
+  color: #f1e7ce;
   min-width: 0;
-  padding: 7px;
-  border: 1px solid #638f86;
-  border-radius: 4px;
-  background: #102832;
-  color: #f2dfaf;
-  font: inherit;
 }
-.mount-panel .mount-card:has(.kit-select) button { white-space: normal; text-align: left }
+.spirit-tile img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 2px #0008) }
+.spirit-tile small { font-size: .7rem; color: var(--tone,var(--mount-muted)) }
+.mount-panel .spirit-tile[aria-pressed=true] {
+  background: radial-gradient(ellipse at top,#4a6354,#253e40);
+  border-color: #edc478;
+  box-shadow: inset 0 0 0 1px #182d32, inset 0 0 13px #edc47836;
+  color: #ffdfa4;
+}
+.mount-panel .spirit-tile[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  border: 4px solid transparent;
+  border-top-color: #ffda88;
+  border-right-color: #ffda88;
+}
+.mount-panel .kit-slot { border-bottom: 2px solid var(--tone,#61736c) }
+.kit-empty img { opacity: .46; filter: grayscale(.85) }
+.kit-bag { max-height: 110px; overflow: auto; scrollbar-width: thin }
+.spirit-costs .mount-fact { font-size: .77rem; background: #0c252e99; padding: 5px; gap: 4px }
+.spirit-costs img { width: 25px; height: 25px }
+.spirit-costs .mount-fact strong { white-space: nowrap }
+.mount-panel .supply-grid button { font-size: .71rem; align-content: start; padding-inline: 3px }
+.supply-grid b {
+  position: absolute;
+  top: 24px;
+  right: 2px;
+  padding: 1px 4px;
+  color: #fff2bc;
+  background: #091c29e6;
+  border-radius: 3px;
+}
+.spirit-output { border-color: #be99588c; background: linear-gradient(110deg,#36473d,#142e36 72%) }
+.spirit-output .mount-card-heading img { padding: 3px; border-color: #c4a362 }
+.mount-fact progress { display: block; width: 100% }
+@media (hover:hover) {
+  .mount-panel :is(.spirit-tile,.spirit-nav button,.mount-tabs button,.mount-options button):hover { filter: brightness(1.2); cursor: pointer }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .spirit-made .mount-card-heading img { animation: spirit-forge .65s ease-out }
+  @keyframes spirit-forge {
+    0% { transform: scale(.75) }
+    35% { transform: scale(1.16); filter: brightness(1.8) drop-shadow(0 0 9px #ffd278) }
+  }
+}
+@media (min-width: 821px) {
+  .mount-layout { grid-template-columns: minmax(140px,.62fr) minmax(250px,1.32fr) minmax(330px,1.55fr) }
+  .mount-options button { min-height: 80px; grid-template-columns: minmax(42px,36%) 1fr }
+  .mount-slot-icon { width: 100%; height: 54px; background: radial-gradient(#49605b,#0b232d) }
+  .mount-tabs button { min-height: 36px }
+  .mount-panel .kit-slot { grid-template-columns: 32% 1fr; justify-items: start; text-align: start; padding: 7px 4px; gap: 2px 5px }
+  .kit-slot img { grid-row: span 2; align-self: center; max-width: 100% }
+}
+@media (max-width: 480px), (min-width:821px) and (max-width:980px) {
+  .supply-grid { --cols: 4 }
+  .spirit-costs .mount-fact { flex-wrap: wrap }
+  .spirit-nav button { font-size: .74rem }
+  .mount-panel .kit-slot { font-size: .74rem }
+}
+.mount-card.spirit-output > button { justify-self: stretch }
+.mount-panel .mount-fact[data-missing] strong { color: #ff9d83 }
+@media (max-height: 540px) and (min-width: 640px) and (orientation: landscape) {
+  #feature-dialog:has(.mount-panel:not([hidden])) {
+    width: calc(100% - 12px);
+    max-height: calc(100dvh - 8px);
+    padding: 8px 10px;
+  }
+  #feature-dialog:has(.mount-panel:not([hidden])) > .hud-dialog-heading { margin-bottom: 4px; padding-bottom: 4px }
+  #feature-dialog:has(.mount-panel:not([hidden])) .hud-dialog-close { min-height: 32px }
+  .mount-layout {
+    grid-template-columns: minmax(0,.89fr) minmax(0,1.11fr);
+    grid-template-rows: auto minmax(0,1fr);
+    height: calc(100dvh - 71px);
+    gap: 5px;
+  }
+  .mount-layout .mount-management { grid-area: 1/2/3/3; max-height: 100%; padding: 4px; gap: 3px }
+  .mount-layout .mount-exhibit { max-height: 100%; overflow: auto; scrollbar-width: thin }
+  .mount-library > header, .mount-slot-label small, .mount-hotkey { display: none }
+  .mount-options { grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); padding: 2px; gap: 3px }
+  .mount-options button { grid-template-columns: 1fr; min-height: 40px; justify-items: center; padding: 2px; gap: 0; text-align: center }
+  .mount-slot-icon { height: 26px; width: 100%; border: 0; background: transparent }
+  .mount-slot-label strong { font-size: .65rem }
+  .mount-exhibit-title { min-height: 40px; padding: 4px 8px }
+  .mount-exhibit-title h3 { font-size: 1rem; margin: 0 }
+  .mount-exhibit-title p { font-size: .66rem }
+  .mount-stage { height: clamp(135px,44dvh,220px) }
+  .mount-management-head { position: static; padding: 0; gap: 3px }
+  .mount-content { overflow: auto; overscroll-behavior: contain }
+  .mount-tabs button, .spirit-nav button { min-height: 30px; padding: 3px }
+  .mount-card { padding: 6px; gap: 4px }
+  .mount-status { max-height: 46px; overflow: auto; padding: 3px; font-size: .75rem }
+  .mount-panel .kit-slot { grid-template-columns: 27% 1fr; justify-items: start; text-align: start; padding: 4px; gap: 2px 4px }
+  .kit-slot img { grid-row: span 2; max-width: 100%; align-self: center }
+}

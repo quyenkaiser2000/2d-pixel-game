@@ -1,3 +1,4 @@
+import {ornamentTime} from './ride-evolution.js';
 import {models,trains} from './beast-models.js';
 
 const views=[2,3,1,4,-2,-3,-1,-4];
@@ -17,13 +18,13 @@ export function regalia(ctx,art,actor,kind,tier,x,y,time,reduced) {
   const w=width*scale*(pair ? .79 : 1);
   const h=w*sh/sw;
   const flutter=kind==='kun'||kind==='crane';
-  const angle=flutter&&!reduced ? Math.sin(time*(actor.stride?6:3)+path)*.065 : 0;
+  const angle=flutter&&!reduced ? Math.sin(ornamentTime(actor,time,reduced)*6+path)*.065 : 0;
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(row>4?1:-1,1);
   ctx.translate(dx*scale,dy*scale);
-  ctx.imageSmoothingEnabled=true;
-  ctx.imageSmoothingQuality='high';
+  ctx.imageSmoothingEnabled=w<sw;
+  ctx.imageSmoothingQuality='medium';
   for(let i=0;i<(pair?2:1);i++) {
     ctx.save();
     if(i) ctx.scale(-1,1);
@@ -51,8 +52,8 @@ export function train(ctx,art,actor,kind,tier,x,y,time,reduced) {
   const crop=crops[path-1];
   const wing=kind==='kun';
   const axial=view===0||view===4;
-  const t=reduced?0:time*(actor.stride>0?5:2);
-  const pulse=Math.sin(t*(path===1?1:.75))*(actor.stride>0 ? .105 : .045);
+  const t=ornamentTime(actor,time,reduced)*5;
+  const pulse=Math.sin(t*(path===1?1:.75))* .075;
   const width=span*(axial ? .69 : view===2?1:.85);
   const height=width*crop[3]/crop[2];
   ctx.save();
@@ -78,13 +79,14 @@ export function swordWheel(ctx,art,actor,tier,seat,time,reduced) {
   if (!art || tier<4 || !actor.ridePath) return;
   const row=Math.max(0,views.indexOf(actor.direction));
   const view=Math.min(row,8-row);
-  const size=tier===5?61:42;
+  const size=tier===5?46:36;
   const bob=reduced?0:2*Math.sin(time*3.4);
   ctx.save();
   ctx.scale(row>4?1:-1,1);
-  ctx.translate([33,39,45,37,33][view],seat-24+bob);
+  ctx.translate([31,35,39,35,31][view],seat-19+bob);
   ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality='high';
+  if (!reduced) ctx.rotate(.14*Math.sin(time*2));
   piece(ctx,art,[323+(actor.ridePath-1)*304,585,304,304],1,-size/2,-size/2,size,size);
   ctx.restore();
 }

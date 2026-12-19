@@ -53,3 +53,15 @@ test('Hổ phân nhánh chỉ dùng thân không cánh, kiếm luân và giáp v
   }
  }
 });
+
+test('Đổi từ đứng sang chạy không làm phụ kiện nhảy pha',async()=>{
+  const {ornamentTime}=await import('../src/characters/ride-evolution.js');
+  const actor={stride:0};
+  ornamentTime(actor,900,false);
+  const before=ornamentTime(actor,900.05,false);
+  actor.stride=1;
+  assert.equal(ornamentTime(actor,900.05,false),before);
+  const after=ornamentTime(actor,900.066,false);
+  assert.ok(after>before && after-before<=.0161);
+  assert.equal(ornamentTime(actor,901,true),0);
+});

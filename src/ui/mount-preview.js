@@ -36,6 +36,7 @@ export function bindMountPreview(panel) {
   select.addEventListener('change',()=>{
     path=Number(select.value);
     actor.ridePath=path;
+    celebrate();
     reset();
   });
   const ctx=surface.getContext('2d');
@@ -105,12 +106,12 @@ export function bindMountPreview(panel) {
     ctx.resetTransform();
     ctx.clearRect(0,0,w,h);
     // Leave the front of the ground seal visible below the hooves.
-    ctx.setTransform(scale,0,0,scale,w/2,h*(tiger ? .82 : kunFiles[mount.id] ? .74 : deer && rank>=3 ? .83 : .88));
+    ctx.setTransform(scale,0,0,scale,w/2,h*(tiger ? .82 : kunFiles[mount.id] ? .74 : deer && rank>=3 ? .83 : crane ? .835 : .88));
+    if (now<burstUntil && !reduced.matches) seal(ctx,tiger?'tiger':crane?'crane':deer?'deer':'con',path,time,(burstUntil-now)/1500);
     if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (tiger) drawTiger(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
-    if (now<burstUntil) seal(ctx,tiger?'tiger':crane?'crane':deer?'deer':'con',path,reduced.matches?0:time,Math.max(0,(burstUntil-now)/1500));
     if (surface.hidden) surface.hidden=false;
     if (!pending.hidden) pending.hidden=true;
     if (!reduced.matches || mode==='fly' && age<.34) play();

@@ -1,95 +1,27 @@
-// Each row is one logical pixel. The profile stays readable at HUD scale.
-const bodies={
- tiger:[
- '                   k  k',
- '  kk              kakak',
- ' kbk           kkkabbbkk',
- '  kbkk  kkkkkkkabkbbkack',
- '   kbbkkabkabkabkbbbcbbbk',
- '    kkkaabkabkabkbbccccck',
- '     kabbbbabbbbaccckkk',
- '     kbbbaccccbbaack',
- '     kabakk  kkaabk',
- '    kabak      kabk',
- '   kbbkak      kabkk',
- '   kcckkcc     kccck'],
- deer:[
- '                 a  a   a',
- '                 aa a  aa',
- '                  aaa aa',
- '              kk    aaa',
- '              kbbkkaabkk',
- '                kabbkcbkk',
- '               kabbbcccbk',
- '  cck         kabbckkkkk',
- '   kbbkkkkkkkkaabck',
- '   kabcbcbabbabbck',
- '   kabbbabbccccck',
- '   kbakkkkkkakak',
- '   kaak     akak',
- '  ak  ak    ak ak',
- '  ck   ck   ck ck'],
- crane:[
- '   c',
- '   bcc',
- '   abbcc',
- '    abbccc       dkk',
- '    kabbbcc     kcbckaaaa',
- '     kabbbcc    kck',
- '  cc  kabbbcc   kck',
- '   bcckabbbcck kck',
- 'kkkkabbabbbcccccck',
- '   kkkaaaabccccck',
- '       kkaakkkk',
- '        a  a',
- '       a    a',
- '      aa    aa'],
- kun:[
- '  bb     c',
- '  abb   cc     bbb',
- '   abbbcc    abbcccckk',
- '    kaackkkkabbcbbbbbbk',
- '     kabbbabbcbbbdcbbcck',
- '      kabbabbbbbbbbbkcbk',
- '      kabbbcccccccccbbbk',
- '     kabbbcccccccccccck',
- '   kkabkkkabbcccccckkk',
- '   kabk  kabbbkkkkk',
- '   kk   kabkk',
- '        kk']
-};
-const crowns={
- tiger:[['    c    c','  cabc  cac',' caaacccaaac'],['a     a','aa   aa','daa aad',' ddadd ']],
- crane:[['       c','   c  cc',' cccccc','bbbbbb'],[' c    c    c','  bcc  bccc','   aabbcc']],
- deer:[['  d   d',' bdb bdb','  c   c'],['   cccc','  cb','  cb','   cccc']],
- kun:[['  c    c','  bc   bc','  bcc  bcc',' abbbcabbc'],['   aaaaa','  abdd**a',' abdd**bba','abbbbbbbba']]
-};
 const colors={
  tiger:[['52669a','cde4ff','fffbe5','ffc549'],['8f254b','ed5056','ffd097','ffc241']],
  deer:[['25795f','74de8d','fff5ac','ffae60'],['614cb0','bcaaff','f9fcff','7fffff']],
  crane:[['bb7043','ffd992','fffef0','ef4747'],['276898','5bcce7','e4feff','fcbb74']],
  kun:[['216692','37cfd2','bffff7','ffe372'],['463e89','8876df','f1dcff','78faff']]
 };
-export function drawSpirit(ctx,kind,path,x,y,scale=1,frame=0) {
-  const i=path===2?1:0;
-  const [a,b,c,d]=colors[kind][i].map(hex=>'#'+hex);
-  const ink={k:'#192037',a,b,c,d,'*':'#ffffff'};
-  const rows=bodies[kind];
-  function paint(lines,dx,dy) {
-    lines.forEach((line,v)=>{
-      for(let u=0;u<line.length;u++) if (ink[line[u]]) {
-        ctx.fillStyle=ink[line[u]];
-        ctx.fillRect(dx+u,dy+v,1,1);
-      }
-    });
+
+// Four species × two paths, fourteen poses sampled from the mounted renderers.
+let sheet;
+export function spiritSheet() {
+  if (!sheet && typeof Image!=='undefined') {
+    sheet=new Image();
+    sheet.src=new URL('../../assets/mounts/linh-anh.webp',import.meta.url).href;
   }
+  return sheet;
+}
+
+export function drawSpirit(ctx,kind,path,x,y,scale=1,frame=0,atlas=spiritSheet()) {
+  const row=['crane','deer','tiger','kun'].indexOf(kind)*2+(path===2?1:0);
+  if (!atlas?.naturalWidth || row<0) return;
+  const w=Math.round(40*scale),h=Math.round(30*scale);
   ctx.save();
-  ctx.translate(Math.round(x),Math.round(y));
-  ctx.scale(scale,scale);
-  const top=-rows.length+(frame%2);
-  paint(rows,-12,top);
-  const crest=crowns[kind][i];
-  paint(crest,kind==='deer'?5:kind==='tiger'?1:-8,top-crest.length+(kind==='tiger'?3:1));
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(atlas,(frame%14)*128,row*96,128,96,Math.round(x-w/2),Math.round(y-h),w,h);
   ctx.restore();
 }
 
@@ -113,6 +45,6 @@ export function drawLinkPulse(ctx,hero,project,time,reduced) {
       ctx.fillRect(Math.round(x+dx),Math.round(y+dy),3,2);
     }
   }
-  drawSpirit(ctx,kind,path,x,y-29-(reduced?0:Math.sin(t*Math.PI)*9),1,Math.floor(t*4));
+  drawSpirit(ctx,kind,path,x,y-29-(reduced?0:Math.sin(t*Math.PI)*9),1.5,reduced?0:Math.floor(t*14));
   ctx.restore();
 }

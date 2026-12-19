@@ -67,9 +67,12 @@ test('Hổ PvP nhận nửa thưởng và không nhân đôi theo số mục ti�
 test('Cả tám linh ảnh có đường nét riêng',()=>{
   const forms=new Set();
   for (const kind of ['deer','tiger','crane','kun']) for(const path of [1,2]) {
-    const dots=[];
-    drawSpirit({save(){},restore(){},translate(){},scale(){},fillRect(x,y){dots.push([x,y]);}},kind,path,0,0);
-    forms.add(JSON.stringify(dots));
+    const frames=[];
+    const ctx={save(){},restore(){},drawImage(_,x,y,w,h){frames.push([x,y,w,h]);}};
+    for(let i=0;i<=14;i++) drawSpirit(ctx,kind,path,0,0,1,i,{naturalWidth:1792});
+    assert.deepEqual(frames.pop(),frames[0]);
+    assert.equal(new Set(frames.map(f=>f[0])).size,14);
+    forms.add(frames[0][1]);
   }
   assert.equal(forms.size,8);
 });

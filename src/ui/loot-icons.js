@@ -57,7 +57,13 @@ const mountMaterials = new Map([
   ['hac-vuot-gio', 'vu'], ['hac-tien-vu', 'vu'], ['hac-bi-kip-dan-phong', 'bi-kip'],
   ['thuy-lan', 'thuy-lan']
 ]);
+const spiritIcons=['loot/loc-qua-rung','alchemy/so-ky','alchemy/ho-mach','alchemy/thanh-tam',
+  'alchemy/bang-tam','loot/don-hanh-phu','alchemy/core','loot/hoa-tinh','loot/xich-sa-thach',
+  'loot/dung-hoa-tam','loot/ho-phach','alchemy/ngung-than','loot/tan-trang-kiem-pho','alchemy/truc-co'];
 export function materialIconUrl(id) {
+  if (/^linh-thu-(?:[0-9]|1[0-3])$/.test(id)) {
+    return new URL('../../assets/ui/'+spiritIcons[Number(id.slice(9))]+'.png',import.meta.url).href;
+  }
   const alchemy = id?.startsWith?.('alchemy:') ? id.slice(8) : id;
   if (alchemyIcons.has(alchemy)) return new URL('../../assets/ui/alchemy/' + alchemy + '.png', import.meta.url).href;
   const mount = mountMaterials.get(id);

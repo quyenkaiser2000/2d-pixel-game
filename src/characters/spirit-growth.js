@@ -1,3 +1,4 @@
+import {restoreArena} from './spirit-arena.js';
 export const grades=['Phàm','Linh','Huyền','Địa','Thiên','Thần','Tiên'];
 export const traits=['Lực','Thể','Cốt','Mẫn','Linh'];
 export const paths={
@@ -14,6 +15,8 @@ export function growth(animal) {
     .map(id=>[id,limit(s.ranks?.[id],9)]));
   const q=s.quest;
   const quest=q && Number.isSafeInteger(q.deadline)?{step:limit(q.step,6),answer:limit(q.answer,2),deadline:q.deadline}:undefined;
+  const arena=restoreArena(q?.arena);
+  if (quest && arena) quest.arena=arena;
   return {ranks,threshold:limit(s.threshold,3),...(quest?{quest}:{}),auto:s.auto!==false,gift:limit(s.gift,3),values,aptitude,grade:limit(s.grade,6),path:animal.tier>=4?limit(s.path,2):0,
     heart:limit(s.heart,900),rank:limit(s.rank,9),linked:s.linked===true,
     lock:limit(s.lock,5),trial:limit(s.trial,4)};

@@ -145,6 +145,7 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
   }
   function sync(event,local) {
     if (event.t==='dao-status') {
+      if (event.linkPulse) hero.linkPulse={...event.linkPulse,start:performance.now()/1000};
       const {at,move,x,y,targetId}=event;
       if (move && Number.isFinite(move.x) && Number.isFinite(move.y) && world.canWalk(move.x,move.y)) {
         Object.assign(hero,point(move));

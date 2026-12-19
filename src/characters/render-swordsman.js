@@ -1,3 +1,4 @@
+import {drawLinkPulse} from './spirit-sprites.js';
 import {seal} from '../ui/spirit-art.js';
 import {groundByMount} from './mount-stable.js';
 import {activeCraneRecord} from './crane.js';
@@ -319,6 +320,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       }
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+      if (drawSpirit) drawLinkPulse(ctx,hero,project,now,reducedEffects.matches);
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
@@ -411,6 +413,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+    if (drawSpirit) drawLinkPulse(ctx,hero,project,now,reducedEffects.matches);
   }
 
   function drawPvpDodge(remaining) {

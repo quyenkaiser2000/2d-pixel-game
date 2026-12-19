@@ -1,3 +1,4 @@
+import {arenaView,portraits} from './spirit-arena.js';
 import {challenge} from '../characters/spirit-trials.js';
 import {links} from '../characters/spirit-links.js';
 import {recipes,growth,gifts,traits,grades,paths} from '../characters/spirit-growth.js';
@@ -805,12 +806,13 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
         const level=[5,15,30,50][t], bond=[50,100,300,600][t];
         fact(box,'Yêu cầu','Bậc '+(t+2)+' · Cấp '+level+' · Thân mật '+bond);
         const {name,goal,rounds,choices,omen}=challenge(kind,s);
-        const stage=card(controls,name,goal+' · 12 giây mỗi lượt. Sai hoặc hết giờ có thể thử lại miễn phí.');
+        const stage=card(controls,name,s.quest?.arena?'Đấu theo lượt · Không giới hạn thời gian.':goal+' · Thử phản ứng 12 giây mỗi lượt hoặc đấu 15 lượt. Thử lại miễn phí.');
         const ready=a.tier>=t+2 && a.level>=level && a.bond+s.heart>=bond;
         const move=(id,label)=>command(stage,'spirit-'+id,label,prerequisite(isActive,''));
         if (ready && s.quest?.step===rounds) move('trial','Đột phá · '+4*(t+1)+' '+(branch?.materials.find(m=>m.id===fiber)?.label??'Lông Hạc Rụng'));
         else if (ready) {
-          if (s.quest) {
+          if (s.quest?.arena) arenaView(stage,kind,s,move,fact);
+          else if (s.quest) {
             fact(stage,'Lượt '+(s.quest.step+1)+'/'+rounds,omen);
             const timer=element('progress');
             timer.max=12000;
@@ -823,13 +825,21 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
             tick();
             choices.forEach((choice,i)=>move('move'+i,choice));
           }
-          move('start',s.quest?'Thử lại':'Bắt đầu thử luyện');
+          if (!s.quest) {
+            move('start','Thử phản ứng');
+            move('arena','Đấu theo lượt');
+          } else if (!s.quest.arena) move('start','Thử lại');
+          if (s.quest) move('leave','Dừng và chọn lại chế độ');
         }
       }
       if (a.tier<5) {
         const next=contribution(player,{...a,tier:a.tier+1},base,secondary);
         const changes=next.bonus.map((v,i)=>'+'+(v-bonus[i])+' '+['công','máu','thủ','thể lực','khí'][i]);
         fact(box,'Bậc kế tiếp',next.rate+'% cộng hưởng',changes.join(' · '));
+      }
+      if (a.tier>=4) {
+        box.append(portraits(kind,paths[kind]));
+        fact(box,paths[kind][0],paths[kind][1]);
       }
       if (a.tier>=4) paths[kind].forEach((path,i)=>{
         if (s.path!==i+1) run('path'+(i+1),path+(i?' · thiên về máu':' · thiên về công'),s.path?15:0);

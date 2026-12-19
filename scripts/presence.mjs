@@ -2415,7 +2415,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (crane) void refreshCranePending(player.accountId);
         }
       }
-      if (spiritLink!==undefined) player.spiritLink=spiritLink;
+      if (spiritLink!==undefined) {
+        if (player.linkState && (!spiritLink?.enabled || player.spiritLink?.id!==spiritLink.id)) {
+          player.linkState={ready:player.linkState.ready};
+        }
+        player.spiritLink=spiritLink;
+      }
       if (otherCompanion!==undefined) player.otherCompanion=otherCompanion;
       pruneEffects(player);
       if (spiritRoots) player.spiritRoots = spiritRoots;

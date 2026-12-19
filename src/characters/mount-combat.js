@@ -113,7 +113,7 @@ export function absorbCraneShield(player,damage,at) {
   let absorbed=Object.values(player.mountEffects??{}).some(effect=>
     effect.id==='con-bang-ngu-hai' && effect.started<=at && at<effect.until)?Math.floor(damage*.25):0;
   const link=player.linkState;
-  if (link?.shield>0 && link.until>at && link.owner===player.spiritLink?.id) {
+  if (link?.shield>0 && link.shieldUntil>at && player.spiritLink?.enabled && link.owner===player.spiritLink?.id) {
     const blocked=Math.min(damage-absorbed,link.shield);
     absorbed+=blocked; link.shield-=blocked;
   }

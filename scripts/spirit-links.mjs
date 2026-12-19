@@ -9,7 +9,11 @@ export function linkedStrike(player,cast,target,now,multiplier,pvp=false) {
   used.add(cast);
   const state=player.linkState??={ready:0};
   if (now<state.ready) return multiplier;
-  if (state.owner!==link.id || now>state.until) state.stacks=0;
+  if (state.owner!==link.id) {
+    state.shield=0;
+    state.shieldUntil=0;
+  }
+  if (state.owner!==link.id || now>=state.until) state.stacks=0;
   state.owner=link.id;
   state.until=now+4500;
   state.ready=now+(type===0?300:1200);
@@ -28,7 +32,14 @@ export function linkedStrike(player,cast,target,now,multiplier,pvp=false) {
   }
   if (link.kind==='kun') {
     bonus=[.02,.03+stacks*.05,.055,.04][type];
-    if (type>=2) state.shield=player.stats.maxHp*.02*factor;
+    if (type>=2) {
+      state.shield=player.stats.maxHp*.02*factor;
+      state.shieldUntil=now+4500;
+    }
+  }
+  const focus=link.kind==='deer'?player.state:target;
+  if (Number.isFinite(focus?.x) && Number.isFinite(focus?.y)) {
+    (player.daoProcs??=[]).push({linkPulse:{kind:link.kind,path:link.path,x:focus.x,y:focus.y}});
   }
   return multiplier*(1+bonus*factor);
 }

@@ -65,6 +65,7 @@ export const mountArtFiles = {
 
 // Small shared sheets that every map still loads up front.
 export const mountBaseFiles = {
+  branchRegalia:new URL('../../assets/mounts/linh-trang.webp',import.meta.url).href,
   deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
   deerIdleRiders:new URL('../../assets/mounts/deer-idle-riders.webp',import.meta.url).href,
   craneRiders:new URL('../../assets/mounts/crane-riders.webp?v=diagonal',import.meta.url).href,

@@ -1,3 +1,5 @@
+import {regalia,train} from './beast-frames.js';
+import {bodyFrame,rideMotion} from './ride-evolution.js';
 import {craneFlightHeight,craneEscortLanding} from './crane.js';
 import {craneSpriteFrames} from './crane-sprite-frames.js';
 import {craneAtlasNames,craneMounts} from './mounts.js';
@@ -37,7 +39,8 @@ function flapFrame(style, elapsed) {
 }
 
 function frameFor(hero, time, reduced, rank, moving=hero.stride>0) {
-  const style=evolutionFlight[rank-2]??standardFlight;
+  const style=hero.ridePath===1?{frames:[8,9,-2,7,-1,6,5,-1,10,-2,8,11,12,11,12,11,12,11,12],step:.079,launch:.095,land:.11}:
+    hero.ridePath===2?{frames:flap,step:.056,launch:.067,land:.077}:evolutionFlight[rank-2]??standardFlight;
   let pose = poses.get(hero);
   if (!pose || time - pose.time > .65 || pose.mount !== hero.mounted) {
     pose = {phase:'stand', since:time, time, mount:hero.mounted};
@@ -91,14 +94,14 @@ function craneFrame(rank,row,frame) {
   return craneSpriteFrames[rank][row>4?rows.length-row:row].at(frame);
 }
 
-function sprite(ctx,image,rect,mirror) {
+function sprite(ctx,image,rect,mirror,colors) {
   if (!rect) return;
   const [x,y,width,height,left,top,density]=rect;
   const transform=ctx.getTransform();
   ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<density;
   ctx.imageSmoothingQuality='low';
   if (mirror) ctx.scale(-1,1);
-  ctx.drawImage(image,x,y,width,height,left/density,top/density,width/density,height/density);
+  bodyFrame(ctx,colors,image,x,y,width,height,left/density,top/density,width/density,height/density);
   if (mirror) ctx.scale(-1,1);
 }
 
@@ -226,12 +229,15 @@ export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {
     }
   }
   snapOrigin(ctx);
-  sprite(ctx,art,body,row>4);
+  const colors=rideMotion(ctx,hero,'crane',time,reduced,seatY,(time-pose.since)/(hero.ridePath===1?1.501:.56));
+  train(ctx,atlases.branchRegalia,hero,'crane',rank+1,seatX,seatY,time,reduced);
+  sprite(ctx,art,body,row>4,colors);
+  regalia(ctx,atlases.branchRegalia,hero,'crane',rank+1,seatX,seatY,time,reduced);
 
   if (withRider) drawMountedRider(ctx,atlases,hero.player,row,seatX,seatY,pose.lean,1,'crane');
 
   // Keep the shoulder and nearer feathers in front of the far boot.
-  sprite(ctx,art,foreground,row>4);
+  sprite(ctx,art,foreground,row>4,colors);
   ctx.restore();
 }
 

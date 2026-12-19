@@ -1,3 +1,11 @@
+import {gearView} from './beast-gear.js';
+import {arenaView,portraits} from './spirit-arena.js';
+import {challenge} from '../characters/spirit-trials.js';
+import {links} from '../characters/spirit-links.js';
+import {recipes,growth,gifts,traits,grades,paths} from '../characters/spirit-growth.js';
+import {available,keys,linkedPair,contribution,resonate} from '../characters/resonance.js';
+import {rootBaseStats} from '../characters/spirit-root-stats.js';
+import {calculateCombatPower} from '../skills/combat-stats.js';
 import {kunMounts,conMount,craneMounts,deerMounts,tigerMounts,getMount,isMounted} from '../characters/mounts.js';
 import {craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
   craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,
@@ -149,6 +157,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     const branch=id==='default-con'?preferredBranch(hero.player):viewed?.branch;
     const action=branch?.kind??'crane';
     const birdId=(branch?.profile??craneProfile)(hero.player)?.id;
+    const oldPower=calculateCombatPower(hero.player.stats);
     const releaseIndex=confirming?.index;
     busy=true;
     busyCommand=id;
@@ -157,7 +166,10 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     try {
       if (id==='deploy' || id==='recall') targetId=viewed?.animal?.id;
       const result=await craneAction({action,id,targetId,birdId,...details});
-      if (result && id==='evolve') inspectingTier=undefined;
+      if (result && (id==='evolve'||id==='spirit-trial'||id.startsWith('spirit-path'))) {
+        inspectingTier=undefined;
+        preview.celebrate();
+      }
       if (result && id==='feed') foodCount=1;
       if (result && id==='allocate-points') allocationDraft={};
       if (result && id==='release-'+action) {
@@ -165,7 +177,11 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
         tab='overview';
         confirming=undefined;
       }
-      setStatus(result?.message??'Đang ghi tiến độ, thử lại sau.');
+      const change=calculateCombatPower(hero.player.stats)-oldPower;
+      setStatus((result?.message??'Đang ghi tiến độ, thử lại sau.')+(change?' · Lực chiến '+(change>0?'+':'')+change:''));
+      if (result && (id==='spirit-start'||id.startsWith('spirit-move'))) {
+        requestAnimationFrame(()=>controls.lastElementChild?.scrollIntoView({block:'nearest'}));
+      }
     } catch (error) { setStatus(error.message); }
     finally { busy=false; busyCommand=undefined; render(); }
   }
@@ -494,6 +510,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     }
   }
 
+  const showKit=gearView({act,card,command,element,fact,perform,render,controls});
   function gearPage(bird,stock,isActive) {
     for (const gear of craneGear) {
       const rank=bird.gear[gear.id]??0,equipped=bird.gearOn.includes(gear.id);
@@ -692,6 +709,146 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     slots.append(choice);
   }
 
+  function spiritPanel(a,branch,isActive,stock) {
+    const player=hero.player;
+    const s=growth(a);
+    const [main,other]=linkedPair(player);
+    const linked=main?.id===a.id, secondary=other?.id===a.id;
+    const base=rootBaseStats(player);
+    const {kind,rate,bonus}=contribution(player,a,base,secondary);
+    const fiber=branch?.fiber??craneFeather;
+    const name=branch?.materials.find(m=>m.id===fiber)?.label??'Lông Hạc Rụng';
+    const box=card(controls,grades[s.grade]+' · '+(paths[kind][s.path-1]??'Linh Thú'),
+      name+' × '+(stock[fiber]??0)+' · '+(branch?.forage??'Bãi lau, Khe Trúc'));
+    const run=(id,label,cost=0)=>command(box,'spirit-'+id,label+(cost?' · '+cost+' '+name:''),
+      prerequisite(isActive,''));
+    if (tab==='overview') {
+      const total=resonate(player,base);
+      const without={...player.stats};
+      keys.forEach(k=>without[k]-=total[k]-base[k]);
+      fact(box,'Tổng lực chiến cộng hưởng','+'+(calculateCombatPower(player.stats)-calculateCombatPower(without)));
+      fact(box,linked?'Liên kết chính':secondary?'Đồng hành':'Nếu liên kết chính',rate+'%');
+      ['Công','Máu','Thủ','Thể lực','Chân khí'].forEach((label,i)=>fact(box,label,'+'+bonus[i]));
+      const solo={...base};
+      const primary=contribution(player,a,base);
+      keys.forEach((k,i)=>solo[k]+=primary.bonus[i]);
+      fact(box,'Lực chiến riêng',calculateCombatPower(solo)-calculateCombatPower(base),'Tính theo đóng góp chính trên chỉ số gốc.');
+      if (!linked || !s.linked) {
+        const compare={...without};
+        const pet=mountStableSlots(player).find(x=>x?.deployed&&x.id!==a.id);
+        const extra=pet?contribution(player,pet,base,true).bonus:[];
+        keys.forEach((k,i)=>compare[k]+=primary.bonus[i]+(extra[i]??0));
+        const diff=calculateCombatPower(compare)-calculateCombatPower(player.stats);
+        fact(box,'Nếu liên kết',(diff>=0?'+':'')+diff+' lực chiến');
+        run('link','Liên kết chính');
+      }
+    } else if (tab==='training') {
+      fact(box,'Thân mật tổng',(a.bond+s.heart)+'/1000');
+      if (s.heart<900) run('heart','Thêm 50 thân mật',2);
+      if (s.grade<6) run('grade','Nâng lên '+grades[s.grade+1],5*(s.grade+1));
+      fact(box,'Điểm cộng hưởng',available(a));
+      traits.forEach((label,i)=>{
+        if (available(a)>0) run('point'+i,label+' '+s.values[i]+' → '+(s.values[i]+1));
+        else fact(box,label,s.values[i]);
+      });
+      if (available(a)>0) traits.forEach((label,i)=>run('build'+i,'Dồn '+available(a)+' điểm vào '+label));
+      if (s.values.some(Boolean)) run('reset','Hoàn điểm',2);
+      const craft=card(controls,'Chế tạo','Ưu tiên dùng vật phẩm tương ứng trước nguyên liệu thô. Tám mảnh ghép thành một Chân Huyết. Quái biến dị rơi Tẩy Linh Đan, Tuyết Lang rơi Yêu Đan, Hàn Băng Huyền Thú rơi Huyết Tinh và Côn Tổ rơi mảnh Chân Huyết.');
+      const usage=['+30 EXP','+100 EXP','Thân mật','Hoàn điểm','Tẩy tư chất','Giữ tư chất','Đột phá I','Đột phá II–III','Ghép Chân Huyết','Đột phá IV','Nâng phẩm','Tinh thông','Đổi thiên phú','Đổi nhánh'];
+      recipes.forEach(({id,label,cost},i)=>{
+        fact(craft,label,stock[id]??0,usage[i]);
+        command(craft,'spirit-craft'+i,'Chế tạo · '+(cost?cost+' '+name:'8 mảnh'),prerequisite(isActive,''));
+        if (i<2 && stock[id]) command(craft,i?'spirit-elixir':'spirit-fruit','Dùng '+label,prerequisite(isActive,''));
+      });
+    } else if (tab==='talents') {
+      if (a.tier>=2) gifts[kind].forEach((gift,i)=>{
+        const label=gift+' · '+['Công','Máu và thủ','Thể lực và chân khí'][i];
+        if (s.gift===i+1) fact(box,label,'Đang dùng');
+        else run('gift'+(i+1),label,s.gift?4:0);
+      });
+      traits.forEach((label,i)=>run('lock'+(s.lock===i+1?0:i+1),
+        label+' '+['C','B','A','S','SS','SSS'][[50,65,80,90,98].filter(n=>s.aptitude[i]>=n).length]+' '+s.aptitude[i]+'/100 · '+(s.lock===i+1?'Mở khóa':'Khóa')));
+      run('roll','Tẩy tư chất · chỉ giữ điểm tốt hơn',s.lock?6:3);
+    } else if (tab==='skills') {
+      const book=card(controls,'Cộng hưởng võ kỹ',a.tier<3?'Mở từ bậc III.':linked?'Đang liên kết chính':'Liên kết chính để kích hoạt.');
+      const notes={
+        tiger:['+3% sát thương','+6% và 4% mỗi tầng','+9% sát thương','+6% sát thương'],
+        crane:['+4,5% sát thương','+7%, giảm hồi lướt','+5%, giảm hồi lướt','+6%, giảm hồi lướt'],
+        deer:['Hoàn 1 khí','Hoàn 2 khí','Hồi 1,5% máu','Hoàn 1 khí'],
+        kun:['+2% sát thương','+3% và 5% mỗi tầng','+5,5%, tạo khiên','+4%, tạo khiên']
+      };
+      links[kind].forEach((label,i)=>fact(book,['Kiếm Khí','Xuyên Tuyết','Thể Tu','Võ kiếm'][i],label,notes[kind][i]));
+      fact(book,'Linh tính',Math.round(s.aptitude[4]+s.values[4]/3),'Mỗi điểm tăng 0,1% hiệu quả sát thương liên kết. Kiếm Khí tích tối đa 2 tầng trong 4,5 giây.');
+      fact(book,'Phá thế', '+'+((kind==='tiger'?5:2)+s.trial)+'%','Hàn Băng Huyền Thú và Côn Tổ Bắc Minh.');
+      if (a.tier>=3) run('auto',s.auto?'Tắt liên kết tự động':'Bật liên kết tự động');
+      if (s.path) fact(box,'Liên chiêu · 3 lần gây sát thương',({
+        tiger:s.path===1?'Tăng tốc thêm 8%':'Tăng tốc thêm 4%',
+        crane:s.path===1?'Kéo dài 1 giây':'Kéo dài 0,6 giây',
+        deer:s.path===1?'Hồi 2% máu':'Hồi 4% máu',
+        kun:s.path===1?'Hút tối đa 3% máu':'Hút tối đa 1,5% máu'
+      })[kind],'Trong một lần hỗ trợ, các đòn cách nhau ít nhất 0,3 giây.');
+      fact(box,'Tinh thông chung',(1+s.rank)+'/10','Mỗi cấp thêm giảm 1% hồi chiêu hỗ trợ khi thi triển.');
+      const training=card(controls,'Tu luyện từng chiêu','Mỗi cấp thêm 0,06 giây hiệu lực và giảm 0,5% hồi chiêu. Mốc 3, 6 và 10 cộng thêm 0,12 giây.');
+      for (const skill of branch?.skills??craneSkills) {
+        const n=s.ranks[skill.id];
+        if (n===undefined) continue;
+        fact(training,skill.name,'Cấp '+(n+1)+'/10');
+        if (n<9) command(training,'spirit-train-'+skill.id,'Lên cấp '+(n+2)+' · '+(n+1)+' Ngộ Tính Đan hoặc '+2*(n+1)+' '+name,prerequisite(isActive,''));
+      }
+      const limits=['Mọi lúc','75%','50%','25%'];
+      fact(training,'Tự hỗ trợ khi máu tối đa bằng',limits[s.threshold],'Vẫn áp dụng điều kiện riêng từng chiêu.');
+      limits.forEach((label,i)=>{
+        if (i!==s.threshold) command(training,'spirit-threshold'+i,label,prerequisite(isActive,''));
+      });
+      if (a.skills.length && s.rank<9) run('rank','Nâng tinh thông',2*(s.rank+1));
+    } else if (tab==='path') {
+      fact(box,'Đột phá cộng hưởng',s.trial+'/4');
+      if (s.trial<4) {
+        const t=s.trial;
+        const level=[5,15,30,50][t], bond=[50,100,300,600][t];
+        fact(box,'Yêu cầu','Bậc '+(t+2)+' · Cấp '+level+' · Thân mật '+bond);
+        const {name,goal,rounds,choices,omen}=challenge(kind,s);
+        const stage=card(controls,name,s.quest?.arena?'Đấu theo lượt · Không giới hạn thời gian.':goal+' · Thử phản ứng 12 giây mỗi lượt hoặc đấu 15 lượt. Thử lại miễn phí.');
+        const ready=a.tier>=t+2 && a.level>=level && a.bond+s.heart>=bond;
+        const move=(id,label)=>command(stage,'spirit-'+id,label,prerequisite(isActive,''));
+        if (ready && s.quest?.step===rounds) move('trial','Đột phá · '+4*(t+1)+' '+(branch?.materials.find(m=>m.id===fiber)?.label??'Lông Hạc Rụng'));
+        else if (ready) {
+          if (s.quest?.arena) arenaView(stage,kind,s,move,fact);
+          else if (s.quest) {
+            fact(stage,'Lượt '+(s.quest.step+1)+'/'+rounds,omen);
+            const timer=element('progress');
+            timer.max=12000;
+            timer.setAttribute('aria-label','Thời gian thử luyện còn lại');
+            stage.append(timer);
+            const tick=()=>{
+              timer.value=Math.max(0,s.quest.deadline-Date.now());
+              if (timer.isConnected && timer.value) setTimeout(tick,150);
+            };
+            tick();
+            choices.forEach((choice,i)=>move('move'+i,choice));
+          }
+          if (!s.quest) {
+            move('start','Thử phản ứng');
+            move('arena','Đấu theo lượt');
+          } else if (!s.quest.arena) move('start','Thử lại');
+          if (s.quest) move('leave','Dừng và chọn lại chế độ');
+        }
+      }
+      if (a.tier<5) {
+        const next=contribution(player,{...a,tier:a.tier+1},base,secondary);
+        const changes=next.bonus.map((v,i)=>'+'+(v-bonus[i])+' '+['công','máu','thủ','thể lực','khí'][i]);
+        fact(box,'Bậc kế tiếp',next.rate+'% cộng hưởng',changes.join(' · '));
+      }
+      if (a.tier>=4) {
+        box.append(portraits(kind,paths[kind]));
+        fact(box,paths[kind][0],paths[kind][1]);
+      }
+      if (a.tier>=4) paths[kind].forEach((path,i)=>{
+        if (s.path!==i+1) run('path'+(i+1),path+(i?' · thiên về máu':' · thiên về công'),s.path?15:0);
+      });
+    }
+  }
+
   function render() {
     if (!hero) return;
     const activeBird=craneProfile(hero.player);
@@ -764,6 +921,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
 
     const focused=controls.contains(document.activeElement)?document.activeElement?.dataset.mountKey:undefined;
     controls.replaceChildren();
+    if (tab==='gear' && animal && !inspecting) showKit(hero.player,animal,branch,isActive);
     if (bird && !isActive) {
       const hint=element('p',ridingSpecies
         ?'Có thể triệu Hạc này ở mục Kỹ năng. Xuống thú để đổi Hạc đang quản lý.'
@@ -779,6 +937,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
       if (tab==='talents') talents(bird,isActive);
       if (tab==='gear') gearPage(bird,stock,isActive);
     }
+    if (animal && !inspecting && tab!=='gear') spiritPanel(animal,branch,isActive,stock);
     if (focused) controls.querySelector(`[data-mount-key="${CSS.escape(focused)}"]:not(:disabled)`)?.focus({preventScroll:true});
   }
 

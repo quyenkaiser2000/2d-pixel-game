@@ -467,7 +467,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, artifact:profile?.artifact, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, artifact:profile?.artifact, spiritLink:profile?.spiritLink,crane:profile?.crane,otherCompanion:profile?.otherCompanion,
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,realmAccess:profile?.realmAccess, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
@@ -2318,7 +2318,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const crane=mountBoost(player,'crane',now);
     const deer=mountBoost(player,'deer',now);
     const tiger=mountBoost(player,'tiger',now);
-    return {hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
+    const mt=player.state?.mt;
+    const ridden=isCrane(mt)?player.crane:isTiger(mt)?player.tiger:isDeer(mt)?player.deer:kunMountIds.includes(mt)?player.kun:null;
+    return {ridePath:ridden?.tier>=4 && ridden.spirit?.path || undefined,hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
       kc:pet?.kind==='kun'?pet.animal.tier:undefined,tc:pet?.kind==='tiger'?pet.animal.tier:undefined,craneBoost:crane>1 || undefined,
       craneRate:crane>1.15?crane:undefined,deerBoost:deer>1?deer:undefined,tigerBoost:tiger>1?tiger:undefined};
   }
@@ -2377,7 +2379,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, spiritLink, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -2414,6 +2416,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.craneLandingWatch=undefined;
           if (crane) void refreshCranePending(player.accountId);
         }
+      }
+      if (spiritLink!==undefined) {
+        if (player.linkState && (!spiritLink?.enabled || player.spiritLink?.id!==spiritLink.id || player.spiritLink?.suit!==spiritLink.suit)) {
+          player.linkState={ready:player.linkState.ready};
+        }
+        player.spiritLink=spiritLink;
       }
       if (otherCompanion!==undefined) player.otherCompanion=otherCompanion;
       pruneEffects(player);

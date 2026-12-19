@@ -426,7 +426,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
     else if (flying && sword && !casting && hero.player.skin===maleCosmeticSkin && costumeActive()) {
-      drawRobe(ctx,robeSheets(atlases,hero.player),flightDirection,'flight',0,0,-2);
+      drawRobe(ctx,robeSheets(atlases,hero.player),flightDirection,'flight',0,0,-.65);
     } else if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);
     } else if (hero.bodyStance) {

@@ -1,6 +1,7 @@
 // Rebuild the orbit and inventory sprites with node scripts/render-artifacts.mjs.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {encodePng} from './pixel-png.mjs';
+import {renderFlightBlade} from './render-flight-blade.mjs';
 
 const palette=s=>s.split(' ').map(c=>parseInt(c,16));
 const gold=palette('4b1f20 8b3b19 d47a22 ffb836 ffe59a fffff3');
@@ -388,33 +389,6 @@ function windSword() {
 }
 writeFileSync(new URL('thanh-phong-kiem.png',output),render(windSword));
 
-// The side view is drawn on-axis so the blade stays straight at world scale.
-function windSwordSide() {
-  poly(jade[2],jade[0],3,32,6,36,13,38,19,44,12,41,5,40,2,36);
-  line(jade[4],3,34,6,38,13,39,17,42);
-  poly(jade[1],gold[0],4,30,19,30,19,34,4,34);
-  for(let i=5;i<17;i+=3) {
-    line(jade[4],i,31,i+2,31);
-    line(gold[3],i,30,i+2,34);
-  }
-  gem(4,32,3,jade);
-  poly(cyan[2],cyan[0],19,27,52,27,62,32,52,37,19,37);
-  poly(jade[3],null,19,28,52,28,60,32,20,32);
-  line(white,22,28,52,28,60,32,52,36,21,36);
-  line(jade[5],26,29,51,29,56,31);
-  line(cyan[4],24,35,52,35,56,33);
-  poly(jade[1],null,21,30,44,31,57,32,44,33,21,34);
-  line(jade[4],27,32,53,32);
-  for (const s of [-1,1]) {
-    const wing=(...coords)=>coords.map((n,i)=>i%2?32+s*n:n);
-    poly(gold[2],gold[0],...wing(16,0,14,8,17,12,25,14,22,10,26,4,23,0));
-    poly(gold[4],null,...wing(16,6,16,9,23,13,20,9,22,5));
-    line(white,...wing(16,7,18,10,21,11));
-    poly(jade[2],gold[0],...wing(20,1,24,7,32,8,27,4));
-    line(jade[5],...wing(23,4,26,6,30,7));
-  }
-  gem(19,32,6,jade);
-  gem(28,32,3,cyan);
-  flare(17,29,2);
-}
-writeFileSync(new URL('../assets/effects/thanh-phong-kiem.png',import.meta.url),render(windSwordSide));
+// The inventory icon stays on its original grid. The world sprite needs
+// enough samples for the largest camera zoom, especially on the diagonals.
+writeFileSync(new URL('../assets/effects/thanh-phong-kiem.png',import.meta.url),renderFlightBlade());

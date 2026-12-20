@@ -155,3 +155,15 @@
   #dl-maps button {padding:4px 6px;font-size:.93em}
   .dl-map-toggle span {padding:1px 4px}
 }
+
+.dl-difficulty {
+  display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;
+  align-items:center;color:var(--gold);flex:none
+}
+.dl-difficulty strong {margin-right:4px}
+.dl-difficulty button {height:100%;min-height:40px;padding:4px 2px;line-height:1.2}
+.dl-difficulty button small {font-size:.76em;color:#bdcecd;white-space:normal}
+@media(max-height:630px),(max-width:860px){
+  .dl-difficulty {gap:3px}
+  .dl-difficulty button {min-height:30px;padding:2px}
+}

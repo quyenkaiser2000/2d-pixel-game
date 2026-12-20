@@ -18,7 +18,7 @@ function portrait(person){
   img.src=wardrobePreview({...person,appearance:person.appearance==='female'?'female':'male'}).portrait;
   return img;
 }
-export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,confirmReady,start,selectDungeon,canSelect,points}){
+export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,changeDifficulty,confirmReady,start,selectDungeon,canSelect,points}){
   const find=s=>dialog.querySelector(s),panel=find('.dl'),list=find('.dl-list'),detail=find('[data-room]');
   const prep=find('[data-prep]'),tab=find('[data-lobby]'),form=find('.dl form'),status=find('.dl footer span');
   const search=find('.dl-search input'),filter=find('.dl-search select'),quick=find('[data-quick-mode]');
@@ -153,6 +153,36 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
       note('Chưa nhận được thông tin. Vui lòng thử lại.');
     },6000);
   }
+  async function chooseDifficulty(index){
+    if(submitting || busy || changing || index===state.mode)return;
+    const id=dungeon().id;
+    submitting=true;
+    render();
+    try{
+      await changeDifficulty(index);
+      if(visible() && dungeon().id===id)note('Đã đổi sang mức '+difficultyModes[index].name+'. Cả đội cần xác nhận lại.');
+    }catch(error){note(error.message);}
+    finally{
+      submitting=false;
+      if(visible()){render();send('view');}
+    }
+  }
+  function difficultyBar(){
+    const bar=node('div');
+    bar.className='dl-difficulty';
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label','Độ khó của đội');
+    bar.append(node('strong','Độ khó'));
+    difficultyModes.forEach(({name},index)=>{
+      const locked=index>0 && !state.wins.includes(index-1);
+      const choice=button(name,()=>chooseDifficulty(index),index===state.mode);
+      choice.setAttribute('aria-pressed',String(index===state.mode));
+      choice.disabled=locked || submitting;
+      if(locked)choice.append(node('small','Cần vượt '+difficultyModes[index-1].name));
+      bar.append(choice);
+    });
+    return bar;
+  }
   async function prepare(enter){
     if(submitting || busy)return;
     submitting=true;
@@ -235,7 +265,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     }
     host.hidden=editing || !!mine && (!lead || active || mine.members.length>=3);
     host.textContent=mine?(mine.listing?'Sửa tuyển đội':'Đăng tuyển'):'Tạo phòng';
-    host.disabled=match.disabled=points()<(dungeon().level??5);
+    host.disabled=match.disabled=submitting || points()<(dungeon().level??5);
     quick.hidden=match.hidden=!!mine || editing;
     form.hidden=!editing;detail.hidden=editing;
     detail.replaceChildren();
@@ -245,6 +275,10 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
       const r=mine.listing;
       heading('Đội của bạn · '+mine.members.length+'/3',difficultyModes[state.mode].name+' · '+
         (active?'Đã mở bí cảnh':mine.members.length===3?'Đủ người':r?(r.auto?'Tự động nhận':'Duyệt đơn'):'Riêng tư'));
+      if(lead && !active){
+        detail.append(difficultyBar());
+        if(r)detail.append(node('small','Đổi độ khó sẽ ngừng tuyển và đặt lại sẵn sàng.'));
+      }
       for(const m of mine.members)detail.append(person(m,m.id===mine.leader));
       if(lead && !active && mine.members.length<3){
         if(r){

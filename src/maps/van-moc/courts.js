@@ -5,10 +5,12 @@ import {drawFrostSeal} from '../snow-transit.js';
 import {drawRitualPlatform} from '../tong-mon/ritual-array.js';
 import {ritual} from '../tong-mon/plaza-layout.js';
 import {drawMountainLamp} from '../tong-mon/gate-art.js';
-import {drawCourtBanner} from '../tong-mon/gate-flags.js';
+import {courtGardenLayers} from '../tong-mon/court-gardens.js';
+import {gardens} from '../tong-mon/plaza-layout.js';
+import {beds} from './landmarks.js';
 import {drawSectBrazier,drawBrazierGround,ritualBrazierHeight} from '../tong-mon/stair-brazier.js';
-import {layPlazaStone,drawPlazaPillar} from '../tong-mon/plaza-art.js';
-import {paintSign,drawPillarLantern} from '../tong-mon/art.js';
+import {layPlazaStone} from '../tong-mon/plaza-art.js';
+import {paintSign} from '../tong-mon/art.js';
 import {beveled,cloudMark,diamond,path,outline,wash} from '../tong-mon/inlay-art.js';
 
 const slate=['#536d69','#5e7772','#667f77','#637975','#577474'];
@@ -52,7 +54,8 @@ function steps(g,x,y,turn){
   }
   g.restore();
 }
-const sanctuary=smallSprite(576,204,210,g=>{
+const sanctuary=smallSprite(576,234,210,g=>{
+  g.save();g.translate(0,-135);g.scale(1,-1.6);steps(g,0,0,0);g.restore();
   terrace(g,250,138,58);
   for(const s of [-1,1]){
     g.save();g.scale(s,1);
@@ -67,29 +70,27 @@ const sanctuary=smallSprite(576,204,210,g=>{
   g.save();g.scale(1.48,1.43);g.translate(-ritual.x,-ritual.y-5);
   drawRitualPlatform(g);g.restore();
 });
-const ruin=smallSprite(356,124,132,g=>{
-  terrace(g,149,85,39);
-  const r=randomFrom(107);
-  for(let i=0;i<22;i++){
-    const x=r()*278-139,y=r()*132-66;
-    outline(g,[[x,y],[x+9,y+5],[x+6,y+8],[x+13,y+10]],'#182d37aa',1,false);
-  }
-});
+const planting=courtGardenLayers.map((layer,i)=>smallSprite(218,68,62,g=>{
+  const {x,y,w,h}=gardens[i];
+  g.translate(-x-w/2,-y-h/2);
+  layer.paint(g);
+}));
 export function drawCourts(g,b){
-  const near=(x,y)=>x>b.x-300&&x<b.x+b.width+300&&y>b.y-205&&y<b.y+b.height+205;
+  const near=(x,y)=>x>b.x-300&&x<b.x+b.width+300&&y>b.y-205&&y<b.y+b.height+240;
   if(near(1580,882))sanctuary(g,1580,882);
   if(near(3600,4840)){
     drawForestCourt(g,3600,4840);
     drawFrostSeal(g,3600,4840);
   }
-  if(near(5580,4250))ruin(g,5580,4250);
+  for(const {x,y,model,scale} of beds){
+    if(!near(x,y))continue;
+    g.save();g.translate(x,y);g.scale(scale,scale);
+    planting[model](g,0,0);g.restore();
+  }
 }
 export function drawFixture(g,p,t,reduced,hero){
   const {x,y,kind}=p;
   if(kind==='lamp')drawMountainLamp(g,p,t,reduced);
-  else if(kind==='banner')drawCourtBanner(g,p,t,reduced);
-  else if(kind==='pillar')drawPlazaPillar(g,p);
-  else if(kind==='shrine')drawPillarLantern(g,x,y);
   else if(kind==='fire'){
     const fire={x,y,type:'ritual-brazier',phase:p.index*17,h:ritualBrazierHeight};
     drawBrazierGround(g,fire,t,reduced);drawSectBrazier(g,fire,t,reduced,hero);

@@ -1,4 +1,4 @@
-import {fixtures} from './landmarks.js';
+import {fixtures,beds} from './landmarks.js';
 import {randomFrom} from '../../engine/pixels.js';
 
 export const mapWidth=7200,mapHeight=5400,spawn=[3600,4840];
@@ -93,6 +93,7 @@ export function landscape(){
   for(const path of paths)trail(path,62,PATH);
   oval(1580,865,245,194,PATH,.115);
   for(const [x,y,w,h] of [[1560,2590,512,455],[5920,2700,246,244],[5630,3650,310,230],[2700,2450,196,334],[4320,1410,155,165]])oval(x,y,w,h,WATER,.064);
+  oval(1536,2090,103,86,WATER,.07);
   for(const [x,y,w,h] of bridges){
     trail([[x+60,y-720],[x-28,y-355],[x,y],[x-24,y+260],[x+96,y+610]],(w-100)/2,WATER);
     for(let j=-h/2;j<h/2;j+=cell)for(let i=-w/2;i<w/2;i+=cell)grid[index(x+i,y+j)]=DECK;
@@ -103,25 +104,45 @@ export function landscape(){
     if(block)for(let j=-block;j<=block;j+=4)for(let i=-block;i<=block;i+=4)
       if(i*i+4*j*j<=block*block)solid[index(x+i,y+j)]=1;
   }
-  prop('tree',1420,735,224,73);
+  for(const {x,y,scale,model} of beds){
+    const sacred=model===2;
+    const rx=(sacred?84:70)*scale,ry=(sacred?37:30)*scale;
+    for(let i=-rx;i<=rx;i+=4)for(let j=-ry;j<=ry;j+=4){
+      if(rx-Math.abs(i)+2*(ry-Math.abs(j))>25*scale)solid[index(x+i,y+j)]=1;
+    }
+    prop(sacred?'tree':'bamboo',x,y-(sacred?10:9),sacred?238:131);
+  }
   for(const item of fixtures){
     prop(item.kind,item.x,item.y,item.size,item.kind==='sign'?5:10);
     Object.assign(props.at(-1),item);
   }
-  for(const [x,y] of [[1160,680],[1810,640],[2010,815],[1260,980],[1830,1050]])
-    prop('cap',x,y,52);
-  for(const [x,y,h] of [[1270,813,75],[1305,827,48],[1860,801,56],[1900,795,76],[1810,1058,44],[1280,1000,65],[1317,1009,42],[5625,4020,84],[5530,4060,51]])prop('rock',x,y,h,16);
-  prop('cave',5390,4110,218,98);
-  for(const [x,y] of [[5280,4120],[5300,4140],[5460,4110],[5490,4090],[5720,4075],[5700,4100]])prop('cap',x,y,35+rng()*22);
-  for(const [x,y] of [[1250,3890],[1310,3830],[1680,3860],[1730,3890],[1830,4100],[1170,4000],[1430,4220],[2090,4250],[2310,4630],[1130,3530],[980,3670]]){
+  // Exposed stone follows the banks and the lip of the den.
+  for(const [kind,x,y,h] of [
+    ['pine',1310,2155,190],['jade',1390,2140,205],['fern',1395,2100,145],
+    ['jade',1690,2130,195],['pine',1810,2130,163],['fern',1860,2180,106],
+    ['violet',5350,3980,158],['ash',5430,3970,200],['violet',5730,3970,215],
+    ['ash',5780,4000,160],['purple',5820,4000,113],
+    ['jade',1250,755,186],['pine',1340,704,153],['fern',1410,700,117],
+    ['fern',1750,700,117],['jade',1820,704,153],['pine',1910,755,186],
+    ['jade',3290,4890,185],['fern',3340,4910,102],['pine',3910,4890,195],['fern',3860,4910,124]
+  ])prop(kind,x,y,h,16);
+  prop('cave',5570,4042,252,104);
+  for(const [x,y,h] of [
+    [5330,4015,78],[5420,4020,138],[5460,4050,70],[5370,4042,56],
+    [5705,4025,117],[5780,4020,74],[5670,4060,59],
+    [1515,2212,166],[1570,2220,162],[1375,2208,106],[1440,2215,145],[1510,2188,128],[1580,2198,143],
+    [1660,2222,160],[1750,2215,108],[1810,2198,58],[1320,2225,65]
+  ])prop('boulder',x,y,h,h*.44);
+  for(const [x,y,h] of [[1285,2240,50],[1435,2248,65],[1650,2245,57],[1770,2240,72],
+    [5360,4050,47],[5750,4050,62],[1300,772,52],[1860,772,52]])prop('rock',x,y,h,h*.28);
+  for(const [x,y,h] of [[5450,4056,47],[5474,4062,30],[5680,4060,41],[5770,4038,29]])prop('cap',x,y,h);
+  for(const [x,y] of [[1250,3840],[1310,3830],[1680,3860],[1730,3890],[1830,4100],[1170,4000],[1430,4220],[2090,4250],[2310,4630],[1130,3530],[1058,3640]]){
     prop('bamboo',x,y,165+rng()*55,25);
     prop('bamboo',x+62,y+15,118+rng()*45,19);
   }
-  for(const x of [1440,1515,1595,1670])prop('rock',x,2220,137,56);
-  for(const x of [3390,3810])prop('bamboo',x,4910,187,25);
-  for(const x of [3450,3750])prop('rock',x,4930,82,24);
   for(let y=72;y<mapHeight;y+=76)for(let x=48;x<mapWidth;x+=83){
     const u=x+Math.floor(rng()*69),v=y+Math.floor(rng()*60);
+    if(bridges.some(([x,y,w])=>Math.abs(u-x)<w/2+86 && v>y && v<y+286))continue;
     if(at(u,v)!==FOREST || v<665 && Math.abs(u-1580)<240)continue;
     const bamboo=u<2810 && v>3490,poison=u>3300 && v<1860;
     const species=poison?['purple','ash','violet','wisteria']:bamboo?['bamboo','jade','bamboo','fern']:['jade','pine','fern','magnolia','jade'];
@@ -131,14 +152,17 @@ export function landscape(){
     if((Math.abs(u-1580)<242 && v>1400 && v<1610) ||
        (Math.abs(u-2400)<103 && v>685 && v<1190))props.pop();
   }
+  // Keep open ground free. Small clusters grow against the forest, away from paths.
   const units=encounters();
-  for(let i=0;i<8400;i++){
-    const x=Math.floor(rng()*mapWidth),y=Math.floor(rng()*mapHeight);
-    if(Math.hypot(x-1580,y-900)<335||Math.hypot(x-3600,y-4840)<294)continue;
-    if(at(x,y)!==GRASS || [x-65,x+65].some(u=>at(u,y)===PATH) || at(x,y+65)===PATH || at(x,y-65)===PATH || at(x+40,y)===GRASS && at(x-40,y)===GRASS && at(x,y+40)===GRASS && at(x,y-40)===GRASS)continue;
-    if(units.some(s=>Math.hypot(s.x-x,s.y-y)<85) || bridges.some(([u,v,w])=>Math.abs(x-u)<w/2+48&&Math.abs(y-v)<95))continue;
-    const mushroom=rng()<(x>3800?.63:.19);
-    prop(mushroom?'cap':'rock',x,y,mushroom?21+rng()*24:26+rng()*40,mushroom?0:16);
+  const placed=props.filter(p=>at(p.x,p.y)!==FOREST);
+  for(let y=90;y<mapHeight;y+=144)for(let x=90;x<mapWidth;x+=162){
+    const u=x+Math.floor(rng()*76),v=y+Math.floor(rng()*84);
+    if(at(u,v)!==GRASS || at(u-32,v+7)!==GRASS || at(u+22,v+9)!==GRASS || at(u,v-40)!==FOREST || at(u,v+48)!==GRASS)continue;
+    if(placed.some(p=>Math.hypot(p.x-u,p.y-v)<120) ||
+       units.some(s=>Math.hypot(s.x-u,s.y-v)<115))continue;
+    prop('boulder',u,v,53,21);
+    prop('boulder',u-32,v+7,27,11);
+    if(u>3900)prop('cap',u+22,v+9,26);
   }
   props.sort((a,b)=>a.y-b.y);
   terrain={grid,props,at,solid};

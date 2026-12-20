@@ -34,3 +34,19 @@ test('Vạn Mộc · đường đi đến từng bãi và hai lối vào Cổ Th
   assert.ok(!canWalk(1550,2600));
   for(const {x,y} of forest.markers)assert.ok(canWalk(x,y,true));
 });
+
+test('Vạn Mộc · chân cây, biển và đèn nằm trên đất, lối lên cầu thông thoáng',()=>{
+  const {props,at}=forest.landscape();
+  for(const {kind,x,y} of props){
+    const terrain=at(x,y);
+    // Only the waterfall's ledges and wet rocks extend into the lake.
+    if(terrain===forest.WATER){
+      assert.ok(['boulder','rock'].includes(kind) && x>1200 && x<1900 && y>2100 && y<2300,kind+' '+x+','+y);
+    }
+    assert.notEqual(terrain,forest.DECK);
+    if(kind==='bamboo')assert.notEqual(terrain,forest.PATH);
+  }
+  for(const [x,y,w] of forest.bridges){
+    for(let i=-w/2-36;i<=w/2+36;i+=4)assert.ok(forest.canWalk(x+i,y),[x+i,y].join());
+  }
+});

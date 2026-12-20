@@ -3,6 +3,7 @@ import {wash} from '../tong-mon/inlay-art.js';
 import {canvasViewport,ellipse} from '../../engine/pixels.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {centeredView} from '../../engine/player-camera.js';
+import {createRockModels,placeRock} from '../tong-mon/rock-art.js';
 import {forestSprite} from '../tong-mon/forest-art.js';
 import {drawCliffWater} from '../tong-mon/cliff-waterfall.js';
 import {presence} from '../../net/presence.js';
@@ -54,9 +55,40 @@ function canopyLight(g,{x,y,width,height},t){
   g.fillStyle=shade;g.fillRect(0,0,1,1);g.restore();
 }
 
+// Anchor art at the base of the trunk or the contact line of the rock.
+// Coordinates of the imported sprites are measured in their 512px source frames.
+const feet={rock:443,bamboo:476,tree:460,cap:428,cave:459};
+function prepareScenery(props,art){
+  const models=createRockModels();
+  return props.map(p=>{
+    const {kind,x,y,size,variant}=p;
+    if(kind==='boulder'){
+      const row=models[y>3900?5:3];
+      const rock=placeRock(row[variant%row.length],x,y,size/85);
+      return {...p,...rock,size};
+    }
+    if(['sign','lamp','fire'].includes(kind))return p;
+    const tree=art[kind]?null:forestSprite(kind,'ancient',7341+variant*37);
+    const image=tree?.image??art[kind],h=Math.round(size),w=Math.round(h*image.width/image.height);
+    const anchor=tree?h*tree.anchor*tree.density/image.height:h*(1-feet[kind]/512);
+    const rx=w*(tree ? .095 : kind==='cave' ? .38 : kind==='tree' ? .32 : .35);
+    return {...p,image,w,h,anchor,footprint:{rx,ry:rx*.29}};
+  });
+}
+function contact(g,{x,y,footprint,kind}){
+  if(!footprint){
+    if(kind!=='sign')ellipse(g,'#12242c7a',x+2,y+1,17,5);
+    return;
+  }
+  const {rx,ry}=footprint;
+  wash(g,x+rx*.2,y+ry*.18,rx*1.65,ry*1.8,'#081e29bd');
+  ellipse(g,'#13272468',x+rx*.16,y+ry*.24,rx*1.09,ry*.86);
+  ellipse(g,'#0e212985',x,y,rx*.9,ry*.62);
+}
+
 export function createMap(ctx,art){
   const current=()=>presence.trial()?.id==='van-moc'?presence.trial():null;
-  const {at,props}=landscape(),ground=createGround();
+  const {at,props:objects}=landscape(),props=prepareScenery(objects,art),ground=createGround();
   const falls=[waterfall(1515,2110,48,149),waterfall(1570,2125,30,130)];
   let raster;
   function createRenderer({hero},actor,effects,manualZoom=()=>1){
@@ -74,11 +106,11 @@ export function createMap(ctx,art){
       ground(ctx,bounds);drawCourts(ctx,bounds);
       const nearby=[];
       for(const p of props){
-        if(p.y<cy-20)continue;
+        if(p.y<cy-64)continue;
         if(p.y>cy+height+480)break;
-        if(p.x+p.size<cx||p.x-p.size>cx+width||p.y-p.size>cy+height)continue;
+        if(p.x+p.size<cx||p.x-p.size>cx+width||p.y-(p.h??p.size)>cy+height)continue;
         nearby.push(p);
-        if(p.size>36)wash(ctx,p.x,p.y,p.size*.43,p.size*.129,'#071c28b0');
+        contact(ctx,p);
       }
       for(let x=Math.floor(cx/44)*44;x<cx+width;x+=44)for(let y=Math.floor(cy/23)*23;y<cy+height;y+=23){
         const u=x+Math.round(11*Math.sin(t+x+y)),v=y+Math.round(5*Math.cos(t*.9+x));
@@ -92,19 +124,13 @@ export function createMap(ctx,art){
       let drawn=false;
       function player(){actor.drawAfterimages();actor.drawHero();drawn=true;}
       for(const p of nearby){
-        const {x,y,kind,size,variant}=p;
+        const {x,y,kind,image,w,h,anchor}=p;
         if(y>hero.y&&!drawn)player();
-        const behind=y>hero.y&&y-hero.y<96&&Math.abs(x-hero.x)<(kind==='sign'?65:32);
-        if(behind)ctx.globalAlpha=.38;
-        const fixture=drawFixture(ctx,p,t,reduced,hero);
-        if(behind)ctx.globalAlpha=1;
-        if(fixture)continue;
-        const tree=art[kind]?null:forestSprite(kind,'ancient',7341+variant*37);
-        const img=tree?.image??art[kind],h=Math.round(size),w=Math.round(h*img.width/img.height);
-        const covered=y>hero.y&&y-hero.y<h+40&&Math.abs(hero.x-x)<w*.4;
-        const sway=(tree||kind==='bamboo')?Math.round(1.5*Math.sin(t*1.6+x*.17)):0;
-        if(covered)ctx.globalAlpha=.42;
-        ctx.drawImage(img,x-Math.floor(w/2)+sway,y-h+(tree?10:3),w,h);
+        const reach=image?w*.4:kind==='sign'?65:32;
+        const covered=y>hero.y&&y-hero.y<(h??96)+20&&Math.abs(x-hero.x)<reach;
+        if(covered)ctx.globalAlpha=.4;
+        if(image)ctx.drawImage(image,x-w/2,y-h+anchor,w,h);
+        else drawFixture(ctx,p,t,reduced,hero);
         ctx.globalAlpha=1;
         if(kind==='cap'){
           const glow=ctx.createRadialGradient(x,y-h*.55,0,x,y-h*.55,h);
@@ -128,7 +154,7 @@ export function createMap(ctx,art){
     };
   }
   return {id:'van-moc',title:'Vạn Mộc Bí Cảnh',mapWidth,mapHeight,spawn,zoneAt,
-    canWalk:(x,y)=>canWalk(x,y,!!current()?.open),objects:props,trainingPosts:[],
+    canWalk:(x,y)=>canWalk(x,y,!!current()?.open),objects,trainingPosts:[],
     minimapMarkers:markers,createOverview:()=>raster??=overview(),createRenderer,
     leavesFootprint:()=>false,emitsDashDust:()=>false,
     environment:{palette:{cloudLight:['#a4e6c6','#efffe6'],cloudShadow:'#244655',cloudMid:'#629895',

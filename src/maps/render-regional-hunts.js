@@ -16,6 +16,12 @@ function progress(hunt) {
   const attack=huntSpecies.get(hunt.species).attacks[hunt.attack?.index];
   return attack ? Math.max(0,Math.min(1,1-hunt.attack.remaining/(hunt.attack.duration??attack.windup))) : 0;
 }
+// Source rows of the crown and feet. Transparent padding differs for each skin.
+const skinRows={
+  'moc-doc-chu':[39,157,190], 'linh-oa':[17,151,186], 'dang-ngu':[17,163,190],
+  'thu-ve':[2,166,190], 'doc-dang-vuong':[45,466,512]
+};
+const treeBossRows=[[5,147,158],[5,146,158],[5,146,158]];
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -40,6 +46,8 @@ export function createHuntRenderer(ctx,hero) {
       const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
       const size=Math.round((species.elite?64:existing?46:34)*(species.scale??1));
+      const rows=boss && species.area==='van-moc'?treeBossRows[pose]:skinRows[species.skin];
+      const foot=rows?Math.round(size*(rows[2]-rows[1])/rows[2]):0;
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
@@ -96,13 +104,14 @@ export function createHuntRenderer(ctx,hero) {
           const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
           if (!hunt.hp) ctx.rotate(.18+hunt.downAge/600);
           const w=boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
-          ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
+          ctx.drawImage(image,-w/2+lean,-height+bob+foot,w,height);
         }
         ctx.restore();
       }
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
       let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
+      if(rows)top+=foot+Math.round(size*rows[0]/rows[2]);
       const named=locked===hunt.id || species.elite || species.leader;
       if(species.area==='rung-tuyet' && hero) {
         const dx=Math.abs(hero.x-x),dy=hero.y-y;

@@ -1,23 +1,18 @@
-// Props and their footings are shared by the server and renderer.
+// Each planting bed shares its centre and footprint with the collision mask.
+export const beds=[
+  {x:3400,y:4882,scale:.83,model:0},
+  {x:3800,y:4882,scale:.83,model:1},
+  {x:1580,y:658,scale:1.36,model:2}
+];
 export const fixtures=[];
-function pair(kind,x,y,d,extra={}){
-  for(const side of [-1,1])fixtures.push({kind,x:x+side*d,y,index:fixtures.length,size:96,...extra});
+function pair(kind,x,y,d){
+  for(const side of [-1,1])fixtures.push({kind,x:x+side*d,y,index:fixtures.length,size:96});
 }
 pair('lamp',3600,4913,94);
-pair('banner',3600,4780,126);
-pair('shrine',3600,4850,248);
 pair('lamp',1580,1002,143);
-pair('banner',1580,787,192);
-pair('fire',1580,815,134);
-pair('pillar',1580,915,226);
-pair('shrine',1580,1070,191);
+pair('fire',1580,792,177);
 pair('lamp',1580,1415,144);
 for(const y of [698,1004])fixtures.push({kind:'lamp',x:2400,y,size:90});
-pair('fire',5570,4270,174);
-pair('pillar',5570,4340,129);
-pair('lamp',1540,3065,103);
-pair('banner',4780,1510,127);
-pair('shrine',5730,2310,107);
-for(const [x,y,text] of [[3470,4712,'← Rừng Trúc'],[3730,4712,'Hang Nhện →'],[1398,3880,'Hồ Linh Tuyền ↑'],
-  [6150,3060,'Đầm Lầy'],[4900,1850,'Rừng Độc ↑'],[1660,1490,'Cổ Thụ ↑'],[5280,4250,'Hang Nhện']])
+for(const [x,y,text] of [[3505,4770,'← Rừng Trúc'],[3695,4770,'Hang Nhện →'],[1370,3840,'Hồ Linh Tuyền ↑'],
+  [6120,3100,'Đầm Lầy'],[4900,1850,'Rừng Độc ↑'],[1685,1500,'Cổ Thụ ↑'],[5270,4160,'Hang Nhện']])
   fixtures.push({kind:'sign',x,y,text,size:60});

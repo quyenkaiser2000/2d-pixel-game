@@ -27,11 +27,13 @@ function paintTile(left,top){
     const noise=(broad-.5)*39+(medium-.5)*16+(grain-.5)*11+(rng()-.5)*6;
     const wet=weight(WATER)+weight(DECK);
     const ground=y<1640+180*broad&&x>3200?poison:x>4700&&y<3480?marsh:grass;
-    const road=weight(PATH)*(.28+.42*medium);
+    const den=Math.max(0,1-((x-5570)/380)**2-((y-4100)/234)**2);
+    const road=Math.max(den*.64,weight(PATH)*(.28+.42*medium));
     const rim=wet>.01&&wet<1;
     for(let k=0;k<3;k++){
       let color=blend(ground[k],shade[k],weight(FOREST)*.9);
       color=blend(color,trail[k],road)+noise;
+      if(den>0)color=blend(color,[65,54,71][k]+noise,den*.79);
       if(wet>.05){
         const lake=blend(water[k],bank[k],(1-wet)*.8)+noise*.52+9*field(x*.035,y*.27,57);
         color=rim&&wet<.43?color*.66:wet<.68?bank[k]+35:lake;
@@ -48,6 +50,8 @@ function paintTile(left,top){
   for(const {x,y,point,seed,drift} of roads){
     if(x<left-50||y<top-44||x>left+span+50||y>top+span+50||at(x,y)!==PATH)continue;
     const rand=randomFrom(seed+734);
+    const gap=Math.hypot(x-5570,y-4140);
+    if(gap<180+rand()*94)continue;
     wash(g,x,y,49,31,'#ab996a42');
     for(let m=-1;m<=1;m++){
       if(rand()<(m?.27:.09))continue;
@@ -83,7 +87,8 @@ function paintTile(left,top){
     if(at(x,y)===WATER||at(x,y)===DECK)continue;
     if(at(x+8,y)!==WATER&&at(x-8,y)!==WATER&&at(x,y+8)!==WATER&&at(x,y-8)!==WATER)continue;
     const rand=randomFrom(x*137+y*379);
-    const u=x+rand()*6-3,v=y+rand()*6-3,r=3+rand()*8;
+    if(rand()<.46)continue;
+    const u=x+rand()*6-3,v=y+rand()*6-3,r=2+rand()**2*10;
     ellipse(g,'#102934ad',u,v+3,r+2,r*.58);
     ellipse(g,'#324847',u,v,r,r*.65);
     ellipse(g,'#5b706a',u,v-2,r*.96,r*.48);

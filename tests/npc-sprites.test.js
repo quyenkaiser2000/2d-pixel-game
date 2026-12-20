@@ -29,7 +29,7 @@ test('each sect guide and town resident has a dedicated sprite',()=>{
 test('each arrival has one attendant off the spawn point',()=>{
   assert.ok(guides.some(g=>g.id==='escort'));
   assert.deepEqual(Object.keys(arrivals).sort(),[...maps.keys()].filter(id=>id!=='tong-mon').sort());
-  assert.deepEqual(Object.values(arrivals).map(r=>r.tile).sort(),[0,1,2,3,4,5,6,7,8]);
+  assert.deepEqual([...new Set(Object.values(arrivals).map(r=>r.tile))].sort(),[0,1,2,3,4,5,6,7,8]);
   for(const id of Object.keys(arrivals)) {
     const url=maps.get(id).assets.entrancePeople;
     checkSheet(url,3,3);

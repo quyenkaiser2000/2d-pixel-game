@@ -95,6 +95,12 @@ export const lootSources=Object.freeze({
     separate:[chance(65,reward('frost','Hàn tinh')),chance(12,reward('linh-thiet','Linh Thiết')),
       chance(20,reward('alchemy:frost','Hàn Tinh Luyện Đan'))]
   },
+  'van-moc':{name:'Vạn Niên Thụ Yêu',guaranteed:[reward('lien-tam-chau','Liên Tâm Châu'),reward('thanh-lien-tu','Thanh Liên Tử',4),reward('linh-thach','Linh Thạch',20)],
+    bonus:[chance(7,reward('thanh-phong-linh-phan','Thanh Phong Linh Phấn'))]},
+  'xich-diem':{name:'Xích Diễm Ma Viên',guaranteed:[reward('dung-hoa-tam','Dung Hỏa Tâm'),reward('hoa-tinh','Hỏa Tinh',4),reward('linh-thach','Linh Thạch',25)],
+    bonus:[chance(7,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  'thien-loi':{name:'Cửu Thiên Lôi Long',guaranteed:[reward('hai-linh-chau','Hải Linh Châu'),reward('trieu-ngoc','Triều Ngọc',3),reward('linh-thach','Linh Thạch',30)],
+    bonus:[chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),reward('frost','Hàn tinh',2),reward('linh-thach','Linh Thạch',15),

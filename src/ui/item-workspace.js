@@ -21,7 +21,7 @@ const tabs = {
   exchange: [['all','Tất cả'],['tide','Bắc Minh'],['ice','Băng Mạch'],['other','Đổi khác']]
 };
 const titles = {bag:'Túi đồ',rewards:'Thưởng chờ nhận',hunts:'Săn quái',exchange:'Đổi thưởng',relics:'Sưu tầm'};
-const groups = {'ice-bat':'ice','ice-boss':'ice','kun-boss':'boss','pvp-victory':'pvp'};
+const groups = {'van-moc':'ice','xich-diem':'ice','thien-loi':'ice','ice-bat':'ice','ice-boss':'ice','kun-boss':'boss','pvp-victory':'pvp'};
 const camps = new Map([...huntCamps].map(([id,units]) => [id,[...units]]));
 camps.get('rung-tuyet').push({id:'tuyet-lang',points:[[885,172]]});
 

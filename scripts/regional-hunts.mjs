@@ -25,16 +25,18 @@ const atLanding=(map,state)=>{
   return point && Math.hypot(state.x-point[0],state.y-point[1])<=landingSafeRadius;
 };
 
-function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
+export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
+  const trial=!!base.trial;
+  const leash=base.rank==='boss'?430:base.rank==='mini'?220:huntLeash;
   let kills=0,spawnAt, species=huntStats(base,kills,index);
-  const key=species.id+':'+(index+1), radius=radiusFor(species);
+  const key=species.id+':'+(index+1), radius=base.rank==='boss'?54:radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
   let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
   let attack, impact, tideUntil=0;
   const hazardHits=new Set();
   const contributions=new Map(),teamDamage=new Map();
   const releaseAttack=()=>pack.delete(key);
-  const minShare=lootSources[species.id].minShare;
+  const minShare=trial?0:lootSources[species.id].minShare;
 
   function reset(now) {
     if (!state.hp) {
@@ -65,14 +67,16 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
   }
 
   function tick(players,now,dt) {
-    if (!state.hp) { if (now>=respawnAt && !awaitingReward(key)) reset(now); return; }
+    if (!state.hp) { if (!trial && now>=respawnAt && !awaitingReward(key)) reset(now); return; }
     if (state.phase==='windup') {
       if (now<deadline) return;
       for (const player of players) {
         const {x,y}=player.state;
         if (huntAttackContains(attack,impact,state,player.state) &&
             !traceWalk(canWalk,state.x,state.y,x-state.x,y-state.y).blocked) {
-          hitPlayer(player,species,1,key,Boolean(attack.aim));
+          const power=species.theme==='storm'?1+.65*(1-state.hp/species.hp):1;
+          if(hitPlayer(player,species,power,key,Boolean(attack.aim)) && species.theme==='poison')
+            state.hp=Math.min(species.hp,state.hp+Math.ceil(species.hp*.015));
           hazardHits.add(player.accountId);
         }
       }
@@ -100,7 +104,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
     const nextAttack=species.attacks[sequence%species.attacks.length];
     const aggro=species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
-    const suppressed=p=>p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
+    const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
     const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
         !traceWalk(canWalk,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
@@ -126,7 +130,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
     if (gap>range) {
       state.phase='chase';
-      move(pursuitPoint(state,target,slot,range,canWalk),species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
+      move(pursuitPoint(state,target,slot,range,canWalk),species.theme==='storm'?136:species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
     if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;
@@ -156,7 +160,8 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
       state.hp-=dealt;
       recordImpact(player,at,dealt,critical);
       tideUntil=Math.max(tideUntil,at+kunHit(player,dealt,at));
-      recordTeamHit(teamDamage,player,dealt);
+      if(trial)base.contribute(player,dealt);
+      else recordTeamHit(teamDamage,player,dealt);
       if (minShare) contributions.set(accountId,(contributions.get(accountId)??0)+dealt);
       if (!state.hp) {
         releaseAttack();
@@ -164,7 +169,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
         downAt=at;
         respawnAt=at+(species.elite?75_000:species.leader?45_000:18_000);
         const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];
-        const shared=allies(teamDamage,player,species.hp).map(a=>Number(a.accountId));
+        const shared=trial?[]:allies(teamDamage,player,species.hp).map(a=>Number(a.accountId));
         defeated(species,key,player,[...new Set([...recipients,...shared])],at);
       }
     };
@@ -195,7 +200,8 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({...state,x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,
-      ...(species.mutant && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+      ...((trial || species.mutant) && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+      ...(trial && {duration:state.phase==='windup'?attack.windup:attack.recovery}),
       index:(sequence-1)%species.attacks.length,x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }

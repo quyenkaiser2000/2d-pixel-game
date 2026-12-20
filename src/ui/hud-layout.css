@@ -179,3 +179,19 @@
   }
   .hud-shortcuts > button { grid-template-rows: minmax(0, 1fr) auto }
 }
+
+@media (orientation: landscape) and (min-width: 861px) and (min-height: 541px) {
+  .game-shell:has(#dungeon-leave-button:not([hidden])) {
+    --menu-top: calc(var(--inset) + var(--minimap-size) + 170px);
+  }
+  .hud-navigator > #dungeon-leave-button {
+    min-height: 30px;
+    border: 1px solid #bb965b;
+    background: linear-gradient(#55362c, #322522);
+    color: #ffdfa4;
+    font: bold 14px var(--ui-font);
+    cursor: pointer;
+  }
+}
+
+.hud-navigator > #dungeon-leave-button { pointer-events: auto }

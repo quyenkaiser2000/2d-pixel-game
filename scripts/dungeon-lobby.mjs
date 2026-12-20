@@ -40,6 +40,8 @@ export function* lobbyQuery(id,{action,room,now,dungeon,mode}){
     if(team)return {error:'Bạn đã có tổ đội.'};
     yield q('select id from @accounts where id=? @lock',id);
     yield q('select id from @parties where id=? @lock',room.team);
+    const [dest]=yield q('select dungeon_id from @dungeon_destinations where party_id=?',room.team);
+    if((dest?.dungeon_id??'dong-bang-mach')!==dungeon)return {error:'Phòng đã đổi bí cảnh.'};
     const [choice]=yield q('select mode from @dungeon_choices where party_id=?',room.team);
     if((choice?.mode??0)!==mode)return {error:'Phòng đã đổi độ khó.'};
     const blocked=yield q(`select 1 from @social_links where kind='block' and
@@ -79,6 +81,8 @@ export function createLobby(online,tell,store,field,announce){
     const reply=data=>tell(p,{lobby:data});
     const fail=error=>reply({error});
     if(!open(p) || !dungeons.has(dungeon))return fail('Bí cảnh mở từ Luyện Khí tầng 5.');
+    const minLevel=dungeons.get(dungeon).level??5;
+    if(p.points<minLevel && action!=='view')return fail('Chưa đủ cảnh giới.');
     const all=new Map(online().map(a=>[uid(a),a]));
     if(all.get(id)!==p)return;
     const state=await ask(id,'view',dungeon,now);
@@ -104,7 +108,7 @@ export function createLobby(online,tell,store,field,announce){
         if(req.key===listing.key && all.has(guest))waiting.push(card(all.get(guest)));
       }
       reply({viewer:id,list,waiting,notice,wins:state.wins,active:state.active,mode:listing?.mode??state.mode,
-        mine:team?{leader:team.leader,members:members(team).map(m=>({...m,ready:state.team?.id===team.id && state.ready.includes(m.id)})),listing}:null});
+        dungeon,mine:team?{leader:team.leader,members:members(team).map(m=>({...m,ready:state.team?.id===team.id && state.ready.includes(m.id)})),listing}:null});
     };
     if(action==='view')return view();
     if(state.active || p.dungeonRoom)return fail('Đội đã mở bí cảnh.');
@@ -145,7 +149,7 @@ export function createLobby(online,tell,store,field,announce){
           if(!await join(p,r))return view('Đã ghép đội.');
         }
       }
-      const level=match?5:input.level,power=match?0:input.power;
+      const level=match?minLevel:Math.max(minLevel,input.level),power=match?0:input.power;
       if(!validGate(level,power))return fail('Điều kiện tuyển không hợp lệ.');
       const result=await ask(id,'host',dungeon,now,{mode});
       if(result.error)return fail(result.error);
@@ -165,7 +169,7 @@ export function createLobby(online,tell,store,field,announce){
       if(!available(r))return fail(unavailable);
       if(lastPost.has(id))return fail('Mỗi 30 giây chỉ đăng tuyển một lần.');
       const text=`Tuyển đội · ${dungeons.get(dungeon).name} · ${difficultyModes[r.mode].name} · ${state.team.members.length}/3 · ${pointsLabel(r.level)} trở lên${r.power?' · '+r.power+' CL':''}`;
-      const error=await announce(p,text,key,now);
+      const error=await announce(p,text,key,now,dungeon);
       if(error)return fail(error);
       lastPost.set(id,now);
       return view('Đã đăng lên kênh Thế giới.');

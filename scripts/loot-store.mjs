@@ -1,3 +1,4 @@
+import {trialById,trialModes} from '../src/maps/trials.js';
 import {difficultyModes,dailyChests} from '../src/maps/dungeons.js';
 import {managePet} from './linh-thu.mjs';
 import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
@@ -185,7 +186,8 @@ export function* settleIceDungeon(runId,ids,now) {
   if (!run) return [];
   const [rules]=yield query('select mode from @dungeon_rules where run_id=?',runId);
   const mode=rules?.mode??0, config=difficultyModes[mode];
-  const results=[],source='ice-boss',event='clear:'+runId,base=lootSources[source];
+  const trial=trialById.has(run.dungeon_id);
+  const results=[],source=trial?run.dungeon_id:'ice-boss',event='clear:'+runId,base=lootSources[source];
   for (const accountId of yield* dungeonRecipients(runId,ids)) {
     const used=yield* usedChests(accountId,now);
     let gifts=null;
@@ -193,7 +195,7 @@ export function* settleIceDungeon(runId,ids,now) {
       const [prior]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',accountId,run.dungeon_id,mode);
       const table={...base,
         guaranteed:base.guaranteed.map(g=>!prior && g.id==='linh-thach'?{...g,count:g.count+config.first}:g),
-        bonus:base.bonus.map(g=>({...g,odds:g.odds*config.rare}))};
+        bonus:base.bonus.map(g=>({...g,odds:g.odds*(trial?trialModes[mode].rare:config.rare)}))};
       gifts=yield* putLoot(accountId,event,source,now,runId,{table});
       if (!gifts) continue;
       if (!prior) yield query('insert into @dungeon_clears (account_id,dungeon_id,mode) values (?,?,?)',accountId,run.dungeon_id,mode);

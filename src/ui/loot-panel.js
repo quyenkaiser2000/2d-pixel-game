@@ -10,8 +10,11 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
   for (const id of sources) {
     const source = lootSources[id];
     const heading = document.createElement('h4');
+    const mark=el=>{if(filter==='ice')el.dataset.dropSource=id.startsWith('ice-')?'dong-bang-mach':id;};
+    mark(heading);
     heading.textContent = source.name;
     const list = document.createElement('ul');
+    mark(list);
     const drops = [
       ...(source.guaranteed??[]).map(gift=>({gift})),
       ...source.separate??[],...source.bonus??[]
@@ -22,7 +25,7 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
       row.append(itemDetailButton(gift.id,player,label));
       const chance = document.createElement('span');
       chance.textContent = odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
-      if(id==='ice-boss' && odds!==undefined) chance.dataset.iceOdds=odds;
+      if(filter==='ice' && id!=='ice-bat' && odds!==undefined) chance.dataset.iceOdds=odds;
       row.append(chance);
       list.append(row);
     }
@@ -32,7 +35,7 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
       const note=document.createElement('p');
       note.textContent=id==='ice-boss' ? 'Gây ít nhất 50 sát thương lên thủ lĩnh và chưa bị loại. Hết lượt chỉ được hỗ trợ, không nhận thưởng hoặc mở mức mới.' :
         id==='ice-bat' ? 'Tối đa 3 lần mỗi phòng và 9 lần mỗi ngày khi còn lượt thưởng.' : rule;
-      details.append(note);
+      mark(note);details.append(note);
     }
     details.append(list);
   }
@@ -47,9 +50,10 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
       open();
     });
     controls.append(button);
+    return button;
   };
   link('Thưởng chờ nhận',()=>rewards(filter));
-  if (filter==='ice') link('Đổi ngoại trang Băng Mạch',()=>exchange('ice'));
+  if (filter==='ice') link('Đổi ngoại trang Băng Mạch',()=>exchange('ice')).dataset.dropSource='dong-bang-mach';
   if (filter==='boss') {
     const source = lootSources['kun-boss'];
     const eligibility = document.createElement('p');

@@ -717,11 +717,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const recovering=target.phase==='recovery' && strike;
       const hunt=warning || recovering ? {
         variant:'regional',profile:{label:warning?'Né':'Hồi thế',color:'#ffda99'},
-        cue:warning ? ['danger',strike.name,1-target.attack.remaining/strike.windup]
-          : ['open',strike.linger?'Coi chừng dư chấn':'Phản công',target.attack.remaining/strike.recovery]
+        cue:warning ? ['danger',strike.name,1-target.attack.remaining/(target.attack.duration??strike.windup)]
+          : ['open',strike.linger?'Coi chừng dư chấn':'Phản công',target.attack.remaining/(target.attack.duration??strike.recovery)]
       } : undefined;
       shownLock=true;
-      hud.showTarget({name:species.name+(target.mutant?' Biến Dị':''),rank:species.elite?'elite':undefined,hp:target.hp,maxHp:target.maxHp,
+      hud.showTarget({name:species.name+(target.mutant?' Biến Dị':''),rank:species.rank==='boss'?'boss':species.elite?'elite':undefined,hp:target.hp,maxHp:target.maxHp,
         visible:true,locked:true,hunt,detail:hunt?'':
           hasFoundation(hero.player,'linh-muc-thuat')?`Tấn công ${target.attackPower??species.attack} · Phòng ngự ${target.defense??species.defense}`:''});
       return;

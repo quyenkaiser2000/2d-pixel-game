@@ -1,3 +1,4 @@
+import {trials,trialArt} from './trials.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {iceBoss} from './dong-bang-mach/boss-rules.js';
 
@@ -21,7 +22,11 @@ export const dungeons = new Map([
       {name:'Kiếm Quang Băng Vũ',image:new URL('../../assets/ui/loot/kiem-quang-bang-vu.png',import.meta.url).href},
       {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}
     ]
-  }]
+  }],
+  ...trials.map(t=>[t.id,{...t,partyOnly:true,dailyLimit:dailyChests,banner:trialArt(t.id),
+    bossArt:trialArt(t.id,0),thumbnail:trialArt(t.id,0),
+    rewards:[...t.gifts.map(([id,name])=>({name,image:new URL('../../assets/ui/loot/'+id+'.png',import.meta.url).href})),
+      {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}]}])
 ]);
 
 export const difficultyModes=Object.freeze([

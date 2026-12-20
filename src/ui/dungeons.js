@@ -1,3 +1,5 @@
+import {trialModes} from '../maps/trials.js';
+import {pointsLabel} from '../skills/skill-grades.js';
 import {bindLobby} from './dungeon-lobby.js';
 import {dungeons,difficultyModes,bossHpScale} from '../maps/dungeons.js';
 
@@ -14,7 +16,7 @@ function artwork(src) {
   return img;
 }
 
-export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
+export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMember,openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
   const find=selector=>dialog.querySelector(selector);
   const list=find('[data-dungeons-list]'), banner=find('[data-dungeon-banner]');
   const count=find('[data-dungeon-count]'), rewards=find('[data-dungeon-rewards]');
@@ -52,7 +54,13 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
     label.append(element('strong',dungeon.name),summary);
     button.append(artwork(dungeon.thumbnail),label);
     button.addEventListener('click',()=>{
+      if(busy || selected===dungeon)return;
       selected=dungeon;
+      mode=0;
+      if(party?.leader && points()>=(dungeon.level??5)){
+        updateContents();
+        return perform(()=>updateParty('mode',selected.id,0));
+      }
       updateContents();
       if (!loadError) say(entryNotice());
       render();
@@ -68,6 +76,8 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
 
   function updateContents() {
     banner.style.setProperty('--dungeon-banner',`url("${selected.banner}")`);
+    find('.dungeon-banner-copy small').textContent=pointsLabel(selected.level??5)+' · 1–3 người'+(selected.minutes?' · '+selected.minutes+' phút':'');
+    for(const el of dialog.querySelectorAll('[data-drop-source]'))el.hidden=el.dataset.dropSource!==selected.id;
     find('[data-dungeon-name]').textContent=selected.name;
     find('[data-dungeon-boss]').textContent=selected.boss;
     find('[data-dungeon-boss-art]').src=selected.bossArt;
@@ -89,14 +99,18 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
     for (const [id,{button,summary}] of cards) {
       const visit=visits.get(id);
       button.setAttribute('aria-pressed',String(id===selected.id));
-      summary.textContent=visit ? `${visit.used}/${visit.limit} lượt hôm nay` : '';
+      const level=dungeons.get(id).level??5;
+      button.disabled=busy || !!party && (!party.leader || points()<level || [...visits.values()].some(v=>v.active)) && id!==party.destination;
+      summary.textContent=visit?.active?'Đang mở':(points()<level?'Khóa · ':'')+pointsLabel(level);
     }
     const visit=visits.get(selected.id);
     const inside=activeMap()===selected.id;
     const exhausted=visit && visit.used>=visit.limit;
     const cleared=visit?.cleared??[];
-    const config=difficultyModes[mode],locked=mode>0 && !cleared.includes(mode-1);
-    const preview=visit && mode!==visit.mode;
+    const low=points()<(selected.level??5);
+    const config={...difficultyModes[mode],...(selected.level?trialModes[mode]:{})},locked=low || mode>0 && !cleared.includes(mode-1);
+    find('[data-lobby]').disabled=low;
+    const preview=visit && (mode!==visit.mode || party && party.destination!==selected.id);
     const members=party?.members ?? [];
     const canStart=party?.leader && members.length>=1 && members.length<=3 && members.every(member=>member.ready);
     count.textContent=`${visit?visit.limit-visit.used:'—'} / ${visit?.limit??selected.dailyLimit}`;
@@ -105,7 +119,7 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
       button.disabled=busy || Boolean(visit?.active || party && !party.leader);
       button.lastChild.textContent=!visit?'—':cleared.includes(index)?'Đã vượt':index && !cleared.includes(index-1)?'Chưa mở':'Có thể vào';
     });
-    const metrics=[['Máu thủ lĩnh',Math.round(bossHpScale(mode,members.length||1)*100)+'%'],
+    const metrics=[['Máu thủ lĩnh',Math.round((selected.level?config.hp*(1+.35*Math.max(0,members.length-1)):bossHpScale(mode,members.length||1))*100)+'%'],
       ['Sát thương',Math.round(config.damage*100)+'%'],['Hồi sinh chung',visit?.revives??config.revives],
       ['Đồ hiếm','×'+config.rare.toLocaleString('vi-VN')]];
     find('[data-stats]').replaceChildren(...metrics.map(([label,value])=>{
@@ -113,7 +127,7 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
       node.append(element('strong',String(value)));
       return node;
     }));
-    find('[data-hint]').textContent=config.hint;
+    find('[data-hint]').textContent=selected.level?'Diệt đủ '+selected.counts.join(' / ')+' quái thường, tinh anh và boss phụ. '+selected.hint:config.hint;
     find('[data-first-clear]').textContent=!visit?'Đăng nhập để xem thưởng lần đầu':exhausted?'Hỗ trợ · Không nhận vật phẩm':cleared.includes(mode)?
       'Đã nhận thưởng vượt lần đầu':'Vượt lần đầu  +'+config.first+' Linh Thạch';
     for(const label of dialog.querySelectorAll('[data-ice-odds]'))
@@ -145,7 +159,7 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
       button.disabled=busy || !online() || Boolean(visit?.active) || (command==='ready' && (locked || preview || self?.ready));
     }
     if(!loadError && !busy && !message.dataset.error && online()){
-      say(locked?'Cần vượt mức '+difficultyModes[mode-1].name+' để mở.' :
+      say(low?'Cần '+pointsLabel(selected.level??5)+' để vào.':locked?'Cần vượt mức '+difficultyModes[mode-1].name+' để mở.' :
         exhausted?'Đã hết lượt thưởng. Bạn vẫn có thể hỗ trợ đội.' :
         visit?.active?'Đội còn '+visit.revives+' lượt hồi sinh chung. Gục sẽ trở về Tông Môn.':
         party && !canStart ? (self?.ready?'Đang chờ đội mở phòng.':'Xác nhận sẵn sàng trong 90 giây.'):'');
@@ -156,6 +170,10 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
   function apply(data) {
     visits=new Map(data.items.map(item=>[item.id,item]));
     party=data.party;
+    if(party && party.destination && party.destination!==selected.id){
+      selected=dungeons.get(party.destination);
+      updateContents();
+    }
     const visit=visits.get(selected.id);
     if(party || visit?.active) mode=visit?.mode??0;
     loadError=undefined;
@@ -206,8 +224,10 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
     return perform(async()=>{
       if(!party && !visits.get(selected.id)?.active){
         const target=mode;
+        const destination=selected.id;
         apply(await updateParty('create'));
-        if(target) apply(await updateParty('mode',selected.id,target));
+        selected=dungeons.get(destination);updateContents();
+        if(target || selected.id!==party.destination) apply(await updateParty('mode',selected.id,target));
         apply(await updateParty('ready',selected.id,target));
       }
       return enter(selected.id,mode);
@@ -216,9 +236,11 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
   for (const button of partyButtons) {
     button.addEventListener('click',()=>perform(async()=>{
       const command=button.dataset.partyAction;
-      if(command==='create' && mode && visits.get(selected.id)?.cleared.includes(mode-1)){
+      if(command==='create' && (selected.level || mode) && (!mode || visits.get(selected.id)?.cleared.includes(mode-1))){
         const target=mode;
+        const destination=selected.id;
         apply(await updateParty('create'));
+        selected=dungeons.get(destination);updateContents();
         return updateParty('mode',selected.id,target);
       }
       return updateParty(command,selected.id,mode);
@@ -260,5 +282,5 @@ export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,i
     clearInterval(polling);
     polling=setInterval(()=>{void refresh(false);lobby.poll();},4000);
   }
-  return {open,lobby(key){open();lobby.show(key);}};
+  return {open,lobby(key,id){open(id);lobby.show(key);}};
 }

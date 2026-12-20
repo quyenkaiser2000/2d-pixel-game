@@ -42,7 +42,7 @@ function burrow(g,rand) {
   pixel(g,-5,4,7,1,'#f2ffff');
 }
 
-function silk(g,rand) {
+export function silk(g,rand) {
   wash(g,0,0,23,11,'#70648bd6');
   for(let i=0;i<7;i++) {
     const x=rand()*30-15;

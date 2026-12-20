@@ -11,5 +11,5 @@ pair('lamp',3600,4913,94);
 pair('lamp',1580,1415,144);
 for(const y of [698,1004])fixtures.push({kind:'lamp',x:2400,y,size:90});
 for(const [x,y,text] of [[3505,4770,'← Rừng Trúc'],[3695,4770,'Hang Nhện →'],[1370,3840,'Hồ Linh Tuyền ↑'],
-  [6120,3100,'Đầm Lầy'],[4900,1850,'Rừng Độc ↑'],[1685,1500,'Cổ Thụ ↑'],[5270,4160,'Hang Nhện']])
+  [6120,3100,'Đầm Lầy'],[4900,1850,'Rừng Độc ↑'],[1685,1500,'Cổ Thụ ↑'],[6050,4380,'Hang Nhện →']])
   fixtures.push({kind:'sign',x,y,text,size:60});

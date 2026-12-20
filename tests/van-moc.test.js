@@ -58,3 +58,22 @@ test('Vạn Mộc · suối đi dưới cầu rồi đổ qua vách xuống hồ
   assert.equal(at(centre,lip+60),forest.FOREST);
   assert.equal(at(centre,bank(centre)+18),forest.WATER);
 });
+
+test('Vạn Mộc · bãi nằm ngoài đường, Linh Oa và Đằng Ngư ở ven nước',()=>{
+  const {at}=forest.landscape();
+  const mobs=forest.encounters();
+  assert.equal(new Set(mobs.map(m=>m.pack)).size,26);
+  assert.ok(forest.den[0]>forest.mapWidth-600);
+  for(const {type,rank,x,y,pack} of mobs){
+    const location='bãi '+(pack+1)+' tại '+x+','+y;
+    assert.equal(at(x,y),forest.GRASS,location);
+    let shore=false;
+    for(let i=-200;i<=200;i+=8)for(let j=-200;j<=200;j+=8){
+      const terrain=at(x+i,y+j),distance=Math.hypot(i,j);
+      if(distance<70)assert.notEqual(terrain,forest.PATH,location);
+      if(distance<18)assert.ok(forest.canWalk(x+i,y+j,true),location);
+      if(distance<=200&&terrain===forest.WATER)shore=true;
+    }
+    if(rank==='normal'&&type!==0)assert.ok(shore,location);
+  }
+});

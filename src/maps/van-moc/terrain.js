@@ -1,10 +1,11 @@
+import {drawHabitats} from './habitats.js';
 import {crest,bank as mountainFoot,west,east} from './spring.js';
 import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {wash} from '../tong-mon/inlay-art.js';
 import {surveyRoad,layRoadStone} from '../snow-road-art.js';
 import {createSnowBridge} from '../snow-bridge.js';
-import {landscape,cols,rows,FOREST,GRASS,PATH,WATER,DECK,bridges,paths} from './layout.js';
+import {den as cave,landscape,cols,rows,FOREST,GRASS,PATH,WATER,DECK,bridges,paths} from './layout.js';
 
 const span=320;
 const paving=['#83968a','#839184','#a0a48b','#869688','#74877c'];
@@ -25,11 +26,14 @@ function paintTile(left,top){
     const a=at(u,v),b=at(u+8,v),c=at(u,v+8),e=at(u+8,v+8);
     const weight=k=>blend(blend(+(a===k),+(b===k),(x-u)/8),blend(+(c===k),+(e===k),(x-u)/8),(y-v)/8);
     const broad=field(x/104,y/77,772),medium=field(x/29,y/18,615),grain=field(x/8,y/5,873);
-    const noise=(broad-.5)*39+(medium-.5)*16+(grain-.5)*11+(rng()-.5)*6;
+    const noise=(broad-.5)*24+(medium-.5)*17+(grain-.5)*26+(rng()-.5)*12;
+    const fringe=(broad-.5)*155+(medium-.5)*45;
+    const toxin=Math.min(1,Math.max(0,1.42-((x-4580)/1540)**2-((y-720)/1120)**2+fringe/430));
+    const bog=Math.min(1,Math.max(0,1.48-((x-5860)/1460)**2-((y-2800)/1100)**2+fringe/510));
     const wet=weight(WATER)+weight(DECK);
     const stream=y<2100&&y>1290&&x>1380&&x<2140;
-    const ground=y<1640+180*broad&&x>3200?poison:x>4700&&y<3480?marsh:grass;
-    const den=Math.max(0,1-((x-5570)/430)**2-((y-4100)/285)**2);
+
+    const den=Math.max(0,1-((x-cave[0])/430)**2-((y-cave[1]+50)/285)**2);
     const glade=Math.max(0,1-((x-1580)/445)**2-((y-905)/315)**2);
     const gladeSoil=Math.min(1,glade*(1.1+medium*.8));
     const road=weight(PATH)*(.28+.42*medium)*(1-Math.min(1,2*(den+glade)));
@@ -39,7 +43,8 @@ function paintTile(left,top){
     const shadow=slope?side*Math.max(0,1-Math.abs(y-mountainFoot(x)-21)/107):0;
     const rim=wet>.01&&wet<1;
     for(let k=0;k<3;k++){
-      let color=blend(ground[k],shade[k],weight(FOREST)*.9);
+      const ground=blend(blend(grass[k],marsh[k],bog),poison[k],toxin);
+      let color=blend(ground,shade[k],weight(FOREST)*.81);
       color=blend(color,trail[k],road)+noise;
       if(den>0)color=blend(color,[62,56,79][k]+noise,Math.min(1,den*1.42));
       if(glade>0)color=blend(color,[93,103,68][k]+noise+12*grain,gladeSoil);
@@ -63,7 +68,7 @@ function paintTile(left,top){
   for(const {x,y,point,seed,drift} of roads){
     if(x<left-50||y<top-44||x>left+span+50||y>top+span+50||at(x,y)!==PATH)continue;
     const rand=randomFrom(seed+734);
-    const gap=Math.min(Math.hypot(x-5570,y-4140),Math.hypot(x-1580,y-850));
+    const gap=Math.min(Math.hypot(x-cave[0],y-cave[1]),Math.hypot(x-1580,y-850));
     const density=Math.max(0,Math.min(1,(gap-140)/220));
     if(!density)continue;
     g.globalAlpha=density;
@@ -84,6 +89,21 @@ function paintTile(left,top){
     }
   }
   g.globalAlpha=1;
+  drawHabitats(g,left,top,span,at);
+  // Broken clumps of leaves and fine, stepped grass edges on the forest floor.
+  for(let i=0;i<1050;i++){
+    const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span);
+    if(at(x,y)!==GRASS)continue;
+    const violet=((x-4580)/1540)**2+((y-720)/1120)**2<.65+field(x/113,y/79,40)*.6;
+    const patch=field(x/45,y/29,192);
+    if(patch<.37)continue;
+    g.fillStyle=violet?'#241d4060':'#0d322b63';
+    g.fillRect(x-3,y,7,2);
+    for(let k=0;k<3;k++){
+      g.fillStyle=violet?['#a694bd9e','#6c6599ae','#c497bd85'][k]:['#759451b0','#48845aa8','#98ac7775'][k];
+      g.fillRect(x-3+k*2,y-Math.floor(rng()*4),2+Math.floor(rng()*3),1+(patch>.68?2:0));
+    }
+  }
   for(let i=0;i<420;i++){
     const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span),k=at(x,y);
     if(k===WATER){

@@ -8,7 +8,7 @@ import {createViewZoom} from '../../engine/view-zoom.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {forestSprite} from '../tong-mon/forest-art.js';
 import {presence} from '../../net/presence.js';
-import {mapWidth,mapHeight,spawn,canWalk,landscape,zoneAt,markers,gates,WATER} from './layout.js';
+import {mapWidth,mapHeight,spawn,den,canWalk,landscape,zoneAt,markers,gates,WATER} from './layout.js';
 import {createGround,overview,frontRails} from './terrain.js';
 
 function barrier(g,gate,t,age){
@@ -42,11 +42,11 @@ function canopyLight(g,{x,y,width,height},t){
     g.globalAlpha=alpha;g.fillStyle=beam;g.fillRect(u-w,0,w*2,height);
   }
   g.restore();
-  wash(g,width*.22+drift,height*.72,width*.36,height*.13,'#c5eee927');
-  wash(g,width*.84-drift,height*.28,width*.32,height*.1,'#e2f3de20');
+  wash(g,width*.22+drift,height*.72,width*.36,height*.13,'#c5eee90b');
+  wash(g,width*.84-drift,height*.28,width*.32,height*.1,'#e2f3de0a');
   g.scale(width,height);
   const shade=g.createRadialGradient(.5,.5,.28,.5,.5,.71);
-  shade.addColorStop(0,'#09253a00');shade.addColorStop(1,'#081b30a0');
+  shade.addColorStop(0,'#09253a00');shade.addColorStop(1,'#081b3055');
   g.fillStyle=shade;g.fillRect(0,0,1,1);g.restore();
 }
 
@@ -91,7 +91,7 @@ export function createMap(ctx,art){
     const zoom=createViewZoom({response:4});
     return (dt,time)=>{
       const reduced=effects.reducedEffects.matches,t=reduced?0:time,view=canvasViewport(ctx);
-      const focus=Math.max(0,Math.min(1,(590-Math.min(Math.hypot(hero.x-5570,hero.y-4140),
+      const focus=Math.max(0,Math.min(1,(590-Math.min(Math.hypot(hero.x-den[0],hero.y-den[1]),
         Math.hypot(hero.x-1580,hero.y-850)))/340));
       const scale=zoom({scene:.8-.1*focus,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/scale,height=view.height/scale,density=ctx.canvas.width/width;

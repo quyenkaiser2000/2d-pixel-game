@@ -1,21 +1,16 @@
+import {sculptedSacredTree} from '../tong-mon/sacred-tree-art.js';
+import {coniferArt} from '../snow-conifer.js';
+import {drawGorge,drawFalls} from './gorge.js';
 import {drawCourts,drawFixture} from './courts.js';
 import {wash} from '../tong-mon/inlay-art.js';
 import {canvasViewport,ellipse} from '../../engine/pixels.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {centeredView} from '../../engine/player-camera.js';
-import {createRockModels,placeRock} from '../tong-mon/rock-art.js';
 import {forestSprite} from '../tong-mon/forest-art.js';
-import {drawCliffWater} from '../tong-mon/cliff-waterfall.js';
 import {presence} from '../../net/presence.js';
 import {mapWidth,mapHeight,spawn,canWalk,landscape,zoneAt,markers,gates,WATER} from './layout.js';
 import {createGround,overview,frontRails} from './terrain.js';
 
-function waterfall(x,y,width,length){
-  const edge=Array.from({length:width+1},(_,i)=>[x+i-width/2,y+Math.sin(i*.24)]);
-  const mouth=edge.map(([u,v])=>[u,v+6]);
-  return {x,y,width,length,edge,mouth,drift:3,
-    branches:[{mid:x,bank:edge,crest:mouth,launch:0,end:y+length,drift:3}]};
-}
 function barrier(g,gate,t,age){
   const [x,y,w,h]=gate,len=w||h,fade=Math.min(1,age/950);
   g.save();g.translate(x,y);
@@ -59,13 +54,13 @@ function canopyLight(g,{x,y,width,height},t){
 // Coordinates of the imported sprites are measured in their 512px source frames.
 const feet={rock:443,bamboo:476,tree:460,cap:428,cave:459};
 function prepareScenery(props,art){
-  const models=createRockModels();
+  const pines=Array.from({length:10},(_,i)=>coniferArt(i*113+7,false,2,false));
   return props.map(p=>{
     const {kind,x,y,size,variant}=p;
-    if(kind==='boulder'){
-      const row=models[y>3900?5:3];
-      const rock=placeRock(row[variant%row.length],x,y,size/85);
-      return {...p,...rock,size};
+    if(kind==='grove')return {...p,...sculptedSacredTree('van-diep',art.vanDiep),footprint:{rx:58,ry:15}};
+    if(['pine','jade','fern','magnolia'].includes(kind)){
+      const image=pines[variant+(kind==='pine'?5:0)];
+      return {...p,image,h:size,w:size*86/117,anchor:size*6/130,footprint:{rx:size*.13,ry:size*.043}};
     }
     if(['sign','lamp','fire'].includes(kind))return p;
     const tree=art[kind]?null:forestSprite(kind,'ancient',7341+variant*37);
@@ -81,6 +76,7 @@ function contact(g,{x,y,footprint,kind}){
     return;
   }
   const {rx,ry}=footprint;
+  if(kind==='grove'){wash(g,x,y-6,rx*1.2,ry*1.7,'#071b26bd');return;}
   wash(g,x+rx*.2,y+ry*.18,rx*1.65,ry*1.8,'#081e29bd');
   ellipse(g,'#13272468',x+rx*.16,y+ry*.24,rx*1.09,ry*.86);
   ellipse(g,'#0e212985',x,y,rx*.9,ry*.62);
@@ -89,7 +85,7 @@ function contact(g,{x,y,footprint,kind}){
 export function createMap(ctx,art){
   const current=()=>presence.trial()?.id==='van-moc'?presence.trial():null;
   const {at,props:objects}=landscape(),props=prepareScenery(objects,art),ground=createGround();
-  const falls=[waterfall(1515,2110,48,149),waterfall(1570,2125,30,130)];
+
   let raster;
   function createRenderer({hero},actor,effects,manualZoom=()=>1){
     const zoom=createViewZoom({response:4});
@@ -99,11 +95,11 @@ export function createMap(ctx,art){
         Math.hypot(hero.x-1580,hero.y-850)))/340));
       const scale=zoom({scene:.8-.1*focus,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/scale,height=view.height/scale,density=ctx.canvas.width/width;
-      const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*.20*focus},width,height,mapWidth,mapHeight,density);
+      const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*.23*focus},width,height,mapWidth,mapHeight,density);
       const bounds={x:cx,y:cy,width,height};
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
-      ground(ctx,bounds);drawCourts(ctx,bounds);
+      ground(ctx,bounds);drawGorge(ctx,bounds,t);drawCourts(ctx,bounds);
       const nearby=[];
       for(const p of props){
         if(p.y<cy-64)continue;
@@ -129,7 +125,11 @@ export function createMap(ctx,art){
         const reach=image?w*.4:kind==='sign'?65:32;
         const covered=y>hero.y&&y-hero.y<(h??96)+20&&Math.abs(x-hero.x)<reach;
         if(covered)ctx.globalAlpha=.4;
-        if(image)ctx.drawImage(image,x-w/2,y-h+anchor,w,h);
+        if(p.drawCanopyBody){
+          ctx.save();ctx.translate(x,y);
+          p.drawCanopyBody(ctx,hero.x-x,hero.y-y,t,reduced);
+          ctx.restore();
+        }else if(image)ctx.drawImage(image,x-w/2,y-h+anchor,w,h);
         else drawFixture(ctx,p,t,reduced,hero);
         ctx.globalAlpha=1;
         if(kind==='cap'){
@@ -139,8 +139,8 @@ export function createMap(ctx,art){
         }
       }
       if(!drawn)player();frontRails(ctx,hero);
-      if(cx<1640&&cx+width>1430&&cy<2300&&cy+height>2070)
-        for(const fall of falls)drawCliffWater(ctx,fall,t,reduced,bounds);
+      if(cx<1640&&cx+width>1430&&cy<2300&&cy+height>2040)
+        drawFalls(ctx,t);
       canopyLight(ctx,bounds,t);
       effects.drawCombatMotes();effects.drawPowder();
       if(!reduced)for(let i=0;i<46;i++){

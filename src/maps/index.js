@@ -102,7 +102,7 @@ export const maps = new Map([
   ['van-moc',{
     name:'Vạn Mộc Bí Cảnh',highRes:true,
     renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
-    assets:Object.fromEntries(Object.entries({tree:'co-thu',cave:'hang-nhen',bamboo:'truc',rock:'da-reu',cap:'nam-lan-tinh'})
+    assets:Object.fromEntries(Object.entries({vanDiep:'../tong-mon/van-diep-duoc-thu',cave:'hang-nhen',bamboo:'truc',rock:'da-reu',cap:'nam-lan-tinh'})
       .map(([key,n])=>[key,new URL('../../assets/maps/van-moc/'+n+'.webp',import.meta.url).href])),
     load:()=>import('./van-moc/map.js')
   }],

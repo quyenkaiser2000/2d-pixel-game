@@ -14,7 +14,7 @@ const frost=['#395c81','#6492b4','#95bed9','#bcddec','#def3fc','#fffefa'];
 
 // Local height points up as in the island groves. All root tips return to
 // the same footprint even on windswept trees with a very crooked leader.
-function rootBed(g,rnd,bark) {
+function rootBed(g,rnd,bark,alpine) {
   ellipse(g,'#23365665',1,0,15,3.5);
   ellipse(g,'#1724349c',0,.2,10,2.6);
   for(const dx of [-13,12,-6,5]) {
@@ -23,6 +23,7 @@ function rootBed(g,rnd,bark) {
       [dx*.7,.85+depth,.98],[dx,depth,.18]],false,bark);
     // Packed snow around the roots stays when wind strips the canopy.
     const x=dx*.88,y=depth-.45,r=2.6+rnd()*2;
+    if(!alpine)continue;
     const lip=[[x-r*1.2,y-.42],[x-r*.47,y-1.3],[x+r*.81,y-.9],[x+r,y],[x-.6,y+1.3]];
     polygon(g,'#6996b4',lip);
     polygon(g,'#c0deed',lip.map(([a,b])=>[a-.5,b+.6]));
@@ -201,7 +202,7 @@ function crown(g,tree) {
   drawLimbs(rear);
   if(fork) wood(g,fork,false,bark);
   wood(g,stem,false,bark);
-  rootBed(g,rnd,bark);
+  rootBed(g,rnd,bark,tree.alpine);
   drawLimbs(front.sort((a,b)=>a.pad.y-b.pad.y));
   // Foreshortened whorls reach towards the viewer. Their snow is lit from
   // above even where the tall hanging fronds conceal the main leader.
@@ -220,13 +221,13 @@ function crown(g,tree) {
 
 // Separate powder and branch seeds keep all needles in register as the
 // renderer blends between snow cover levels during a gust.
-export function coniferArt(seed,snowy,sceneryScale) {
+export function coniferArt(seed,snowy,sceneryScale,alpine=true) {
   const art=canvas(98*sceneryScale,130*sceneryScale);
   const g=art.getContext('2d');
   g.setTransform(sceneryScale,0,0,-sceneryScale,49*sceneryScale,124*sceneryScale);
   const rnd=randomFrom(Math.imul(seed,seed+7531)),drift=randomFrom(seed*2191+844);
   const kind=seed%5,shelves=[];
-  const tree={rnd,drift,green:foliage[seed%3],snowy,pine:kind===0,kind,hang:kind===4,
+  const tree={rnd,drift,alpine,green:foliage[alpine?seed%3:seed%2*2],snowy,pine:kind===0,kind,hang:kind===4,
     bark:kind===0?copper:kind===2?silver:cedarBark,load:5.3+rnd()*1.7,shelves};
   crown(g,tree);
   if(snowy) {

@@ -1,3 +1,4 @@
+import {crest,bank as mountainFoot,west,east} from './spring.js';
 import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {wash} from '../tong-mon/inlay-art.js';
@@ -10,7 +11,7 @@ const paving=['#83968a','#839184','#a0a48b','#869688','#74877c'];
 const decks=bridges.map(()=>createSnowBridge(56,17,()=>0,false));
 const roads=paths.flatMap((route,r)=>surveyRoad(route,()=>25).map((p,i)=>({...p,seed:719*r+31*i})));
 const grass=[54,94,71],shade=[23,57,56],marsh=[48,82,79],poison=[67,72,92];
-const water=[19,85,99],bank=[101,160,140],trail=[116,122,92];
+const water=[22,78,79],bank=[101,160,140],trail=[116,122,92];
 const blend=(a,b,t)=>a+(b-a)*t;
 
 // Only the navigation mask is quantized. Interpolate shorelines and derive the
@@ -26,17 +27,29 @@ function paintTile(left,top){
     const broad=field(x/104,y/77,772),medium=field(x/29,y/18,615),grain=field(x/8,y/5,873);
     const noise=(broad-.5)*39+(medium-.5)*16+(grain-.5)*11+(rng()-.5)*6;
     const wet=weight(WATER)+weight(DECK);
+    const stream=y<2100&&y>1290&&x>1380&&x<2140;
     const ground=y<1640+180*broad&&x>3200?poison:x>4700&&y<3480?marsh:grass;
-    const den=Math.max(0,1-((x-5570)/380)**2-((y-4100)/234)**2);
-    const road=Math.max(den*.64,weight(PATH)*(.28+.42*medium));
+    const den=Math.max(0,1-((x-5570)/430)**2-((y-4100)/285)**2);
+    const glade=Math.max(0,1-((x-1580)/445)**2-((y-905)/315)**2);
+    const gladeSoil=Math.min(1,glade*(1.1+medium*.8));
+    const road=weight(PATH)*(.28+.42*medium)*(1-Math.min(1,2*(den+glade)));
+    const slope=x>west-200 && x<east+200 && y>1400 && y<2590;
+    const side=slope?Math.max(0,Math.min(1,(x-west+200)/255,(east+200-x)/255)):0;
+    const shelf=slope?side*Math.min(1,(y-1400)/350,Math.max(0,(crest(x)-y+26)/85)):0;
+    const shadow=slope?side*Math.max(0,1-Math.abs(y-mountainFoot(x)-21)/107):0;
     const rim=wet>.01&&wet<1;
     for(let k=0;k<3;k++){
       let color=blend(ground[k],shade[k],weight(FOREST)*.9);
       color=blend(color,trail[k],road)+noise;
-      if(den>0)color=blend(color,[65,54,71][k]+noise,den*.79);
+      if(den>0)color=blend(color,[62,56,79][k]+noise,Math.min(1,den*1.42));
+      if(glade>0)color=blend(color,[93,103,68][k]+noise+12*grain,gladeSoil);
+      if(slope){
+        color+=shelf*([21,26,8][k]+medium*14)+noise*shelf*.45;
+        color-=shadow*26;
+      }
       if(wet>.05){
-        const lake=blend(water[k],bank[k],(1-wet)*.8)+noise*.52+9*field(x*.035,y*.27,57);
-        color=rim&&wet<.43?color*.66:wet<.68?bank[k]+35:lake;
+        const lake=blend(stream?blend(water[k],[34,104,92][k],Math.max(0,Math.min(1,(y-1550)/525))):water[k],bank[k],(1-wet)*.8)+noise*.52+9*field(x*.035,y*.27,57);
+        color=rim&&wet<.43?color*.66:wet<.68?bank[k]+35:lake-shadow*23;
       }
       const z=(j*span+i)*4+k;
       d[z]=d[z+4]=d[z+span*4]=d[z+span*4+4]=color;
@@ -50,18 +63,31 @@ function paintTile(left,top){
   for(const {x,y,point,seed,drift} of roads){
     if(x<left-50||y<top-44||x>left+span+50||y>top+span+50||at(x,y)!==PATH)continue;
     const rand=randomFrom(seed+734);
-    const gap=Math.hypot(x-5570,y-4140);
-    if(gap<180+rand()*94)continue;
+    const gap=Math.min(Math.hypot(x-5570,y-4140),Math.hypot(x-1580,y-850));
+    const density=Math.max(0,Math.min(1,(gap-140)/220));
+    if(!density)continue;
+    g.globalAlpha=density;
     wash(g,x,y,49,31,'#ab996a42');
+    // Transverse treads carry the road up both sides of the pass.
+    if(y>2010 && y<2110 && (x>900 && x<1020 || x>2150 && x<2250)){
+      for(const offset of [-3,3]){
+        const slab=(a,b)=>[point(a,-30),point(a,30),point(b,30),point(b,-30)];
+        polygon(g,'#263b3d',slab(offset-3.4,offset+3.4));
+        polygon(g,'#76877a',slab(offset-2.6,offset+1.5));
+        polygon(g,'#b9b89b',slab(offset-2.6,offset-1.6));
+      }
+      continue;
+    }
     for(let m=-1;m<=1;m++){
-      if(rand()<(m?.27:.09))continue;
+      if(rand()>density*(m ? .73 : .91))continue;
       layRoadStone(g,point,m*16+drift+rand()*3,5+rand()*1.7,6+rand()*2,rand,paving);
     }
   }
+  g.globalAlpha=1;
   for(let i=0;i<420;i++){
     const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span),k=at(x,y);
     if(k===WATER){
-      if(i%12)continue;
+      if(i%28||y<2100&&x>1380&&x<2140)continue;
       if(at(x+10,y)!==WATER||at(x,y-10)!==WATER){
         ellipse(g,'#173b45',x,y,7,4);ellipse(g,'#789483',x,y-2,6,3);
       }else if(rng()<.4){
@@ -96,6 +122,19 @@ function paintTile(left,top){
     if(rand()<.3)for(let n=-2;n<=2;n++){
       const h=4+rand()*9;
       polygon(g,n%2?'#517546':'#96b45e',[[u+n,v-2],[u+n+2,v-2],[u+n*3,v-h]]);
+    }
+  }
+  // Litter settles beneath the canopy, thinning towards the combat lane.
+  if(left<2050 && left+span>1100 && top<1210 && top+span>690){
+    const leaf=randomFrom(51102);
+    for(let i=0;i<1350;i++){
+      const a=leaf()*Math.PI*2,r=.64+leaf()*.47;
+      const x=1580+Math.cos(a)*r*372,y=865+Math.sin(a)*r*231;
+      const length=2+leaf()*5,dy=leaf()*6-3;
+      const color=['#b8a755','#998a40','#92a75a','#d5b85d','#546e41'][i%5];
+      if(x<left-8||x>left+span+8||y<top-8||y>top+span+8||y<698)continue;
+      ellipse(g,'#212f3066',x,y+1,length*.61,1.6);
+      polygon(g,color+'a1',[[x-length*.5,y],[x,y-1+dy*.5],[x+length*.5,y+dy],[x,y+1+dy*.5]]);
     }
   }
   return image;

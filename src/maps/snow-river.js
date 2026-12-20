@@ -14,8 +14,8 @@ const channel=[
   [1871,2166,1.74],[1940,2245,1.18]
 ];
 
-function sample(y,i) {
-  const [a,x,u]=channel[i],[b,z,v]=channel[i+1];
+export function sampleChannel(y,i,points=channel) {
+  const [a,x,u]=points[i],[b,z,v]=points[i+1];
   const t=(y-a)/(b-a),s=1-t;
   return x+(z-x)*t*t*(3-2*t)+(b-a)*s*t*(s*u-t*v);
 }
@@ -24,7 +24,7 @@ const end=channel.at(-1)[0];
 const center=new Float64Array(end+1),width=new Float32Array(end+1),open=new Float32Array(end+1);
 for(let y=0,i=0;y<=end;y++) {
   if(y>channel[i+1][0]) i++;
-  center[y]=sample(y,i);
+  center[y]=sampleChannel(y,i);
 }
 for(let y=0;y<=end;y++) {
   const a=Math.max(0,y-8),b=Math.min(end,y+8);

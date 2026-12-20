@@ -1,3 +1,4 @@
+import {spring,bank,centre,lip} from '../src/maps/van-moc/spring.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as forest from '../src/maps/van-moc/layout.js';
@@ -39,14 +40,21 @@ test('Vạn Mộc · chân cây, biển và đèn nằm trên đất, lối lên
   const {props,at}=forest.landscape();
   for(const {kind,x,y} of props){
     const terrain=at(x,y);
-    // Only the waterfall's ledges and wet rocks extend into the lake.
-    if(terrain===forest.WATER){
-      assert.ok(['boulder','rock'].includes(kind) && x>1200 && x<1900 && y>2100 && y<2300,kind+' '+x+','+y);
-    }
+    assert.notEqual(terrain,forest.WATER,kind+' '+x+','+y);
     assert.notEqual(terrain,forest.DECK);
     if(kind==='bamboo')assert.notEqual(terrain,forest.PATH);
   }
   for(const [x,y,w] of forest.bridges){
     for(let i=-w/2-36;i<=w/2+36;i+=4)assert.ok(forest.canWalk(x+i,y),[x+i,y].join());
   }
+});
+
+test('Vạn Mộc · suối đi dưới cầu rồi đổ qua vách xuống hồ',()=>{
+  const {at}=forest.landscape();
+  for(const [x,y] of spring){
+    assert.ok([forest.WATER,forest.DECK].includes(at(x,y)),[x,y].join());
+  }
+  assert.equal(at(centre,lip),forest.WATER);
+  assert.equal(at(centre,lip+60),forest.FOREST);
+  assert.equal(at(centre,bank(centre)+18),forest.WATER);
 });

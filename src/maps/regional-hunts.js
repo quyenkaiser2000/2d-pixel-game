@@ -94,11 +94,21 @@ const fireMoves={
   elite:[line('Hỏa Đao Trảm',112,26,790,1500),circle('Liệt Hỏa Toàn',88,980,1400)],
   mini:[line('Phá Sơn Chùy',136,33,860,1250,{charge:42}),circle('Địa Hỏa Trận',72,1050,1650,{aim:184,linger:1200})]
 };
+const thunderMoves={
+  normal:[[line('Lôi Quang Thủy Tiễn',180,16,740,1280)],
+    [circle('Tử Điện Võng',52,890,1450,{aim:134,linger:850})],
+    [line('Vân Giáp Xung',108,21,750,1220,{charge:66})],
+    [line('Lôi Vĩ Châm',88,16,620,1070)]],
+  elite:[line('Lôi Kích Trảm',128,27,800,1320),circle('Chấn Lôi',94,965,1410)],
+  mini:[line('Thiên Chùy',152,34,880,1250,{charge:52}),circle('Tử Lôi Trận',79,1050,1610,{aim:195,linger:1250})]
+};
 for(const trial of trials){
+  const storm=trial.theme==='storm';
   const fire=trial.id==='xich-diem';
   const register=(rank,type,art,name,attacks,scale)=>{
     const id=trialSpeciesId(trial,rank,type);
-    const skin=trial.id==='van-moc'?({normal:['moc-doc-chu','linh-oa','dang-ngu'][type],
+    const skin=storm?({normal:['loi-ngu','tu-dien-chu','van-giap-trung','loi-hat'][type],
+      elite:'loi-ve',mini:'thien-loi-su',boss:'loi-long'})[rank]:trial.id==='van-moc'?({normal:['moc-doc-chu','linh-oa','dang-ngu'][type],
       elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:fire?({
         normal:['nham-tich','hoa-giap-trung','xich-hat','nham-nha-tru'][type],
         elite:'hoa-ve',mini:'dia-hoa-ho-phap',boss:'ma-vien'})[rank]:undefined;
@@ -107,12 +117,11 @@ for(const trial of trials){
       tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
   };
   trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
-    fire?fireMoves[art]:trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
-  register('elite',0,trial.types[1],trial.names.at(-2),fire?fireMoves.elite:
+    storm?thunderMoves.normal[i]:fire?fireMoves[art]:trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
+  register('elite',0,trial.types[1],trial.names.at(-2),storm?thunderMoves.elite:fire?fireMoves.elite:
     trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
-  register('mini',0,trial.types[0],trial.names.at(-1),fire?fireMoves.mini:
+  register('mini',0,trial.types[0],trial.names.at(-1),storm?thunderMoves.mini:fire?fireMoves.mini:
     trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
-  const storm=trial.theme==='storm';
   register('boss',0,trial.id,trial.boss,[
     line(trial.moves[0],storm?258:175,44,storm?520:720,930,storm?{charge:96}:{}),
     circle(trial.moves[1],164,980,1200),

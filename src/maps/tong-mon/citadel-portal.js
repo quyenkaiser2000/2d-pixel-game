@@ -80,7 +80,7 @@ function canopy(g) {
   diamond(g,0,-90,2,4,ivory);
 }
 
-function dragon(g) {
+export function dragon(g) {
   wash(g,23,-46,27,42,'#2bc79a54');
   // The broad upper coil tapers into a cloud at the sill.
   g.beginPath();

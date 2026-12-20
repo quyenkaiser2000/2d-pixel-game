@@ -181,13 +181,14 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
 
 for(const [id,name,tier,locked,count] of [
   ['van-moc','Vạn Mộc','luyen-khi-7','xich-diem',47],
-  ['xich-diem','Xích Diễm','luyen-khi-9','thien-loi',60]
+  ['xich-diem','Xích Diễm','luyen-khi-9','thien-loi',60],
+  ['thien-loi','Thiên Lôi','truc-co-1',null,72]
 ])test(name+' kiểm cảnh giới, đồng bộ phòng hai kết nối và cho phép quay lại', {timeout:10000},async t=>{
   const {clients,db,api}=await setupTeam(t,tier);
   const leader=clients.get('leader'),member=clients.get('member');
   assert.equal((await leader.call('party',{action:'create'})).status,200);
   db.prepare('insert into party_members(account_id,party_id) select ?,id from parties').run(member.accountId);
-  assert.equal((await leader.call('party',{action:'mode',id:locked,mode:0})).status,403);
+  if(locked)assert.equal((await leader.call('party',{action:'mode',id:locked,mode:0})).status,403);
   assert.equal((await leader.call('party',{action:'mode',id,mode:0})).status,200);
   for(const client of [leader,member])assert.equal((await client.call('party',{action:'ready',id,mode:0})).status,200);
   assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);

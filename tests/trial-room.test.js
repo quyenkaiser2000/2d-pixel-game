@@ -1,8 +1,7 @@
-import {shorePoint} from '../src/maps/van-moc/layout.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createTrialRoom} from '../scripts/trial-room.mjs';
-import {trials,trialSpawns,sealY} from '../src/maps/trials.js';
+import {trials,trialSpawns,sealY,geography} from '../src/maps/trials.js';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
 
 for(const plan of trials)for(const mode of [0,1,2]){
@@ -19,7 +18,7 @@ for(const plan of trials)for(const mode of [0,1,2]){
     let now=1000;
     function kill(slot,i){
       const player=heroes[i%heroes.length];
-      player.state=plan.id==='van-moc'&&!trial.canWalk(slot.x,slot.y)?shorePoint(slot.x,slot.y):{x:slot.x,y:slot.y};
+      player.state=geography(plan.id).waterAt?.(slot.x,slot.y)?geography(plan.id).shorePoint(slot.x,slot.y):{x:slot.x,y:slot.y};
       assert.ok(trial.canWalk(player.state.x,player.state.y));
       const enemy=[...trial.nearby(slot)].find(e=>e.home.x===slot.x && e.home.y===slot.y);
       assert.ok(enemy);
@@ -46,14 +45,16 @@ for(const plan of trials)for(const mode of [0,1,2]){
   });
 }
 
-import {waterAt} from '../src/maps/van-moc/layout.js';
+import {shorePoint,waterAt} from '../src/maps/van-moc/layout.js';
 import {techniques} from '../src/skills/sword-combo.js';
 
-test('Đằng Ngư · bơi, phun nước trúng bờ, không bị kéo lên cạn, đánh kiếm từ bờ',()=>{
-  const plan=trials.find(t=>t.id==='van-moc');
+for(const [id,skin,move] of [['van-moc','dang-ngu','Phun nước'],['thien-loi','loi-ngu','Lôi Quang Thủy Tiễn']])
+test(skin+' · bơi, tấn công bờ, không bị kéo lên cạn, đánh kiếm từ bờ',()=>{
+  const plan=trials.find(t=>t.id===id);
+  const {shorePoint,waterAt}=geography(id);
   const hits=[];
   const trial=createTrialRoom(plan,{mode:0},1,(p,s,power,key)=>hits.push(key),()=>1,()=>{});
-  const fish=trial.snapshot(0).mobs.filter(m=>huntSpecies.get(m.species).skin==='dang-ngu');
+  const fish=trial.snapshot(0).mobs.filter(m=>huntSpecies.get(m.species).skin===skin);
   assert.equal(fish.length,8);
   let now=1000;
   for(let n=0;n<100;n++){
@@ -66,7 +67,7 @@ test('Đằng Ngư · bơi, phun nước trúng bờ, không bị kéo lên cạ
     const player={accountId:1,state:bank,stats:{attack:99999},health:{}};
     assert.ok(trial.canWalk(bank.x,bank.y));
     assert.ok(!trial.canWalk(m.x,m.y));
-    assert.equal(huntSpecies.get(m.species).attacks[0].name,'Phun nước');
+    assert.equal(huntSpecies.get(m.species).attacks[0].name,move);
     for(let i=0;i<100&&!hits.includes(m.id);i++)trial.tick(.05,now+=50,[player]);
     assert.ok(hits.includes(m.id),m.id);
     foe.pull(bank);

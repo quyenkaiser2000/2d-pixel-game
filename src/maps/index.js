@@ -99,7 +99,14 @@ export const maps = new Map([
     load:()=>import('./dung-nham/map.js'),
     assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}
   }],
-  ...trials.map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
+  ['van-moc',{
+    name:'Vạn Mộc Bí Cảnh',highRes:true,
+    renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
+    assets:Object.fromEntries(Object.entries({tree:'co-thu',cave:'hang-nhen',bamboo:'truc',rock:'da-reu',cap:'nam-lan-tinh'})
+      .map(([key,n])=>[key,new URL('../../assets/maps/van-moc/'+n+'.webp',import.meta.url).href])),
+    load:()=>import('./van-moc/map.js')
+  }],
+  ...trials.filter(t=>t.id!=='van-moc').map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
     load:async()=>{const {createTrialMap}=await import('./trial-map.js');return {createMap:(ctx,art)=>createTrialMap(ctx,art,t)};}}]),
   [iceVeinMapId,{
     name:'Động Băng Mạch',

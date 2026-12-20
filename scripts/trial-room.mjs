@@ -1,6 +1,6 @@
 import {createHunt} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
-import {trialModes,trialSpawns,trialWalk,trialGroups} from '../src/maps/trials.js';
+import {trialModes,trialSpawns,geography,trialGroups} from '../src/maps/trials.js';
 
 // One instance per admitted run. The boss does not exist in the target registry until the last kill.
 export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
@@ -8,7 +8,8 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
   const roster=trialSpawns(plan),boss=roster.pop();
   const packs=new Map(),alive=new Map(),counts=[0,0,0],contributors=new Set();
   let open=false,openedAt=0;
-  const canWalk=(x,y)=>trialWalk(x,y,open);
+  const layout=geography(plan.id);
+  const canWalk=(x,y)=>layout.canWalk(x,y,open);
   const contribute=p=>contributors.add(Number(p.accountId));
   function spawn(slot,index){
     const {rank,species,x,y,pack}=slot;
@@ -31,7 +32,7 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
         if(!alive.size){
           open=true;openedAt=now;
           spawn(boss,roster.length);
-          announce('Kết giới đã mở · '+plan.boss+' xuất hiện ở phía bắc!');
+          announce('Kết giới đã mở · '+plan.boss+' xuất hiện ở '+(plan.id==='van-moc'?'Cổ Thụ Ngàn Năm':'phía bắc')+'!');
         }
       }
     }

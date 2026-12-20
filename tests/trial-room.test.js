@@ -31,12 +31,12 @@ for(const plan of trials)for(const mode of [0,1,2]){
     now+=90000;
     trial.tick(.05,now,[]);
     assert.equal(trial.snapshot(now).mobs.length,1);
-    assert.equal(trial.canWalk(1440,420),false);
+    assert.equal(trial.canWalk(boss.x,boss.y),false);
     kill(last,0);
-    assert.equal(trial.canWalk(1440,420),true);
+    assert.equal(trial.canWalk(boss.x,boss.y),true);
     assert.deepEqual(trial.snapshot(now).progress.counts,plan.counts);
     assert.equal(trial.snapshot(now).mobs[0].species,boss.species);
-    assert.equal(other.canWalk(1440,420),false);
+    assert.equal(other.canWalk(boss.x,boss.y),false);
     assert.equal(news.length,1);
     kill(boss,0);
     assert.equal(trial.snapshot(now).progress.cleared,true);

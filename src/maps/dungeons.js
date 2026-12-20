@@ -23,7 +23,7 @@ export const dungeons = new Map([
       {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}
     ]
   }],
-  ...trials.map(t=>[t.id,{...t,partyOnly:true,dailyLimit:dailyChests,banner:trialArt(t.id),
+  ...trials.map(t=>[t.id,{...t,partyOnly:true,dailyLimit:dailyChests,banner:t.id==='van-moc'?new URL('../../assets/maps/van-moc/rung.webp',import.meta.url).href:trialArt(t.id),
     bossArt:trialArt(t.id,0),thumbnail:trialArt(t.id,0),
     rewards:[...t.gifts.map(([id,name])=>({name,image:new URL('../../assets/ui/loot/'+id+'.png',import.meta.url).href})),
       {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}]}])

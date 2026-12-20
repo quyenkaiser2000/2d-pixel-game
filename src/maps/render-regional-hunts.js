@@ -29,11 +29,12 @@ export function createHuntRenderer(ctx,hero) {
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
-      const key=boss?species.id+pose:existing || species.trial?species.art:species.id;
+      const key=species.skin?species.skin:boss?species.id+pose:existing || species.trial?species.art:species.id;
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
+        image.src=species.skin?new URL('../../assets/maps/van-moc/'+species.skin+'.webp',import.meta.url).href:
+          boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
       }
       const color=species.color??hardColors[species.area];

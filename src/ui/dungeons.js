@@ -84,7 +84,9 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     for(const el of dialog.querySelectorAll('[data-drop-source]'))el.hidden=el.dataset.dropSource!==selected.id;
     find('[data-dungeon-name]').textContent=selected.name;
     find('[data-dungeon-boss]').textContent=selected.boss;
-    find('[data-dungeon-boss-art]').src=selected.bossArt;
+    const bossArt=find('[data-dungeon-boss-art]');
+    bossArt.hidden=!selected.bossArt;
+    if(selected.bossArt)bossArt.src=selected.bossArt;
 
     rewards.replaceChildren(...selected.rewards.map(({image,name})=>{
       const item=element('li');

@@ -116,7 +116,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     form.hidden=true;detail.hidden=false;
     match.disabled=host.disabled=true;
     panel.style.setProperty('--scene',`url("${dungeon().banner}")`);
-    panel.style.setProperty("--beast",`url("${dungeon().bossArt}")`);
+    panel.style.setProperty("--beast",dungeon().bossArt?`url("${dungeon().bossArt}")`:"none");
     heading('Sảnh tìm đội','Đang tìm phòng…');
     note('');send('view');
   }
@@ -225,7 +225,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     }
     if(!rooms.length){
       const empty=node('div');empty.className='dl-empty';
-      const img=node('img');img.src=dungeon().thumbnail;img.alt='';
+      const img=node('img');img.src=dungeon().banner;img.alt='';
       const change=button('',openPicker);
       change.className='dl-empty-map';change.setAttribute('aria-label','Đổi bí cảnh');
       change.append(img);

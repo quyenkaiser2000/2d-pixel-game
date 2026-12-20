@@ -1,3 +1,4 @@
+import {createDungeonTiles} from '../dungeon-tiles.js';
 import {bridgeOffset} from '../tong-mon/bridges.js';
 import {floorProfile,understory} from '../van-moc/forest-floor.js';
 import {drawStoneChip} from '../tong-mon/rock-art.js';
@@ -5,7 +6,7 @@ import {canvas,randomFrom,ellipse,clamp} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {drawBridgeStructure,drawIslandBridge} from '../tong-mon/bridge-art.js';
 import {surveyRoad,layRoadStone} from '../snow-road-art.js';
-import {landscape,cols,rows,LAND,ROAD,POOL} from './layout.js';
+import {landscape,courts,cols,rows,LAND,ROAD,POOL} from './layout.js';
 
 const span=320;
 const paving=['#828996','#727d92','#9296a2','#7e8799','#788697'];
@@ -50,8 +51,10 @@ function roadWear(left,top,roads){
 
 // Project a continuous face below each southern lip. Start each column a
 // full drop above the tile so strata and hanging roots meet across seams.
-function tile(left,top,roads){
-  const {at,bank,props}=landscape(),s=span/2,img=canvas(span,span),g=img.getContext('2d');
+let roads;
+export function paintTile(left,top,surface=canvas){
+  roads??=landscape().paths.flatMap((route,r)=>surveyRoad(route,()=>25).map((p,i)=>({...p,seed:719*r+31*i})));
+  const {at,bank,props}=landscape(),s=span/2,img=surface(span,span),g=img.getContext('2d');
   const wear=roadWear(left,top,roads);
   const profile=floorProfile(left,top,span,(x,y)=>at(x,y)===POOL?POOL:LAND,[]);
   const pixels=g.createImageData(span,span),d=pixels.data;
@@ -141,15 +144,10 @@ function chain(g,b){
   }
 }
 export function createGround(){
-  const {paths,bridges,bank}=landscape(),cache=new Map(),decks=new Map();
-  const roads=paths.flatMap((route,r)=>surveyRoad(route,()=>25).map((p,i)=>({...p,seed:719*r+31*i})));
-  return (g,{x,y,width,height})=>{
-    for(let v=Math.floor(y/span)*span;v<y+height;v+=span)for(let u=Math.floor(x/span)*span;u<x+width;u+=span){
-      const key=v*10000+u,img=cache.get(key)??tile(u,v,roads);
-      cache.delete(key);cache.set(key,img);
-      if(cache.size>72)cache.delete(cache.keys().next().value);
-      g.drawImage(img,u,v);
-    }
+  const tiles=createDungeonTiles('thien-loi',span,paintTile,72,courts.slice(1));
+  const {bridges,bank}=landscape(),decks=new Map();
+  const draw=(g,{x,y,width,height})=>{
+    tiles(g,x,y,width,height);
     for(const b of bridges){
       const start=b.along(b.start),end=b.along(b.end),pad=Math.abs(b.end-b.start)*.15+145;
       const l=Math.floor(Math.min(start.x,end.x)-pad),t=Math.floor(Math.min(start.y,end.y)-pad);
@@ -171,6 +169,9 @@ export function createGround(){
       g.drawImage(deck,l,t,w,h);
     }
   };
+  draw.court=tiles.court;
+  draw.dispose=tiles.dispose;
+  return draw;
 }
 export function overview(){
   const img=canvas(cols,rows),g=img.getContext('2d'),{grid}=landscape();

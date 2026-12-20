@@ -30,7 +30,7 @@ export function createMap(ctx,art,{explore=false}={}){
     const progress=presence.trial();
     return progress?.id==='thien-loi'?progress:null;
   }
-  const {props:objects}=landscape(),ground=createGround(),courts=createCourts();
+  const {props:objects}=landscape(),ground=createGround(),courts=createCourts(ground.court);
   const {paint,isle,contact}=scenery(art),storm=createStorm(isle);
   function drawLandscape(g,b,t,hero,actor,reduced=false){
     storm.sky(g,b,t);ground(g,b);storm.water(g,b,t,reduced);courts(g,t,b);
@@ -70,7 +70,7 @@ export function createMap(ctx,art,{explore=false}={}){
   }
   let raster;
   return {id:'thien-loi',title:'Thiên Lôi Cổ Điện',mapWidth,mapHeight,spawn,zoneAt,objects,trainingPosts:[],
-    canWalk:(x,y)=>canWalk(x,y,explore||!!current()?.open),minimapMarkers:markers,createOverview:()=>raster??=overview(),createRenderer,drawLandscape,
+    canWalk:(x,y)=>canWalk(x,y,explore||!!current()?.open),minimapMarkers:markers,dispose:ground.dispose,createOverview:()=>raster??=overview(),createRenderer,drawLandscape,
     leavesFootprint:()=>false,emitsDashDust:()=>false,
     environment:{palette:{cloudLight:['#bcdcff','#efe5ff'],cloudShadow:'#203053',cloudMid:'#718dc2',
       dustShadow:'#263754',dustLight:'#c7e8fa'},showsGroundTrace:()=>false,emitsWindDust:()=>false,

@@ -1,3 +1,4 @@
+import {createDungeonTiles} from '../dungeon-tiles.js';
 import {floorProfile,understory} from './forest-floor.js';
 import {drawHabitats} from './habitats.js';
 import {crest,bank as mountainFoot,west,east} from './spring.js';
@@ -18,8 +19,8 @@ const blend=(a,b,t)=>a+(b-a)*t;
 
 // Only the navigation mask is quantized. Interpolate shorelines and derive the
 // colour channels in world space so neighbouring cached tiles always agree.
-function paintTile(left,top){
-  const base=canvas(span,span),soil=base.getContext('2d'),{at}=landscape();
+export function paintTile(left,top,surface=canvas){
+  const base=surface(span,span),soil=base.getContext('2d'),{at}=landscape();
   const rng=randomFrom(left*811+top*47+329);
   const profile=floorProfile(left,top,span,at);
   const pixels=soil.createImageData(span,span),d=pixels.data;
@@ -75,7 +76,7 @@ function paintTile(left,top){
   }
   soil.putImageData(pixels,0,0);
   // Keep the soil pixel grid, but resolve reeds, silk and paving at PC density.
-  const image=canvas(span*2,span*2),g=image.getContext('2d');
+  const image=surface(span*2,span*2),g=image.getContext('2d');
   g.imageSmoothingEnabled=false;
   g.scale(2,2);
   g.drawImage(base,0,0);
@@ -169,22 +170,17 @@ function paintTile(left,top){
 }
 
 export function createGround(){
-  const cache=new Map();
-  return (g,{x,y,width,height})=>{
-    for(let v=Math.floor(y/span)*span;v<y+height;v+=span)for(let u=Math.floor(x/span)*span;u<x+width;u+=span){
-      const key=v*10000+u;
-      const tile=cache.get(key)??paintTile(u,v);
-      cache.delete(key);cache.set(key,tile);
-      g.drawImage(tile,u,v,span,span);
-    }
-    const limit=Math.max(18,(Math.ceil(width/span)+2)*(Math.ceil(height/span)+2));
-    while(cache.size>limit)cache.delete(cache.keys().next().value);
+  const tiles=createDungeonTiles('van-moc',span,paintTile,42);
+  const draw=(g,{x,y,width,height})=>{
+    tiles(g,x,y,width,height);
     bridges.forEach(([u,v,w,h],i)=>{
       if(Math.abs(u-x-width/2)>width/2+w||Math.abs(v-y-height/2)>height/2+h)return;
       g.save();g.translate(u,v);g.scale(w/112,h/34);
       decks[i].deck(g,0,0);decks[i].drawRail(g,0,-17,true);g.restore();
     });
   };
+  draw.dispose=tiles.dispose;
+  return draw;
 }
 export function frontRails(g,hero){
   bridges.forEach(([x,y,w,h],i)=>{

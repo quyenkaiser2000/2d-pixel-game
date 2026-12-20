@@ -26,7 +26,7 @@ export function createExploration(terrainAt = floorAt) {
     return !hasSeenEdge || !terrainAt(targetX,targetY);
   }
 
-  let boosted=false;
+  let boosted=false, dirty;
   function reveal(x,y,lit=false) {
     if (fullyRevealed) return;
     if (isBossRoom(x,y)) {
@@ -41,7 +41,7 @@ export function createExploration(terrainAt = floorAt) {
     lastCol=col;
     lastRow=row;
 
-    let changed=false;
+    let left=columns,top=rows,right=-1,bottom=-1;
     const sight=radius*(lit?1.42:1);
     const reach=Math.ceil(sight/step);
     for (let r=Math.max(0,row-reach); r<=Math.min(rows-1,row+reach); r++) {
@@ -51,10 +51,14 @@ export function createExploration(terrainAt = floorAt) {
         const px=(c+.5)*step, py=(r+.5)*step;
         if (Math.hypot(px-x,py-y)>sight || !visibleFrom(x,y,px,py)) continue;
         cells[i]=1;
-        changed=true;
+        left=Math.min(left,c);right=Math.max(right,c);
+        top=Math.min(top,r);bottom=Math.max(bottom,r);
       }
     }
-    if (changed) revision++;
+    if (right>=0) {
+      dirty={left,top,right,bottom};
+      revision++;
+    }
   }
 
   function isExplored(x,y) {
@@ -62,7 +66,7 @@ export function createExploration(terrainAt = floorAt) {
       (fullyRevealed || cells[Math.floor(y/step)*columns+Math.floor(x/step)]===1);
   }
 
-  return {cells, reveal, isExplored, get revision(){ return revision; }, get fullyRevealed(){ return fullyRevealed; }};
+  return {cells, reveal, isExplored, get dirty(){return dirty;}, get revision(){ return revision; }, get fullyRevealed(){ return fullyRevealed; }};
 }
 
 export function createFog(exploration) {
@@ -84,10 +88,14 @@ export function createFog(exploration) {
   function draw(ctx,x,y,width,height) {
     if (exploration.fullyRevealed) return;
     if (drawnRevision!==exploration.revision) {
-      for (let i=0; i<exploration.cells.length; i++) {
+      // A resumed or skipped frame may span multiple reveals.
+      const patch=drawnRevision>=0 && drawnRevision+1===exploration.revision && exploration.dirty;
+      const {left,top,right,bottom}=patch || {left:0,top:0,right:columns-1,bottom:rows-1};
+      for(let r=top;r<=bottom;r++)for(let c=left;c<=right;c++){
+        const i=r*columns+c;
         pixels.data[i*4+3]=exploration.cells[i] ? 0 : 255;
       }
-      g.putImageData(pixels,0,0);
+      g.putImageData(pixels,0,0,left,top,right-left+1,bottom-top+1);
       drawnRevision=exploration.revision;
     }
     ctx.save();

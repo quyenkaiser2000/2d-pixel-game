@@ -153,7 +153,7 @@ export function createMap(ctx,art){
   }
   return {id:'van-moc',title:'Vạn Mộc Bí Cảnh',mapWidth,mapHeight,spawn,zoneAt,
     canWalk:(x,y)=>canWalk(x,y,!!current()?.open),objects,trainingPosts:[],
-    minimapMarkers:markers,createOverview:()=>raster??=overview(),createRenderer,
+    minimapMarkers:markers,dispose:ground.dispose,createOverview:()=>raster??=overview(),createRenderer,
     leavesFootprint:()=>false,emitsDashDust:()=>false,
     environment:{palette:{cloudLight:['#a4e6c6','#efffe6'],cloudShadow:'#244655',cloudMid:'#629895',
       dustShadow:'#37564d',dustLight:'#dcebac'},showsGroundTrace:()=>false,emitsWindDust:()=>false,

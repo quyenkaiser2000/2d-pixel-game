@@ -101,8 +101,8 @@ function terrace(g,x,y,w,steps){
     for(const side of [-1,1])diamond(g,x+side*(u-14),v+9,6,3,'#e8c384');
   }
 }
-function court(x,y,w,h){
-  const img=canvas(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
+export function paintCourt(x,y,w,h,surface=canvas){
+  const img=surface(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
   g.scale(2,2);
   g.translate(w+40,h+40);
   const cut=Math.round(h*.42),rim=r=>beveled(0,0,w-r,h-r,cut-r*.5);
@@ -182,17 +182,14 @@ function court(x,y,w,h){
   for(const s of [-1,1])ellipse(g,s<0?light:ink,s*R/2,0,R*.134,R*.134);
   return img;
 }
-export function createCourts(){
-  const images=new Map();
+export function createCourts(getCourt){
   return (g,t,b)=>{
     courts.forEach(([x,y,w,h],i)=>{
       if(x+w+80<b.x||x-w-80>b.x+b.width||y+h+100<b.y||y-h-100>b.y+b.height)return;
       if(!i){
         g.save();g.translate(x,y);g.scale(1.32,1.32);drawForestCourt(g,0,0);drawFrostSeal(g,0,0);g.restore();
       }else{
-        const img=images.get(i)??court(x,y,w,h);
-        images.delete(i);images.set(i,img);
-        if(images.size>3)images.delete(images.keys().next().value);
+        const img=getCourt(x,y,w,h,paintCourt);
         g.drawImage(img,x-w-40,y-h-40,2*w+80,2*h+80);
       }
       if(y===4736){

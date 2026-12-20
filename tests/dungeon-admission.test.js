@@ -10,6 +10,7 @@ import WebSocket from 'ws';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {dungeonView,nextDungeonAdmission} from '../scripts/dungeon-admission.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
+import {encounters,waterAt} from '../src/maps/van-moc/layout.js';
 import {seedLegacyAccounts} from './helpers/seed.js';
 
 const id='dong-bang-mach';
@@ -210,7 +211,18 @@ test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và 
   const a=await join(leader),b=await join(member);
   assert.equal(a.progress.dots.length,47);
   assert.equal(a.progress.open,false);
-  assert.deepEqual(a.progress.dots,b.progress.dots);
+  assert.equal(b.progress.dots.length,a.progress.dots.length);
+  const homes=encounters();
+  a.progress.dots.forEach((dot,i)=>{
+    const home=homes[i],other=b.progress.dots[i];
+    // Đằng Ngư can swim between the two clients' arrival ticks.
+    if(home.rank!=='normal'||home.type!==2)return assert.deepEqual(dot,other);
+    for(const [x,y,rank] of [dot,other]){
+      assert.equal(rank,0);
+      assert.ok(waterAt(x,y));
+      assert.ok(Math.hypot(x-home.x,y-home.y)<=18.01);
+    }
+  });
   b.ws.close();
   await once(b.ws,'close');
   assert.equal((await member.call('play',{action:'claim'})).status,200);

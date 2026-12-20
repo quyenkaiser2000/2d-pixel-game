@@ -11,7 +11,9 @@ export function robeSheets(atlases,player) {
   const prefix=robePrefix(player);
   if (prefix && atlases[prefix+'Walk']) {
     const walk=atlases[prefix+'Walk'];
-    return {seat:atlases[prefix+'LotusSeat'],flight:atlases[prefix+'Flight'],idle:walk,walk,fight:atlases[prefix+'Fight'],move:atlases[prefix+'Action'],
+    // The seated pose follows idle and all walking frames.
+    return {meditationColumn:walk.naturalWidth===10*288 ? 9 : 4,
+      seat:atlases[prefix+'LotusSeat'],flight:atlases[prefix+'Flight'],idle:walk,walk,fight:atlases[prefix+'Fight'],move:atlases[prefix+'Action'],
       magic:atlases[prefix+'Magic'],scale:prefix==='cloud' ? .5 : .47};
   }
   if (player.skin==='lam-phong') return {
@@ -46,7 +48,7 @@ const motion=[
   ['extra',0],['move',0],['extra',0],['extra',0]
 ];
 export function drawRobeMotion(ctx,art,direction,frame) {
-  if (art.magic && motion[frame][0]==='extra') return drawRobe(ctx,art,direction,'walk',4);
+  if (art.magic && motion[frame][0]==='extra') return drawRobe(ctx,art,direction,'walk',art.meditationColumn);
   drawRobe(ctx,art,direction,...motion[frame]);
 }
 
@@ -78,6 +80,7 @@ export function robeTip(player,direction,combo,loaded) {
 }
 
 const lamEdges=[[35,69,21,91],[35,69,21,91],[43,71,40,94],[60,71,71,91],[65,70,77,90]];
+const lamWalkEdges=[[32,69,21,88],[34,69,20,89],[42,71,38,93],[55,65,67,84],[62,66,74,88]];
 const trucEdges=[[31,69,15,90],[34,69,18,90],[37,70,23,91],[59,69,70,90],[64,69,77,90]];
 const outfitEdges={
   cloud:[[29,67,16,94],[28,69,15,94],[39,68,26,94],[54,68,66,92],[62,67,74,89]],
@@ -89,6 +92,7 @@ export function robeEdge(player,direction,frame) {
   if (edges) return edges[robeView(direction)];
   const male=player.appearance==='male';
   const view=robeView(direction);
+  if (frame && player.skin==='lam-phong') return lamWalkEdges[view];
   const edge=(male?lamEdges:trucEdges)[view];
   if (frame && view===2) return male?[43,71,39,94]:[40,70,35,92];
   return edge;

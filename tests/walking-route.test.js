@@ -54,7 +54,7 @@ test('Manual movement and auto-run use the same terrain speed', async()=>{
     return hero.x-x;
   };
   const walking=step();
-  assert.ok(Math.abs(walking-136.5*.8*.1)<1e-8);
+  assert.ok(Math.abs(walking-98.28*.8*.1)<1e-8);
   dx=0;
   assert.ok(await autoRun.goTo(hero,150,124));
   assert.ok(Math.abs(step()-walking)<1e-8);
@@ -62,7 +62,7 @@ test('Manual movement and auto-run use the same terrain speed', async()=>{
   assert.deepEqual([hero.x,hero.y],[150,124]);
   hero.mounted=conMount.id;
   dx=-1;
-  assert.ok(Math.abs(step()+walking*1.5)<1e-8);
+  assert.ok(Math.abs(step()+136.5*.8*.1*1.5)<1e-8);
 });
 
 test('A separated area with no opening does not create a route',async()=>{
@@ -98,4 +98,17 @@ test('Auto-run clears the outer footing at the great Tông Môn gate',async()=>{
   for(let i=0;i<180 && hero.destination;i++) character.move(1/30);
   assert.deepEqual([hero.x,hero.y],[1587,gate.y-14]);
   assert.equal(hero.destination,undefined);
+});
+
+test('The five eight-frame outfits cover the Tông Môn reference distance in 2.5 seconds',()=>{
+  for (const [appearance,skin] of [
+    ['male','lam-phong'],['male','default'],['female','default'],
+    ['female','nguyet-hoa'],['female','truc-anh']
+  ]) {
+    const actor=createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})});
+    Object.assign(actor.hero.player,{appearance,skin});
+    for (let frame=0;frame<75;frame++) actor.move(1/30);
+    assert.ok(Math.abs(actor.hero.x-245.7)<1e-6,skin);
+    assert.equal(actor.hero.stride,actor.hero.x);
+  }
 });

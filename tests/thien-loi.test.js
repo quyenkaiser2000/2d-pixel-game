@@ -96,3 +96,18 @@ test('Lôi Long · báo trước đủ ba chiêu và để lại vùng sét gây
   for(let i=0;i<30&&hits.length===4;i++)room.tick(.05,now+=50,party);
   assert.ok(hits[4][1]>1);
 });
+
+test('Mây Thiên Lôi vẫn phủ mọi vùng vực, kể cả sát rìa đảo',async()=>{
+  const {skyMask}=await import('../src/maps/thien-loi/storm.js');
+  const {mapWidth,mapHeight}=await import('../src/maps/thien-loi/layout.js');
+  const {bank}=landscape(),clip=skyMask(bank);
+  const covered=new Uint8Array(cols*(mapHeight/cell));
+  const g={beginPath(){},clip(){},rect(x,y,w,h){
+    for(let v=y;v<y+h;v+=cell)covered.fill(1,(v/cell)*cols+x/cell,(v/cell)*cols+Math.min(cols,(x+w)/cell));
+  }};
+  assert.ok(clip(g,{x:0,y:0,width:mapWidth,height:mapHeight}));
+  assert.ok(covered.includes(0));
+  for(let y=0;y<mapHeight;y+=cell)for(let x=0;x<mapWidth;x+=cell){
+    if(bank(x,y)<0)assert.equal(covered[(y/cell)*cols+x/cell],1);
+  }
+});

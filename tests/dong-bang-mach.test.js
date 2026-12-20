@@ -91,3 +91,28 @@ test('Sương mở quanh người chơi, dừng ở bờ vực và giữ vùng �
   assert.ok(exploration.isExplored(380,406));
   assert.ok(exploration.revision>firstRevision);
 });
+
+test('Mặt nạ sương chỉ cập nhật vùng mới và vẫn đúng khi bỏ qua khung hình',async t=>{
+  const {createFog}=await import('../src/maps/dong-bang-mach/fog.js');
+  const old=globalThis.document;
+  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document;});
+  const patches=[];
+  const g={
+    createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+    putImageData:(image,x,y,left,top,w,h)=>patches.push([w,h]),
+    save(){},restore(){},drawImage(){}
+  };
+  globalThis.document={createElement:()=>({getContext:()=>g})};
+  const fog=createFog(createExploration(()=>true));
+  const draw=()=>fog.draw(g,0,0,mapWidth,mapHeight);
+  draw();
+  fog.reveal(280,1500);
+  draw();
+  assert.ok(patches[1][0]<patches[0][0] && patches[1][1]<patches[0][1]);
+  draw();
+  assert.equal(patches.length,2);
+  fog.reveal(350,1500);
+  fog.reveal(600,1500);
+  draw();
+  assert.deepEqual(patches[2],patches[0]);
+});

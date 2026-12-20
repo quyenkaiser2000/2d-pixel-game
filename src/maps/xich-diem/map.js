@@ -52,8 +52,10 @@ export function createMap(ctx,art){
     while(next<layers.length)layers[next++].draw();
     ground.front(g,hero);
     for(let i=0;i<mapWidth*mapHeight/8500;i++){
-      const u=(i*631)%mapWidth+Math.sin(t+i)*13,v=((i*1297-t*14)%mapHeight+mapHeight)%mapHeight;
-      if(u<x||u>x+width||v<y||v>y+height)continue;
+      const v=((i*1297-t*14)%mapHeight+mapHeight)%mapHeight;
+      if(v<y||v>y+height)continue;
+      const u=(i*631)%mapWidth+Math.sin(t+i)*13;
+      if(u<x||u>x+width)continue;
       g.globalAlpha=.56+.43*Math.sin(t*2+i);
       g.fillStyle=i%3?'#ff9b47':'#ffe08b';g.fillRect(Math.floor(u),Math.floor(v),2,2);
     }
@@ -75,7 +77,7 @@ export function createMap(ctx,art){
   }
   return {id:'xich-diem',title:'Xích Diễm Địa Cung',mapWidth,mapHeight,spawn,zoneAt,
     canWalk:(x,y)=>canWalk(x,y,!!current()?.open),objects,trainingPosts:[],drawLandscape,
-    minimapMarkers:markers,createOverview:()=>raster??=overview(),createRenderer,
+    minimapMarkers:markers,dispose:ground.dispose,createOverview:()=>raster??=overview(),createRenderer,
     leavesFootprint:()=>false,emitsDashDust:()=>false,
     environment:{palette:{cloudLight:['#f6a557','#ffd99c'],cloudShadow:'#342635',cloudMid:'#885044',
       dustShadow:'#392535',dustLight:'#f2b478'},showsGroundTrace:()=>false,emitsWindDust:()=>false,

@@ -1,3 +1,4 @@
+import {createDungeonTiles} from '../dungeon-tiles.js';
 import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {wash,arc,diamond,TAU,beveled,outline,path} from '../tong-mon/inlay-art.js';
@@ -10,8 +11,8 @@ const paving=['#796459','#69595a','#8b7160','#725f59','#64545a'];
 const roads=paths.flatMap((route,r)=>surveyRoad(route,()=>25).map((p,i)=>({...p,seed:719*r+31*i})));
 const magma=[[61,32,46],[94,35,39],[158,42,28],[207,54,20],[244,77,18],[255,125,24],[255,182,47],[255,227,117]];
 const blend=(a,b,t)=>a+(b-a)*t;
-function paintTile(left,top){
-  const base=canvas(span,span),soil=base.getContext('2d'),{at,dry}=landscape();
+export function paintTile(left,top,surface=canvas){
+  const base=surface(span,span),soil=base.getContext('2d'),{at,dry}=landscape();
   // Retain the exact hot spans so the road survey and gravel can never
   // stamp a stray stone on the interpolated edge of a lava channel.
   const mask=new Path2D();
@@ -71,8 +72,8 @@ function paintTile(left,top){
   return base;
 }
 
-function court(x,y,w,h){
-  const img=canvas(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
+export function paintCourt(x,y,w,h,surface=canvas){
+  const img=surface(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
   g.scale(2,2);g.translate(w+40,h+40);
   const cut=Math.round(h*.42),rim=r=>beveled(0,0,w-r,h-r,cut-r*.5);
   polygon(g,'#191320',rim(-6));
@@ -107,21 +108,13 @@ function court(x,y,w,h){
   return img;
 }
 export function createGround(){
-  const cache=new Map();
-  const deck=createSnowBridge(56,17,()=>0,false,{density:10,smooth:false}),plazas=new Map();
+  const tiles=createDungeonTiles('xich-diem',span,paintTile,80,courts);
+  const deck=createSnowBridge(56,17,()=>0,false,{density:10,smooth:false});
   const draw=(g,{x,y,width,height})=>{
-    for(let v=Math.floor(y/span)*span;v<y+height;v+=span)for(let u=Math.floor(x/span)*span;u<x+width;u+=span){
-      const key=v*10000+u;
-      const tile=cache.get(key)??paintTile(u,v);
-      cache.delete(key);cache.set(key,tile);
-      if(cache.size>80)cache.delete(cache.keys().next().value);
-      g.drawImage(tile,u,v,span,span);
-    }
-    courts.forEach(([u,v,w,h],i)=>{
+    tiles(g,x,y,width,height);
+    courts.forEach(([u,v,w,h])=>{
       if(u+w+40<x||u-w-40>x+width||v+h+40<y||v-h-40>y+height)return;
-      const image=plazas.get(i)??court(u,v,w,h);
-      plazas.delete(i);plazas.set(i,image);
-      if(plazas.size>3)plazas.delete(plazas.keys().next().value);
+      const image=tiles.court(u,v,w,h,paintCourt);
       g.drawImage(image,u-w-40,v-h-40,2*w+80,2*h+80);
     });
     bridges.forEach(([u,v,w,h])=>{
@@ -144,6 +137,7 @@ export function createGround(){
     });
   };
   draw.front=(g,hero)=>frontRails(g,deck,hero);
+  draw.dispose=tiles.dispose;
   return draw;
 }
 

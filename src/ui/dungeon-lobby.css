@@ -114,3 +114,40 @@
 .dl-inspect strong span,.dl .dl-inspect:hover strong {color:#95f2df}
 .dl-person .dl-ready,.dl-person .dl-wait {flex:none;font-size:.86em;color:#b4c7c9}
 .dl-person .dl-ready {color:#83ebc5}
+
+/* The banner stays in place while the room pane becomes a map chooser. */
+.dl .dl-map-toggle {
+  position:absolute;inset:0;width:100%;border:none;background:transparent;
+  display:flex;align-items:end;justify-content:end;padding:8px
+}
+.dl-map-toggle span {
+  padding:3px 9px;border:1px solid #b6925e;color:#ffdfa2;background:#0c232bee;
+  font-size:.86em;box-shadow:inset 0 0 0 2px #162f36
+}
+.dl-map-toggle:is(:hover,[aria-expanded=true]) span {border-color:#ffe0a4;background:#59402d}
+.dl-map-toggle[aria-expanded=true] span {display:none}
+.dl-map-toggle[aria-expanded=true]::after {content:'Đóng ▴';background:#102832;padding:3px 8px;color:var(--gold)}
+.dl .dl-empty-map {background:none;padding:0;border:0}
+.dl-empty-map:hover img {filter:brightness(1.3)}
+.dl-picking :is([data-room],form,footer>div) {display:none}
+#dl-maps {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;
+  padding:12px;flex:1;overflow:auto;grid-auto-rows:minmax(85px,1fr)
+}
+#dl-maps button {
+  background:linear-gradient(0deg,#04151afa,#061925a6 42%,#08212c11 88%),var(--land) center/cover;
+  display:flex;flex-direction:column;justify-content:end;align-items:start;text-align:left;
+  text-shadow:0 1px 3px #000;color:#ffe8bb;border-color:#637d76;position:relative
+}
+#dl-maps small {color:#c4dfd8}
+#dl-maps button:is(:enabled:hover,[aria-pressed=true]) {border-color:#ffd38a;box-shadow:inset 0 0 0 2px #d79e4f80}
+#dl-maps button[aria-pressed=true]::after {
+  content:'✓';position:absolute;top:4px;right:5px;background:#132d33;color:#ffda94;
+  width:22px;text-align:center;border:1px solid #d5a765;border-radius:50%
+}
+#dl-maps button:disabled {filter:grayscale(.8)}
+@media(max-height:630px),(max-width:860px){
+  #dl-maps {padding:5px;gap:5px;grid-auto-rows:minmax(68px,1fr)}
+  #dl-maps button {padding:4px 6px;font-size:.93em}
+  .dl-map-toggle span {padding:1px 4px}
+}

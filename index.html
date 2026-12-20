@@ -645,7 +645,10 @@
           <div class="dl-list"></div>
         </section>
         <section class="dl-detail">
-          <header><small data-sub></small><h3></h3><p data-caption></p></header>
+          <header><small data-sub></small><h3></h3><p data-caption></p>
+            <button type="button" class="dl-map-toggle" aria-controls="dl-maps" aria-expanded="false" aria-label="Chọn bí cảnh"><span>Đổi bí cảnh ▾</span></button>
+          </header>
+          <div id="dl-maps" role="group" aria-label="Chọn bí cảnh" hidden></div>
           <div data-room></div>
           <form hidden>
             <label>Độ khó<select name="mode"></select></label>

@@ -1,4 +1,4 @@
-import {difficultyModes} from '../maps/dungeons.js';
+import {dungeons,difficultyModes} from '../maps/dungeons.js';
 import {pointsLabel} from '../skills/skill-grades.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 
@@ -18,11 +18,13 @@ function portrait(person){
   img.src=wardrobePreview({...person,appearance:person.appearance==='female'?'female':'male'}).portrait;
   return img;
 }
-export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,confirmReady,start}){
+export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,confirmReady,start,selectDungeon,canSelect,points}){
   const find=s=>dialog.querySelector(s),panel=find('.dl'),list=find('.dl-list'),detail=find('[data-room]');
   const prep=find('[data-prep]'),tab=find('[data-lobby]'),form=find('.dl form'),status=find('.dl footer span');
   const search=find('.dl-search input'),filter=find('.dl-search select'),quick=find('[data-quick-mode]');
   const match=find('[data-match]'),host=find('[data-host]'),fields=form.elements;
+  const picker=find('#dl-maps'),trigger=find('.dl-map-toggle');
+  let changing=false,displayed;
   let inspection=0,profileTimeout,reconnecting=false,submitting=false;
   let state,key,editing=false,busy=false,timeout,linked=false;
   difficultyModes.forEach(({name},i)=>{
@@ -31,6 +33,56 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
   for(let level=5;level<=11;level++)fields.level.add(new Option(pointsLabel(level),String(level)));
   const visible=()=>dialog.open && !panel.hidden;
   const note=text=>{status.textContent=text;};
+  function closePicker(){
+    if(!picker.hidden)note('');
+    picker.hidden=true;
+    trigger.setAttribute('aria-expanded','false');
+    panel.classList.remove('dl-picking');
+  }
+  function sync(){
+    if(visible() && displayed!==dungeon().id){
+      quick.value='0';
+      show();
+    }
+  }
+  function openPicker(){
+    if(busy||submitting||changing)return;
+    if(!picker.hidden){closePicker();return;}
+    const mine=state?.mine;
+    const locked=state?.active || mine && mine.leader!==state.viewer;
+    picker.replaceChildren();
+    for(const map of dungeons.values()){
+      const current=map.id===dungeon().id,low=points()<(map.level??5);
+      const item=button('',async()=>{
+        if(changing||busy||submitting)return;
+        if(current){closePicker();trigger.focus();return;}
+        if(!canSelect(map.id)){note('Đang cập nhật đội, vui lòng thử lại.');return;}
+        changing=true;
+        panel.inert=true;
+        try{
+          const error=await selectDungeon(map);
+          if(error){note(error);return;}
+          sync();
+        }finally{changing=false;panel.inert=false;}
+        if(visible())trigger.focus();
+      });
+      item.dataset.map=map.id;
+      item.style.setProperty('--land',`url("${map.banner}")`);
+      item.setAttribute('aria-pressed',String(current));
+      item.disabled=!current && (low||!!locked);
+      item.append(node('strong',map.name),node('small',(low?'Khóa · ':'')+pointsLabel(map.level??5)));
+      picker.append(item);
+    }
+    picker.hidden=false;
+    panel.classList.add('dl-picking');
+    trigger.setAttribute('aria-expanded','true');
+    note(state?.active?'Đội đã vào bí cảnh.':locked?'Chỉ đội trưởng có thể đổi bí cảnh.':
+      mine?'Đổi bí cảnh sẽ ngừng tuyển và đặt lại xác nhận sẵn sàng.':'Chọn bí cảnh để xem các đội đang tuyển.');
+  }
+  trigger.onclick=openPicker;
+  dialog.addEventListener('cancel',event=>{
+    if(visible()&&!picker.hidden){event.preventDefault();closePicker();trigger.focus();}
+  });
   function send(action,params={}){
     if(busy)return;
     if(!online() || !presence?.social({op:'lobby',action,dungeon:dungeon().id,...params})){
@@ -50,13 +102,17 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     prep.setAttribute('aria-pressed',String(!active));
     dialog.scrollTop=0;
   }
-  function hide(){inspection++;clearTimeout(profileTimeout);toggle(false);editing=false;linked=false;}
+  function hide(){closePicker();inspection++;clearTimeout(profileTimeout);toggle(false);editing=false;linked=false;}
   function show(token){
     if(!online())return showStatus?.('Đăng nhập để tìm đội.');
+    closePicker();
+    displayed=dungeon().id;
+    inspection++;
+    clearTimeout(profileTimeout);
     state=null;key=token;linked=Boolean(token);editing=false;
     search.value='';filter.value='-1';
     toggle(true);
-    list.replaceChildren();detail.replaceChildren();
+    list.replaceChildren();detail.replaceChildren();find('[data-total]').textContent='';
     form.hidden=true;detail.hidden=false;
     match.disabled=host.disabled=true;
     panel.style.setProperty('--scene',`url("${dungeon().banner}")`);
@@ -155,7 +211,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     list.replaceChildren();
     for(const r of rooms){
       const leader=r.members.find(m=>m.id===r.leader);
-      const item=button('',()=>{editing=false;key=r.key;render();});
+      const item=button('',()=>{closePicker();editing=false;key=r.key;render();});
       item.className='dl-entry';
       item.setAttribute('aria-pressed',String(!editing && (mine ? mine.listing?.key===r.key : key===r.key)));
       const text=node('div');
@@ -170,13 +226,16 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     if(!rooms.length){
       const empty=node('div');empty.className='dl-empty';
       const img=node('img');img.src=dungeon().thumbnail;img.alt='';
-      empty.append(img,node('strong',state.list.length?'Không có phòng phù hợp':'Chưa có đội đăng tuyển'),
+      const change=button('',openPicker);
+      change.className='dl-empty-map';change.setAttribute('aria-label','Đổi bí cảnh');
+      change.append(img);
+      empty.append(change,node('strong',state.list.length?'Không có phòng phù hợp':'Chưa có đội đăng tuyển'),
         node('small',state.list.length?'Thử đổi bộ lọc hoặc tên trưởng đội.':mine?'Đội của bạn có thể mời riêng đạo hữu.':'Ghép nhanh để mở phòng chờ người cùng độ khó.'));
       list.append(empty);
     }
     host.hidden=editing || !!mine && (!lead || active || mine.members.length>=3);
     host.textContent=mine?(mine.listing?'Sửa tuyển đội':'Đăng tuyển'):'Tạo phòng';
-    host.disabled=match.disabled=false;
+    host.disabled=match.disabled=points()<(dungeon().level??5);
     quick.hidden=match.hidden=!!mine || editing;
     form.hidden=!editing;detail.hidden=editing;
     detail.replaceChildren();
@@ -266,5 +325,5 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     if(state?.mine && !next.mine){editing=false;key=undefined;}
     state=next;render();
   });
-  return {show,hide,poll(){if(visible())send('view');}};
+  return {show,hide,sync,poll(){if(visible())send('view');}};
 }

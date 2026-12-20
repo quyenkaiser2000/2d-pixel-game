@@ -463,7 +463,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
         row.append(el('time','',new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})),
           m.from && m.from!==self?button(name,()=>inspect({id:m.from}),'s-name'):el('b','',name??'Thiên hạ'),
           richText(m.text));
-        if (m.recruit && openLobby) row.append(button('Xem phòng',()=>{panel.close();openLobby(m.recruit);},'s-link'));
+        if (m.recruit && openLobby) row.append(button('Xem phòng',()=>{panel.close();openLobby(m.recruit,m.dungeon);},'s-link'));
         if (m.item) row.append(button('['+itemName(m.item)+']',()=>detail(m.item),'s-link'));
         body.append(row);
       }

@@ -66,6 +66,8 @@ import { awakenConvergence, createSpiritRootProfile, getSpiritRoot, rollSpiritRo
 import {createTowerClient} from './tower/client.js';
 import {towerKeeper,towerSiteAt} from './tower/site.js';
 import { defaultMap, maps } from './maps/index.js';
+import {bindTrialProgress} from './ui/trial-progress.js';
+import {cultivationPoints} from './skills/skill-grades.js';
 import { dungeons } from './maps/dungeons.js';
 import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
@@ -536,6 +538,9 @@ function foundationScanMarkers() {
 }
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview, () => {
   const scanned = foundationScanMarkers();
+  const trial=presence.trial();
+  if(trial && trial.id===activeMap)for(const [x,y,rank] of trial.dots)
+    scanned.push({x,y,rank,kind:rank===3?'trialBoss':trial.dots.length<5?'last':'trial'});
   if (socialUI) scanned.push(...socialUI.markers(activeMap));
   if (activeMap !== seaMapId) return scanned;
   const boss = presence.worldBoss();
@@ -2446,7 +2451,7 @@ function mapEntryIssue(id) {
   if (id===seaMapId && !featureUnlocked(player,'world-boss')) return 'Boss thế giới mở từ Luyện Khí 7.';
   if (dungeons.has(id) && !featureUnlocked(player,'dungeons')) return 'Bí cảnh mở từ Luyện Khí 5.';
   if (id===seaMapId && (!onlineAccount || !worldBossEntry)) return 'Mở Boss thế giới cạnh Bí cảnh để vào Biển Bắc Minh.';
-  if (dungeons.has(id) && (!onlineAccount || dungeonAdmission!==id)) return 'Mở Bí cảnh cạnh Thành tựu để vào Động Băng Mạch.';
+  if (dungeons.has(id) && (!onlineAccount || dungeonAdmission!==id)) return 'Mở Bí cảnh cạnh Thành tựu để vào phòng đội.';
   if (map?.canEnter && !map.canEnter(player)) return map.lockedMessage;
 }
 
@@ -2870,6 +2875,7 @@ function frame(now) {
     }
   }
   updateTrainingPointer();
+  updateTrial(activeMap,presence.trial());
   worldBossPanel.updateHud(!pendingMap && game ? sharedPveMaps.get(activeMap)?.boss : undefined);
   requestAnimationFrame(frame);
 }
@@ -3334,7 +3340,7 @@ const activityLoot={
   rewards:filter=>itemWorkspace.open('rewards',filter),
   exchange:filter=>itemWorkspace.open('exchange',filter)
 };
-bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...activityLoot,sources:['ice-bat','ice-boss'],filter:'ice'});
+bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...activityLoot,sources:['ice-bat','ice-boss','van-moc','xich-diem','thien-loi'],filter:'ice'});
 bindLootPanel(document.querySelector('[data-loot-kun]'),{...activityLoot,sources:['kun-boss'],filter:'boss'});
 // Quái vùng tự trả đồ vào túi. Gói không nhận được vẫn còn trong Thưởng chờ nhận.
 const huntClaims=[];
@@ -3408,7 +3414,16 @@ async function sweepPendingLoot() {
 }
 // Receipts may arrive after the combat event or while another screen is open.
 setInterval(()=>{ if (onlineAccount) void itemWorkspace.refresh(); },12000);
+const updateTrial=bindTrialProgress(document.querySelector('#trial-progress'),async()=>{
+  const data=presence.trial();
+  if(!data || data.id!==activeMap || !game || !liveHero || pendingMap || !data.dots.length)return;
+  const distance=([x,y])=>Math.hypot(x-liveHero.x,y-liveHero.y);
+  const [x,y]=data.dots.reduce((a,b)=>distance(a)<distance(b)?a:b);
+  stopAutoForManualMove();
+  if(!await game.goTo(x,y,{nearest:true,arrivalRadius:32}))showStatus('Đã ở gần mục tiêu hoặc chưa thể di chuyển.');
+});
 const dungeonPanel=bindDungeons(dungeonDialog,{
+  points:()=>cultivationPoints(player?.tier),
   presence,showStatus,showMember:member=>socialUI?.showMember(member),
   openDialog,inviteDialog:partyInviteDialog,invite:()=>socialUI?.invite(),activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
@@ -3717,7 +3732,7 @@ accounts.init().then(async ({account, offline}) => {
         applyForgeSave(reply);
       }});
     bindRankings(rankingDialog,{getPlayer:()=>player,presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
-    socialUI=bindSocial({presence,openLobby:key=>dungeonPanel.lobby(key),player,getHero:()=>liveHero,openDialog,isDialogOpen,
+    socialUI=bindSocial({presence,openLobby:(key,id)=>dungeonPanel.lobby(key,id),player,getHero:()=>liveHero,openDialog,isDialogOpen,
       refreshMap:()=>{if (liveHero && !tower?.active) minimap.draw(liveHero,mapDialog.open);},
       enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
       fighting:()=>game?.combatRecovery?.()>0,maps,

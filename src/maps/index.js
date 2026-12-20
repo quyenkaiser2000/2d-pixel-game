@@ -1,3 +1,4 @@
+import {trials,trialArt} from './trials.js';
 import {arrivals} from '../npcs/people.js';
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {mountArtFiles} from '../characters/mounts.js';
@@ -98,6 +99,8 @@ export const maps = new Map([
     load:()=>import('./dung-nham/map.js'),
     assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}
   }],
+  ...trials.map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
+    load:async()=>{const {createTrialMap}=await import('./trial-map.js');return {createMap:(ctx,art)=>createTrialMap(ctx,art,t)};}}]),
   [iceVeinMapId,{
     name:'Động Băng Mạch',
     highRes:true,

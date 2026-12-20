@@ -53,6 +53,7 @@ let playIdentity, playState, playBlocked;
 const meditationGraceMs = 5000;
 let pendingMeditation = null;          // {request, active, timer}
 let resumeMeditation = null;           // {timer, request?} khi mất kết nối giữa lúc đang thiền
+let trialState;
 let reconnectTimer;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
@@ -250,6 +251,7 @@ function connect() {
     if (data.wolf) wolfState = {...data.wolf, receivedAt:now};
     const worldBoss=data.iceBoss ?? data.kunBoss;
     worldBossState=worldBoss && {...worldBoss,receivedAt:now};
+    trialState=data.trial;
     hunts=data.hunts??[];
     iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;
@@ -303,6 +305,7 @@ function connect() {
       pendingTravel=undefined;
     }
     remotes.clear();
+    trialState=undefined;
     hunts=[];
     me = null;
     meMap = undefined;
@@ -410,6 +413,7 @@ export const presence = {
   },
   setMap(id,{preview=false}={}) {
     if (mapId !== id) {
+      trialState=undefined;
       resetArena();
       positionCorrection=undefined;
       meMap = undefined;
@@ -419,6 +423,7 @@ export const presence = {
     mapId = id;
     mapPreview=preview;
     remotes.clear();
+    trialState=undefined;
     hunts=[];
     if (!socket) connect();
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));
@@ -643,6 +648,7 @@ export const presence = {
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
+  trial:()=>trialState,
   worldBoss:() => worldBossState,
   iceBats:() => iceBats,
   hunts:()=>hunts,

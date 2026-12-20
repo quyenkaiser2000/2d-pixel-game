@@ -25,11 +25,11 @@ test('Lượt bí cảnh sang ngày mới lúc 00:00 giờ Việt Nam',()=>{
   assert.equal(nextDungeonAdmission(dungeon,{...admitted,admitted_until:0},after).day,'2026-12-09');
 });
 
-test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
+async function setupTeam(t,tier='luyen-khi-1'){
   const folder=await mkdtemp(join(tmpdir(),'party-dungeon-'));
   const file=join(folder,'game.sqlite');
   const names=['leader','member','third','outsider'];
-  const {file:legacy,cookies}=await seedLegacyAccounts(folder,names.map(username=>({username,progress:{tier:'luyen-khi-1'}})));
+  const {file:legacy,cookies}=await seedLegacyAccounts(folder,names.map(username=>({username,progress:{tier}})));
   const api=await createAccountApi(file,legacy,{databaseUrl:null});
   const db=new DatabaseSync(file);
   const server=createServer((req,res)=>api(req,res,req.url));
@@ -60,6 +60,11 @@ test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặ
     clients.set(name,{accountId,call,connect,enter:()=>call('dungeons/enter',{id})});
   }
 
+  return {clients,db,api};
+}
+
+test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
+  const {clients,db,api}=await setupTeam(t);
   const leader=clients.get('leader'),member=clients.get('member'),third=clients.get('third'),outsider=clients.get('outsider');
   assert.equal((await leader.call('party',{action:'create'})).status,200);
   assert.equal((await leader.enter()).status,409);
@@ -70,13 +75,13 @@ test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặ
   for (const player of [member,third]) add.run(player.accountId,partyId);
   for (const player of [leader,member]) assert.equal((await player.call('party',{action:'ready'})).status,200);
   assert.equal((await leader.enter()).status,409);
-  assert.deepEqual((await (await leader.call('dungeons')).json()).items,[{id,used:0,limit:3,active:false,mode:0,cleared:[]}]);
+  assert.deepEqual((await (await leader.call('dungeons')).json()).items.filter(d=>d.id==='dong-bang-mach'),[{id,used:0,limit:3,active:false,mode:0,cleared:[]}]);
   assert.equal((await third.call('party',{action:'ready'})).status,200);
   assert.equal((await member.enter()).status,409);
   const results=await Promise.all([leader.enter(),leader.enter()]);
   for (const result of results) {
     assert.equal(result.status,200);
-    assert.deepEqual((await result.json()).items,[{id,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
+    assert.deepEqual((await result.json()).items.filter(d=>d.id==='dong-bang-mach'),[{id,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
   }
   const run=api.dungeonRun(leader.accountId,id);
   assert.ok(run?.id);
@@ -120,7 +125,7 @@ test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặ
   assert.ok(await mapReply(memberSocket,roomMessage));
   assert.equal(await used(member),0);
   memberSocket.close();
-  assert.deepEqual((await (await member.enter()).json()).items,[{id,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
+  assert.deepEqual((await (await member.enter()).json()).items.filter(d=>d.id==='dong-bang-mach'),[{id,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
 
   // Người chưa vào không tiêu lượt hồi sinh. Sau 5 lần hồi sinh, đội gục sẽ đóng phòng.
   await api.eliminateDungeonRun(run.id,leader.accountId,Date.now());
@@ -155,6 +160,12 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
   db.prepare('insert into dungeon_clears values(1,?,0)').run(id);
   assert.equal(call(2,'mode',1).status,409);
   call(2,'ready',0);
+  const choose=uid=>runSqlite(db,managePartyDungeons(uid,{action:"mode",id:"van-moc",mode:0},1000));
+  assert.equal(choose(2).status,409);
+  const moved=choose(1);
+  assert.equal(moved.party.destination,"van-moc");
+  assert.ok(moved.party.members.every(m=>!m.ready));
+  assert.equal(call(2,"ready",0).status,409);
   const changed=call(1,'mode',1);
   assert.ok(changed.party.members.every(m=>!m.ready));
   assert.equal(call(2,'ready',0).status,409);
@@ -166,4 +177,45 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
   assert.equal(call(1,'mode',0).status,409);
   const run=runSqlite(db,findDungeonRun(2,id,1001));
   assert.deepEqual([run.mode,run.size,run.revives],[1,2,3]);
+});
+
+test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và cho phép quay lại', {timeout:10000},async t=>{
+  const {clients,db,api}=await setupTeam(t,'luyen-khi-7');
+  const leader=clients.get('leader'),member=clients.get('member');
+  const id='van-moc';
+  assert.equal((await leader.call('party',{action:'create'})).status,200);
+  db.prepare('insert into party_members(account_id,party_id) select ?,id from parties').run(member.accountId);
+  assert.equal((await leader.call('party',{action:'mode',id:'xich-diem',mode:0})).status,403);
+  assert.equal((await leader.call('party',{action:'mode',id,mode:0})).status,200);
+  for(const client of [leader,member])assert.equal((await client.call('party',{action:'ready',id,mode:0})).status,200);
+  assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);
+  const run=api.dungeonRun(leader.accountId,id);
+  assert.equal(run.size,2);
+  assert.equal(api.dungeonRun(member.accountId,id).id,run.id);
+  async function join(client){
+    const ws=await client.connect();
+    let request=0;
+    async function travel(map){
+      ws.send(JSON.stringify({t:'map',m:map,request:++request,runId:run.id}));
+      for(;;){
+        const [raw]=await once(ws,'message');
+        const result=JSON.parse(raw);
+        if(result.t==='travel-result')assert.ok(result.position,result.message);
+        if(map===id?result.trial:result.t==='travel-result')return result.trial;
+      }
+    }
+    await travel('tong-mon');
+    return {ws,progress:await travel(id)};
+  }
+  const a=await join(leader),b=await join(member);
+  assert.equal(a.progress.dots.length,47);
+  assert.equal(a.progress.open,false);
+  assert.deepEqual(a.progress.dots,b.progress.dots);
+  b.ws.close();
+  await once(b.ws,'close');
+  assert.equal((await member.call('play',{action:'claim'})).status,200);
+  const c=await join(member);
+  assert.deepEqual(c.progress.counts,a.progress.counts);
+  assert.ok(c.progress.remaining<a.progress.remaining);
+  a.ws.close();c.ws.close();
 });

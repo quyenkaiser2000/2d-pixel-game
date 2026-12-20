@@ -280,6 +280,18 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
         drawAlly(ctx,ax,ay,allySize,marker.leader);
         previousAlly={x:ax,y:ay};
       }
+      else if(marker.kind==='trialBoss'){
+        ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI/4);
+        ctx.fillStyle='#ab2228';ctx.strokeStyle='#ffdc78';ctx.lineWidth=2;
+        ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore();
+      }
+      else if(marker.kind==='trial' || marker.kind==='last'){
+        ctx.beginPath();
+        ctx.arc(px,py,marker.kind==='last'?5:showWholeMap?3:2,0,2*Math.PI);
+        ctx.strokeStyle='#191424';ctx.lineWidth=2;ctx.stroke();
+        ctx.fillStyle=marker.kind==='last'?'#ffec63':['#ff7666','#d184ff','#ffc061'][marker.rank];
+        ctx.fill();
+      }
       else if (marker.kind === 'scan') drawScanMarker(ctx, px, py, showWholeMap ? 5 : 4);
       else drawBossMarker(ctx, px, py, showWholeMap ? 26 : 16);
     }

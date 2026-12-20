@@ -105,8 +105,8 @@ export function createSocial(players,send,roomKey,store) {
   const online=()=>[...players.values()].filter(p=>p.accountId && p.play && !p.disconnectUntil && p.map);
   const tell=(p,data)=>send(p.ws,{t:'social',...data});
   const field=createFieldParty(online,tell,store,roomKey);
-  const lobby=createLobby(online,tell,store,field,async(p,text,key,now)=>{
-    const post={channel:'world',from:uid(p),name:p.name,text,at:now,actor:p.id,key:randomUUID(),recruit:key};
+  const lobby=createLobby(online,tell,store,field,async(p,text,key,now,dungeon)=>{
+    const post={channel:'world',from:uid(p),name:p.name,text,at:now,actor:p.id,key:randomUUID(),recruit:key,dungeon};
     const result=await store.social(uid(p),{op:'post',post,now});
     if(result.error)return result.error;
     for(const peer of online())if(!result.blocked.includes(uid(peer))){

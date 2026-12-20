@@ -137,3 +137,25 @@
   .dungeon-stats {grid-template-columns:1fr 1fr 1.23fr 1fr;font-size:.8em}
   .dungeon-footer {position:sticky;bottom:-10px;z-index:2;background:#102831;padding-block:7px;margin-block:0}
 }
+.dungeons-list{display:flex;gap:6px;margin:0 0 10px;overflow-x:auto;scrollbar-width:thin}
+.dungeons-list button{display:flex;align-items:center;gap:8px;flex:1 0 170px;text-align:left;padding:6px 9px}
+.dungeons-list button[aria-pressed=true]{background:linear-gradient(110deg,#64431f,#283832);border-color:#ebc47b;box-shadow:inset 3px 0 #e9c16e}
+.dungeons-list button img{height:38px;width:44px;object-fit:contain;image-rendering:pixelated}
+.dungeons-list button small{display:block;color:#a9cec5}
+#trial-progress{position:absolute;left:1%;top:30%;width:177px;z-index:8;font:600 13px/1.45 var(--ui-font);background:#091e26ec;color:#f8e6bd;border:1px solid #af9055;box-shadow:0 2px 8px #0008,inset 0 0 0 2px #254443;pointer-events:auto}
+#trial-progress button{display:flex;justify-content:space-between;background:#203f41;border:0;color:#ffdf98;font:inherit;padding:5px 8px;width:100%;cursor:pointer}
+#trial-progress section{padding:5px 9px 8px}
+#trial-progress div{display:flex;justify-content:space-between}
+#trial-progress em,#trial-progress b{font-style:normal;color:#90ebd7}
+#trial-progress progress{display:block;width:100%;accent-color:#36cda2;height:9px;margin:4px 0}
+#trial-progress small{display:block;text-align:center}
+#trial-progress [data-find]:not([hidden]){justify-content:center;border:1px solid #ac914f;background:#56442b;margin-top:4px;padding:2px}
+#trial-progress [hidden]{display:none}
+@media(max-height:520px){
+ .dungeons-list{gap:4px;margin-bottom:4px}
+ .dungeons-list button{padding:3px 5px;gap:4px;flex-basis:146px}
+ .dungeons-list button img{height:27px;width:32px}
+ #trial-progress{top:4%;left:auto;right:19%;font-size:10px;width:136px}
+ #trial-progress section{padding:2px 7px 4px}
+ #trial-progress button{padding:2px 6px}
+}

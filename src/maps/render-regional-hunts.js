@@ -1,3 +1,4 @@
+import {trialArt} from './trials.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
@@ -13,7 +14,7 @@ function sheetFrame(hunt,now) {
 
 function progress(hunt) {
   const attack=huntSpecies.get(hunt.species).attacks[hunt.attack?.index];
-  return attack ? Math.max(0,Math.min(1,1-hunt.attack.remaining/attack.windup)) : 0;
+  return attack ? Math.max(0,Math.min(1,1-hunt.attack.remaining/(hunt.attack.duration??attack.windup))) : 0;
 }
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
@@ -26,14 +27,16 @@ export function createHuntRenderer(ctx,hero) {
       const species=huntSpecies.get(hunt.species);
       if (!species || !hunt.hp && !(hunt.downAge<540)) continue;
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
-      const key=existing?species.art:species.id;
+      const boss=species.rank==='boss';
+      const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
+      const key=boss?species.id+pose:existing || species.trial?species.art:species.id;
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
+        image.src=boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
       }
-      const color=hardColors[species.area];
+      const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
       const size=Math.round((species.elite?64:existing?46:34)*(species.scale??1));
       ctx.save();
@@ -45,7 +48,7 @@ export function createHuntRenderer(ctx,hero) {
       ctx.ellipse(0,1,size*.33,5,0,0,Math.PI*2);
       ctx.fill();
       const attack=species.attacks[hunt.attack?.index];
-      if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>attack.recovery-(attack.linger??120))) {
+      if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??120))) {
         const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
@@ -70,7 +73,7 @@ export function createHuntRenderer(ctx,hero) {
         ctx.save();
         ctx.filter=hunt.flash?'brightness(1.65)':[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':''].filter(Boolean).join(' ')||'none';
         ctx.imageSmoothingEnabled=false;
-        if (hunt.dx<0) ctx.scale(-1,1);
+        if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
         if (existing) {
           // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
@@ -88,10 +91,11 @@ export function createHuntRenderer(ctx,hero) {
               -size/2,-height+bob+6,size,height);
           }
         } else {
-          const height=Math.round(size*image.naturalHeight/image.naturalWidth);
+          const height=boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
           const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
           if (!hunt.hp) ctx.rotate(.18+hunt.downAge/600);
-          ctx.drawImage(image,-size/2+lean,-height+bob,size,height);
+          const w=boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
+          ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
         }
         ctx.restore();
       }

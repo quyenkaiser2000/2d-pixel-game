@@ -23,6 +23,7 @@ import {deerProfile,wildDeerSite} from '../src/characters/deer.js';
 import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {totalCombatPower} from '../src/characters/character-power.js';
+import {trialById} from '../src/maps/trials.js';
 import {cultivationPoints} from '../src/skills/skill-grades.js';
 import {comprehensionEarly} from '../src/skills/comprehension.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -350,6 +351,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (req.method==='POST') {
           const account=await store.authenticated(digest);
           const progress=account && (await store.publicAccount(account)).progress;
+          const trial=trialById.get(body.id);
+          if (trial && action!=='leave' && (!progress || cultivationPoints(restorePlayer(progress).player.tier)<trial.level))
+            throw new RequestError(403,'Chưa đủ cảnh giới để vào '+trial.name+'.');
           if (progress && !featureUnlocked(restorePlayer(progress).player,'dungeons')) {
             throw new RequestError(403,'Bí cảnh và tổ đội mở từ Luyện Khí tầng 5.');
           }

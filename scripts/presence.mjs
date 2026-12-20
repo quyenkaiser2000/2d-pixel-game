@@ -16,6 +16,8 @@ import {advanceKheDrill,counterKheDrill,startKheDrill} from './khe-truc-drill.mj
 import {kheDrillMap} from '../src/maps/khe-truc-drill.js';
 import {fieldPeaceMs,fieldSpeedActive,supplyEffectBase,supplyRestoreShare} from '../src/characters/field-supplies.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
+import {createTrialRoom} from './trial-room.mjs';
+import {trialById} from '../src/maps/trials.js';
 import {createRegionalHunts} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, tickElements} from './five-elements.mjs';
@@ -201,7 +203,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const dungeonRooms=new Map();
   const sectorWalk=new Map([...walkableByMap,['tong-mon',createSectWalkability()],['tieu-vu',retreatWalk],
     [kheDrillMap,kheTrucCanWalk]]);
-  const terrainFor=player=>player.map==='vong-trieu'
+  const terrainFor=player=>player.dungeonRoom?.trial?.canWalk??normalTerrain(player);
+  const normalTerrain=player=>player.map==='vong-trieu'
     ? (x,y)=>marketWalk(x,y,player.marketOpen)
     : [wolfMap,'sa-mac','lien-vu'].includes(player.map)
       ? (x,y)=>sectorWalk.get(player.map)(x,y,player.flightLevel>0) : sectorWalk.get(player.map);
@@ -269,13 +272,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     },bat=>preview || !batPending.has(bat),difficultyModes[mode]);
     return encounter;
   }
-  function openDungeonRoom(run) {
+  function openDungeonRoom(run,map) {
     const existing=dungeonRooms.get(run.id);
     if (existing) return existing;
     // Mỗi lượt bí cảnh (một tổ đội) có boss và dơi riêng.
-    const {boss,bats,batPending}=createIceEncounter(run.preview===true,run.mode,run.size);
+    const plan=trialById.get(map);
+    const {boss,bats,batPending}=plan?{bats:[]}:createIceEncounter(run.preview===true,run.mode,run.size);
     const room={id:run.id,revives:run.revives,mode:run.mode,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
       attackers:new Set(),batRewards:[],boss,bats,batPending};
+    if(plan)room.trial=createTrialRoom(plan,room,run.size??1,huntOptions.hitPlayer,huntOptions.playerMultiplier,
+      message=>{for(const [ws,p] of players)if(p.dungeonRoom===room)send(ws,{t:'social',lobbyNotice:message});});
     dungeonRooms.set(run.id,room);
     return room;
   }
@@ -671,7 +677,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               // Bí cảnh và Biển Bắc Minh (boss thế giới) vào và ra qua bảng giao diện, không qua cổng trên bản đồ:
               // không bắt đứng ở điểm xuất phát. Biển vào được từ mọi bản đồ thường; lượt vào bí cảnh,
               // lịch mở biển và trạng thái giao tranh vẫn được kiểm.
-              const panelEntry=dungeons.has(input.m) || input.m===seaMapId || from===seaMapId;
+              const panelEntry=dungeons.has(input.m) || input.m===seaMapId || from===seaMapId || trialById.has(from);
               if (!panelEntry && !atTravelPoint(from,input.m,player.state) &&
                   !atTravelPoint(from,input.m,player.state,{iceCleared:Boolean(player.dungeonRoom?.defeatedAt)})) {
                 return deny('Hãy đi tới điểm xuất phát hoặc cổng trên bản đồ.');
@@ -682,6 +688,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if ((input.m===seaMapId && player.realmAccess?.boss===false) ||
               (dungeons.has(input.m) && player.realmAccess?.dungeon===false)) {
             if (travelRequest) reportTravel(undefined,input.m===seaMapId?'Boss thế giới mở từ Luyện Khí 7.':'Bí cảnh mở từ Luyện Khí 5.');
+            else send(ws,{t:'dungeon-denied',m:input.m});
+            return;
+          }
+          if (trialById.has(input.m) && player.points<trialById.get(input.m).level) {
+            if(travelRequest)reportTravel(undefined,'Cảnh giới chưa đủ để vào bí cảnh.');
             else send(ws,{t:'dungeon-denied',m:input.m});
             return;
           }
@@ -724,12 +735,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               else send(ws,{t:'dungeon-denied',m:input.m});
               return;
             }
-            room=openDungeonRoom(run);
+            room=openDungeonRoom(run,input.m);
             if (strict(player)) {
               const [x,y]=mapLandings.get(input.m);
-              landing=run.position??{x,y};
+              landing=run.position && (!room.trial || room.trial.canWalk(run.position.x,run.position.y)) ? run.position : {x,y};
             }
-            if (run.position && !room.positions.has(player.accountId)) room.positions.set(player.accountId,run.position);
+            if (run.position && (!room.trial || room.trial.canWalk(run.position.x,run.position.y)) && !room.positions.has(player.accountId)) room.positions.set(player.accountId,run.position);
           }
           saveRoomPosition(player);
           if (player.dungeonRoom?.preview) dungeonRooms.delete(player.dungeonRoom.id);
@@ -805,7 +816,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               const saved=player.dungeonRoom ? player.dungeonRoom.positions.get(player.accountId) :
                 player.initialLocation?.map===seaMapId ? player.initialLocation : undefined;
               player.initialLocation=undefined;
-              const {canWalk,spawn}=cave;
+              const {spawn}=cave;
+              const canWalk=player.dungeonRoom?.trial?.canWalk??cave.canWalk;
               const origin=saved && canWalk(saved.x,saved.y) ? saved : {x:spawn[0],y:spawn[1]};
               player.caveMotion=createPveMotion(player,{origin,canWalk,now});
             }
@@ -1095,7 +1107,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const huntWalkability=new Map(walkableByMap);
   huntWalkability.set(craneMap,kheTrucCanWalk);
   huntWalkability.set('vong-trieu',(x,y)=>marketWalk(x,y,false));
-  const hunts=createRegionalHunts(huntWalkability,{
+  const huntOptions={
     store:persistence?.rewardHuntDefeat && (async(source,event,recipients,now,crane,mutant)=>{
       const result=await persistence.rewardHuntDefeat(source,event,recipients,now,crane,mutant);
       if (crane) await refreshCranePending(crane.accountId);
@@ -1127,7 +1139,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     hitPlayer(player,species,multiplier=1,key,projectile) {
       if (player.safeUntil>Date.now() || player.state.da || player.state.j?.[0]>7) return;
       const damage=calculateHitDamage(multiplier,species.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
-      const element=species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
+      const element=species.trial?({'van-moc':'poison','xich-diem':'heat'})[species.trial]:species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
         ['sa-giap-hat','nguyet-anh-chu'].includes(species.id)?'poison':undefined;
       if (!hurt(player,damage,element,key,projectile)) return false;
       player.huntHurt={name:species.name,at:Date.now()};
@@ -1138,7 +1150,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       return true;
     }
-  });
+  };
+  const hunts=createRegionalHunts(huntWalkability,huntOptions);
   let wolfPending,wolfWriting=false,wolfRetryAt=0;
   const snowWolf=createSharedWolf({
     roar(player,now) {
@@ -1187,6 +1200,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function inWorldBossFight(player,position=player.state) {
     const map=sharedPveMaps.get(player.map);
+    if(player.dungeonRoom?.trial)return !!position && player.accountId!=null && !player.health.deadUntil;
     return map && bossEncounter(player) && player.accountId!=null && !player.health.deadUntil && position &&
       (map.arena(position.x,position.y) || player.dungeonRoom && inIceBatCamp(position.x,position.y));
   }
@@ -1194,6 +1208,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function* pveEncounters(player,position=player.state) {
     for (const encounter of hunts.nearby(player.map,position)) yield {key:encounter.key,encounter};
     if (!inWorldBossFight(player,position)) return;
+    if(player.dungeonRoom?.trial){
+      for(const encounter of player.dungeonRoom.trial.nearby(position))yield {key:encounter.key,encounter};
+      return;
+    }
     const {arena,boss}=sharedPveMaps.get(player.map);
     if (arena(position.x,position.y)) yield {key:boss.id,encounter:bossEncounter(player)};
     else for (const encounter of player.dungeonRoom.bats) yield {key:encounter.id,encounter};
@@ -1209,7 +1227,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function bossSkillsOf(player,now) {
     player.bossNow=now;
     player.bossSkills ??= createBossSkills(player,{
-      world:{canWalk:sharedPveMaps.get(player.map).canWalk,mapWidth:sharedPveMaps.get(player.map).mapWidth,
+      world:{canWalk:player.dungeonRoom?.trial?.canWalk??sharedPveMaps.get(player.map).canWalk,mapWidth:sharedPveMaps.get(player.map).mapWidth,
         mapHeight:sharedPveMaps.get(player.map).mapHeight},
       pveTargets:()=>worldBossTargets(player,player.bossNow),
       strikeCast:(cast,action)=>duringElementCast(player,cast,player.bossNow,action)
@@ -1331,7 +1349,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     endGuardianSword(player);
     if (player.dungeonRoom) {
       const {id,positions}=player.dungeonRoom;
-      const position={x:iceSpawn[0],y:iceSpawn[1]};
+      const [x,y]=sharedPveMaps.get(player.map).spawn;
+      const position={x,y};
       positions.set(player.accountId,position);
       if (!player.dungeonRoom.preview) void Promise.resolve().then(()=>persistence?.saveDungeonPosition?.(id,player.accountId,position))
         .catch(error=>console.error('Không lưu được vị trí hồi sinh trong bí cảnh',error));
@@ -1442,7 +1461,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function saveRoomPosition(player) {
     const {dungeonRoom,state,health,accountId}=player;
-    if (dungeonRoom && state && !health.deadUntil && iceCanWalk(state.x,state.y)) {
+    if (dungeonRoom && state && !health.deadUntil && (dungeonRoom.trial?.canWalk??iceCanWalk)(state.x,state.y)) {
       const position={x:state.x,y:state.y};
       dungeonRoom.positions.set(accountId,position);
       if (!dungeonRoom.preview) void Promise.resolve().then(()=>persistence?.saveDungeonPosition?.(dungeonRoom.id,accountId,position))
@@ -2481,7 +2500,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (strict(player)) player.travelPermit={...respawnPoint};
         else { player.map=null;player.state=null; }
         player.caveMotion=undefined;
-        send(ws,{t:'dungeon-denied',m:iceVeinMapId});
+        send(ws,{t:'dungeon-denied',m:player.map});
         continue;
       }
       // Deduct one shared revive per death. Re-entry starts at the entrance.
@@ -2507,6 +2526,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const tickIce=(encounter,members)=>{
       const arena=sharedPveMaps.get(iceVeinMapId).arena;
       const living=members.filter(player=>!player.health.deadUntil);
+      if(encounter.trial)return encounter.trial.tick(tickMs/1000,now,living);
       encounter.boss.tick(tickMs/1000,now,living.filter(({state})=>arena(state.x,state.y)));
       const camp=living.filter(({state})=>inIceBatCamp(state.x,state.y));
       for(const bat of encounter.bats) bat.tick(tickMs/1000,now,camp);
@@ -2744,11 +2764,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (towerRooms.active(ws) || ws.readyState !== ws.OPEN || !player.map) continue;
       const others = visibleOthers(player, byMap.get(roomKey(player)) ?? []);
       const room=player.dungeonRoom;
+      if(room?.trial && !batsByRoom.has(room))batsByRoom.set(room,room.trial.snapshot(now));
+      const trial=room?.trial && batsByRoom.get(room);
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
-         hunts:hunts.snapshots(player.map,player.state,now),
-         iceBoss:room && {...room.boss.snapshot(now),mode:room.mode,revives:room.revives},
-         iceBats:batsByRoom.get(room),
+         trial:trial?.progress,
+         hunts:trial && player.state?trial.mobs.filter(m=>Math.hypot(m.x-player.state.x,m.y-player.state.y)<700):hunts.snapshots(player.map,player.state,now),
+         iceBoss:room?.boss && {...room.boss.snapshot(now),mode:room.mode,revives:room.revives},
+         iceBats:trial?undefined:batsByRoom.get(room),
         kunBoss:player.map===seaMapId ? kunSnapshot : undefined,
         wolf:player.map===wolfMap && player.accountId!=null ? snowWolf.snapshot(now) : undefined,
         wolfReward:player.wolfReward,

@@ -56,6 +56,12 @@
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <aside id="trial-progress" hidden>
+    <button type="button" aria-expanded="true"><strong></strong><span>−</span></button>
+    <section><em></em><div>Quái thường<b></b></div><div>Tinh anh<b></b></div><div>Boss phụ<b></b></div>
+      <progress></progress><small></small><button type="button" data-find>Tìm quái</button>
+    </section>
+  </aside>
   <p id="cultivation-rite-notice" role="status"></p>
   <aside id="awakening-notice" aria-label="Kết quả thức tỉnh" hidden>
     <p data-awakening-summary role="status"></p>

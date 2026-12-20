@@ -83,3 +83,23 @@ export const huntCamps=new Map([
   ]]
 ]);
 export const huntSpecies=new Map([...huntCamps.values()].flat().map(species=>[species.id,species]));
+
+// Instance-only enemies are registered for display and lock-on, never as public camps.
+import {trials,trialSpeciesId} from './trials.js';
+for(const trial of trials){
+  const register=(rank,type,art,name,attacks,scale)=>{
+    const id=trialSpeciesId(trial,rank,type);
+    huntSpecies.set(id,{id,art,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
+      attacks,attack:trial.attack,defense:trial.defense,points:[],color:trial.color,
+      tint:rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
+  };
+  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],profiles[art],1.28));
+  register('elite',0,trial.types[1],trial.names.at(-2),profiles['sa-giap-thu-linh'],1.12);
+  register('mini',0,trial.types[0],trial.names.at(-1),profiles['dung-nham-hoa-tich'],1.65);
+  const storm=trial.theme==='storm';
+  register('boss',0,trial.id,trial.boss,[
+    line(trial.moves[0],storm?258:175,44,storm?520:720,930,storm?{charge:96}:{}),
+    circle(trial.moves[1],164,980,1200),
+    circle(trial.moves[2],88,850,1760,{aim:305,linger:trial.theme==='heat'?1500:850})
+  ],2.65);
+}

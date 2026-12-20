@@ -80,7 +80,8 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     editing=true;
     const room=state.mine?.listing;
     fields.mode.value=String(state.mine?state.mode:Number(quick.value));
-    fields.level.value=String(room?.level??5);
+    for(const option of fields.level.options)option.disabled=Number(option.value)<(dungeon().level??5);
+    fields.level.value=String(room?.level??dungeon().level??5);
     fields.power.value=String(room?.power??0);
     fields.policy.value=room?.auto?'auto':'ask';
     form.querySelector('[type=submit]').textContent=state.mine?'Lưu tuyển đội':'Tạo phòng';
@@ -247,6 +248,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     }
     if(!data.lobby)return;
     const next=data.lobby;
+    if(next.dungeon && next.dungeon!==dungeon().id)return;
     if(reconnecting && visible()){
       reconnecting=false;
       note('Đã kết nối lại.');

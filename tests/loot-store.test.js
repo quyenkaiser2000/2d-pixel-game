@@ -597,3 +597,22 @@ test('Bí cảnh dùng chung ba rương, thưởng lần đầu từng độ kh�
   assert.equal(await clear(2,3,start),undefined);
   assert.equal(await clear(2,4,start+60000),65);
 });
+
+test('Ba bí cảnh mới dùng chung hạn mức với Băng Mạch và chỉ nhận một lần mỗi lượt',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const {id}=await playerAccount('ba_bi_canh');
+  const now=Date.UTC(2026,11,11,6);
+  for(const [dungeon,item,amount] of [['van-moc','lien-tam-chau',35],['xich-diem','dung-hoa-tam',40],
+    ['thien-loi','hai-linh-chau',45],['dong-bang-mach',null,0]]){
+    db.prepare('insert into dungeon_runs(id,dungeon_id,expires_at) values (?,?,?)').run(dungeon,dungeon,now+1000);
+    db.prepare('insert into dungeon_rules values(?,0,1,1)').run(dungeon);
+    db.prepare('insert into dungeon_run_members(run_id,account_id,entered_at) values(?,?,?)').run(dungeon,id,now);
+    const [{gifts}]=await store.settleIceDungeon(dungeon,[id],now);
+    assert.deepEqual(await store.settleIceDungeon(dungeon,[id],now),[]);
+    if(!item)assert.equal(gifts,null);
+    else{
+      assert.ok(gifts.some(g=>g.id===item));
+      assert.equal(gifts.find(g=>g.id==='linh-thach').count,amount);
+    }
+  }
+});

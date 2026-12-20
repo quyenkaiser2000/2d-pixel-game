@@ -1,3 +1,4 @@
+import {playerTerrain} from '../engine/flight-terrain.js';
 import {recordImpact} from '../effects/battle-readout.js';
 import {localArtifactCombat} from '../skills/local-artifact.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
@@ -29,9 +30,7 @@ const campLockRange = 122;
 export function createSession(ctx,atlases,input,hud,reducedEffects,player,manualZoom) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
   const terrain=createMap(ctx,item=>effects.plantBend(item));
-  // Ngự kiếm chỉ thay đổi đường đi của người chơi.
-  const world=player.tier?.realmId==='truc-co'
-    ? {...terrain,canWalk:(x,y)=>terrain.canWalk(x,y,true)} : terrain;
+  const world=playerTerrain(terrain,player);
   const autoRun=createAutoRun(world);
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player,
     world.movementSpeedAt,autoRun);

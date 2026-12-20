@@ -6,7 +6,7 @@ import {bindRankings} from './ui/ranking.js';
 import {bindSocial} from './ui/social.js';
 import { cultivationBaseStats } from './characters/spirit-root-stats.js';
 import {bindArtifactSlot} from './ui/artifact-badge.js';
-import {activeArtifact,canUseArtifact} from './characters/artifact-catalog.js';
+import {activeArtifact,canUseArtifact,getFlightGear} from './characters/artifact-catalog.js';
 import {artifactSkill} from './skills/artifact-combat.js';
 import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
@@ -837,6 +837,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   artifactAction(command) {
     if (!game || pendingMap || !liveHero || accounts.forging()) return null;
+    if (command.action==='unequip' && getFlightGear(command.id) && game.world.canLand &&
+        !game.world.canLand(liveHero.x,liveHero.y)) {
+      throw new Error('Hãy bay đến nơi có thể đứng trước khi tháo Pháp Khí.');
+    }
     if (onlineAccount) return accounts.forge('artifact',command,applyForgeSave);
     const result=applyArtifact(player,command);
     if (result) {

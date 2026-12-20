@@ -83,7 +83,7 @@ test('Thất bại trừ đúng chi phí một lần, giữ cấp, trang bị v�
   assert.equal(power(),base);
 });
 
-test('Tốc độ chỉ cộng theo kiếm, Trúc Cơ không hưởng thêm 18%',()=>{
+test('Trúc Cơ và Luyện Khí đều đi bộ khi không trang bị Pháp Khí',()=>{
   for(const tier of ['luyen-khi-7','truc-co-1']) {
     for(const [level,rate] of [1,1.25,1.30,1.40,1.45,1.55].entries()) {
       const flightGear={active:id,levels:{[id]:level}};
@@ -91,7 +91,7 @@ test('Tốc độ chỉ cộng theo kiếm, Trúc Cơ không hưởng thêm 18%'
       for(const actor of [player,publicProfile(snapshotPlayer(player))]) {
         const motion=createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})},undefined,actor);
         motion.move(.1);
-        assert.ok(Math.abs(motion.hero.x-(level===0 && tier==='luyen-khi-7' ? 9.828 : 13.65*rate))<1e-6);
+        assert.ok(Math.abs(motion.hero.x-(level===0 ? 9.828 : 13.65*rate))<1e-6);
       }
     }
   }
@@ -152,4 +152,23 @@ test('Thái Hư Cổ Kính mở ở Trúc Cơ, giữ đúng tầng và chỉ s�
     assert.deepEqual(readInventory(rows).flightGear,{active:key,levels:{[key]:i+1}});
   }
   assert.equal(act('upgrade'),null);
+});
+
+test('Trúc Cơ tháo Pháp Khí rồi đăng nhập lại vẫn đi bộ và chịu địa hình',()=>{
+  const {player}=restorePlayer({...starter,tier:'truc-co-1',equipment:{
+    ...starter.equipment,flightGear:{active:id,levels:{[id]:1}}
+  }});
+  const walk=actor=>createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})},
+    undefined,actor,()=>.5);
+  const actor=walk(player);
+  actor.move(.1);
+  assert.ok(Math.abs(actor.hero.x-13.65*1.25)<1e-6);
+  assert.ok(applyArtifact(player,{id,action:'unequip'}));
+  const saved=snapshotPlayer(player);
+  assert.equal(publicProfile(saved).flightLevel,0);
+  for (const character of [actor,walk(restorePlayer(saved).player),walk(publicProfile(saved))]) {
+    const start=character.hero.x;
+    character.move(.1);
+    assert.ok(Math.abs(character.hero.x-start-9.828*.5)<1e-6);
+  }
 });

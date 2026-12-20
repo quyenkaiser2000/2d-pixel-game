@@ -1,3 +1,4 @@
+import {playerTerrain} from './flight-terrain.js';
 import {entrancePerson} from '../npcs/people.js';
 import { clamp } from './pixels.js';
 import { createSwordsman } from '../characters/swordsman.js';
@@ -9,10 +10,7 @@ import { createPvp } from '../net/pvp.js';
 import { createSwordControls } from '../skills/sword-action-buffer.js';
 
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player, manualZoom, mapId) {
-  if (player.tier?.realmId==='truc-co' && ['sa-mac','lien-vu'].includes(mapId)) {
-    const ground=world.canWalk;
-    world.canWalk=(x,y)=>ground(x,y,true);
-  }
+  if (['sa-mac','lien-vu'].includes(mapId)) world=playerTerrain(world,player);
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
     undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active(), () => pvp.arena());

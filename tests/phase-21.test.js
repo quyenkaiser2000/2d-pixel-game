@@ -1,3 +1,4 @@
+import {playerTerrain} from '../src/engine/flight-terrain.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chooseAutoTarget,createAutoCombat} from '../src/engine/auto-combat.js';
@@ -11,7 +12,7 @@ import {brewPill, alchemistProfile, promoteAlchemist} from '../src/characters/al
 import {practiceCultivation,practiceAdvancePlan,selectCultivationElement,advanceFromPractice} from '../src/characters/intro-cultivation.js';
 import {awardWolf} from '../scripts/wolf-reward.mjs';
 
-test('Ngự kiếm qua sông, tán cây và ốc đảo, giữ biên giới',()=>{
+test('Pháp khí bay qua sông, tán cây và ốc đảo, giữ biên giới',()=>{
   const snow=createMap();
   for (const stand of [snow.canWalk,desert,lake]) assert.equal(stand(-1,40,true),false);
   assert.ok(Array.from({length:350},(_,i)=>i+25).some(y=>!snow.canWalk(snow.riverX(y),y) && snow.canWalk(snow.riverX(y),y,true)));
@@ -106,4 +107,24 @@ test('Một vòng săn bốn cấp sói cho 11 yêu đan và 132 Linh thạch, k
   assert.equal(save.progress.cultivation.initiation.alchemy.materials.core,11);
   assert.equal(save.progress.currency.linhThach,132);
   assert.equal(save.progress.cultivation.progress,0);
+});
+
+test('Đổi pháp khí cập nhật đường bay ngay trên bản đồ đang mở',()=>{
+  const snow=createMap();
+  const player={realmId:'truc-co',flightLevel:0};
+  for (const [canWalk,points] of [
+    [snow.canWalk,Array.from({length:350},(_,i)=>[snow.riverX(i+25),i+25])],
+    [desert,Array.from({length:200},(_,i)=>[oasis.x,oasis.y-i])],
+    [lake,trees.map(({x,y})=>[x,y])]
+  ]) {
+    const terrain=playerTerrain({canWalk},player);
+    const point=points.find(([x,y])=>!canWalk(x,y) && canWalk(x,y,true));
+    assert.equal(terrain.canWalk(...point),false);
+    player.flightLevel=1;
+    assert.equal(terrain.canWalk(...point),true);
+    assert.equal(terrain.canLand(...point),false);
+    assert.equal(terrain.canWalk(-1,40),false);
+    player.flightLevel=0;
+    assert.equal(terrain.canWalk(...point),false);
+  }
 });

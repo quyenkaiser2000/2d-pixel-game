@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import {dungeons} from '../src/maps/dungeons.js';
-import {admissionDuration,dungeonView,nextDungeonAdmission} from './dungeon-admission.mjs';
+import {dungeons,difficultyModes} from '../src/maps/dungeons.js';
+import {admissionDuration,dungeonView} from './dungeon-admission.mjs';
 
 export const sqlitePartySchema = `
   create table if not exists parties (
@@ -32,20 +32,37 @@ export const sqlitePartySchema = `
     primary key (run_id, account_id)
   ) strict;
   create index if not exists dungeon_run_members_account_idx on dungeon_run_members(account_id);
+create table if not exists dungeon_choices (
+  party_id text primary key references parties(id) on delete cascade,
+  mode integer not null check(mode between 0 and 2)
+) strict;
+create table if not exists dungeon_rules (
+  run_id text primary key references dungeon_runs(id) on delete cascade,
+  mode integer not null check(mode between 0 and 2),
+  revives integer not null check(revives>=0),
+  team_size integer not null check(team_size between 1 and 3)
+) strict;
+create table if not exists dungeon_clears (
+  account_id integer not null references accounts(id) on delete cascade,
+  dungeon_id text not null,
+  mode integer not null check(mode between 0 and 2),
+  primary key(account_id,dungeon_id,mode)
+) strict;
 `;
 
 const query = (sql,...params) => ({sql,params});
 const activeRun = (accountId,id,now) => query(`
-  select r.id, r.expires_at, r.dungeon_id, m.x, m.y, m.entered_at from @dungeon_run_members m join @dungeon_runs r on r.id=m.run_id
+  select d.mode,d.revives,d.team_size,r.id, r.expires_at, r.dungeon_id, m.x, m.y, m.entered_at from @dungeon_run_members m join @dungeon_runs r on r.id=m.run_id left join @dungeon_rules d on d.run_id=r.id
   where m.account_id=? and r.dungeon_id=? and r.expires_at>? and r.completed_at is null and m.eliminated_at is null
   order by r.expires_at desc limit 1`,accountId,id,now);
-const admission = (accountId,id) => query(
-  'select day,used,admitted_until from @dungeon_admissions where account_id=? and dungeon_id=?',accountId,id);
+export const chestKey='daily-chests';
+export const admission = (accountId) => query(
+  'select day,used,admitted_until from @dungeon_admissions where account_id=? and dungeon_id=?',accountId,chestKey);
 const failure = message => ({status:409,message});
 
 export function* findDungeonRun(accountId,id,now=Date.now()) {
   const [run]=yield activeRun(accountId,id,now);
-  if (run) return {id:run.id,expiresAt:Number(run.expires_at),...(run.entered_at!=null && {enteredAt:Number(run.entered_at)}),
+  if (run) return {id:run.id,mode:run.mode??0,revives:run.revives??0,size:run.team_size??1,expiresAt:Number(run.expires_at),...(run.entered_at!=null && {enteredAt:Number(run.entered_at)}),
     ...(run.x!=null && run.y!=null && {position:{x:run.x,y:run.y}})};
 }
 
@@ -54,7 +71,7 @@ export function* saveDungeonPosition(id,accountId,{x,y}) {
     Math.round(x),Math.round(y),id,accountId);
 }
 
-// Trừ lượt trong ngày của riêng người chơi vào lần đầu bước vào lượt này; vào lại không trừ thêm.
+// Entry is free. The chest transaction consumes a daily reward.
 export function* enterDungeonRun(runId,accountId,now=Date.now()) {
   const [member]=yield query(`select m.entered_at, r.dungeon_id from @dungeon_run_members m
     join @dungeon_runs r on r.id=m.run_id
@@ -63,21 +80,25 @@ export function* enterDungeonRun(runId,accountId,now=Date.now()) {
   if (member.entered_at!=null) return true;
   const dungeon=dungeons.get(member.dungeon_id);
   if (!dungeon) return false;
-  const [row]=yield admission(accountId,member.dungeon_id);
-  const next=nextDungeonAdmission(dungeon,{...row,admitted_until:0},now);
-  if (!next) return false;
-  yield query(`insert into @dungeon_admissions (account_id,dungeon_id,day,used,admitted_until)
-    values (?,?,?,?,0) on conflict (account_id,dungeon_id)
-    do update set day=excluded.day,used=excluded.used,admitted_until=0`,accountId,member.dungeon_id,next.day,next.used);
   yield query('update @dungeon_run_members set entered_at=? where run_id=? and account_id=?',now,runId,accountId);
   return true;
 }
 
-// Chết trong bí cảnh là mất lượt: không vào lại được. Hết người còn trụ thì lượt kết thúc để đội giải tán được.
+// Serialize simultaneous deaths against the shared pool and boss settlement.
 export function* eliminateDungeonRun(runId,accountId,now=Date.now()) {
+  const [open]=yield query('select id from @dungeon_runs where id=? and completed_at is null @lock',runId);
+  if (!open) return;
+  const [member]=yield query('select entered_at from @dungeon_run_members where run_id=? and account_id=? and eliminated_at is null',runId,accountId);
+  if (member?.entered_at==null) return;
+  const [rules]=yield query('select revives from @dungeon_rules where run_id=?',runId);
+  if (rules?.revives>0) {
+    yield query('update @dungeon_rules set revives=revives-1 where run_id=?',runId);
+    yield query('update @dungeon_run_members set x=null,y=null where run_id=? and account_id=?',runId,accountId);
+    return rules.revives-1;
+  }
   yield query('update @dungeon_run_members set eliminated_at=? where run_id=? and account_id=? and entered_at is not null and eliminated_at is null',
     now,runId,accountId);
-  const standing=yield query('select 1 as alive from @dungeon_run_members where run_id=? and eliminated_at is null limit 1',runId);
+  const standing=yield query('select 1 as alive from @dungeon_run_members where run_id=? and entered_at is not null and eliminated_at is null limit 1',runId);
   if (!standing.length) yield query('update @dungeon_runs set completed_at=? where id=? and completed_at is null',now,runId);
 }
 
@@ -86,7 +107,7 @@ export function* finishDungeonRun(id,now) {
 }
 
 // The account store handles authentication and holds a write transaction around this operation.
-export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
+export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Date.now()) {
   const [membership]=yield query('select party_id from @party_members where account_id=?',accountId);
   let partyId=membership?.party_id;
   let party;
@@ -103,9 +124,27 @@ export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
   }
 
   const listed=dungeons.get(id);
+  function* cleared(uid,key,level) {
+    const [row]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',uid,key,level);
+    return Boolean(row);
+  }
   if (action==='enter' && !listed) return {status:400,message:'Bí cảnh không hợp lệ.'};
   if (action==='ready' && !party) return failure('Hãy lập tổ đội trước.');
   const leader=Number(party?.leader_id)===Number(accountId);
+  const [choice]=party ? yield query('select mode from @dungeon_choices where party_id=?',partyId) : [];
+  let mode=choice?.mode??0;
+  if (action==='mode') {
+    if (!leader || !listed || !Number.isInteger(requested) || !difficultyModes[requested]) return failure('Chỉ trưởng đội được chọn độ khó hợp lệ.');
+    const [open]=yield query('select id from @dungeon_runs where party_id=? and expires_at>? and completed_at is null',partyId,now);
+    if (open) return failure('Không thể đổi độ khó khi đang có phòng.');
+    if (requested && !(yield* cleared(accountId,id,requested-1))) return failure('Hãy vượt độ khó trước.');
+    if (requested!==mode) {
+      yield query('insert into @dungeon_choices (party_id,mode) values (?,?) on conflict(party_id) do update set mode=excluded.mode',partyId,requested);
+      yield query('update @party_members set ready_until=0 where party_id=?',partyId);
+      mode=requested;
+    }
+  }
+  if (['ready','enter'].includes(action) && requested!==undefined && requested!==mode) return failure('Độ khó vừa thay đổi. Hãy xác nhận lại.');
   if (action==='ready') {
     yield query('update @party_members set ready_until=? where account_id=? and party_id=?',now+90_000,accountId,partyId);
   }
@@ -126,12 +165,12 @@ export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
   if (action==='enter' && !(yield* findDungeonRun(accountId,id,now))) {
     if (!party || members.length<1 || members.length>3) return failure('Động Băng Mạch cho tổ đội tối đa 3 người.');
     if (!leader) return failure('Trưởng đội mở lượt bí cảnh.');
+    const [open]=yield query('select id from @dungeon_runs where party_id=? and expires_at>? and completed_at is null',partyId,now);
+    if (open) return failure('Đội vẫn đang trong bí cảnh.');
     const reservations=[];
     for (const member of members) {
       const memberId=member.account_id;
-      const [row]=yield admission(memberId,id);
-      const current=dungeonView(listed,row,now);
-      if (current.used>=current.limit) return failure(member.name+' đã hết lượt hôm nay.');
+      if (mode && !(yield* cleared(memberId,id,mode-1))) return failure(member.name+' chưa vượt mức '+difficultyModes[mode-1].name+'.');
       if (yield* findDungeonRun(memberId,id,now)) return failure(member.name+' đang có một lượt bí cảnh mở.');
       if (Number(member.ready_until)<=now) return failure(member.name+' chưa sẵn sàng.');
       reservations.push(memberId);
@@ -140,7 +179,7 @@ export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
     const runId=randomUUID();
     yield query('insert into @dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)',
       runId,partyId,id,now+admissionDuration);
-    // Chưa trừ lượt: mỗi người chỉ bị trừ khi thật sự bước vào (enterDungeonRun).
+    yield query('insert into @dungeon_rules (run_id,mode,revives,team_size) values (?,?,?,?)',runId,mode,difficultyModes[mode].revives,members.length);
     for (const memberId of reservations) {
       yield query('insert into @dungeon_run_members (run_id,account_id) values (?,?)',runId,memberId);
     }
@@ -150,9 +189,11 @@ export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
 
   const items=[];
   for (const dungeon of dungeons.values()) {
-    const [row]=yield admission(accountId,dungeon.id);
+    const [row]=yield admission(accountId);
     const run=yield* findDungeonRun(accountId,dungeon.id,now);
-    items.push({...dungeonView(dungeon,row,now),active:Boolean(run)});
+    const wins=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? order by mode',accountId,dungeon.id);
+    items.push({...dungeonView(dungeon,row,now),active:Boolean(run),mode:run?.mode??mode,cleared:wins.map(w=>w.mode),
+      ...(run && {revives:run.revives})});
   }
   return {status:200,items,party:party ? {leader,members:members.map(member=>({
     name:member.name,leader:Number(member.account_id)===Number(party.leader_id),

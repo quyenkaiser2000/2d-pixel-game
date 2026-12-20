@@ -103,7 +103,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   });
   assert.equal((await enterDungeon()).status, 409);
   const dungeonCatalog = await call('dungeons', {token:oldToken, headers:achievementHeaders});
-  assert.deepEqual((await dungeonCatalog.json()).items, [{id:dungeonId, used:0, limit:3, active:false}]);
+  assert.deepEqual((await dungeonCatalog.json()).items, [{id:dungeonId, used:0, limit:3, active:false,mode:0,cleared:[]}]);
 
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const registered = await call('register', {method:'POST', body:credentials});
@@ -352,11 +352,11 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await store.dungeonRun(achievementAccount.id,dungeonId)).id,run.id);
   await store.saveDungeonPosition(run.id,accountId,{x:1900,y:950});
   assert.deepEqual((await store.dungeonRun(accountId,dungeonId)).position,{x:1900,y:950});
-  assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:0,limit:3,active:true}]);
+  assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
   assert.equal(await store.enterDungeonRun(run.id,achievementAccount.id,Date.now()),true);
   assert.equal(await store.enterDungeonRun(run.id,achievementAccount.id,Date.now()),true);
   assert.equal((await store.dungeonRun(accountId,dungeonId)).enteredAt,undefined);
-  assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:1,limit:3,active:true}]);
+  assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
   assert.equal((await store.dungeonRun(achievementAccount.id,dungeonId)).enteredAt>0,true);
   assert.equal(await store.loadWorldBoss('kun-boss'),undefined);
   await store.saveWorldBoss('kun-boss',{lifeId:'life-1',hp:12000,respawnAt:0},1000);
@@ -374,10 +374,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.ok(completion.result.entries.every(({name})=>typeof name==='string' && name.length>0));
   await store.saveWorldBoss('kun-boss',{lifeId:'life-2',hp:32000},181000);
   assert.deepEqual(await store.loadWorldBossResult('kun-boss'),completion.result);
-  await store.eliminateDungeonRun(run.id,achievementAccount.id,Date.now());
+  await store.enterDungeonRun(run.id,accountId,Date.now());
+  for(let i=0;i<6;i++) await store.eliminateDungeonRun(run.id,achievementAccount.id,Date.now());
   assert.equal(await store.dungeonRun(achievementAccount.id,dungeonId),undefined);
   assert.equal((await store.dungeonRun(accountId,dungeonId)).id,run.id);
-  await store.finishDungeonRun(run.id,Date.now());
+  const chest=await store.settleIceDungeon(run.id,[accountId,achievementAccount.id],Date.now());
+  assert.equal(chest.length,1);
+  assert.equal(chest[0].accountId,accountId);
+  assert.deepEqual(await store.settleIceDungeon(run.id,[accountId],Date.now()),[]);
   assert.equal(await store.dungeonRun(accountId,dungeonId),undefined);
 
   // Nhận nhiều gói rơi đồ trong một yêu cầu: chỉ nhận đúng các gói được gửi, gói khác vẫn chờ.

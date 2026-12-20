@@ -122,3 +122,21 @@ test('Hồ Lõi dùng tầm vồ và kích thước đường lao gấp đôi c�
   assert.equal(iceBoss.leap.range,360);
   assert.equal(iceBoss.leap.radius,119);
 });
+
+test('Độ khó và quy mô đội đổi máu, nhịp tuyệt kỹ và ngưỡng cuồng nộ',()=>{
+  const {x,y}=iceBoss.home;
+  const hero=fighter(x-50,y);
+  const normal=createIceBoss({onHitPlayer(){}});
+  const hard=createIceBoss({mode:1,size:2,onHitPlayer(){}});
+  const extreme=createIceBoss({mode:2,size:3,onHitPlayer(){}});
+  assert.equal(hard.snapshot(0).maxHp,9072);
+  assert.equal(extreme.snapshot(0).maxHp,17136);
+  for(const boss of [normal,hard]){
+    for(let now=100;now<=1130;now+=10)boss.tick(.01,now,[hero]);
+  }
+  assert.equal(hard.snapshot(1130).attack?.kind,'swipe');
+  assert.notEqual(normal.snapshot(1130).attack?.kind,'swipe');
+  assert.equal(extreme.snapshot(0).enraged,false);
+  extreme.hit(hero,1,300,{reflected:8600});
+  assert.equal(extreme.snapshot(300).enraged,true);
+});

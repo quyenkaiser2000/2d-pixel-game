@@ -672,13 +672,13 @@ export async function openAccountStore(file, legacyFile, trialName) {
         });
       },
       dungeonRun: (id,dungeonId) => runSqlite(db,findDungeonRun(id,dungeonId)),
-      enterDungeonRun: (runId,accountId,now) => runSqlite(db,enterDungeonRun(runId,accountId,now)),
+      enterDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,enterDungeonRun(runId,accountId,now))),
       loadWorldBoss: id => runSqlite(db,loadWorldBoss(id)),
       saveWorldBoss: (id,state,now) => runSqlite(db,saveWorldBoss(id,state,now)),
       addWorldBossDamage: (id,lifeId,entries) => transaction(() => runSqlite(db,addWorldBossDamage(id,lifeId,entries))),
       loadWorldBossResult: id => runSqlite(db,loadWorldBossResult(id)),
       worldBossContributions: (id,lifeId,options) => runSqlite(db,worldBossContributions(id,lifeId,options)),
-      eliminateDungeonRun: (runId,accountId,now) => runSqlite(db,eliminateDungeonRun(runId,accountId,now)),
+      eliminateDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,eliminateDungeonRun(runId,accountId,now))),
       finishDungeonRun: (id,now) => runSqlite(db,finishDungeonRun(id,now)),
       saveDungeonPosition: (id,accountId,position) => runSqlite(db,saveDungeonPosition(id,accountId,position)),
       partyDungeons(hash,tab,command) {

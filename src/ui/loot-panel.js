@@ -22,6 +22,7 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
       row.append(itemDetailButton(gift.id,player,label));
       const chance = document.createElement('span');
       chance.textContent = odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
+      if(id==='ice-boss' && odds!==undefined) chance.dataset.iceOdds=odds;
       row.append(chance);
       list.append(row);
     }
@@ -29,7 +30,8 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
     const rule=lootEligibility(source);
     if ((rule && filter!=='boss') || id==='ice-boss') {
       const note=document.createElement('p');
-      note.textContent=rule || 'Rương dành cho thành viên đã vào và gây sát thương lên boss trong lượt.';
+      note.textContent=id==='ice-boss' ? 'Gây ít nhất 50 sát thương lên thủ lĩnh và chưa bị loại. Hết lượt chỉ được hỗ trợ, không nhận thưởng hoặc mở mức mới.' :
+        id==='ice-bat' ? 'Tối đa 3 lần mỗi phòng và 9 lần mỗi ngày khi còn lượt thưởng.' : rule;
       details.append(note);
     }
     details.append(list);

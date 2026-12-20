@@ -310,7 +310,8 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
   };
 }
 
-export const createIceBatCamp=(onStrike,onDefeat,canRespawn=()=>true)=>roosts.map((home,index)=>createIceBat(home,index,onStrike,onDefeat,canRespawn));
+export const createIceBatCamp=(onStrike,onDefeat,canRespawn=()=>true,{hp=1,damage=1}={})=>
+  roosts.map((home,index)=>createIceBat({...home,maxHp:Math.round(home.maxHp*hp),attack:home.attack*damage},index,onStrike,onDefeat,canRespawn));
 
 export function applyIceBatBleed(previous,damage,now) {
   return {at:now,nextAt:previous?.nextAt ?? now+bleedTickMs,ticks:bleedTicks,

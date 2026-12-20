@@ -576,3 +576,24 @@ test('Linh thú · rèn, nâng cấp, cấu hình hỗ trợ và xếp hạng d�
   assert.equal((await cmd('recall',birdId)).status,200);
   assert.equal((await rank()).power,base);
 });
+
+test('Bí cảnh dùng chung ba rương, thưởng lần đầu từng độ khó, hỗ trợ miễn phí và đặt lại lúc 0h VN',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const {id}=await playerAccount('ba_ruong');
+  const start=Date.UTC(2026,11,11,16,59);
+  async function clear(mode,n,now){
+    const run='win-'+n;
+    db.prepare("insert into dungeon_runs(id,dungeon_id,expires_at) values (?,'dong-bang-mach',?)").run(run,now+1000);
+    db.prepare('insert into dungeon_rules values(?,?,1,1)').run(run,mode);
+    db.prepare('insert into dungeon_run_members(run_id,account_id,entered_at) values(?,?,?)').run(run,id,now);
+    if(n===3) assert.deepEqual(await store.rewardBatDefeat(run,'bat',[id],now),[]);
+    const [result]=await store.settleIceDungeon(run,[id,id],now);
+    assert.deepEqual(await store.settleIceDungeon(run,[id],now),[]);
+    return result.gifts?.find(g=>g.id==='linh-thach').count;
+  }
+  assert.equal(await clear(0,0,start),30);
+  assert.equal(await clear(1,1,start),45);
+  assert.equal(await clear(1,2,start),15);
+  assert.equal(await clear(2,3,start),undefined);
+  assert.equal(await clear(2,4,start+60000),65);
+});

@@ -1,3 +1,4 @@
+import {difficultyModes,dailyChests} from '../src/maps/dungeons.js';
 import {managePet} from './linh-thu.mjs';
 import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
@@ -22,7 +23,7 @@ import {randomInt} from 'node:crypto';
 import {comprehendSwordSkill} from '../src/skills/sword-study.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
-import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
+import {admission,chestKey,finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 import {purgeDaily,recordDaily} from './daily-store.mjs';
 import {lootDailyEvent} from '../src/quests/daily-quests.js';
 
@@ -86,7 +87,7 @@ function displayReceipts(rows) {
   return separate.sort((a,b)=>a.at-b.at);
 }
 
-export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false,mutant=false}={}) {
+export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false,mutant=false,table}={}) {
   const source=lootSources[sourceId];
   if (!source || accountId==null) return;
   windowKey??=source.window==='hour' ? 'hour:'+Math.floor(now/3_600_000) : dayAt(now);
@@ -99,7 +100,7 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
       accountId,sourceId,windowKey);
     if (Number(row.total)>=source.limit) return;
   }
-  const gifts=markerOnly?[]:rollLoot(source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
+  const gifts=markerOnly?[]:rollLoot(table??source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
   // Nhật Vụ: chỉ phần thưởng máy chủ vừa ghi mới được tính tiến độ (đúng một lần cho mỗi sự kiện).
@@ -135,7 +136,7 @@ export function* lootView(accountId,now=Date.now()) {
 }
 
 function* dungeonRecipients(runId,ids) {
-  const entered=yield query('select account_id from @dungeon_run_members where run_id=? and entered_at is not null',runId);
+  const entered=yield query('select account_id from @dungeon_run_members where run_id=? and entered_at is not null and eliminated_at is null',runId);
   const eligible=new Set(entered.map(({account_id})=>Number(account_id)));
   return [...new Set(ids)].filter(id=>eligible.has(id)).sort((a,b)=>a-b);
 }
@@ -161,12 +162,47 @@ export function* rewardHuntDefeat(source,event,ids,now,crane,mutant=false) {
   return results;
 }
 
+function* usedChests(id,now) {
+  yield query('select id from @accounts where id=? @lock',id);
+  const [row]=yield admission(id);
+  return row?.day===dayAt(now)?Number(row.used):0;
+}
+
 export function* rewardBatDefeat(runId,encounter,ids,now) {
-  return yield* rewardEach(yield* dungeonRecipients(runId,ids),'ice-bat',`bat:${runId}:${encounter}`,now,runId);
+  const eligible=[];
+  const start=Date.parse(dayAt(now)+'T00:00:00+07:00');
+  for (const id of yield* dungeonRecipients(runId,ids)) {
+    if ((yield* usedChests(id,now))>=dailyChests) continue;
+    // Free retries must not turn a failed room into unlimited bat drops.
+    const [row]=yield query("select count(*) as n from @loot_receipts where account_id=? and source='ice-bat' and rolled_at>=? and rolled_at<?",id,start,start+86400000);
+    if (Number(row.n)<dailyChests*lootSources['ice-bat'].limit) eligible.push(id);
+  }
+  return yield* rewardEach(eligible,'ice-bat',`bat:${runId}:${encounter}`,now,runId);
 }
 
 export function* settleIceDungeon(runId,ids,now) {
-  const results=yield* rewardEach(yield* dungeonRecipients(runId,ids),'ice-boss',`clear:${runId}`,now,runId);
+  const [run]=yield query('select dungeon_id from @dungeon_runs where id=? and completed_at is null @lock',runId);
+  if (!run) return [];
+  const [rules]=yield query('select mode from @dungeon_rules where run_id=?',runId);
+  const mode=rules?.mode??0, config=difficultyModes[mode];
+  const results=[],source='ice-boss',event='clear:'+runId,base=lootSources[source];
+  for (const accountId of yield* dungeonRecipients(runId,ids)) {
+    const used=yield* usedChests(accountId,now);
+    let gifts=null;
+    if (used<dailyChests) {
+      const [prior]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',accountId,run.dungeon_id,mode);
+      const table={...base,
+        guaranteed:base.guaranteed.map(g=>!prior && g.id==='linh-thach'?{...g,count:g.count+config.first}:g),
+        bonus:base.bonus.map(g=>({...g,odds:g.odds*config.rare}))};
+      gifts=yield* putLoot(accountId,event,source,now,runId,{table});
+      if (!gifts) continue;
+      if (!prior) yield query('insert into @dungeon_clears (account_id,dungeon_id,mode) values (?,?,?)',accountId,run.dungeon_id,mode);
+      yield query(`insert into @dungeon_admissions (account_id,dungeon_id,day,used,admitted_until)
+        values (?,?,?,?,0) on conflict(account_id,dungeon_id) do update set day=excluded.day,used=excluded.used`,
+        accountId,chestKey,dayAt(now),used+1);
+    }
+    results.push({accountId,source,event,gifts});
+  }
   yield* finishDungeonRun(runId,now);
   return results;
 }

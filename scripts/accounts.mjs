@@ -342,7 +342,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (!tab) playError(401);
         const body=req.method==='POST' ? await readJson(req) : {};
         const action=path==='/api/dungeons/enter' ? 'enter' : body.action;
-        if (path==='/api/party' && !['create','ready','leave'].includes(action)) {
+        if (path==='/api/party' && !['create','ready','leave','mode'].includes(action)) {
           throw new RequestError(400,'Thao tác tổ đội không hợp lệ.');
         }
         // Kiểm tra cảnh giới trên máy chủ (hồ sơ cũ giữ nguyên quyền vào).
@@ -353,7 +353,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             throw new RequestError(403,'Bí cảnh và tổ đội mở từ Luyện Khí tầng 5.');
           }
         }
-        const {status,items,party,message}=await store.partyDungeons(digest,tab,{action,id:body.id});
+        const {status,items,party,message}=await store.partyDungeons(digest,tab,{action,id:body.id,mode:body.mode});
         playError(status);
         if (status===409) throw new RequestError(409,message ?? 'Hãy tạo nhân vật trước khi vào bí cảnh.');
         if (status===400) throw new RequestError(400,message);

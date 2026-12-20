@@ -33,7 +33,7 @@ export function createMap(ctx,art,{explore=false}={}){
   const {props:objects}=landscape(),ground=createGround(),courts=createCourts();
   const {paint,isle,contact}=scenery(art),storm=createStorm(isle);
   function drawLandscape(g,b,t,hero,actor,reduced=false){
-    storm.sky(g,b,t);ground(g,b);storm.water(g,b,t,reduced);courts(g,t);
+    storm.sky(g,b,t);ground(g,b);storm.water(g,b,t,reduced);courts(g,t,b);
     const layers=[];
     for(const p of objects){
       if(p.x<b.x-300||p.x>b.x+b.width+300||p.y<b.y-100||p.y>b.y+b.height+530)continue;

@@ -31,16 +31,41 @@ function footing(g,x,y,w){
   ellipse(g,'#121936aa',x,y-9,w*.47,4);
 }
 
+// Work once at the source resolution. Enlarging a small crop into an
+// intermediate smoothed canvas blurs the edges before the camera sees it.
+function crispFrame(ctx,w,h,strength){
+  const pixels=ctx.getImageData(0,0,w,h),dst=pixels.data,src=dst.slice(),row=w*4;
+  const offsets=[-row,row,-4,4,-row-4,-row+4,row-4,row+4];
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*row+x*4;
+    if(src[i+3]<128)continue;
+    let weight=0,r=0,g=0,b=0;
+    for(const offset of offsets){
+      const j=i+offset;
+      const a=src[j+3];
+      weight+=a;r+=src[j]*a;g+=src[j+1]*a;b+=src[j+2]*a;
+    }
+    if(!weight)continue;
+    // Limit contrast at ink outlines so no bright fringe appears on dark roofs.
+    const delta=((src[i]-r/weight)*.3+(src[i+1]-g/weight)*.59+(src[i+2]-b/weight)*.11)*strength;
+    const shift=Math.max(-42,Math.min(42,delta));
+    dst[i]+=shift;dst[i+1]+=shift;dst[i+2]+=shift;
+  }
+  ctx.putImageData(pixels,0,0);
+}
+
 export function scenery(art){
   const models=new Map();
   function model(kind,w,flip){
     const key=[kind,w,flip].join('/');
     if(models.has(key))return models.get(key);
     const [a,b,c,d]=palace[kind]??grove[kind],h=Math.round(w*(d-b)/(c-a));
-    const img=canvas(w*2,h*2),ctx=img.getContext('2d');
+    const width=Math.min(c-a,Math.ceil(w*2.5)),height=Math.round(width*(d-b)/(c-a));
+    const img=canvas(width,height),ctx=img.getContext('2d');
     ctx.imageSmoothingQuality='high';
-    if(flip){ctx.translate(w*2,0);ctx.scale(-1,1);}
-    ctx.drawImage(palace[kind]?art.palace:art.grove,a,b,c-a,d-b,0,0,2*w,2*h);
+    if(flip){ctx.translate(width,0);ctx.scale(-1,1);}
+    ctx.drawImage(palace[kind]?art.palace:art.grove,a,b,c-a,d-b,0,0,width,height);
+    crispFrame(ctx,width,height,palace[kind]?1.9:1.25);
     const mask=canvas(w,h),g=mask.getContext('2d');
     g.drawImage(img,0,0,w,h);g.globalCompositeOperation='source-in';
     g.fillStyle='#0b17395c';g.fillRect(0,0,w,h);
@@ -99,7 +124,8 @@ function terrace(g,x,y,w,steps){
   }
 }
 function court(x,y,w,h){
-  const img=canvas(2*w+80,2*h+80),g=img.getContext('2d'),rng=randomFrom(x+y);
+  const img=canvas(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
+  g.scale(2,2);
   g.translate(w+40,h+40);
   const cut=Math.round(h*.42),rim=r=>beveled(0,0,w-r,h-r,cut-r*.5);
   polygon(g,'#222942',rim(-6));
@@ -179,12 +205,18 @@ function court(x,y,w,h){
   return img;
 }
 export function createCourts(){
-  const images=courts.map(c=>court(...c));
-  return (g,t)=>{
+  const images=new Map();
+  return (g,t,b)=>{
     courts.forEach(([x,y,w,h],i)=>{
+      if(x+w+80<b.x||x-w-80>b.x+b.width||y+h+100<b.y||y-h-100>b.y+b.height)return;
       if(!i){
         g.save();g.translate(x,y);g.scale(1.32,1.32);drawForestCourt(g,0,0);drawFrostSeal(g,0,0);g.restore();
-      }else g.drawImage(images[i],x-w-40,y-h-40);
+      }else{
+        const img=images.get(i)??court(x,y,w,h);
+        images.delete(i);images.set(i,img);
+        if(images.size>3)images.delete(images.keys().next().value);
+        g.drawImage(img,x-w-40,y-h-40,2*w+80,2*h+80);
+      }
       if(y===4736){
         for(const side of [-1,1])terrace(g,x+side*205,4624,127,2);
       }else if(y===5864||y===1688){

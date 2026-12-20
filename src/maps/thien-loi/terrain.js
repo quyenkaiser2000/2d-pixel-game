@@ -30,11 +30,30 @@ function gardenFloor(g,left,top,props,at,bank){
   }
 }
 
+// Fade the shoulder from the surveyed centre line rather than painting
+// the rectangular edges of the walk grid. Include samples across tile seams.
+function roadWear(left,top,roads){
+  const size=span/2,wear=new Float32Array(size*size);
+  for(const {x,y} of roads){
+    const u=(x-left)/2,v=(y-top)/2;
+    if(u<-34||v<-26||u>size+34||v>size+26)continue;
+    for(let j=Math.max(0,Math.ceil(v-26));j<Math.min(size,v+26);j++){
+      const dy=((j-v)/26)**2;
+      for(let i=Math.max(0,Math.ceil(u-34));i<Math.min(size,u+34);i++){
+        const n=j*size+i;
+        wear[n]=Math.max(wear[n],1-dy-((i-u)/34)**2);
+      }
+    }
+  }
+  return wear;
+}
+
 // Project a continuous face below each southern lip. Start each column a
 // full drop above the tile so strata and hanging roots meet across seams.
 function tile(left,top,roads){
   const {at,bank,props}=landscape(),s=span/2,img=canvas(span,span),g=img.getContext('2d');
-  const profile=floorProfile(left,top,span,at,[]);
+  const wear=roadWear(left,top,roads);
+  const profile=floorProfile(left,top,span,(x,y)=>at(x,y)===POOL?POOL:LAND,[]);
   const pixels=g.createImageData(span,span),d=pixels.data;
   for(let i=0;i<s;i++){
     const x=left+i*2;
@@ -49,7 +68,7 @@ function tile(left,top,roads){
       }else drop+=2;
       if(j<0||drop>height)continue;
       const k=at(x,y),grain=field(x/9,y/6,915),broad=field(x/133,y/91,238),med=field(x/38,y/22,641);
-      const light=(drop?0:profile(i*2,j*2).value*.73)+Math.round((broad*.56+med*.32+grain*.12)*8)*5-20;
+      const light=(drop?0:profile(i*2,j*2).value*1.04)+Math.round((broad*.43+med*.32+grain*.25)*8)*5-20;
       const a=(j*span+i)*8;
       if(drop){
         const layer=(drop+Math.floor(column*5)*5+ridge*31)%49;
@@ -63,7 +82,7 @@ function tile(left,top,roads){
         const wet=k===POOL,edge=wet&&[at(x-8,y),at(x+8,y),at(x,y-8),at(x,y+8)].some(n=>n!==POOL&&n!==0);
         for(let c=0;c<3;c++){
           const rock=blend(stone[c],moss[c],turf);
-          const base=k===ROAD?blend(rock,road[c],.24+med*.44):rock;
+          const base=blend(rock,road[c],wear[j*s+i]*(.34+med*.46));
           d[a+c]=wet?pool[c]+light+Math.floor(field(x/29,y/4,19)*4)*6+(edge?58:0):
             base+light+(m<8?32:m<14?-11:0);
         }
@@ -76,7 +95,7 @@ function tile(left,top,roads){
   for(const {x,y,point,seed,drift} of roads){
     if(x<left-60||x>left+span+60||y<top-60||y>top+span+60||at(x,y)!==ROAD||bank(x,y)<48)continue;
     const rand=randomFrom(seed+734);
-    g.globalAlpha=.81;
+    g.globalAlpha=.96;
     for(let m=-2;m<=2;m++){
       if(rand()>.99-.14*Math.abs(m))continue;
       layRoadStone(g,point,m*16+drift+rand()*3,5+rand()*1.7,6+rand()*2,rand,paving);
@@ -86,7 +105,7 @@ function tile(left,top,roads){
   gardenFloor(g,left,top,props,at,bank);
   understory(g,left,top,span,at);
   const rand=randomFrom(left*731+top*53);
-  for(let i=0;i<186;i++){
+  for(let i=0;i<236;i++){
     const x=left+8+rand()*304,y=top+8+rand()*304;
     if(bank(x,y)<7||at(x,y)!==1)continue;
     if(i%5===0){
@@ -95,8 +114,10 @@ function tile(left,top,roads){
       drawStoneChip(g,x,y,r,.3,['#293247',null,null,'#717f8c','#a5adc3']);
     }else if(field(x/62,y/48,2)>.46){
       for(let j=0;j<4;j++){
-        g.fillStyle=j===3&&i%7===0?'#e4d2ff':j%2?'#799d91':'#33465c';
-        g.fillRect(Math.floor(x+j*1.6),Math.floor(y),2,-Math.ceil(1+rand()*5));
+        const u=Math.floor(x+j*2),v=Math.floor(y),h=2+Math.floor(rand()*5);
+        g.fillStyle='#172f40';g.fillRect(u-1,v-h+1,3,h);
+        g.fillStyle=j%2?'#527875':'#45615e';g.fillRect(u,v-h,2,h-1);
+        g.fillStyle=j===3&&i%7===0?'#ead6ff':'#8db5a0';g.fillRect(u+(j<2?-1:1),v-h-1,2,1);
       }
     }
   }
@@ -135,13 +156,19 @@ export function createGround(){
       const w=Math.ceil(Math.abs(start.x-end.x)+2*pad),h=Math.ceil(Math.abs(start.y-end.y)+2*pad);
       if(l>x+width||t>y+height||l+w<x||t+h<y)continue;
       if(!decks.has(b)){
-        const img=canvas(w,h),ctx=img.getContext('2d');ctx.translate(-l,-t);
+        // Bound the backing surface of long diagonal bridges.
+        const scale=Math.min(2,Math.sqrt(4000000/(w*h)));
+        const img=canvas(Math.ceil(w*scale),Math.ceil(h*scale)),ctx=img.getContext('2d');
+        ctx.scale(img.width/w,img.height/h);ctx.translate(-l,-t);
         drawBridgeStructure(ctx,b,bank);
         if(b.chained)chain(ctx,b);
         drawIslandBridge(ctx,b,bank);
         decks.set(b,img);
       }
-      g.drawImage(decks.get(b),l,t);
+      const deck=decks.get(b);
+      decks.delete(b);decks.set(b,deck);
+      if(decks.size>4)decks.delete(decks.keys().next().value);
+      g.drawImage(deck,l,t,w,h);
     }
   };
 }

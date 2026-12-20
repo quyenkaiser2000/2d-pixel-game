@@ -48,7 +48,7 @@ test('Thanh Phong Kiếm adds stats and seals, keeps Pháp Bảo and persists fl
   assert.equal(travel(player),travel(profile));
   assert.ok(Math.abs(travel(player)-13.65*1.55)<1e-6);
   assert.equal(act('unequip').level,5);
-  assert.ok(Math.abs(travel(player)-13.65)<1e-6);
+  assert.ok(Math.abs(travel(player)-9.828)<1e-6);
 });
 
 test('Thất bại trừ đúng chi phí một lần, giữ cấp, trang bị và chiến lực',()=>{
@@ -91,7 +91,7 @@ test('Tốc độ chỉ cộng theo kiếm, Trúc Cơ không hưởng thêm 18%'
       for(const actor of [player,publicProfile(snapshotPlayer(player))]) {
         const motion=createSwordsman([0,0],()=>true,()=>false,{axes:()=>({x:1,y:0})},undefined,actor);
         motion.move(.1);
-        assert.ok(Math.abs(motion.hero.x-13.65*rate)<1e-6);
+        assert.ok(Math.abs(motion.hero.x-(level===0 && tier==='luyen-khi-7' ? 9.828 : 13.65*rate))<1e-6);
       }
     }
   }

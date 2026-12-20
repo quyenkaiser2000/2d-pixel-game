@@ -1,4 +1,4 @@
-import {drawRobeAttack,drawRobeMotion,facingLeft,robeEdge,robeSheets,robeTip} from './robe-poses.js';
+import {drawRobe,drawRobeAttack,drawRobeMotion,facingLeft,robeEdge,robeSheets,robeTip} from './robe-poses.js';
 import {drawCostumeFrame} from './costume-frame.js';
 import {clamp, pixel, polygon} from '../engine/pixels.js';
 import {swordsmanScale} from './swordsman-poses.js';
@@ -84,10 +84,14 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
     hasMoonSkin,
     hasBambooPose:() => player.appearance === 'female' && player.skin === 'truc-anh' && Boolean(atlases.heroineBambooAttack),
     drawWalkingHero(direction,stride,weapon,auraTime) {
-      const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
-      draw(direction,frame);
+      const art=robes();
+      // Column zero is idle. Each eight-frame cycle holds each walking pose for eight map units.
+      const fullCycle=art?.walk?.naturalWidth>=9*288;
+      const distancePerFrame=fullCycle ? 8 : 7;
+      const frame=stride>0 ? 1+Math.floor(stride/distancePerFrame)%(fullCycle?8:4) : 0;
+      if (fullCycle) drawRobe(ctx,art,direction,'walk',frame);
+      else draw(direction,frame);
       if (drawAura && weapon && auraTime!==undefined) {
-        const art=robes();
         const [x,y,tx,ty]=art ? robeEdge(player,direction,frame) : (hasMoonSkin()?moonBlade:defaultBlade)[rows[direction]??0];
         const k=art?.scale??scale;
         const sign=art && facingLeft(direction)?-1:1;

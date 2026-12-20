@@ -4,6 +4,8 @@ import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
 const walkSpeedX = 136.5, walkSpeedY = 102;
+// 245.7 map units in 2.5 seconds on level ground.
+const groundWalkRate = .72;
 
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
   player = createPlayer(), movementSpeedAt, autoRun, slideAlong, smoothMovement = () => false, arenaMovement = () => false) {
@@ -35,8 +37,9 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     const level=equippedFlightLevel(player);
     const flying=(foundation || level>0) && !isMounted(hero.mounted) && !hero.meditating && !hero.ko;
     const groundBoost=(hero.deerBoost??1)*(hero.tigerBoost??1);
+    const walkRate=player.skin!=='thanh-lien' && !flying && !isMounted(hero.mounted) ? groundWalkRate : 1;
     const flightRate=flying ? 1+flightBonus(level,equippedFlightId(player))/100 : 0;
-    const speed=(flying ? flightRate : movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneRate??1)*groundBoost*(hero.craneSlow?.78:1)*rate*mountTravelRate(hero);
+    const speed=(flying ? flightRate : movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneRate??1)*groundBoost*(hero.craneSlow?.78:1)*rate*walkRate*mountTravelRate(hero);
     const targetX=dx/length*walkSpeedX*speed, targetY=dy/length*walkSpeedY*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);

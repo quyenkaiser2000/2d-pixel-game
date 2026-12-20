@@ -13,11 +13,11 @@ test('Vị trí PvE chỉ tăng theo thời gian server, bỏ qua tọa độ v�
   motion.input({q:1,x:9999,y:9999,move:[1,0]},0);
   for (let i=2;i<30;i++) motion.input({q:i,move:[1,0]},0);
   motion.advance(100);
-  assert.ok(Math.abs(motion.snapshot().x-53.65)<.001);
+  assert.ok(Math.abs(motion.snapshot().x-49.828)<.001);
   assert.equal(motion.snapshot().y,100);
   motion.advance(500);
   const stopped=motion.snapshot().x;
-  assert.ok(stopped>53.65 && stopped<=40+136.5*.24);
+  assert.ok(stopped>49.828 && stopped<=40+98.28*.24);
   motion.advance(1000);
   assert.equal(motion.snapshot().x,stopped);
 });
@@ -25,9 +25,9 @@ test('Vị trí PvE chỉ tăng theo thời gian server, bỏ qua tọa độ v�
 test('Bước đi theo waypoint và lướt trên server dùng cùng va chạm',()=>{
   const motion=createPveMotion(player(),{origin:{x:40,y:100},canWalk:x=>x<90||x>98,now:0});
   assert.ok(motion.input({q:1,to:[58,100]},0));
-  motion.advance(170);
+  motion.advance(190);
   assert.equal(motion.snapshot().x,58);
-  assert.ok(motion.action('dash',1,171));
+  assert.ok(motion.action('dash',1,191));
   motion.advance(425);
   assert.ok(motion.snapshot().x<90);
   assert.ok(motion.snapshot().x>88);
@@ -43,7 +43,7 @@ test('Tốc độ Lộc trên bản đồ PvE do máy chủ mô phỏng chỉ t�
   for (const [q,rate] of [[1,1],[2,1.18],[3,1]]) {
     motion.input({q,move:[1,0]},(q-1)*100);
     motion.advance(q*100);
-    x+=13.65*rate;
+    x+=9.828*rate;
     assert.ok(Math.abs(motion.snapshot().x-x)<.001);
   }
 });
@@ -55,11 +55,11 @@ test('Hổ xuất chiến tăng tốc trên bản đồ PvE và hết hiệu l�
   const motion=createPveMotion(actor,{origin:{x:40,y:100},canWalk:()=>true,now:0});
   motion.input({q:1,move:[1,0]},0);
   motion.advance(100);
-  assert.ok(Math.abs(motion.snapshot().x-40-13.65*1.25)<.001);
+  assert.ok(Math.abs(motion.snapshot().x-40-9.828*1.25)<.001);
   actor.tiger.deployed=false;
   pruneEffects(actor,100);
   motion.advance(200);
-  assert.ok(Math.abs(motion.snapshot().x-40-13.65*2.25)<.001);
+  assert.ok(Math.abs(motion.snapshot().x-40-9.828*2.25)<.001);
 });
 
 test('Bước chém PvE nhận đúng tăng tốc từ Hổ hoặc Lộc và trả về tốc độ từng thức khi hết hiệu lực',()=>{
@@ -72,7 +72,7 @@ test('Bước chém PvE nhận đúng tăng tốc từ Hổ hoặc Lộc và tr�
       motion.input({q:1,move:[1,0],f:[index,-2,0]},0);
       motion.beginMelee(index,0,0);
       motion.advance(100);
-      const baseStep=13.65*technique.mobility;
+      const baseStep=9.828*technique.mobility;
       assert.ok(Math.abs(motion.snapshot().x-40-baseStep*boost)<.001,kind);
       motion.advance(200);
       assert.ok(Math.abs(motion.snapshot().x-40-baseStep*(boost+1))<.001,kind);
@@ -87,7 +87,7 @@ test('Kiếm Khí PvE cho đi ngang theo từng thức, gửi lại tư thế kh
     motion.beginMelee(index,0,0);
     motion.input({q:2,move:[1,0],f:0},50);
     motion.advance(100);
-    assert.ok(Math.abs(motion.snapshot().x-40-13.65*meleeMoveRate(index,.1))<.001);
+    assert.ok(Math.abs(motion.snapshot().x-40-9.828*meleeMoveRate(index,.1))<.001);
     assert.equal(motion.snapshot().y,100);
     assert.equal(motion.action('dash',1,100),false);
     assert.equal(motion.action('dash',1,technique.release*1000),true);
@@ -104,7 +104,7 @@ test('PvE dùng vận tốc của từng chiêu trên đồng hồ server, mở 
       const now=step*1000/60;
       if (step%5===0) motion.input({q:step+1,move:[1,0],sc:['sword-guard',2,1]},now);
       motion.advance((step+1)*1000/60);
-      x+=136.5/60*castMoveRate(action,(step+1)/60);
+      x+=98.28/60*castMoveRate(action,(step+1)/60);
       assert.ok(Math.abs(motion.snapshot().x-x)<.001,action);
       if (step===4) assert.equal(motion.action('dash',1,(step+1)*1000/60),false);
     }
@@ -124,5 +124,25 @@ test('Lướt nối Kiếm Khí dừng tại cửa nối đòn kể cả khi hai
     assert.ok(Math.abs(motion.snapshot().x-expected)<.001);
     assert.equal(motion.snapshot().da,0);
     assert.equal(motion.action('dash',1,300),false);
+  }
+});
+
+for (const [appearance,skin] of [
+  ['male','default'], ['male','lam-phong'], ['female','default'],
+  ['female','truc-anh'], ['female','nguyet-hoa'], ['female','thanh-lien']
+]) test(`${appearance} ${skin} uses the same ground speed with keys and waypoints`,()=>{
+  const [horizontal,vertical]=skin==='thanh-lien' ? [13.65,10.2] : [9.828,7.344];
+  for (const [move,to,expected] of [
+    [[1,0],[140,100],[40+horizontal,100]],
+    [[0,1],[40,200],[40,100+vertical]]
+  ]) {
+    for (const input of [{move},{to}]) {
+      const motion=createPveMotion({...player(),appearance,skin},
+        {origin:{x:40,y:100},canWalk:()=>true,now:0});
+      motion.input({q:1,...input},0);
+      motion.advance(100);
+      const {x,y}=motion.snapshot();
+      assert.ok(Math.hypot(x-expected[0],y-expected[1])<1e-6);
+    }
   }
 });

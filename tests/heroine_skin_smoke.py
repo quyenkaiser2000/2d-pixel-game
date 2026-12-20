@@ -152,7 +152,7 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
     page.keyboard.press('KeyV')
     expect(page.locator('#hud-meditate')).to_have_attribute('aria-pressed', 'true')
     if move_sheet.startswith('nguyet-hoa'):
-        wait_for_frames(page, move_sheet, 0, [4])
+        wait_for_frames(page, move_sheet, 0, [9])
     elif new:
         wait_for_frames(page, 'truc-anh-extra-288.webp', 0, [0])
     else:
@@ -171,7 +171,7 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
             page.keyboard.down(key)
         try:
             if new:
-                wait_for_frames(page, move_sheet, min(row, 8-row), range(1, 4), mirrored=row>4)
+                wait_for_frames(page, move_sheet, min(row, 8-row), range(1, 9), mirrored=row>4)
             else:
                 wait_for_frames(page, move_sheet, row, range(1, 5))
         finally:
@@ -236,7 +236,7 @@ def run(skin='truc-anh'):
         equip_skin(desktop, skin)
         check_desktop_moves(desktop, move_sheet, attack_sheet)
         if new:
-            verify_atlas(desktop, move_sheet, 4 if skin == 'truc-anh' else 5, 5, 288, 336)
+            verify_atlas(desktop, move_sheet, 9 if skin == 'truc-anh' else 10, 5, 288, 336)
             verify_atlas(desktop, attack_sheet, 6, 5, 288, 336)
         else:
             move_height = desktop.evaluate('sheet => heroineSheets.get(sheet).naturalHeight / 8', move_sheet)

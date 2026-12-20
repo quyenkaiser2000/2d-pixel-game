@@ -243,7 +243,7 @@ test('Thanh Vân, default heroine and Nguyệt Hoa keep their own frames in all 
   const art=createHeroineArt(ctx,atlases,player);
   for (const [appearance,skin,prefix] of [['male','default','cloud'],['female','default','jade'],['female','nguyet-hoa','moon']]) {
     Object.assign(player,{appearance,skin});
-    for (const key of costumeArtKeys(player)) atlases[key]={name:key};
+    for (const key of costumeArtKeys(player)) atlases[key]={name:key,naturalWidth:key.endsWith("Walk")?2880:undefined};
     assert.equal(riderSheet(atlases,player).name,prefix+'Ride');
     assert.deepEqual(Object.keys(riderFiles(player)),[prefix+'Ride']);
     const hit=createHitPoseRenderer(ctx,null,hero,()=>assert.fail('unexpected blade'),atlases);
@@ -255,7 +255,8 @@ test('Thanh Vân, default heroine and Nguyệt Hoa keep their own frames in all 
         ctx.draw=undefined;
       };
       art.drawWalkingHero(d,0); check('Walk',0);
-      art.drawMeditation(d,2); check('Walk',4);
+      art.drawMeditation(d,2); check('Walk',9);
+      drawTalismanPose(ctx,null,player,d,6,atlases); check('Walk',9);
       art.drawDashPose(d,.5); check('Action',1);
       art.drawJumpPose(d,.4); check('Action',2);
       for (let combo=0;combo<3;combo++) {
@@ -308,4 +309,31 @@ test('Phi Đài has separate seated art for all five outfits and eight direction
   }
   assert.equal(files.size,5);
   assert.equal(robeSheets(costumeArtFiles,{appearance:'female',skin:'thanh-lien'}),undefined);
+});
+
+for (const [appearance,skin,key,columns] of [
+  ['male','lam-phong','azureMotion',9],
+  ['male','default','cloudWalk',10],
+  ['female','default','jadeWalk',10],
+  ['female','nguyet-hoa','moonWalk',10],
+  ['female','truc-anh','heroineBamboo',9]
+]) test(`${key} walks through eight poses per heading and resets on stop`,()=>{
+  const sheet={naturalWidth:columns*288,naturalHeight:1680};
+  for (const [row,headings] of [[2],[3,-4],[1,-1],[4,-3],[-2]].entries()) {
+    for (const direction of headings) {
+      let mirrored;
+      const ctx={...context(8),save(){mirrored=false;},restore(){},scale(x){mirrored=x<0;}};
+      const art=createHeroineArt(ctx,{[key]:sheet},{appearance,skin});
+      for (let i=0;i<=8;i++) {
+        art.drawWalkingHero(direction,8*i+7.99);
+        assert.equal(ctx.draw[0],sheet);
+        assert.deepEqual(ctx.draw.slice(1,5),[288*(1+i%8),336*row,288,336]);
+        assert.equal(mirrored,direction<0 && direction!==-2);
+      }
+      if (row) {
+        art.drawWalkingHero(direction,0);
+        assert.equal(ctx.draw[1],0);
+      }
+    }
+  }
 });

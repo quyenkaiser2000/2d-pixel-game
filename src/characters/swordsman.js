@@ -33,9 +33,8 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
-    const foundation=(player.tier?.realmId??player.realmId)==='truc-co';
     const level=equippedFlightLevel(player);
-    const flying=(foundation || level>0) && !isMounted(hero.mounted) && !hero.meditating && !hero.ko;
+    const flying=level>0 && !isMounted(hero.mounted) && !hero.meditating && !hero.ko;
     const groundBoost=(hero.deerBoost??1)*(hero.tigerBoost??1);
     const walkRate=player.skin!=='thanh-lien' && !flying && !isMounted(hero.mounted) ? groundWalkRate : 1;
     const flightRate=flying ? 1+flightBonus(level,equippedFlightId(player))/100 : 0;

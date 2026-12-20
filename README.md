@@ -41,11 +41,13 @@ Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo
 | LK4 | Khai thông kinh mạch, thú cưỡi |
 | LK5 | Tổ đội và Bí cảnh |
 | LK6 | Pháp bảo, vẫn áp dụng cảnh giới riêng của từng món |
-| LK7 | Linh lực hộ thể và boss thế giới |
+| LK7 | Linh lực hộ thể, Pháp Khí và boss thế giới |
 | LK8 | Tinh luyện và cộng hưởng thiên phú |
 | LK9 | Luyện Trúc Cơ Đan |
 | Viên Mãn | Mọi căn đều đầy tu vi tầng 9, có thể đột phá tại Linh Trì |
-| Trúc Cơ 1 | Uy áp và ngự kiếm tự động khi đi bộ, bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường |
+| Trúc Cơ 1 | Uy áp đẩy lùi quái thường |
+
+Chỉ khi trang bị Pháp Khí, nhân vật mới bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường.
 
 **Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Khi lên Trúc Cơ, nhân vật không mở thêm Linh căn được nữa.
 

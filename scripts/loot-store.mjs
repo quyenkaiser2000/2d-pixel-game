@@ -24,7 +24,7 @@ import {randomInt} from 'node:crypto';
 import {comprehendSwordSkill} from '../src/skills/sword-study.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
-import {admission,chestKey,finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
+import {usedChests,consumeChest,finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 import {purgeDaily,recordDaily} from './daily-store.mjs';
 import {lootDailyEvent} from '../src/quests/daily-quests.js';
 
@@ -163,12 +163,6 @@ export function* rewardHuntDefeat(source,event,ids,now,crane,mutant=false) {
   return results;
 }
 
-function* usedChests(id,now) {
-  yield query('select id from @accounts where id=? @lock',id);
-  const [row]=yield admission(id);
-  return row?.day===dayAt(now)?Number(row.used):0;
-}
-
 export function* rewardBatDefeat(runId,encounter,ids,now) {
   const eligible=[];
   const start=Date.parse(dayAt(now)+'T00:00:00+07:00');
@@ -199,9 +193,7 @@ export function* settleIceDungeon(runId,ids,now) {
       gifts=yield* putLoot(accountId,event,source,now,runId,{table});
       if (!gifts) continue;
       if (!prior) yield query('insert into @dungeon_clears (account_id,dungeon_id,mode) values (?,?,?)',accountId,run.dungeon_id,mode);
-      yield query(`insert into @dungeon_admissions (account_id,dungeon_id,day,used,admitted_until)
-        values (?,?,?,?,0) on conflict(account_id,dungeon_id) do update set day=excluded.day,used=excluded.used`,
-        accountId,chestKey,dayAt(now),used+1);
+      yield* consumeChest(accountId,now,used);
     }
     results.push({accountId,source,event,gifts});
   }

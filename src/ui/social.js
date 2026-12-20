@@ -570,7 +570,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     if (key && panel.open && channel==='friends' && !mode && Date.now()-lastSync>10000) sync();
   },250);
   drawHud();
-  return {markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open(),invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
+  return {showMember:selection.showMember,markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open(),invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
     const actor=socialScene.hit(pixels);
     if (!actor || !enabled() || fighting()) return false;
     selection.select(actor);

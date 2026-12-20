@@ -107,3 +107,10 @@
   .dl form {gap:7px}
   #dungeons-dialog .hud-dialog-heading h2 {font-size:16px}
 }
+.dl .dl-person .dl-inspect {
+  display:flex;flex:1;align-items:center;gap:10px;min-width:0;text-align:left;
+  padding:2px 0;background:none;box-shadow:none;border:0;font:inherit;
+}
+.dl-inspect strong span,.dl .dl-inspect:hover strong {color:#95f2df}
+.dl-person .dl-ready,.dl-person .dl-wait {flex:none;font-size:.86em;color:#b4c7c9}
+.dl-person .dl-ready {color:#83ebc5}

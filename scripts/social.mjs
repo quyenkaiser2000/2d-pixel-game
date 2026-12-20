@@ -163,7 +163,9 @@ export function createSocial(players,send,roomKey,store) {
     }
     if (op==='inspect') {
       // Keep on-map inspection replies separate from chat profiles, even after a new selection.
-      const reply=data=>tell(p,Number.isSafeInteger(input.selection)?{...data,selection:input.selection}:data);
+      const reply=data=>tell(p,Number.isSafeInteger(input.lobbyInspect)
+        ? {lobbyInspect:input.lobbyInspect,...data.profile?{member:data.profile}:{memberError:data.error}}
+        : Number.isSafeInteger(input.selection)?{...data,selection:input.selection}:data);
       if (!target || target===id) return reply({error:unavailable});
       const result=await ask({op,target});
       if (result.error) return reply(result);

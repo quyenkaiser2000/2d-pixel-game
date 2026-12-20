@@ -84,3 +84,23 @@ test('Ghép đồng thời không vượt 3 người, tách độ khó và khôn
   await other.run(2,'host');
   assert.equal((await other.run(3,'match')).mine.leader,3);
 });
+
+test('Trưởng đội kết nối lại giữa hai lần tải sảnh vẫn giữ tin tuyển, đơn và trạng thái sẵn sàng',async t=>{
+  const {run,connect,party,db}=setup(t);
+  const {key}=(await run(1,'host')).mine.listing;
+  await run(2,'apply',{key});
+  party(1,'ready');
+  connect(1);
+  assert.equal((await run(3,'view')).list.length,0);
+  const back=await run(1,'view');
+  assert.equal(back.mine.listing.key,key);
+  assert.equal(back.waiting[0].id,2);
+  assert.equal(back.mine.members[0].ready,true);
+  assert.equal((await run(2,'view')).list[0].pending,true);
+  await run(1,'accept',{key,target:2});
+  assert.ok((await run(2,'view')).mine.members.every(m=>!m.ready));
+  party(1,'ready');party(2,'ready');
+  assert.ok((await run(2,'view')).mine.members.every(m=>m.ready));
+  db.exec('update party_members set ready_until=1 where account_id=2');
+  assert.deepEqual((await run(1,'view')).mine.members.map(m=>m.ready),[true,false]);
+});

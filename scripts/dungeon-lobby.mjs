@@ -19,9 +19,11 @@ export function* lobbyQuery(id,{action,room,now,dungeon,mode}){
   const wins=cleared.map(r=>r.mode);
   if(action==='view'){
     const blocks=yield q("select owner,peer from @social_links where kind='block' and (owner=? or peer=?)",id,id);
-    const [choice]=team?yield q('select mode from @dungeon_choices where party_id=?',team.id):[];
+    const roster=team?yield q(`select m.account_id,m.ready_until,c.mode from @party_members m
+      left join @dungeon_choices c on c.party_id=m.party_id where m.party_id=?`,team.id):[];
+    const ready=roster.filter(m=>Number(m.ready_until)>now).map(m=>Number(m.account_id));
     const [active]=team?yield q('select id from @dungeon_runs where party_id=? and expires_at>? and completed_at is null',team.id,now):[];
-    return {team,wins,mode:choice?.mode??0,active:!!active,blocks:blocks.map(b=>Number(b.owner)===id?Number(b.peer):Number(b.owner))};
+    return {team,wins,ready,mode:roster[0]?.mode??0,active:!!active,blocks:blocks.map(b=>Number(b.owner)===id?Number(b.peer):Number(b.owner))};
   }
   if(mode && !wins.includes(mode-1))return {error:locked};
   if(action==='host'){
@@ -67,7 +69,7 @@ export function createLobby(online,tell,store,field,announce){
   function prune(all,now){
     for(const [key,r] of rooms){
       const owner=all.get(r.leader);
-      if(r.until<=now || owner && (owner.fieldTeam?.id!==r.team || owner.fieldTeam.leader!==r.leader || owner.dungeonRoom))close(key);
+      if(r.until<=now || owner?.teamRevision!=null && (owner.fieldTeam?.id!==r.team || owner.fieldTeam.leader!==r.leader || owner.dungeonRoom))close(key);
     }
     for(const [id,r] of requests)if(r.until<=now || all.get(id)?.fieldTeam)requests.delete(id);
     for(const [id,time] of lastPost)if(now-time>=30000)lastPost.delete(id);
@@ -102,7 +104,7 @@ export function createLobby(online,tell,store,field,announce){
         if(req.key===listing.key && all.has(guest))waiting.push(card(all.get(guest)));
       }
       reply({viewer:id,list,waiting,notice,wins:state.wins,active:state.active,mode:listing?.mode??state.mode,
-        mine:team?{leader:team.leader,members:members(team),listing}:null});
+        mine:team?{leader:team.leader,members:members(team).map(m=>({...m,ready:state.team?.id===team.id && state.ready.includes(m.id)})),listing}:null});
     };
     if(action==='view')return view();
     if(state.active || p.dungeonRoom)return fail('Đội đã mở bí cảnh.');

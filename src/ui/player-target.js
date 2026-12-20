@@ -223,6 +223,10 @@ export function bindPlayerTarget({presence,getHero,openDialog,relation,canInvite
   },true);
   card.onkeydown=e=>{if (e.key==='Escape') {e.stopPropagation();closeMenu();portrait.focus();}};
   return {
+    showMember(c) {
+      clear();
+      profile.show(c,{});
+    },
     open:()=>profile.dialog.open,
     select(actor) {
       clear();

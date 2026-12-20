@@ -14,7 +14,7 @@ function artwork(src) {
   return img;
 }
 
-export function bindDungeons(dialog,{presence,showStatus,openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
+export function bindDungeons(dialog,{presence,showStatus,showMember,openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
   const find=selector=>dialog.querySelector(selector);
   const list=find('[data-dungeons-list]'), banner=find('[data-dungeon-banner]');
   const count=find('[data-dungeon-count]'), rewards=find('[data-dungeon-rewards]');
@@ -232,7 +232,17 @@ export function bindDungeons(dialog,{presence,showStatus,openDialog,inviteDialog
   find('[data-party-invite]').addEventListener('click',inviteMember);
   inviteDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>inviteDialog.close());
   const lobby=bindLobby(dialog,{presence,showStatus,online,dungeon:()=>selected,refresh:()=>refresh(false),
-    invite:inviteMember});
+    invite:inviteMember,showMember,
+    async confirmReady(level){
+      apply(await updateParty('ready',selected.id,level));
+      render();
+    },
+    async start(level){
+      if(activeMap()===selected.id){dialog.close();return;}
+      const result=await enter(selected.id,level);
+      if(result)apply(result);
+      dialog.close();
+    }});
   dialog.addEventListener('close',()=>{clearInterval(polling);lobby.hide();});
 
   find('.hud-dialog-close').addEventListener('click',()=>dialog.close());

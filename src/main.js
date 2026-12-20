@@ -3409,7 +3409,7 @@ async function sweepPendingLoot() {
 // Receipts may arrive after the combat event or while another screen is open.
 setInterval(()=>{ if (onlineAccount) void itemWorkspace.refresh(); },12000);
 const dungeonPanel=bindDungeons(dungeonDialog,{
-  presence,showStatus,
+  presence,showStatus,showMember:member=>socialUI?.showMember(member),
   openDialog,inviteDialog:partyInviteDialog,invite:()=>socialUI?.invite(),activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
   async enter(id,mode) {

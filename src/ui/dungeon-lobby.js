@@ -18,11 +18,12 @@ function portrait(person){
   img.src=wardrobePreview({...person,appearance:person.appearance==='female'?'female':'male'}).portrait;
   return img;
 }
-export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite}){
+export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,confirmReady,start}){
   const find=s=>dialog.querySelector(s),panel=find('.dl'),list=find('.dl-list'),detail=find('[data-room]');
   const prep=find('[data-prep]'),tab=find('[data-lobby]'),form=find('.dl form'),status=find('.dl footer span');
   const search=find('.dl-search input'),filter=find('.dl-search select'),quick=find('[data-quick-mode]');
   const match=find('[data-match]'),host=find('[data-host]'),fields=form.elements;
+  let inspection=0,profileTimeout,reconnecting=false,submitting=false;
   let state,key,editing=false,busy=false,timeout,linked=false;
   difficultyModes.forEach(({name},i)=>{
     for(const select of [filter,quick,fields.mode])select.add(new Option(name,String(i)));
@@ -33,7 +34,8 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
   function send(action,params={}){
     if(busy)return;
     if(!online() || !presence?.social({op:'lobby',action,dungeon:dungeon().id,...params})){
-      note('Đang chờ kết nối máy chủ…');return;
+      reconnecting=true;
+      note('Đang kết nối lại…');return;
     }
     if(action==='view')return;
     busy=true;
@@ -48,7 +50,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     prep.setAttribute('aria-pressed',String(!active));
     dialog.scrollTop=0;
   }
-  function hide(){toggle(false);editing=false;linked=false;}
+  function hide(){inspection++;clearTimeout(profileTimeout);toggle(false);editing=false;linked=false;}
   function show(token){
     if(!online())return showStatus?.('Đăng nhập để tìm đội.');
     state=null;key=token;linked=Boolean(token);editing=false;
@@ -84,12 +86,51 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     form.querySelector('[type=submit]').textContent=state.mine?'Lưu tuyển đội':'Tạo phòng';
     policy();render();
   }
+  function inspect(m){
+    const token=++inspection;
+    clearTimeout(profileTimeout);
+    if(!presence.social({op:'inspect',target:m.id,lobbyInspect:token}))return note('Đang kết nối lại…');
+    note('Đang tải thông tin '+m.name+'…');
+    profileTimeout=setTimeout(()=>{
+      inspection++;
+      note('Chưa nhận được thông tin. Vui lòng thử lại.');
+    },6000);
+  }
+  async function prepare(enter){
+    if(submitting || busy)return;
+    submitting=true;
+    render();
+    try{
+      if(enter)await start(state.mode);
+      else {
+        await confirmReady(state.mode);
+        note('Đã sẵn sàng trong 90 giây.');
+      }
+    }catch(error){note(error.message);}
+    finally{
+      submitting=false;
+      if(visible()){render();send('view');}
+    }
+  }
   function person(m,leader,request){
     const row=node('div');row.className='dl-person';
     const info=node('div');
     info.append(node('strong',m.name+(leader?'  ·  Đội trưởng':'')),
       node('small',m.online?m.realm+'  ·  '+format(m.power)+' CL':'Ngoại tuyến'));
-    row.append(portrait(m),info);
+    if(m.id!==state.viewer && showMember){
+      const view=button('',()=>inspect(m));
+      view.className='dl-inspect';
+      view.title='Xem thông tin '+m.name;
+      view.setAttribute('aria-label',view.title);
+      view.append(portrait(m),info);
+      info.firstChild.append(node('span',' ›'));
+      row.append(view);
+    }else row.append(portrait(m),info);
+    if(m.online && typeof m.ready==='boolean' && !state.active){
+      const badge=node('span',m.ready?'✓ Sẵn sàng':'Chờ xác nhận');
+      badge.className=m.ready?'dl-ready':'dl-wait';
+      row.append(badge);
+    }
     if(request)for(const [label,action] of [['Nhận','accept'],['Từ chối','reject']]){
       row.append(button(label,()=>send(action,{target:m.id,key:state.mine.listing.key}),action==='accept'));
     }
@@ -106,10 +147,10 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     const rooms=state.list.filter(r=>(Number(filter.value)<0 || r.mode===Number(filter.value)) &&
       normalize(r.members.find(m=>m.id===r.leader)?.name??'').includes(normalize(search.value.trim())));
     find('[data-total]').textContent=rooms.length+' phòng';
-    const room=rooms.find(r=>r.key===key)??rooms[0];
+    const room=rooms.find(r=>r.key===key)??(!key?rooms[0]:undefined);
     if(linked && !rooms.some(r=>r.key===key))note('Phòng trong tin tuyển đã đóng hoặc đã đủ người.');
     linked=false;
-    key=room?.key;
+    if(room)key=room.key;
     list.replaceChildren();
     for(const r of rooms){
       const leader=r.members.find(m=>m.id===r.leader);
@@ -154,7 +195,14 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
           }
         }else actions.append(button('Mời đạo hữu',invite));
       }
-      actions.append(button(active?'Vào lại phòng':'Chuẩn bị',()=>prep.click(),true));
+      const me=mine.members.find(m=>m.id===viewer);
+      const allReady=mine.members.every(m=>m.ready && m.online);
+      const enter=active || (lead && allReady);
+      const locked=state.mode>0 && !wins.includes(state.mode-1);
+      const label=active?'Vào lại phòng':enter?'Vào bí cảnh':locked?'Chưa mở độ khó':me?.ready?'Chờ đồng đội':'Sẵn sàng';
+      const confirm=button(label,()=>prepare(enter),true);
+      confirm.disabled=submitting || (!enter && (locked || me?.ready));
+      actions.append(confirm);
     }else if(room){
       heading(difficultyModes[room.mode].name+' · '+room.members.length+'/3',requirements(room));
       for(const m of room.members)detail.append(person(m,m.id===room.leader));
@@ -174,7 +222,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
   }
   prep.onclick=()=>{hide();void refresh();};
   tab.onclick=()=>{if(!visible())show();};
-  filter.onchange=search.oninput=render;
+  filter.onchange=search.oninput=()=>{key=undefined;render();};
   host.onclick=edit;
   fields.policy.onchange=policy;
   find('[data-back]').onclick=()=>{editing=false;render();};
@@ -186,12 +234,23 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
       auto:fields.policy.value==='auto',private:fields.policy.value==='private'});
   };
   presence?.onSocial(data=>{
+    if(data.lobbyInspect!=null){
+      if(!visible() || inspection!==data.lobbyInspect)return;
+      clearTimeout(profileTimeout);
+      note(data.memberError??'');
+      if(data.member)showMember(data.member);
+      return;
+    }
     if(data.lobbyNotice){
       if(visible()){note(data.lobbyNotice);send('view');}
       else showStatus?.(data.lobbyNotice);
     }
     if(!data.lobby)return;
     const next=data.lobby;
+    if(reconnecting && visible()){
+      reconnecting=false;
+      note('Đã kết nối lại.');
+    }
     if(next.notice || next.error){
       clearTimeout(timeout);busy=false;panel.removeAttribute('aria-busy');
       if(!visible())return;
@@ -202,6 +261,7 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     }
     if(!visible())return;
     if(next.mine && !state?.mine)editing=false;
+    if(state?.mine && !next.mine){editing=false;key=undefined;}
     state=next;render();
   });
   return {show,hide,poll(){if(visible())send('view');}};

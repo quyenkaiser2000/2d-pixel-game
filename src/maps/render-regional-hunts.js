@@ -25,6 +25,13 @@ const forestFrames={
   'doc-dang-vuong':[10,20,492,450]
 };
 const treeFrames=[[22,7,358,360],[394,7,371,356],[765,25,483,338]];
+const palaceFrames={
+  'nham-tich':[4,53,496,414],'hoa-giap-trung':[522,62,497,408],
+  'xich-hat':[1034,6,502,472],'nham-nha-tru':[5,554,514,442],
+  'hoa-ve':[545,512,403,501],'dia-hoa-ho-phap':[1031,513,505,500]
+};
+// The second row of the original trial boss sheet is Ma Viên.
+const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -59,13 +66,16 @@ export function createHuntRenderer(ctx,hero) {
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
-      const frame=species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
-      const atlas=frame && species.rank!=='mini'?(boss?'thu-yeu':'yeu-thu'):null;
-      const key=atlas??(species.skin?species.skin:boss?species.id+pose:existing || species.trial?species.art:species.id);
+      const palace=species.area==='xich-diem';
+      const frame=palace?(boss?apeFrames[pose]:palaceFrames[species.skin]):
+        species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
+      const atlas=frame?(boss?'van-moc/thu-yeu':palace?'xich-diem/yeu-thu':
+        'van-moc/'+(species.rank==='mini'?species.skin:'yeu-thu')):null;
+      const key=atlas??(boss?species.id+pose:existing || species.trial?species.art:species.id);
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=species.skin||atlas?new URL('../../assets/maps/van-moc/'+(atlas??species.skin)+'.webp',import.meta.url).href:
+        image.src=atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
           boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
       }

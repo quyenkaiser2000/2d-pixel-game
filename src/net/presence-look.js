@@ -1,10 +1,10 @@
 // Những trường ít đổi của người chơi khác (tên, ngoại hình, cảnh giới…). Khách đã báo {t:'caps',lean:1}
 // chỉ nhận chúng lần đầu thấy người đó hoặc khi chúng đổi; các nhịp sau gói người đó mang ls:1 và khách tự ghép lại.
-export const presenceLookFields = ['n','appearance','skin','huntLooks','adornment','artifact','flightLevel','flightId','r','cp','mh','achievement'];
+export const presenceLookFields = ['n','appearance','skin','huntLooks','adornment','artifact','flightLevel','flightId','flightLook','r','cp','mh','achievement'];
 
 export function splitPresenceLook(entry) {
-  const {n, appearance, skin, huntLooks, adornment, artifact, flightLevel, flightId, r, cp, mh, achievement, ...live} = entry;
-  return {look:{n, appearance, skin, huntLooks, adornment, artifact, flightLevel, flightId, r, cp, mh, achievement}, lean:{ls:1, ...live}};
+  const {n, appearance, skin, huntLooks, adornment, artifact, flightLevel, flightId, flightLook, r, cp, mh, achievement, ...live} = entry;
+  return {look:{n, appearance, skin, huntLooks, adornment, artifact, flightLevel, flightId, flightLook, r, cp, mh, achievement}, lean:{ls:1, ...live}};
 }
 
 // Khách: ghép gói gọn với phần đã nhớ; gói đầy đủ thì nhớ lại phần ít đổi.

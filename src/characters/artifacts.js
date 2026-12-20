@@ -33,6 +33,16 @@ export function applyArtifact(player,command,random=Math.random) {
   const {level,equipped,unlocked,canImprove,costs,stones}=view;
   const {equipped:gear,enhancements,materials}=player.equipment;
   const artifacts=player.equipment[view.slot];
+  if (action==='appearance') {
+    const look=command.look;
+    if (view.slot!=='flightGear' || !unlocked || !Number.isInteger(look) || look<1 || look>level) return null;
+    if (look<level) (artifacts.looks??={})[id]=look;
+    else if (artifacts.looks) {
+      delete artifacts.looks[id];
+      if (!Object.keys(artifacts.looks).length) delete artifacts.looks;
+    }
+    return {status:'success',action,id,level,look};
+  }
   if (action==='craft' || action==='upgrade') {
     if (!canImprove || (action==='craft')!==(level===0)) return null;
     if (!spendSpiritStones(player,stones)) return null;

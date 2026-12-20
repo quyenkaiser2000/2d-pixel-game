@@ -4,7 +4,7 @@ import {playCombatCue} from '../effects/combat-sound.js';
 import {drawLotusFlight,lotusStyles} from '../effects/lotus-flight.js';
 import {drawWindSword,windStyles} from '../effects/wind-sword.js';
 import {drawMirror,mirrorStyles} from '../effects/ancient-mirror.js';
-import {mirrorId,lotusId,activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
+import {flightAppearance,mirrorId,lotusId,activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
 import {collectEquipmentStats, equipmentMaterials} from '../characters/equipment.js';
 import {getSpiritStones} from '../characters/currency.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
@@ -17,6 +17,28 @@ const statName={speed:'Tốc độ bay',attack:'Tấn công', defense:'Phòng ng
 const materials=new Map(equipmentMaterials.map(item=>[item.id,item]));
 materials.set('linh-thach',{label:'Linh Thạch',source:'Điểm danh, Nhật Vụ, săn Tuyết Lang'});
 const number=new Intl.NumberFormat('vi-VN').format;
+function lookName(id,level) {
+  return id===mirrorId ? mirrorStyles[level-1] : (id===lotusId?lotusStyles:windStyles)[level-1].name;
+}
+
+function lookColor(id,level) {
+  if (id===mirrorId) return ['#899cff','#58e7dc','#c194ff','#94eaff','#ffdc78'][level-1];
+  return (id===lotusId?lotusStyles:windStyles)[level-1].light;
+}
+
+function paintFlight(canvas,id,level,time,moving=false) {
+  const ctx=canvas.getContext('2d');
+  const sword=id!==mirrorId && id!==lotusId;
+  const draw=sword?drawWindSword:id===mirrorId?drawMirror:drawLotusFlight;
+  const scale=canvas.width/(sword?88:124);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.translate(canvas.width/2,canvas.height/2);
+  ctx.scale(scale,scale);
+  draw(ctx,sword && !moving?4:1,time,level,moving);
+  ctx.restore();
+}
+
 const steps=['','I','II','III','IV','V'];
 
 // Small sigils stay distinct even when the item list collapses to icons.
@@ -60,6 +82,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
   const noun=flight?'pháp khí':'pháp bảo';
   const unit=stat=>stat==='speed'?'%':'';
   let player, selected, busy=false;
+  panel.classList.toggle('flight-panel',flight);
   panel.innerHTML=`
     <div class="bao-top">
       <button type="button" data-bao-back>‹ Trang bị</button>
@@ -74,11 +97,12 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
           ${halo()}
           <canvas class="bao-sample" width="480" height="400"></canvas>
           <div class="bao-glow"></div>
-          <img alt="" class="bao-sprite">
+          ${flight?'':'<img alt="" class="bao-sprite">'}
           <i></i><i></i><i></i><i></i>
         </div>
         <div class="bao-plinth" aria-hidden="true"></div>
         <div class="bao-caption"><h3></h3><div class="bao-level"></div><p></p>
+          ${flight?'<div class="flight-looks" role="group" aria-label="Chọn ngoại hình theo tầng"></div>':''}
           <button type="button" class="bao-play">${flight?'Xem phi hành':'Xem chiêu'}</button>
         </div>
       </section>
@@ -98,30 +122,49 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
   if (flight) find('[data-bao-back]').hidden=true;
   const list=find('.bao-list'), notice=find('.bao-notice'), stage=find('.bao-stage');
   const canvas=find('.bao-sample'), play=find('.bao-play');
-  let previewFrame;
+  let previewFrame, movingUntil=0;
+  function flightPreview(id,look) {
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const icons=buttons.map((button,i)=>{
+      const key=catalog[i].id;
+      return {canvas:button.querySelector('canvas'),key,
+        tier:flightAppearance(player,key,player.equipment.flightGear.levels[key]||1)};
+    });
+    let last=-Infinity, lastIcon=-Infinity;
+    function animate(now) {
+      if (!stage.getClientRects().length) return;
+      if (now-last>=50) {
+        last=now;
+        paintFlight(canvas,id,look,reduced?0:now/1000,now<movingUntil);
+        if (now-lastIcon>=350) {
+          for (const icon of icons) paintFlight(icon.canvas,icon.key,icon.tier,0);
+          lastIcon=now;
+        }
+      }
+      previewFrame=requestAnimationFrame(animate);
+    }
+    previewFrame=requestAnimationFrame(animate);
+  }
   function stopPreview() {
     cancelAnimationFrame(previewFrame);
+    movingUntil=0;
     stage.classList.remove('is-previewing');
   }
   play.addEventListener('click',()=>{
+    if (flight) { movingUntil=performance.now()+1800; return; }
     stopPreview();
     const id=selected, level=previewArtifact(player,id).level||1;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ctx=canvas.getContext('2d');
     const start=performance.now();
     stage.classList.add('is-previewing');
-    if (!flight) playCombatCue('bao-'+id);
+    playCombatCue('bao-'+id);
     function animate(now) {
       const age=(now-start)/1000;
       if (age>=1.6 || !stage.getClientRects().length) return stopPreview();
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.setTransform(2,0,0,2,0,0);
-      if (flight) {
-        ctx.translate(reduced?120:100+age*30,100);
-        const scale=id===lotusId || id===mirrorId ? 1.5 : 1.9;
-        ctx.scale(scale,scale);
-        (id===mirrorId?drawMirror:id===lotusId?drawLotusFlight:drawWindSword)(ctx,1,reduced?0:age,level,true);
-      } else drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
+      drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
       ctx.resetTransform();
       previewFrame=requestAnimationFrame(animate);
     }
@@ -132,15 +175,15 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     for (const button of views) button.setAttribute('aria-pressed',String(view===button));
   });
 
-  function showArts(id,level) {
+  function showArts(id,level,look) {
     const skill=id===mirrorId ? {
-      name:'Ngự kính phi hành',description:mirrorStyles[level-1]+' · Đứng trên mặt kính. Thu kính khi thiền hoặc ra đòn.',
+      name:'Ngự kính phi hành',description:lookName(id,look)+' · Đứng trên mặt kính. Thu kính khi thiền hoặc ra đòn.',
       passive:'Tinh quang',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(flightGear.find(item=>item.id===id),level).speed+'% tốc độ đi bộ.'
     } : id===lotusId ? {
-      name:'Liên hoa phi hành',description:lotusStyles[level-1].name+' · Ngồi trên đài sen. Thu đài khi thiền hoặc ra đòn.',
+      name:'Liên hoa phi hành',description:lookName(id,look)+' · Ngồi trên đài sen. Thu đài khi thiền hoặc ra đòn.',
       passive:'Liên bộ',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(flightGear.find(item=>item.id===id),level).speed+'% tốc độ đi bộ.'
     } : flight ? {
-      name:'Ngự kiếm phi hành',description:'Kiếm khí '+windStyles[level-1].name+' · Tự bay theo hướng di chuyển. Thu kiếm khi thiền hoặc ra đòn.',
+      name:'Ngự kiếm phi hành',description:'Kiếm khí '+lookName(id,look)+' · Tự bay theo hướng di chuyển. Thu kiếm khi thiền hoặc ra đòn.',
       passive:'Đạp phong',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(catalog[0],level).speed+'% tốc độ đi bộ.'
     } : artifactSkill(id,level);
     const arts=find('.bao-arts');
@@ -160,7 +203,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     button.type='button';
     button.dataset.artifact=item.id;
     button.style.setProperty('--gem',item.color);
-    button.innerHTML=`<img alt="" src="${sprite(item.id)}"><span><b>${item.name}</b><small></small></span>`;
+    button.innerHTML=`${flight?'<canvas width="144" height="104" aria-hidden="true"></canvas>':`<img alt="" src="${sprite(item.id)}">`}<span><b>${item.name}</b><small></small></span>`;
     button.addEventListener('click',()=>{
       selected=item.id;
       render();
@@ -174,7 +217,8 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     const {equipment}=player;
     const active=activeArtifact(equipment,slot);
     const {item,level,equipped,unlocked,maxed,stones,costs,chance,canImprove}=previewArtifact(player,selected);
-    panel.style.setProperty('--gem',item.color);
+    const look=flight ? flightAppearance(player,selected,level||1) : level;
+    panel.style.setProperty('--gem',flight?lookColor(selected,look):item.color);
     panel.style.setProperty('--gleam',item.light);
     panel.setAttribute('aria-busy',String(busy));
     find('.bao-wallet span').textContent=number(getSpiritStones(player))+' Linh Thạch';
@@ -186,14 +230,39 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       b.classList.toggle('is-locked',!view.unlocked);
       b.disabled=busy;
       const mark=view.level?'Tầng '+steps[view.level]:!view.unlocked?'Chưa mở':view.canImprove?'Có thể luyện':'Chưa sở hữu';
-      b.querySelector('small').textContent=mark;
-      b.setAttribute('aria-label',view.item.name+' · '+mark+(view.equipped?' · Đang mang':''));
+      const iconLook=flight && view.level && flightAppearance(player,id,view.level);
+      if (flight) b.style.setProperty('--gem',lookColor(id,iconLook||1));
+      const label=mark+(iconLook && iconLook!==view.level?' · Ngoại hình '+steps[iconLook]:'');
+      b.querySelector('small').textContent=label;
+      b.setAttribute('aria-label',view.item.name+' · '+label+(view.equipped?' · Đang mang':''));
     });
-    find('.bao-sprite').src=sprite(selected);
+    if (flight) {
+      const choices=find('.flight-looks');
+      choices.replaceChildren();
+      if (level) {
+        for (let n=1;n<=maxArtifactLevel;n++) {
+          const option=document.createElement('button');
+          option.type='button';
+          option.textContent=steps[n];
+          option.dataset.look=n;
+          option.title='Ngoại hình '+steps[n]+' · '+lookName(selected,n)+(n>level?' (chưa mở)':'');
+          option.setAttribute('aria-label',option.title);
+          option.setAttribute('aria-pressed',String(n===look));
+          option.disabled=busy || n>level;
+          option.addEventListener('click',()=>{ if (n!==look) run('appearance',n); });
+          choices.append(option);
+        }
+      }
+      flightPreview(selected,look);
+    } else find('.bao-sprite').src=sprite(selected);
     find('.bao-caption h3').textContent=item.name;
     find('.bao-level').innerHTML=Array.from({length:maxArtifactLevel},(_,i)=>`<i class="${i<level?'lit':''}"></i>`).join('');
     find('.bao-caption p').textContent=level?(equipped?'Đang mang':'Đã sở hữu')+' · Tầng '+steps[level]+' / V':item.minimumTier.label;
-    showArts(item.id,level||1);
+    if (flight && level) {
+      find('.bao-caption p').textContent='Ngoại hình '+steps[look]+' · '+lookName(selected,look);
+      find('.bao-level').textContent='Đột phá tầng '+steps[level]+' / V';
+    }
+    showArts(item.id,level||1,look);
     const current=artifactStats(item,level||1);
     const next=level&&!maxed ? artifactStats(item,level+1) : current;
     const delta=unlocked ? previewPower(player,slot,selected,level||1)-
@@ -236,7 +305,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       maxed?'Đã đạt tầng cao nhất.':'Đột phá thành công 100%. Chỉ số mới áp dụng ngay khi đang mang.');
   }
 
-  async function run(action) {
+  async function run(action,look) {
     if (busy) return;
     const id=selected;
     busy=true;
@@ -244,8 +313,9 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     render('Đang thực hiện…');
     let message;
     try {
-      const result=await act({action,id});
+      const result=await act({action,id,look});
       if (!result) message='Chưa thể thực hiện. Hãy kiểm tra nguyên liệu và thử lại.';
+      else if (action==='appearance') message='Đã chọn '+lookName(id,look)+' · Thuộc tính giữ ở tầng '+steps[result.level]+'.';
       else if (result.status==='failure') {
         message=action==='craft'?'Luyện hóa thất bại. Đã tiêu hao nguyên liệu và Linh Thạch.':
           'Đột phá thất bại · Giữ nguyên tầng '+steps[result.level]+'. Đã tiêu hao nguyên liệu và Linh Thạch.';
@@ -257,7 +327,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     finally {
       busy=false;
       render(message);
-      if(!panel.hidden && panel.closest('dialog')?.open) find('.bao-actions button:enabled')?.focus({preventScroll:true});
+      if(!panel.hidden && panel.closest('dialog')?.open) find(action==='appearance'?'.flight-looks [aria-pressed=true]':'.bao-actions button:enabled')?.focus({preventScroll:true});
     }
   }
 

@@ -63,7 +63,20 @@ export const flightGear=[{
 }].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
 export const getFlightGear=id=>flightGear.find(item=>item.id===id);
 export const activeFlightGear=equipment=>activeArtifact(equipment,'flightGear');
-export const restoreFlightGear=raw=>restoreArtifacts(raw,flightGear);
+// No override means follow the highest unlocked appearance, including future upgrades.
+export function restoreFlightGear(raw) {
+  const state=restoreArtifacts(raw,flightGear);
+  for (const [id,level] of Object.entries(state.levels)) {
+    const look=raw.looks?.[id];
+    if (Number.isInteger(look) && look>=1 && look<level) (state.looks??={})[id]=look;
+  }
+  return state;
+}
+
+export function flightAppearance(player,id,level) {
+  const look=player.flightLevel!=null ? player.flightLook : player.equipment?.flightGear?.looks?.[id];
+  return Number.isInteger(look) && look>=1 && look<=level ? look : level;
+}
 export function equippedFlightLevel(player) {
   if (player.flightLevel!=null) return player.flightLevel;
   const gear=activeFlightGear(player.equipment);

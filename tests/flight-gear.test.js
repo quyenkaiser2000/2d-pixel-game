@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyArtifact,flightBonus,previewArtifact,lotusId} from '../src/characters/artifacts.js';
+import {applyArtifact,flightBonus,previewArtifact,lotusId,mirrorId,flightAppearance} from '../src/characters/artifacts.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {inventoryRows,readInventory} from '../scripts/account-store.mjs';
@@ -171,4 +171,48 @@ test('Trúc Cơ tháo Pháp Khí rồi đăng nhập lại vẫn đi bộ và ch
     character.move(.1);
     assert.ok(Math.abs(character.hero.x-start-9.828*.5)<1e-6);
   }
+});
+
+test('Ngoại hình lưu riêng từng pháp khí và không đổi sức mạnh hay chi phí',()=>{
+  const levels={[id]:5,[lotusId]:4,[mirrorId]:3};
+  const {player}=restorePlayer({...starter,tier:'truc-co-1',equipment:{
+    ...starter.equipment,flightGear:{active:id,levels}
+  }});
+  const before=snapshotPlayer(player),profile=publicProfile(before);
+  const choose=(id,look)=>applyArtifact(player,{action:'appearance',id,look});
+  for (const invalid of [0,6,1.5,'2',null,NaN]) assert.equal(choose(id,invalid),null);
+  assert.equal(choose('thanh-lien',1),null);
+  assert.equal(choose(mirrorId,4),null);
+  for (const key of [id,lotusId,mirrorId]) {
+    assert.equal(flightAppearance(player,key,levels[key]),levels[key]);
+    assert.equal(choose(key,2).level,levels[key]);
+  }
+  const saved=snapshotPlayer(player),after=publicProfile(saved);
+  assert.equal(after.flightLevel,5);
+  assert.equal(after.flightLook,2);
+  assert.equal(after.power,profile.power);
+  assert.deepEqual(after.stats,profile.stats);
+  assert.deepEqual(saved.currency,before.currency);
+  assert.deepEqual(saved.equipment.materials,before.equipment.materials);
+  const rows=Array.from(inventoryRows(saved.equipment),([material,quantity])=>({material,quantity}));
+  const restored=readInventory(rows);
+  assert.deepEqual(restored.flightGear,saved.equipment.flightGear);
+  assert.deepEqual(restored.materials,saved.equipment.materials);
+  assert.equal(flightAppearance(restorePlayer(saved).player,lotusId,4),2);
+  assert.equal(choose(id,5).look,5);
+  assert.equal(flightAppearance(player,id,5),5);
+  assert.equal(flightAppearance(player,mirrorId,3),2);
+  assert.equal(guardProgress(before,saved,1).progress.equipment.flightGear.looks,undefined);
+});
+
+test('Pháp khí giữ dáng đã chọn khi đột phá và bỏ qua ngoại hình chưa mở trong bản lưu',()=>{
+  const {player}=restorePlayer({...starter,equipment:{...starter.equipment,
+    flightGear:{active:id,levels:{[id]:2},looks:{[id]:5,[lotusId]:1}}}});
+  assert.equal(player.equipment.flightGear.looks,undefined);
+  assert.equal(applyArtifact(player,{action:'appearance',id:lotusId,look:1}),null);
+  applyArtifact(player,{action:'appearance',id,look:1});
+  assert.equal(applyArtifact(player,{action:'upgrade',id},()=>0).level,3);
+  const profile=publicProfile(snapshotPlayer(player));
+  assert.equal(profile.flightLevel,3);
+  assert.equal(flightAppearance(profile,id,3),1);
 });

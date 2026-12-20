@@ -6,7 +6,7 @@ import {courtAxis,summitBounds} from './plaza-layout.js';
 
 // The deep cloud deck moves more slowly than the sunlit wisps. Lighting
 // comes from the slope on the upper left side of each billow.
-function cloudDeck(seed,w,h) {
+export function cloudDeck(seed,w,h) {
   const noise=vaporNoise(seed),fold=vaporNoise(seed+17);
   const image=canvas(392,152),g=image.getContext('2d');
   const density=(u,v)=>noise(u,v)*.82+.18*(1-Math.abs(fold(2*u,v)*2-1));

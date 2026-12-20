@@ -1,3 +1,4 @@
+import * as thunder from './thien-loi/layout.js';
 import * as palace from './xich-diem/layout.js';
 import * as forest from './van-moc/layout.js';
 // Coordinates are world pixels. The upper court is sealed across its entire width.
@@ -28,7 +29,7 @@ export const trialModes=[
   {hp:3,damage:1.7,armor:1.5,speed:1.3,revives:1,rare:2}
 ];
 export const trialWalk=(x,y,open=false)=>x>=340 && x<=2540 && y>=(open?320:sealY+8) && y<=1810;
-export const geography=id=>id==='van-moc'?forest:id==='xich-diem'?palace:{canWalk:trialWalk,spawn:trialSpawn,mapWidth:trialWidth,mapHeight:trialHeight};
+export const geography=id=>id==='van-moc'?forest:id==='xich-diem'?palace:id==='thien-loi'?thunder:{canWalk:trialWalk,spawn:trialSpawn,mapWidth:trialWidth,mapHeight:trialHeight};
 export const trialSpeciesId=(trial,rank,type=0)=>trial.id+'-'+rank+'-'+type;
 export const trialGroups=['normal','elite','mini','boss'];
 export function trialSpawns(trial){

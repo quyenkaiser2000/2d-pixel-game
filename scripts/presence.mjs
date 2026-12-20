@@ -677,7 +677,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               // Bí cảnh và Biển Bắc Minh (boss thế giới) vào và ra qua bảng giao diện, không qua cổng trên bản đồ:
               // không bắt đứng ở điểm xuất phát. Biển vào được từ mọi bản đồ thường; lượt vào bí cảnh,
               // lịch mở biển và trạng thái giao tranh vẫn được kiểm.
-              const panelEntry=dungeons.has(input.m) || input.m===seaMapId || from===seaMapId || trialById.has(from);
+              const panelEntry=dungeons.has(input.m) || input.m===seaMapId || from===seaMapId || dungeons.has(from);
               if (!panelEntry && !atTravelPoint(from,input.m,player.state) &&
                   !atTravelPoint(from,input.m,player.state,{iceCleared:Boolean(player.dungeonRoom?.defeatedAt)})) {
                 return deny('Hãy đi tới điểm xuất phát hoặc cổng trên bản đồ.');
@@ -742,7 +742,29 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             }
             if (run.position && (!room.trial || room.trial.canWalk(run.position.x,run.position.y)) && !room.positions.has(player.accountId)) room.positions.set(player.accountId,run.position);
           }
-          saveRoomPosition(player);
+          // Only an accepted map exit forfeits the seat. Socket disconnects
+          // still save the position and permit reconnecting to the same run.
+          const leaving=player.dungeonRoom;
+          if(leaving && !room && !leaving.preview && persistence?.leaveDungeonRun){
+            player.mapChanging=true;
+            try {
+              if(leaving.batRewards.length || leaving.defeatedAt && !leaving.completed){
+                await persistDungeonLoot(leaving,now);
+                if(leaving.batRewards.length || leaving.defeatedAt && !leaving.completed)
+                  throw new Error('Chưa ghi xong thưởng bí cảnh.');
+              }
+              const closed=await persistence.leaveDungeonRun(leaving.id,player.accountId,now);
+              leaving.positions.delete(player.accountId);
+              if(closed)dungeonRooms.delete(leaving.id);
+              social.lobby.invalidate(player.accountId);
+              if(persistence.social)void social.field.changed(player.accountId).catch(error=>console.error('party refresh',error));
+            } catch(error){
+              console.error('Không ghi nhận rời bí cảnh',error);
+              reportTravel(undefined,'Chưa thể rời bí cảnh. Hãy thử lại.');
+              return;
+            } finally { player.mapChanging=false; }
+            if(players.get(ws)!==player || player.mapRequest!==mapRequest)return;
+          } else saveRoomPosition(player);
           if (player.dungeonRoom?.preview) dungeonRooms.delete(player.dungeonRoom.id);
           endGuardianSword(player);
           player.dungeonRoom=room;

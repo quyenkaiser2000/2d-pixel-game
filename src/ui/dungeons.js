@@ -159,7 +159,8 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       button.disabled=busy || !online() || Boolean(visit?.active) || (command==='ready' && (locked || preview || self?.ready));
     }
     if(!loadError && !busy && !message.dataset.error && online()){
-      say(low?'Cần '+pointsLabel(selected.level??5)+' để vào.':locked?'Cần vượt mức '+difficultyModes[mode-1].name+' để mở.' :
+      say(inside?'Rời bí cảnh sẽ tự rời đội và không thể vào lại phòng này.':
+        low?'Cần '+pointsLabel(selected.level??5)+' để vào.':locked?'Cần vượt mức '+difficultyModes[mode-1].name+' để mở.' :
         exhausted?'Đã hết lượt thưởng. Bạn vẫn có thể hỗ trợ đội.' :
         visit?.active?'Đội còn '+visit.revives+' lượt hồi sinh chung. Gục sẽ trở về Tông Môn.':
         party && !canStart ? (self?.ready?'Đang chờ đội mở phòng.':'Xác nhận sẵn sàng trong 90 giây.'):'');

@@ -1,3 +1,4 @@
+import {crispFrame} from '../crisp-frame.js';
 import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {shoulder} from '../snow-cliff-art.js';
@@ -24,6 +25,7 @@ function crag(seed,spire){
     wash(g,106,186,32,44,'#ff421857');
     outline(g,points,'#8e261a',4,false);outline(g,points,'#ff8028',1.3,false);
   }
+  crispFrame(g,image.width,image.height,1);
   return image;
 }
 
@@ -52,7 +54,21 @@ function fixture(g,{kind,text,variant},t){
 
 export function scenery(art){
   const rocks=Array.from({length:24},(_,i)=>crag(i,i>=12));
-  const cache=new Map();
+  const cache=new Map(),models=new Map();
+  function model(kind,w){
+    const [a,b,c,d]=frames[kind];
+    // Bucket random tree and crystal sizes so nearby props share a raster.
+    const width=Math.min(c-a,Math.ceil(w*2.5/16)*16),key=kind+width;
+    if(!models.has(key)){
+      const height=Math.round(width*(d-b)/(c-a));
+      const image=canvas(width,height),ctx=image.getContext('2d');
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(art.palace,a,b,c-a,d-b,0,0,width,height);
+      crispFrame(ctx,width,height,kind==='tree'||kind==='gem'?1.25:1.9);
+      models.set(key,image);
+    }
+    return models.get(key);
+  }
   function contact(g,p){
     if(p.kind==='crag')return;
     const key=[p.kind,p.size,p.flip,p.variant].join('/');
@@ -80,7 +96,7 @@ export function scenery(art){
       g.drawImage(rocks[variant+(needle?12:0)],-width/2,-h*.93,width,h);
     }else if(frames[kind]){
       const [a,b,c,d,row]=frames[kind],h=w*(d-b)/(c-a);
-      g.drawImage(art.palace,a,b,c-a,d-b,-w/2,-row*w/(c-a),w,h);
+      g.drawImage(model(kind,w),-w/2,-row*w/(c-a),w,h);
       if(['gem','forge','jail','idol','ruin'].includes(kind))
         wash(g,0,-h*(kind==='idol'?.67:.28),w*.5,h*.4,'#ff521a36');
       if(kind==='gate')for(const s of [-1,1])wash(g,s*w*.41,-h*.43,75,75,'#ff531d77');

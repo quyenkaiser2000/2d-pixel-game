@@ -52,7 +52,7 @@ function paintTile(left,top){
   for(const {x,y,point,seed,drift} of roads){
     if(x<left-54||y<top-54||x>left+span+54||y>top+span+54||at(x,y)!==ROAD)continue;
     const rand=randomFrom(seed+734);
-    g.globalAlpha=.68;
+    g.globalAlpha=.84;
     for(let m=-2;m<=2;m++){
       if(rand()>.93-.22*Math.abs(m))continue;
       layRoadStone(g,point,m*16+drift+rand()*3,5+rand()*1.7,6+rand()*2,rand,paving);
@@ -72,8 +72,8 @@ function paintTile(left,top){
 }
 
 function court(x,y,w,h){
-  const img=canvas(2*w+80,2*h+80),g=img.getContext('2d'),rng=randomFrom(x+y);
-  g.translate(w+40,h+40);
+  const img=canvas(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
+  g.scale(2,2);g.translate(w+40,h+40);
   const cut=Math.round(h*.42),rim=r=>beveled(0,0,w-r,h-r,cut-r*.5);
   polygon(g,'#191320',rim(-6));
   g.save();path(g,rim(0));g.clip();
@@ -108,7 +108,7 @@ function court(x,y,w,h){
 }
 export function createGround(){
   const cache=new Map();
-  const decks=bridges.map(()=>createSnowBridge(56,17,()=>0,false)),plazas=courts.map(p=>court(...p));
+  const deck=createSnowBridge(56,17,()=>0,false,{density:10,smooth:false}),plazas=new Map();
   const draw=(g,{x,y,width,height})=>{
     for(let v=Math.floor(y/span)*span;v<y+height;v+=span)for(let u=Math.floor(x/span)*span;u<x+width;u+=span){
       const key=v*10000+u;
@@ -117,11 +117,17 @@ export function createGround(){
       if(cache.size>80)cache.delete(cache.keys().next().value);
       g.drawImage(tile,u,v,span,span);
     }
-    courts.forEach(([u,v,w,h],i)=>g.drawImage(plazas[i],u-w-40,v-h-40));
-    bridges.forEach(([u,v,w,h],i)=>{
+    courts.forEach(([u,v,w,h],i)=>{
+      if(u+w+40<x||u-w-40>x+width||v+h+40<y||v-h-40>y+height)return;
+      const image=plazas.get(i)??court(u,v,w,h);
+      plazas.delete(i);plazas.set(i,image);
+      if(plazas.size>3)plazas.delete(plazas.keys().next().value);
+      g.drawImage(image,u-w-40,v-h-40,2*w+80,2*h+80);
+    });
+    bridges.forEach(([u,v,w,h])=>{
       if(Math.abs(u-x-width/2)>width/2+w||Math.abs(v-y-height/2)>height/2+h)return;
       g.save();g.translate(u,v);g.scale(w/112,h/34);
-      decks[i].deck(g,0,0);
+      deck.deck(g,0,0);
       // Cast iron plates between the two lantern rails.
       for(let n=-56;n<56;n+=8){
         for(const j of [-10,0,10]){
@@ -134,19 +140,19 @@ export function createGround(){
       for(const side of [-1,1]){
         g.fillStyle='#cc8245';g.fillRect(-56,side*14,112,.45);
       }
-      decks[i].drawRail(g,0,-17,true);g.restore();
+      deck.drawRail(g,0,-17,true);g.restore();
     });
   };
-  draw.front=(g,hero)=>frontRails(g,decks,hero);
+  draw.front=(g,hero)=>frontRails(g,deck,hero);
   return draw;
 }
 
-function frontRails(g,decks,hero){
-  bridges.forEach(([x,y,w,h],i)=>{
+function frontRails(g,deck,hero){
+  bridges.forEach(([x,y,w,h])=>{
 
     g.save();g.translate(x,y);g.scale(w/112,h/34);
     if(hero&&Math.abs(hero.x-x)<w/2&&Math.abs(hero.y-y-h/2)<30)g.globalAlpha=.48;
-    decks[i].drawRail(g,0,17,false);g.restore();
+    deck.drawRail(g,0,17,false);g.restore();
   });
 }
 export function overview(){

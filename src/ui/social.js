@@ -35,7 +35,7 @@ function itemCard(item,run) {
   return card;
 }
 
-export function bindSocial({presence,player,getHero,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
+export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
   const hud=button('',()=>show(),'social-hud');
   hud.hidden=true;
   let pendingPulse=false;
@@ -463,6 +463,7 @@ export function bindSocial({presence,player,getHero,openDialog,isDialogOpen,enab
         row.append(el('time','',new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})),
           m.from && m.from!==self?button(name,()=>inspect({id:m.from}),'s-name'):el('b','',name??'Thiên hạ'),
           richText(m.text));
+        if (m.recruit && openLobby) row.append(button('Xem phòng',()=>{panel.close();openLobby(m.recruit);},'s-link'));
         if (m.item) row.append(button('['+itemName(m.item)+']',()=>detail(m.item),'s-link'));
         body.append(row);
       }

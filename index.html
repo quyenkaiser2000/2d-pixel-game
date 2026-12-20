@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="./src/ui/character-creation.css">
   <link rel="stylesheet" href="./src/ui/achievements.css">
   <link rel="stylesheet" href="./src/ui/dungeons.css">
+  <link rel="stylesheet" href="./src/ui/dungeon-lobby.css">
   <link rel="stylesheet" href="./src/ui/world-boss.css">
   <link rel="stylesheet" href="./src/ui/mounts.css">
   <link rel="stylesheet" href="./src/ui/tower.css">
@@ -624,9 +625,33 @@
     <header class="hud-dialog-heading">
       <img class="dungeon-emblem" src="./assets/ui/dungeons/portal.webp" alt="">
       <h2 id="dungeons-heading">Bí Cảnh</h2>
+      <div class="dl-tabs"><button data-prep aria-pressed="true">Chuẩn bị</button><button data-lobby aria-pressed="false">Sảnh tìm đội</button></div>
       <span class="dungeon-count">Lượt thưởng còn lại <strong data-dungeon-count>—</strong></span>
       <button type="button" class="hud-dialog-close" aria-label="Đóng bí cảnh" autofocus>×</button>
     </header>
+    <section class="dl" aria-label="Sảnh tìm đội" hidden>
+      <div class="dl-grid">
+        <section class="dl-browser">
+          <div class="dl-search"><input type="search" maxlength="24" placeholder="Tìm theo tên trưởng đội" aria-label="Tên trưởng đội">
+            <select aria-label="Lọc độ khó"><option value="-1">Mọi độ khó</option></select>
+          </div>
+          <div class="dl-meta"><strong>Đang tuyển</strong><span data-total></span><button data-reload>↻ Làm mới</button></div>
+          <div class="dl-list"></div>
+        </section>
+        <section class="dl-detail">
+          <header><small data-sub></small><h3></h3><p data-caption></p></header>
+          <div data-room></div>
+          <form hidden>
+            <label>Độ khó<select name="mode"></select></label>
+            <label>Quyền tham gia<select name="policy"><option value="ask">Duyệt đơn</option><option value="auto">Tự động nhận</option><option value="private">Riêng tư · chỉ mời</option></select></label>
+            <label>Cảnh giới tối thiểu<select name="level"></select></label>
+            <label>Chiến lực tối thiểu<input name="power" type="number" min="0" max="9999999" required value="0"></label>
+            <p></p><div><button type="button" data-back>Quay lại</button> <button class="dl-primary" type="submit">Tạo phòng</button></div>
+          </form>
+        </section>
+      </div>
+      <footer><span role="status"></span><div><button data-host>Tạo phòng</button><select data-quick-mode aria-label="Độ khó ghép nhanh"></select><button class="dl-primary" data-match>Ghép nhanh</button></div></footer>
+    </section>
     <nav class="dungeons-list" aria-label="Chọn bí cảnh" data-dungeons-list></nav>
     <div class="dungeons-layout">
       <div class="dungeon-gallery">

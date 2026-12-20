@@ -1,0 +1,208 @@
+import {difficultyModes} from '../maps/dungeons.js';
+import {pointsLabel} from '../skills/skill-grades.js';
+import {wardrobePreview} from '../characters/heroine-previews.js';
+
+const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
+const button=(label,run,primary=false)=>{
+  const b=node('button',label);
+  if(primary)b.className='dl-primary';
+  b.onclick=run;
+  return b;
+};
+const format=n=>Number(n).toLocaleString('vi-VN');
+const requirements=room=>pointsLabel(room.level)+' trở lên'+(room.power?' · '+format(room.power)+' CL':'');
+const normalize=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
+function portrait(person){
+  const img=node('img');
+  img.alt='';
+  img.src=wardrobePreview({...person,appearance:person.appearance==='female'?'female':'male'}).portrait;
+  return img;
+}
+export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite}){
+  const find=s=>dialog.querySelector(s),panel=find('.dl'),list=find('.dl-list'),detail=find('[data-room]');
+  const prep=find('[data-prep]'),tab=find('[data-lobby]'),form=find('.dl form'),status=find('.dl footer span');
+  const search=find('.dl-search input'),filter=find('.dl-search select'),quick=find('[data-quick-mode]');
+  const match=find('[data-match]'),host=find('[data-host]'),fields=form.elements;
+  let state,key,editing=false,busy=false,timeout,linked=false;
+  difficultyModes.forEach(({name},i)=>{
+    for(const select of [filter,quick,fields.mode])select.add(new Option(name,String(i)));
+  });
+  for(let level=5;level<=11;level++)fields.level.add(new Option(pointsLabel(level),String(level)));
+  const visible=()=>dialog.open && !panel.hidden;
+  const note=text=>{status.textContent=text;};
+  function send(action,params={}){
+    if(busy)return;
+    if(!online() || !presence?.social({op:'lobby',action,dungeon:dungeon().id,...params})){
+      note('Đang chờ kết nối máy chủ…');return;
+    }
+    if(action==='view')return;
+    busy=true;
+    panel.setAttribute('aria-busy','true');
+    clearTimeout(timeout);
+    timeout=setTimeout(()=>{busy=false;panel.removeAttribute('aria-busy');note('Chưa nhận phản hồi. Hãy làm mới.');},8000);
+  }
+  function toggle(active){
+    panel.hidden=!active;
+    dialog.classList.toggle('dl-open',active);
+    tab.setAttribute('aria-pressed',String(active));
+    prep.setAttribute('aria-pressed',String(!active));
+    dialog.scrollTop=0;
+  }
+  function hide(){toggle(false);editing=false;linked=false;}
+  function show(token){
+    if(!online())return showStatus?.('Đăng nhập để tìm đội.');
+    state=null;key=token;linked=Boolean(token);editing=false;
+    search.value='';filter.value='-1';
+    toggle(true);
+    list.replaceChildren();detail.replaceChildren();
+    form.hidden=true;detail.hidden=false;
+    match.disabled=host.disabled=true;
+    panel.style.setProperty('--scene',`url("${dungeon().banner}")`);
+    panel.style.setProperty("--beast",`url("${dungeon().bossArt}")`);
+    heading('Sảnh tìm đội','Đang tìm phòng…');
+    note('');send('view');
+  }
+  function heading(label,line){
+    find('[data-sub]').textContent=label;
+    find('.dl-detail h3').textContent=dungeon().name;
+    find('[data-caption]').textContent=line;
+  }
+  function policy(){
+    const privateRoom=fields.policy.value==='private';
+    fields.level.disabled=fields.power.disabled=privateRoom;
+    form.querySelector('p').textContent=privateRoom?'Chỉ đạo hữu được mời mới có thể vào. Phòng không hiện trong sảnh.':
+      'Đăng trong 15 phút. Điều kiện áp dụng cho người vào từ sảnh. Đổi độ khó cần cả đội xác nhận lại.';
+  }
+  function edit(){
+    if(!state)return;
+    editing=true;
+    const room=state.mine?.listing;
+    fields.mode.value=String(state.mine?state.mode:Number(quick.value));
+    fields.level.value=String(room?.level??5);
+    fields.power.value=String(room?.power??0);
+    fields.policy.value=room?.auto?'auto':'ask';
+    form.querySelector('[type=submit]').textContent=state.mine?'Lưu tuyển đội':'Tạo phòng';
+    policy();render();
+  }
+  function person(m,leader,request){
+    const row=node('div');row.className='dl-person';
+    const info=node('div');
+    info.append(node('strong',m.name+(leader?'  ·  Đội trưởng':'')),
+      node('small',m.online?m.realm+'  ·  '+format(m.power)+' CL':'Ngoại tuyến'));
+    row.append(portrait(m),info);
+    if(request)for(const [label,action] of [['Nhận','accept'],['Từ chối','reject']]){
+      row.append(button(label,()=>send(action,{target:m.id,key:state.mine.listing.key}),action==='accept'));
+    }
+    return row;
+  }
+  function render(){
+    if(!state || !visible())return;
+    const {mine,viewer,active,wins}=state;
+    const lead=mine?.leader===viewer;
+    for(const select of [quick,fields.mode]){
+      for(const option of select.options)option.disabled=Number(option.value)>0&&!wins.includes(Number(option.value)-1);
+      if(select.selectedOptions[0]?.disabled)select.value='0';
+    }
+    const rooms=state.list.filter(r=>(Number(filter.value)<0 || r.mode===Number(filter.value)) &&
+      normalize(r.members.find(m=>m.id===r.leader)?.name??'').includes(normalize(search.value.trim())));
+    find('[data-total]').textContent=rooms.length+' phòng';
+    const room=rooms.find(r=>r.key===key)??rooms[0];
+    if(linked && !rooms.some(r=>r.key===key))note('Phòng trong tin tuyển đã đóng hoặc đã đủ người.');
+    linked=false;
+    key=room?.key;
+    list.replaceChildren();
+    for(const r of rooms){
+      const leader=r.members.find(m=>m.id===r.leader);
+      const item=button('',()=>{editing=false;key=r.key;render();});
+      item.className='dl-entry';
+      item.setAttribute('aria-pressed',String(!editing && (mine ? mine.listing?.key===r.key : key===r.key)));
+      const text=node('div');
+      text.append(node('strong',leader.name),node('small',requirements(r)));
+      const tag=node('div');
+      tag.append(node('b',difficultyModes[r.mode].name+' · '+r.members.length+'/3'),
+        node('small',r.leader===viewer?'Đội của bạn':r.pending?'Đã xin vào':r.auto?'Tự nhận':'Duyệt đơn'));
+      item.append(portrait(leader),text,tag);
+      item.disabled=!!mine && r.leader!==viewer;
+      list.append(item);
+    }
+    if(!rooms.length){
+      const empty=node('div');empty.className='dl-empty';
+      const img=node('img');img.src=dungeon().thumbnail;img.alt='';
+      empty.append(img,node('strong',state.list.length?'Không có phòng phù hợp':'Chưa có đội đăng tuyển'),
+        node('small',state.list.length?'Thử đổi bộ lọc hoặc tên trưởng đội.':mine?'Đội của bạn có thể mời riêng đạo hữu.':'Ghép nhanh để mở phòng chờ người cùng độ khó.'));
+      list.append(empty);
+    }
+    host.hidden=editing || !!mine && (!lead || active || mine.members.length>=3);
+    host.textContent=mine?(mine.listing?'Sửa tuyển đội':'Đăng tuyển'):'Tạo phòng';
+    host.disabled=match.disabled=false;
+    quick.hidden=match.hidden=!!mine || editing;
+    form.hidden=!editing;detail.hidden=editing;
+    detail.replaceChildren();
+    if(editing){heading('Thiết lập phòng','Tổ đội 1–3 người');return;}
+    const actions=node('div');actions.className='dl-actions';
+    if(mine){
+      const r=mine.listing;
+      heading('Đội của bạn · '+mine.members.length+'/3',difficultyModes[state.mode].name+' · '+
+        (active?'Đã mở bí cảnh':mine.members.length===3?'Đủ người':r?(r.auto?'Tự động nhận':'Duyệt đơn'):'Riêng tư'));
+      for(const m of mine.members)detail.append(person(m,m.id===mine.leader));
+      if(lead && !active && mine.members.length<3){
+        if(r){
+          actions.append(button('Đăng Truyền Âm',()=>send('post',{key:r.key})),button('Ngừng tuyển',()=>send('close',{key:r.key})));
+          if(state.waiting.length){
+            detail.append(node('h4','Đơn xin vào · '+state.waiting.length));
+            for(const m of state.waiting)detail.append(person(m,false,true));
+          }
+        }else actions.append(button('Mời đạo hữu',invite));
+      }
+      actions.append(button(active?'Vào lại phòng':'Chuẩn bị',()=>prep.click(),true));
+    }else if(room){
+      heading(difficultyModes[room.mode].name+' · '+room.members.length+'/3',requirements(room));
+      for(const m of room.members)detail.append(person(m,m.id===room.leader));
+      for(let i=room.members.length;i<3;i++){
+        const slot=node('div','＋   Còn trống');slot.className='dl-slot';detail.append(slot);
+      }
+      const apply=button(room.pending?'Rút đơn':!room.eligible?'Chưa đủ điều kiện':room.auto?'Gia nhập ngay':'Xin vào đội',
+        ()=>send(room.pending?'cancel':'apply',{key:room.key}),true);
+      apply.disabled=!room.pending&&!room.eligible;
+      actions.append(node('small',room.pending?'Đang chờ đội trưởng':room.auto?'Tự động nhận':'Đội trưởng duyệt'),apply);
+    }else{
+      heading('Tìm đồng đội','Tổ đội 1–3 người');
+      detail.append(node('h4','Ghép nhanh'),node('p','Chọn độ khó để ghép vào đội tự nhận. Nếu chưa có đội phù hợp, bạn sẽ làm trưởng đội phòng mới.'),
+        node('h4','Tạo phòng'),node('p','Tự đặt điều kiện, duyệt đơn hoặc chỉ mời đạo hữu.'));
+    }
+    detail.append(actions);
+  }
+  prep.onclick=()=>{hide();void refresh();};
+  tab.onclick=()=>{if(!visible())show();};
+  filter.onchange=search.oninput=render;
+  host.onclick=edit;
+  fields.policy.onchange=policy;
+  find('[data-back]').onclick=()=>{editing=false;render();};
+  find('[data-reload]').onclick=()=>send('view');
+  match.onclick=()=>send('match',{mode:Number(quick.value)});
+  form.onsubmit=e=>{
+    e.preventDefault();
+    send('host',{mode:Number(fields.mode.value),level:Number(fields.level.value),power:Number(fields.power.value),
+      auto:fields.policy.value==='auto',private:fields.policy.value==='private'});
+  };
+  presence?.onSocial(data=>{
+    if(data.lobbyNotice){
+      if(visible()){note(data.lobbyNotice);send('view');}
+      else showStatus?.(data.lobbyNotice);
+    }
+    if(!data.lobby)return;
+    const next=data.lobby;
+    if(next.notice || next.error){
+      clearTimeout(timeout);busy=false;panel.removeAttribute('aria-busy');
+      if(!visible())return;
+      note(next.error??next.notice);
+      if(next.error)return;
+      editing=false;
+      void refresh();
+    }
+    if(!visible())return;
+    if(next.mine && !state?.mine)editing=false;
+    state=next;render();
+  });
+  return {show,hide,poll(){if(visible())send('view');}};
+}

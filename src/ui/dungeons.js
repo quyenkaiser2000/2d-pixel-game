@@ -1,3 +1,4 @@
+import {bindLobby} from './dungeon-lobby.js';
 import {dungeons,difficultyModes,bossHpScale} from '../maps/dungeons.js';
 
 function element(tag,text) {
@@ -13,7 +14,7 @@ function artwork(src) {
   return img;
 }
 
-export function bindDungeons(dialog,{openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
+export function bindDungeons(dialog,{presence,showStatus,openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
   const find=selector=>dialog.querySelector(selector);
   const list=find('[data-dungeons-list]'), banner=find('[data-dungeon-banner]');
   const count=find('[data-dungeon-count]'), rewards=find('[data-dungeon-rewards]');
@@ -223,16 +224,19 @@ export function bindDungeons(dialog,{openDialog,inviteDialog,invite,activeMap,on
       return updateParty(command,selected.id,mode);
     }));
   }
-  find('[data-party-invite]').addEventListener('click',()=>{
+  function inviteMember(){
     if (!online() || !invite) return openDialog(inviteDialog);
     dialog.close();
     invite();
-  });
+  }
+  find('[data-party-invite]').addEventListener('click',inviteMember);
   inviteDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>inviteDialog.close());
-  dialog.addEventListener('close',()=>clearInterval(polling));
+  const lobby=bindLobby(dialog,{presence,showStatus,online,dungeon:()=>selected,refresh:()=>refresh(false),
+    invite:inviteMember});
+  dialog.addEventListener('close',()=>{clearInterval(polling);lobby.hide();});
 
   find('.hud-dialog-close').addEventListener('click',()=>dialog.close());
-  return {open(id) {
+  function open(id) {
     selected=dungeons.get(id) ?? selected;
     visits.clear();
     mode=0;
@@ -244,6 +248,7 @@ export function bindDungeons(dialog,{openDialog,inviteDialog,invite,activeMap,on
     openDialog(dialog);
     void refresh();
     clearInterval(polling);
-    polling=setInterval(()=>void refresh(false),4000);
-  }};
+    polling=setInterval(()=>{void refresh(false);lobby.poll();},4000);
+  }
+  return {open,lobby(key){open();lobby.show(key);}};
 }

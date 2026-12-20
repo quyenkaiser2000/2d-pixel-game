@@ -358,9 +358,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         playError(status);
         if (status===409) throw new RequestError(409,message ?? 'Hãy tạo nhân vật trước khi vào bí cảnh.');
         if (status===400) throw new RequestError(400,message);
-        if (['create','leave'].includes(action) && accountApi.partyChanged) {
+        if (status===200 && ['create','leave','enter','mode'].includes(action) && accountApi.partyChanged) {
           const actor=await store.authenticated(digest);
-          if (actor) await accountApi.partyChanged(actor.id).catch(error=>console.error('party refresh',error));
+          if (actor) await accountApi.partyChanged(actor.id,action).catch(error=>console.error('party refresh',error));
         }
         send(res,200,{items,party});
         return;

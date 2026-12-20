@@ -2938,6 +2938,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       mounted:Boolean(player?.state?.mt),mountId:player?.state?.mt,
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
-  return {partyChanged:social.field.changed,news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, swordLocked,
+  return {partyChanged:async(id,action)=>{
+    if(['mode','enter','leave'].includes(action))social.lobby.invalidate(id);
+    await social.field.changed(id);
+  },news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, swordLocked,
     lootContext, refreshCranePending, beginLootUse, beginCraneCapture, close};
 }

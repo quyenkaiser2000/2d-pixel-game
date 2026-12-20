@@ -53,20 +53,24 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     const label=element('span'), summary=element('small');
     label.append(element('strong',dungeon.name),summary);
     button.append(artwork(dungeon.thumbnail),label);
-    button.addEventListener('click',()=>{
-      if(busy || selected===dungeon)return;
-      selected=dungeon;
-      mode=0;
-      if(party?.leader && points()>=(dungeon.level??5)){
-        updateContents();
-        return perform(()=>updateParty('mode',selected.id,0));
-      }
-      updateContents();
-      if (!loadError) say(entryNotice());
-      render();
-    });
+    button.addEventListener('click',()=>selectDungeon(dungeon));
     list.append(button);
     cards.set(dungeon.id,{button,summary});
+  }
+
+  async function selectDungeon(dungeon) {
+    if(busy || selected===dungeon || cards.get(dungeon.id).button.disabled)return;
+    if(party?.leader){
+      // Commit the destination only once the server accepts the change.
+      await perform(()=>updateParty('mode',dungeon.id,0));
+      if(message.dataset.error)return message.textContent;
+      return;
+    }
+    selected=dungeon;
+    mode=0;
+    updateContents();
+    if(!loadError)say(entryNotice());
+    render();
   }
 
   function say(text='') {
@@ -80,7 +84,9 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     for(const el of dialog.querySelectorAll('[data-drop-source]'))el.hidden=el.dataset.dropSource!==selected.id;
     find('[data-dungeon-name]').textContent=selected.name;
     find('[data-dungeon-boss]').textContent=selected.boss;
-    find('[data-dungeon-boss-art]').src=selected.bossArt;
+    const bossArt=find('[data-dungeon-boss-art]');
+    bossArt.hidden=!selected.bossArt;
+    if(selected.bossArt)bossArt.src=selected.bossArt;
 
     rewards.replaceChildren(...selected.rewards.map(({image,name})=>{
       const item=element('li');
@@ -109,7 +115,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     const cleared=visit?.cleared??[];
     const low=points()<(selected.level??5);
     const config={...difficultyModes[mode],...(selected.level?trialModes[mode]:{})},locked=low || mode>0 && !cleared.includes(mode-1);
-    find('[data-lobby]').disabled=low;
+    find('[data-lobby]').disabled=points()<5;
     const preview=visit && (mode!==visit.mode || party && party.destination!==selected.id);
     const members=party?.members ?? [];
     const canStart=party?.leader && members.length>=1 && members.length<=3 && members.every(member=>member.ready);
@@ -174,6 +180,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     if(party && party.destination && party.destination!==selected.id){
       selected=dungeons.get(party.destination);
       updateContents();
+      lobby.sync();
     }
     const visit=visits.get(selected.id);
     if(party || visit?.active) mode=visit?.mode??0;
@@ -255,7 +262,8 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
   find('[data-party-invite]').addEventListener('click',inviteMember);
   inviteDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>inviteDialog.close());
   const lobby=bindLobby(dialog,{presence,showStatus,online,dungeon:()=>selected,refresh:()=>refresh(false),
-    invite:inviteMember,showMember,
+    invite:inviteMember,showMember,selectDungeon,points,
+    canSelect:id=>!cards.get(id).button.disabled,
     async confirmReady(level){
       apply(await updateParty('ready',selected.id,level));
       render();

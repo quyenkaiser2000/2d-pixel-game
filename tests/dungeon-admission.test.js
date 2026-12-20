@@ -10,6 +10,7 @@ import WebSocket from 'ws';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {dungeonView,nextDungeonAdmission} from '../scripts/dungeon-admission.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
+import {encounters,waterAt} from '../src/maps/van-moc/layout.js';
 import {seedLegacyAccounts} from './helpers/seed.js';
 
 const id='dong-bang-mach';
@@ -230,6 +231,15 @@ for(const [id,name,tier,locked,count] of [
   }).then(([first,second])=>{
     assert.equal(first.dots.length,count);
     assert.deepEqual(first.dots,second.dots);
+    if(id==='van-moc'){
+      encounters().forEach((home,i)=>{
+        if(home.rank!=='normal'||home.type!==2)return;
+        const [x,y,rank]=first.dots[i];
+        assert.equal(rank,0);
+        assert.ok(waterAt(x,y));
+        assert.ok(Math.hypot(x-home.x,y-home.y)<=18.01);
+      });
+    }
   });
   b.ws.close();
   await once(b.ws,'close');

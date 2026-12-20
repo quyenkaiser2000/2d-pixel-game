@@ -112,3 +112,23 @@ test('The five eight-frame outfits cover the Tông Môn reference distance in 2.
     assert.equal(actor.hero.stride,actor.hero.x);
   }
 });
+
+test('Reconciliation just after a turn cannot send the hero back to the previous waypoint',async()=>{
+  const run=createAutoRun(world);
+  const character=createSwordsman([40,32],world.canWalk,()=>false,{axes:()=>({x:0,y:0})},
+    undefined,undefined,undefined,run);
+  const {hero}=character;
+  assert.ok(await run.goTo(hero,151,35));
+  const first=run.target(hero);
+  const duration=Math.hypot((first.x-hero.x)/98.28,(first.y-hero.y)/73.44);
+  character.move(.01);
+  const [second]=character.walkIntent.ahead;
+  character.move(duration-.01+.005);
+  assert.deepEqual(character.walkIntent.to,second);
+  const gap=()=>Math.hypot((hero.x-first.x)/98.28,(hero.y-first.y)/73.44);
+  assert.ok(Math.abs(gap()-.005)<1e-6);
+  hero.y+=.1;
+  character.move(1/60);
+  assert.deepEqual(character.walkIntent.to,second);
+  assert.ok(gap()>.015);
+});

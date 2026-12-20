@@ -2,8 +2,8 @@ import {canvas} from '../../engine/pixels.js';
 
 // Tiny repeated ornaments should not need a new raster on each step of a
 // camera zoom. Keep one high-density original per design, shared by instances.
-export function smallSprite(width,above,below,paint) {
-  const density=4,height=above+below;
+export function smallSprite(width,above,below,paint,{density=4,smooth:filter=true}={}) {
+  const height=above+below;
   let image;
   return (ctx,x,y)=>{
     if(!image) {
@@ -13,7 +13,7 @@ export function smallSprite(width,above,below,paint) {
       paint(g);
     }
     const smooth=ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingEnabled=filter;
     ctx.drawImage(image,x-width/2,y-above,width,height);
     ctx.imageSmoothingEnabled=smooth;
   };

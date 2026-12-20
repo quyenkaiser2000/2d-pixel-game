@@ -84,3 +84,18 @@ test('Vạn Mộc · đá rêu chỉ ghép vào vách Hang Nhện',()=>{
   assert.ok(rocks.length>0);
   for(const p of rocks)assert.ok(Math.hypot(p.x-x,p.y-y)<510,[p.x,p.y].join());
 });
+
+test('Vạn Mộc · độ nổi và đất mòn liền mạch giữa các ô nền',async()=>{
+  const {floorProfile}=await import('../src/maps/van-moc/forest-floor.js');
+  const {at}=forest.landscape();
+  for(const [x,y] of [[1280,3520],[2240,2880],[3520,640],[5760,2560]]){
+    const tile=floorProfile(x,y,320,at),overlap=floorProfile(x+160,y+160,320,at);
+    const levels=new Set();
+    for(let u=0;u<160;u+=8)for(let v=0;v<160;v+=8){
+      const sample=tile(160+u,160+v);
+      assert.deepEqual(sample,overlap(u,v));
+      levels.add(sample.value);
+    }
+    assert.ok(levels.size>5);
+  }
+});

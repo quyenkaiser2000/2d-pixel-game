@@ -1,3 +1,4 @@
+import {floorProfile,understory} from './forest-floor.js';
 import {drawHabitats} from './habitats.js';
 import {crest,bank as mountainFoot,west,east} from './spring.js';
 import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
@@ -20,6 +21,7 @@ const blend=(a,b,t)=>a+(b-a)*t;
 function paintTile(left,top){
   const base=canvas(span,span),soil=base.getContext('2d'),{at}=landscape();
   const rng=randomFrom(left*811+top*47+329);
+  const profile=floorProfile(left,top,span,at);
   const pixels=soil.createImageData(span,span),d=pixels.data;
   for(let j=0;j<span;j+=2)for(let i=0;i<span;i+=2){
     const x=left+i,y=top+j,u=x-x%8,v=y-y%8;
@@ -43,6 +45,10 @@ function paintTile(left,top){
     const side=slope?Math.max(0,Math.min(1,(x-west+200)/255,(east+200-x)/255)):0;
     const shelf=slope?side*Math.min(1,(y-1400)/350,Math.max(0,(crest(x)-y+26)/85)):0;
     const shadow=slope?side*Math.max(0,1-Math.abs(y-mountainFoot(x)-21)/107):0;
+    const {value,soil:exposed}=profile(i,j);
+    const terrainLight=(1-wet)*(1-weight(FOREST))*(1-.6*weight(PATH));
+    const purple=Math.max(toxin,den);
+    const flecks=grain>.72?8:grain<.24?-6:0;
     const rim=wet>.01&&wet<1;
     for(let k=0;k<3;k++){
       const ground=blend(blend(grass[k],marsh[k],bog),poison[k],toxin);
@@ -54,6 +60,9 @@ function paintTile(left,top){
         color+=shelf*([21,26,8][k]+medium*14)+noise*shelf*.45;
         color-=shadow*26;
       }
+      const earth=blend(blend([112,94,62][k],[80,85,66][k],bog),[90,66,79][k],purple);
+      color=blend(color,earth+noise+flecks,exposed*terrainLight*.76);
+      color+=value*terrainLight*(k===2 ? .62 : 1);
       if(wet>.05){
         const lake=blend(stream?blend(water[k],[34,104,92][k],Math.max(0,Math.min(1,(y-1550)/525))):water[k],bank[k],(1-wet)*.8)+noise*.52+9*field(x*.035,y*.27,57);
         color=rim&&wet<.43?color*.66:wet<.68?bank[k]+35:lake-shadow*23;
@@ -96,6 +105,7 @@ function paintTile(left,top){
     }
   }
   g.globalAlpha=1;
+  understory(g,left,top,span,at);
   drawHabitats(g,left,top,span,at);
   for(let i=0;i<420;i++){
     const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span),k=at(x,y);

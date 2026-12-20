@@ -22,7 +22,7 @@ import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.
 import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
 import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,sqliteWorldBossSchema,worldBossContributions} from './world-boss.mjs';
-import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
+import {leaveDungeonRun,eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
 
 // SQLite and Postgres share the same inventory schema. Keep the reserved
 // rows private to storage so artefact levels never appear as loot or reagents.
@@ -682,6 +682,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
       addWorldBossDamage: (id,lifeId,entries) => transaction(() => runSqlite(db,addWorldBossDamage(id,lifeId,entries))),
       loadWorldBossResult: id => runSqlite(db,loadWorldBossResult(id)),
       worldBossContributions: (id,lifeId,options) => runSqlite(db,worldBossContributions(id,lifeId,options)),
+      leaveDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,leaveDungeonRun(runId,accountId,now))),
       eliminateDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,eliminateDungeonRun(runId,accountId,now))),
       finishDungeonRun: (id,now) => runSqlite(db,finishDungeonRun(id,now)),
       saveDungeonPosition: (id,accountId,position) => runSqlite(db,saveDungeonPosition(id,accountId,position)),

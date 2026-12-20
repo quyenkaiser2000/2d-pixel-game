@@ -3,10 +3,10 @@ import {randomFrom} from '../../engine/pixels.js';
 import {camps,GRASS,PATH,WATER,FOREST} from './layout.js';
 
 // Sample beyond each tile so raised turf casts a continuous shadow across seams.
-export function floorProfile(left,top,span,at){
+export function floorProfile(left,top,span,at,sites=camps){
   const stride=span/2+4;
   const heights=new Float32Array(stride*stride),wear=new Float32Array(heights.length);
-  const clearings=camps.filter(([,x,y])=>x>left-230&&x<left+span+230&&y>top-170&&y<top+span+170);
+  const clearings=sites.filter(([,x,y])=>x>left-230&&x<left+span+230&&y>top-170&&y<top+span+170);
   for(let j=0;j<stride;j++)for(let i=0;i<stride;i++){
     const x=left+2*i-4,y=top+2*j-4,id=i+j*stride;
     let worn=0;

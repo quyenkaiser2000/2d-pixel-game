@@ -1,0 +1,201 @@
+import {plantGardens} from './gardens.js';
+import {field} from '../tong-mon/terrain-field.js';
+import {buildBridge,bridgeOffset,fitBridgeToBanks} from '../tong-mon/bridges.js';
+
+export const mapWidth=8400,mapHeight=6400,cell=8,cols=mapWidth/cell,rows=mapHeight/cell;
+export const VOID=0,LAND=1,ROAD=2,POOL=3,DECK=4;
+export const spawn=[4200,5864],sealY=1576;
+// Anchor of each island, then principal radii. Two halls share a progression step.
+export const sites=[
+  ['Thiên Môn Khẩu',...spawn,604,367],
+  ['Cổ Điện Phế Tích',4200,4736,958,563],
+  ['Đoạn Vân Nhai',1760,4440,1050,568],
+  ['Phù Không Các',6560,4584,933,550],
+  ['Lôi Kích Thạch Lâm',1280,2960,867,760],
+  ['Tử Điện Linh Trì',6904,2976,1000,712],
+  ['Vạn Lôi Đài',4200,3168,920,740],
+  ['Tây Lôi Điện',2096,1480,815,528],
+  ['Đông Lôi Điện',6296,1480,791,519],
+  ['Thiên Lôi Môn',4200,1744,698,432],
+  ['Cửu Thiên Lôi Điện',4200,672,891,525]
+];
+export const markers=sites.map(([name,x,y])=>({name,x,y,kind:'site'}));
+export function zoneAt(x,y){
+  let d=Infinity,label;
+  for(const [name,u,v] of sites){
+    const r=(u-x)**2+(v-y)**2;
+    if(r<d){d=r;label=name;}
+  }
+  return label;
+}
+export const courts=[[4200,5864,263,143],[4200,4736,350,182],[6560,4584,346,191],
+  [4200,3168,471,284],[2096,1480,366,209],[6296,1480,365,210],[4200,1688,288,190],[4200,672,515,301]];
+const routes=[
+  [0,1,0],[1,2,-270],[1,3,182],[2,4,-250],[3,5,218],
+  [4,7,-178],[5,8,205],[7,9,170],[8,9,-139],[9,10,0],
+  [2,6,165],[3,6,-153],[4,6,148],[5,6,-120],[1,6,0],[6,9,0]
+];
+const index=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
+let cache;
+export function landscape(){
+  if(cache)return cache;
+  const grid=new Uint8Array(cols*rows),solid=new Uint8Array(grid.length),margin=new Int16Array(grid.length).fill(-900);
+  const inside=(x,y)=>x>=0&&x<mapWidth-4&&y>=0&&y<mapHeight-4;
+  const at=(x,y)=>inside(x,y)?grid[index(x,y)]:VOID;
+  const bank=(x,y)=>inside(x,y)?margin[index(x,y)]:-900;
+  function oval(x,y,w,h,fn){
+    for(let v=Math.max(0,Math.ceil((y-h)/8)*8);v<=y+h&&v<mapHeight;v+=8)
+      for(let u=Math.max(0,Math.ceil((x-w)/8)*8);u<=x+w&&u<mapWidth;u+=8){
+        const d=((u-x)/w)**2+((v-y)/h)**2;
+        if(d<=1)fn(index(u,v),d,u,v);
+      }
+  }
+  // Overlapping shoulders break up the silhouette without changing the route anchors.
+  const shoulders=[[1152,4632,664,332],[2240,4184,657,312],[3592,4880,580,328],
+    [7008,4784,736,316],[768,3240,544,377],[1472,2472,620,441],
+    [7432,2664,651,431],[6792,3416,780,376],[3656,3024,590,387],
+    [2400,1248,720,390],[6848,1408,532,286],[4784,688,480,312]];
+  for(const [x,y,w,h] of [...sites.map(s=>s.slice(1)),...shoulders]){
+    oval(x,y,w+194,h+194,(k,d,u,v)=>{
+      const edge=(1-Math.hypot((u-x)/w,(v-y)/h))*Math.min(w,h);
+      const rough=(field(u/224,v/134,265)-.5)*165+(field(u/68,v/48,48)-.5)*53+(field(u/17,v/14,2)-.5)*15;
+      margin[k]=Math.max(margin[k],Math.round(edge+rough));
+      if(margin[k]>=0)grid[k]=LAND;
+    });
+  }
+  // Remove isolated slivers that would otherwise project into detached cliffs.
+  const raw=margin.slice();
+  for(let k=cols+1;k<margin.length-cols-1;k++){
+    if(Math.abs(raw[k])>56)continue;
+    margin[k]=Math.round((raw[k]*4+raw[k-1]+raw[k+1]+raw[k-cols]+raw[k+cols])/8);
+    grid[k]=margin[k]>=0?LAND:VOID;
+  }
+  // The pool has an outlet over the southern lip and a dry bank to the west.
+  for(const [x,y,w,h] of [[7304,3032,337,303],[7376,3264,154,198],[7384,3464,65,300],[6072,1304,118,78],[6520,1304,118,78]]){
+    oval(x,y,w,h,(k,d,u,v)=>{if(grid[k]&&d<.94+.06*Math.sin(u/27+v/18))grid[k]=POOL;});
+  }
+  const bridges=[],paths=[];
+  for(const [from,to,bow] of routes){
+    const [,x,y]=from===3&&to===5?['',6880,4584]:sites[from],[,a,b]=sites[to],dx=a-x,dy=b-y,len=Math.hypot(dx,dy);
+    const bend=[.33,.67].map(f=>[x+dx*f-bow*dy/len,y+dy*f+bow*dx/len]);
+    const bridge=fitBridgeToBanks(buildBridge({points:[[x,y],[a,b]],bend,width:bow?110:136,id:'west',entries:['sword','sword']}),bank);
+    bridge.chained=from===2||to===2;
+    bridges.push(bridge);
+    paths.push(bridge.stations.map(p=>[p.x,p.y]));
+    for(let i=0;i<=bridge.length;i+=4){
+      const p=bridge.along(i);
+      oval(p.x,p.y,62,56,k=>{if(grid[k]===LAND)grid[k]=ROAD;});
+    }
+    for(let i=bridge.start-6;i<bridge.end+6;i+=3)
+      for(let j=7-bridge.width/2;j<=bridge.width/2-7;j+=3)grid[index(...bridgeOffset(bridge.along(i),j))]=DECK;
+  }
+  const props=[];
+  function add(kind,x,y,w,r=0,flip=false,text){
+    props.push({kind,x,y,w,flip,text});
+    if(r)oval(x,y,r,Math.max(10,r*.34),k=>solid[k]=1);
+  }
+  for(const [x,y,w,kind] of [[4200,5680,305,'gate'],[4200,sealY,387,'seal']]){
+    add(kind,x,y,w);
+    for(const s of [-1,1]){
+      oval(x+s*w*.29,y-9,w*.13,22,k=>solid[k]=1);
+      add('lion',x+s*w*.63,y+28,101,41,s<0);
+    }
+  }
+  add('hall',6560,4488,317,145);
+  add('drum',2096,1376,286,134);
+  add('tower',6296,1376,211,89);
+  add('dragon',4200,489,362,157);
+  add('orb',4200,3168,143);
+  for(let i=0;i<8;i++){
+    const a=(i+.5)*Math.PI/4;
+    add('pillar',Math.round(4200+420*Math.cos(a)),Math.round(3168+253*Math.sin(a)),80,30);
+  }
+  for(const s of [-1,1]){
+    add('ruin',4200+s*205,4624,256,118,s>0);
+    add('hammer',2096+s*233,1440,144,58,s>0);
+    add('spear',6296+s*233,1440,149,55,s>0);
+    for(const [x,y,d] of [[4200,517,388],[4200,880,391],[4200,4872,308],[6560,4752,257],[4200,1808,224]])
+      add('pillar',x+s*d,y,80,31);
+    for(const [x,y,w,h] of courts)if(x!==4200||y!==3168)add('lamp',x+s*w*.59,y+h*.75,48,12);
+  }
+  plantGardens(add);
+  for(const [x,y,text] of [[4056,5592,'Cổ Điện ↑'],[3976,4992,'← Đoạn Vân Nhai'],[4424,4992,'Phù Không Các →'],
+    [1904,4632,'Thạch Lâm ↑'],[6744,4832,'Linh Trì ↑'],[4064,1944,'Lôi Long ↑']])add('sign',x,y,116,9,false,text);
+  for(const b of bridges){
+    for(const d of [b.start-25,b.end+25]){
+      const p=b.along(d);
+      for(const s of [-1,1]){
+        const [x,y]=bridgeOffset(p,s*(b.width/2-9));
+        if(bank(x,y)>2)add('lamp',Math.round(x),Math.round(y),48,9);
+      }
+    }
+  }
+  props.sort((a,b)=>a.y-b.y);
+  return cache={at,bank,grid,solid,props,paths,bridges};
+}
+export function canWalk(x,y,open=true){
+  if(!open&&y<sealY&&Math.abs(x-4200)<1050)return false;
+  const {at,solid}=landscape(),k=at(x,y);
+  return (k===ROAD||k===LAND||k===DECK)&&!solid[index(x,y)];
+}
+
+// Fixed flanks at the forks and courtyards, then four pairs on the lake.
+const camps=[
+  [2,4192,4912],
+  [2,3744,4768,1],
+  [1,4664,4760],
+  [2,4088,4320,1],
+  [1,2432,4616],
+  [1,1736,4512,1],
+  [1,1600,4152],
+  [1,2120,4264],
+  [2,6224,4608],
+  [2,6560,4680,1],
+  [2,6960,4560],
+  [2,6840,4376],
+  [3,1304,3424],
+  [3,1304,3008,1],
+  [3,1744,3008],
+  [3,1384,2432],
+  [2,6336,3024],
+  [1,6848,3232,1],
+  [1,6824,2520],
+  [3,3656,3168,1],
+  [2,4768,3152,1],
+  [3,4200,3368],
+  [3,4200,2904],
+  [1,2512,1632,1],
+  [2,5824,1624],
+  [3,4200,2016,1],
+];
+const lake=[[7600,3032],[7528,3240],[7304,3400],[7080,3232],
+  [7000,3032],[7096,2840],[7304,2752],[7520,2832]];
+export function encounters(){
+  const units=[];
+  camps.forEach(([type,x,y,guard],pack)=>{
+    for(const s of [-1,1])units.push({rank:'normal',type,x:x+s*80,y:y+s*8,pack});
+    if(guard)units.push({rank:'elite',type:0,x,y:y-88,pack});
+  });
+  lake.forEach(([x,y],i)=>units.push({rank:'normal',type:0,x,y,pack:camps.length+Math.floor(i/2)}));
+  for(const [i,x] of [2096,6296].entries())units.push({rank:'mini',type:0,x,y:1544,pack:30+i});
+  units.push({rank:'boss',type:0,x:4200,y:752,pack:32});
+  return units;
+}
+export const waterAt=(x,y)=>landscape().at(x,y)===POOL;
+export function shorePoint(x,y){
+  if(canWalk(x,y))return {x,y};
+  for(let r=8;r<=56;r+=4)for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,u=cell*Math.round((x+r*Math.cos(a))/cell),v=cell*Math.round((y+r*Math.sin(a))/cell);
+    if(canWalk(u,v)&&canWalk(u+4*Math.cos(a),v+4*Math.sin(a)))return {x:u,y:v};
+  }
+}
+export function swimRules(skin,home,walk){
+  if(skin!=='loi-ngu')return;
+  const bank=shorePoint(home.x,home.y);
+  const horizontal=Math.abs(bank.x-home.x)<Math.abs(bank.y-home.y);
+  const patrol={x:home.x+(horizontal?14:0),y:home.y+(horizontal?0:14)};
+  const clear=(x,y)=>walk(x,y)||waterAt(x,y);
+  const move=(x,y)=>Math.hypot(x-home.x,y-home.y)<=16&&waterAt(x,y)&&
+    waterAt(x-10,y)&&waterAt(x+10,y)&&waterAt(x,y-10)&&waterAt(x,y+10)&&!!shorePoint(x,y);
+  return {move,clear,patrol,waterAt};
+}

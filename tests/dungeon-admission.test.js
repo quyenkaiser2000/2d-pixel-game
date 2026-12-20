@@ -180,13 +180,16 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
   assert.deepEqual([run.mode,run.size,run.revives],[1,2,3]);
 });
 
-test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và cho phép quay lại', {timeout:10000},async t=>{
-  const {clients,db,api}=await setupTeam(t,'luyen-khi-7');
+for(const [id,name,tier,locked,count] of [
+  ['van-moc','Vạn Mộc','luyen-khi-7','xich-diem',47],
+  ['xich-diem','Xích Diễm','luyen-khi-9','thien-loi',60],
+  ['thien-loi','Thiên Lôi','truc-co-1',null,72]
+])test(name+' kiểm cảnh giới, đồng bộ phòng hai kết nối và cho phép quay lại', {timeout:10000},async t=>{
+  const {clients,db,api}=await setupTeam(t,tier);
   const leader=clients.get('leader'),member=clients.get('member');
-  const id='van-moc';
   assert.equal((await leader.call('party',{action:'create'})).status,200);
   db.prepare('insert into party_members(account_id,party_id) select ?,id from parties').run(member.accountId);
-  assert.equal((await leader.call('party',{action:'mode',id:'xich-diem',mode:0})).status,403);
+  if(locked)assert.equal((await leader.call('party',{action:'mode',id:locked,mode:0})).status,403);
   assert.equal((await leader.call('party',{action:'mode',id,mode:0})).status,200);
   for(const client of [leader,member])assert.equal((await client.call('party',{action:'ready',id,mode:0})).status,200);
   assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);
@@ -209,18 +212,33 @@ test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và 
     return {ws,progress:await travel(id)};
   }
   const a=await join(leader),b=await join(member);
-  assert.equal(a.progress.dots.length,47);
+  assert.equal(a.progress.dots.length,count);
   assert.equal(a.progress.open,false);
-  assert.equal(b.progress.dots.length,a.progress.dots.length);
-  const homes=encounters();
-  a.progress.dots.forEach((dot,i)=>{
-    const home=homes[i],other=b.progress.dots[i];
-    // Đằng Ngư can swim between the two clients' arrival ticks.
-    if(home.rank!=='normal'||home.type!==2)return assert.deepEqual(dot,other);
-    for(const [x,y,rank] of [dot,other]){
-      assert.equal(rank,0);
-      assert.ok(waterAt(x,y));
-      assert.ok(Math.hypot(x-home.x,y-home.y)<=18.01);
+  // Swimming mobs move between sequential logins. Compare the same
+  // server tick for both clients, including every coordinate and rank.
+  const frames=new Map();
+  await new Promise(resolve=>{
+    function receive(raw){
+      const {trial}=JSON.parse(raw);
+      if(!trial)return;
+      const prior=frames.get(trial.remaining);
+      if(prior&&prior.ws!==this){
+        a.ws.off('message',receive);b.ws.off('message',receive);
+        resolve([prior.trial,trial]);
+      }else frames.set(trial.remaining,{ws:this,trial});
+    }
+    a.ws.on('message',receive);b.ws.on('message',receive);
+  }).then(([first,second])=>{
+    assert.equal(first.dots.length,count);
+    assert.deepEqual(first.dots,second.dots);
+    if(id==='van-moc'){
+      encounters().forEach((home,i)=>{
+        if(home.rank!=='normal'||home.type!==2)return;
+        const [x,y,rank]=first.dots[i];
+        assert.equal(rank,0);
+        assert.ok(waterAt(x,y));
+        assert.ok(Math.hypot(x-home.x,y-home.y)<=18.01);
+      });
     }
   });
   b.ws.close();
@@ -229,5 +247,73 @@ test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và 
   const c=await join(member);
   assert.deepEqual(c.progress.counts,a.progress.counts);
   assert.ok(c.progress.remaining<a.progress.remaining);
+  // A manual exit only releases the caller. Reconnecting above kept both seats.
+  async function exit(ws){
+    ws.send(JSON.stringify({t:'map',m:'tong-mon',request:3}));
+    for(;;){
+      const [raw]=await once(ws,'message');
+      const reply=JSON.parse(raw);
+      if(reply.t!=='travel-result'||reply.request!==3)continue;
+      assert.ok(reply.position,reply.message);
+      return;
+    }
+  }
+  const [first,last]=id==='van-moc'?[[member,c],[leader,a]]:[[leader,a],[member,c]];
+  assert.equal((await (await first[0].call('dungeons')).json()).items[0].used,0);
+  await exit(first[1].ws);
+  assert.equal(api.dungeonRun(first[0].accountId,id),undefined);
+  assert.equal(api.dungeonRun(last[0].accountId,id).id,run.id);
+  assert.equal(api.dungeonRun(last[0].accountId,id).revives,run.revives);
+  const departed=await (await first[0].call('dungeons')).json();
+  assert.equal(departed.party,null);
+  assert.ok(departed.items.every(item=>!item.active&&item.used===1));
+  const remaining=await (await last[0].call('dungeons')).json();
+  assert.equal(remaining.party.leader,true);
+  assert.equal(remaining.party.members.length,1);
+  assert.equal(remaining.items[0].used,0);
+  await api.leaveDungeonRun(run.id,first[0].accountId);
+  assert.equal((await (await first[0].call('dungeons')).json()).items[0].used,1);
+  await exit(last[1].ws);
+  assert.equal(api.dungeonRun(last[0].accountId,id),undefined);
+  const final=await (await last[0].call('dungeons')).json();
+  assert.equal(final.party,null);
+  assert.equal(final.items[0].used,1);
   a.ws.close();c.ws.close();
+});
+
+test('Rời bí cảnh một mình đóng ngay phòng, đổi được cả bốn bản đồ khi hết lượt thưởng', {timeout:15000},async t=>{
+  const {clients,api,db}=await setupTeam(t,'truc-co-1');
+  const leader=clients.get('leader');
+  db.prepare('insert into dungeon_admissions(account_id,dungeon_id,day,used,admitted_until) values(?,?,?,?,0)')
+    .run(leader.accountId,'daily-chests',new Date(Date.now()+7*3600000).toISOString().slice(0,10),3);
+  const ws=await leader.connect();
+  let request=0;
+  async function travel(m){
+    ws.send(JSON.stringify({t:'map',m,request:++request}));
+    for(;;){
+      const [raw]=await once(ws,'message');
+      const reply=JSON.parse(raw);
+      if(reply.t==='travel-result'&&reply.request===request)return reply;
+    }
+  }
+  assert.ok((await travel('tong-mon')).position);
+  for(const id of ['thien-loi','van-moc','xich-diem','dong-bang-mach']){
+    assert.equal((await leader.call('party',{action:'create'})).status,200);
+    for(const action of ['mode','ready'])assert.equal((await leader.call('party',{action,id,mode:0})).status,200);
+    assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);
+    const entry=await travel(id);
+    assert.ok(entry.position,entry.message);
+    const run=api.dungeonRun(leader.accountId,id);
+    assert.ok(run.enteredAt);
+    assert.ok(!(await travel('not-a-map')).position);
+    assert.equal(api.dungeonRun(leader.accountId,id).id,run.id);
+    const exit=await travel('tong-mon');
+    assert.ok(exit.position,exit.message);
+    assert.equal(api.dungeonRun(leader.accountId,id),undefined);
+    const {items}=await (await leader.call('dungeons')).json();
+    assert.ok(items.every(item=>!item.active&&item.used===3));
+    assert.equal(db.prepare('select revives from dungeon_rules where run_id=?').get(run.id).revives,run.revives);
+  }
+  assert.equal((await (await leader.call('dungeons')).json()).party,null);
+  ws.close();
 });

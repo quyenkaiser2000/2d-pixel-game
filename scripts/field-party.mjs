@@ -132,8 +132,10 @@ export function createFieldParty(online,tell,store,roomKey) {
     if (!actor) return;
     const before=actor.fieldTeam;
     let {team}=await ask(actor,'view');
-    if (!team && before && before.leader!==uid(actor)) {
-      const remaining=await store.social(before.leader,{op:'field',action:'view'});
+    if (!team && before) {
+      const other=before.members.find(m=>m.id!==uid(actor));
+      if(!other)return update({before,team},actor);
+      const remaining=await store.social(other.id,{op:'field',action:'view'});
       if (remaining.team?.id===before.id) team=remaining.team;
     }
     update({before,team},actor);

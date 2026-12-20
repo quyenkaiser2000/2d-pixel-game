@@ -197,7 +197,7 @@ export const mainPath = Object.freeze([
     {page:'mounts', control:'#mount-button', unlocks:['mounts'], icon:'snow'}),
   storyTask('sect-report'),
   guideStep('guide-dungeons', 'Bí cảnh và tổ đội',
-    'Mở Bí cảnh. Động Băng Mạch cho 1–3 người. Mỗi ngày nhận 3 rương, thất bại không mất lượt thưởng. Đội dùng chung lượt hồi sinh.',
+    'Mở Bí cảnh. Động Băng Mạch cho 1–3 người. Mỗi ngày có 3 lượt thưởng. Chủ động rời trước khi hạ boss mất 1 lượt và tự rời đội. Đội dùng chung lượt hồi sinh.',
     {control:'#dungeons-button', unlocks:['dungeons'], icon:'ice'}),
   guideStep('guide-world-boss', 'Boss thế giới',
     'Mở Boss thế giới để xem giờ xuất hiện. Boss dùng chung thanh máu cho mọi người, phần thưởng chia theo đóng góp.',

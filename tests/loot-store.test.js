@@ -616,3 +616,28 @@ test('Ba bí cảnh mới dùng chung hạn mức với Băng Mạch và chỉ n
     }
   }
 });
+
+test('Rời sớm mất một lượt, không nhận rương và không trừ hai lần sau khi hạ boss',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const {id}=await playerAccount('roi_bi_canh');
+  const now=Date.parse('2026-12-08T16:59:30Z');
+  const used=()=>db.prepare("select used from dungeon_admissions where account_id=? and dungeon_id='daily-chests'").get(id).used;
+  function reserve(run){
+    db.prepare("insert into dungeon_runs(id,dungeon_id,expires_at) values (?,'thien-loi',?)").run(run,now+100000);
+    db.prepare('insert into dungeon_rules values(?,0,5,1)').run(run);
+    db.prepare('insert into dungeon_run_members(run_id,account_id,entered_at) values(?,?,?)').run(run,id,now);
+  }
+  reserve('early');
+  await store.leaveDungeonRun('early',id,now);
+  await store.leaveDungeonRun('early',id,now+1);
+  assert.equal(used(),1);
+  assert.deepEqual(await store.settleIceDungeon('early',[id],now+2),[]);
+  reserve('won');
+  const [reward]=await store.settleIceDungeon('won',[id],now+3);
+  assert.ok(reward.gifts.length);
+  await store.leaveDungeonRun('won',id,now+4);
+  assert.equal(used(),2);
+  reserve('tomorrow');
+  await store.leaveDungeonRun('tomorrow',id,now+31000);
+  assert.equal(used(),1);
+});

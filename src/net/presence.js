@@ -452,6 +452,7 @@ export const presence = {
       teleport:teleportAck, pull:pullAck,
       q:cave?cavePrediction.sent(hero.x,hero.y):arena?arenaPrediction.sent(x,y):undefined,
       move:cave?walkIntent?.move:undefined, to:cave?walkIntent?.to:undefined,
+      ahead:cave?walkIntent?.ahead:undefined,
       at:arena && Number.isFinite(arenaOffset) ? now + arenaOffset : undefined, d:hero.direction, st:Math.round(hero.stride),
       mt:hero.mounted,cm:hero.combatMount,
       f:fight.index >= 0 ? [fight.index, fight.direction, +fight.age.toFixed(3)] : 0,
@@ -489,7 +490,7 @@ export const presence = {
     }
     if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
       cavePrediction.acknowledge(me?.caveMotion);
-      cavePrediction.correct(hero,canWalk,dt);
+      cavePrediction.correct(hero,canWalk,dt,Boolean(hero.destination));
     }
     if (mapId !== arenaMap || meMap !== mapId || me?.ko || !canWalk) return;
     arenaPrediction.acknowledge(me?.motion);

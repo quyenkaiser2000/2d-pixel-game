@@ -12,7 +12,7 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {inventoryRows, readInventory, primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
 import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
-import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
+import {leaveDungeonRun,eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
    `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
@@ -311,6 +311,7 @@ export function openPostgresAccountStore(db) {
     addWorldBossDamage: (id,lifeId,entries) => db.transaction(q=>runPostgres(q,addWorldBossDamage(id,lifeId,entries))),
     loadWorldBossResult: id => runPostgres(db.query,loadWorldBossResult(id)),
     worldBossContributions: (id,lifeId,options) => runPostgres(db.query,worldBossContributions(id,lifeId,options)),
+    leaveDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,leaveDungeonRun(runId,accountId,now))),
     eliminateDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,eliminateDungeonRun(runId,accountId,now))),
     finishDungeonRun: (id,now) => runPostgres(db.query,finishDungeonRun(id,now)),
     saveDungeonPosition: (id,accountId,position) => runPostgres(db.query,saveDungeonPosition(id,accountId,position)),

@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import {dungeons,difficultyModes} from '../src/maps/dungeons.js';
-import {admissionDuration,dungeonView} from './dungeon-admission.mjs';
+import {dungeons,difficultyModes,dailyChests} from '../src/maps/dungeons.js';
+import {admissionDuration,dungeonView,dungeonDay} from './dungeon-admission.mjs';
 
 export const sqlitePartySchema = `
   create table if not exists parties (
@@ -62,6 +62,19 @@ const activeRun = (accountId,id,now) => query(`
 export const chestKey='daily-chests';
 export const admission = (accountId) => query(
   'select day,used,admitted_until from @dungeon_admissions where account_id=? and dungeon_id=?',accountId,chestKey);
+// Serialize daily spending for both settlement and voluntary exit.
+export function* usedChests(id,now){
+  yield query('select id from @accounts where id=? @lock',id);
+  const [row]=yield admission(id);
+  return row?.day===dungeonDay(now)?Number(row.used):0;
+}
+
+export function* consumeChest(accountId,now,used){
+  yield query(`insert into @dungeon_admissions (account_id,dungeon_id,day,used,admitted_until)
+    values (?,?,?,?,0) on conflict(account_id,dungeon_id) do update set day=excluded.day,used=excluded.used`,
+    accountId,chestKey,dungeonDay(now),used+1);
+}
+
 const failure = message => ({status:409,message});
 
 export function* findDungeonRun(accountId,id,now=Date.now()) {
@@ -75,7 +88,7 @@ export function* saveDungeonPosition(id,accountId,{x,y}) {
     Math.round(x),Math.round(y),id,accountId);
 }
 
-// Entry is free. The chest transaction consumes a daily reward.
+// Reserve on entry. Only a chest or an early voluntary exit consumes a daily slot.
 export function* enterDungeonRun(runId,accountId,now=Date.now()) {
   const [member]=yield query(`select m.entered_at, r.dungeon_id from @dungeon_run_members m
     join @dungeon_runs r on r.id=m.run_id
@@ -100,10 +113,50 @@ export function* eliminateDungeonRun(runId,accountId,now=Date.now()) {
     yield query('update @dungeon_run_members set x=null,y=null where run_id=? and account_id=?',runId,accountId);
     return rules.revives-1;
   }
-  yield query('update @dungeon_run_members set eliminated_at=? where run_id=? and account_id=? and entered_at is not null and eliminated_at is null',
+  yield* releaseSeat(runId,accountId,now);
+}
+
+// The party lock precedes the run lock, as in reservation and party changes.
+// A disconnect never calls this path. A settled boss has already paid out.
+export function* leaveDungeonRun(runId,accountId,now=Date.now()){
+  const [party]=yield query(`select p.id,p.leader_id from @parties p
+    where p.id=(select party_id from @dungeon_runs where id=?)
+    and p.id=(select party_id from @party_members where account_id=?) @lock`,runId,accountId);
+  const [run]=yield query('select completed_at,expires_at from @dungeon_runs where id=? @lock',runId);
+  if(!run || Number(run.expires_at)<=now)return false;
+  const [seat]=yield query(`select 1 as seated from @dungeon_run_members
+    where run_id=? and account_id=? and entered_at is not null and eliminated_at is null`,runId,accountId);
+  if(!seat)return false;
+  let closed=false;
+  if(run.completed_at==null){
+    closed=yield* releaseSeat(runId,accountId,now);
+    const used=yield* usedChests(accountId,now);
+    if(used<dailyChests)yield* consumeChest(accountId,now,used);
+  }
+  if(!party)return closed;
+  // Do not detach a member who has already joined a newer run.
+  const [other]=yield query(`select id from @dungeon_runs where party_id=? and id<>?
+    and completed_at is null and expires_at>?`,party.id,runId,now);
+  if(other)return closed;
+  yield query('delete from @party_members where party_id=? and account_id=?',party.id,accountId);
+  if(Number(party.leader_id)===Number(accountId)){
+    const [next]=yield query(`select m.account_id from @party_members m
+      left join @dungeon_run_members d on d.account_id=m.account_id and d.run_id=?
+      where m.party_id=? order by case when d.entered_at is not null and d.eliminated_at is null then 0 else 1 end,
+      m.account_id limit 1`,runId,party.id);
+    if(next)yield query('update @parties set leader_id=? where id=?',next.account_id,party.id);
+    else yield query('delete from @parties where id=?',party.id);
+  }
+  yield query('update @party_members set ready_until=0 where party_id=?',party.id);
+  return closed;
+}
+
+function* releaseSeat(runId,accountId,now){
+  yield query('update @dungeon_run_members set x=null,y=null,eliminated_at=? where run_id=? and account_id=? and entered_at is not null and eliminated_at is null',
     now,runId,accountId);
   const standing=yield query('select 1 as alive from @dungeon_run_members where run_id=? and entered_at is not null and eliminated_at is null limit 1',runId);
   if (!standing.length) yield query('update @dungeon_runs set completed_at=? where id=? and completed_at is null',now,runId);
+  return !standing.length;
 }
 
 export function* finishDungeonRun(id,now) {

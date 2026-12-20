@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>Thiên Lôi Cổ Điện · Thử địa hình</title>
+<style>body{background:#120f19;color:#ffcf93;text-align:center;margin:0}canvas{width:min(100vw,160vh)}footer{padding:10px}</style>
+<canvas width="1920" height="1080"></canvas>
+<footer>Di chuyển bằng phím mũi tên · Phím 1–9, 0, B chuyển khu vực · <strong></strong></footer>
+<script type="module">
+import {createMap,assets} from '../src/maps/thien-loi/map.js';
+import {sites} from '../src/maps/thien-loi/layout.js';
+import {createSwordsman} from '../src/characters/swordsman.js';
+import {robeSheets,drawRobe} from '../src/characters/robe-poses.js';
+const ctx=document.querySelector('canvas').getContext('2d'),keys=new Set();
+const art={};
+for(const [key,path] of Object.entries({...assets,azureIdle:'dung-288.webp',azureMotion:'walk-288.webp'})){
+  const img=new Image();
+  img.src=new URL(path,new URL('../assets/characters/lam-phong/',location.href));
+  await img.decode();art[key]=img;
+}
+ctx.scale(1.8,1.8);
+const world=createMap(ctx,art,{explore:true});
+const {hero,move}=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,{
+  axes:()=>({x:keys.has('ArrowRight')-keys.has('ArrowLeft'),y:keys.has('ArrowDown')-keys.has('ArrowUp')})
+});
+hero.player.skin='lam-phong';
+const robe=robeSheets(art,hero.player),noop=()=>{};
+const render=world.createRenderer({hero},{drawDashGhosts:noop,drawAfterimages:noop,drawHero(){
+  ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(1.25,1.25);
+  ctx.fillStyle='#130e1ba8';ctx.beginPath();ctx.ellipse(0,0,15,4,0,0,Math.PI*2);ctx.fill();
+  drawRobe(ctx,robe,hero.direction,'walk',hero.stride?1+Math.floor(hero.stride/7)%8:0);ctx.restore();
+}},{reducedEffects:matchMedia('(prefers-reduced-motion: reduce)'),drawCombatMotes:noop,drawPowder:noop});
+function visit(i){
+  const [,x,y]=sites[i];Object.assign(hero,{x,y,direction:2,stride:0});render(0,1);
+}
+onkeydown=e=>{
+  if(e.key.startsWith('Arrow'))e.preventDefault();
+  keys.add(e.key);const i=e.key==='0'?9:e.key.toLowerCase()==='b'?10:e.key-1;if(sites[i])visit(i);
+};
+onkeyup=e=>keys.delete(e.key);onblur=()=>keys.clear();
+let last=performance.now();
+function tick(now){
+  const dt=Math.min(.08,(now-last)/1000);last=now;
+  move(dt);render(dt,now/1000);
+  document.querySelector('strong').textContent=world.zoneAt(hero.x,hero.y);
+  requestAnimationFrame(tick);
+}
+visit(0);window.preview={world,hero,visit};requestAnimationFrame(tick);
+</script></html>

@@ -41,20 +41,39 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     const speed=(flying ? flightRate : movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneRate??1)*groundBoost*(hero.craneSlow?.78:1)*rate*walkRate*mountTravelRate(hero);
     const targetX=dx/length*walkSpeedX*speed, targetY=dy/length*walkSpeedY*speed;
     if (waypoint) {
-      const fraction=Math.min(dt*speed/length,1);
-      const endX=fraction===1 ? waypoint.x : x+(waypoint.x-x)*fraction;
-      const endY=fraction===1 ? waypoint.y : y+(waypoint.y-y)*fraction;
-      const steps=Math.max(1,Math.ceil(Math.hypot(endX-x,endY-y)));
       stopSliding();
-      for(let i=1;i<=steps;i++){
-        const nx=i===steps ? endX : x+(endX-x)*i/steps;
-        const ny=i===steps ? endY : y+(endY-y)*i/steps;
-        if(!canWalk(nx,ny)) {
-          autoRun.cancel(hero);
-          break;
+      // Spend the same time budget across turns on both client and server.
+      // Consume a reached point before network reconciliation can move us off it.
+      let budget=dt*speed, point=waypoint;
+      while(point){
+        const u=hero.x,v=hero.y;
+        dx=(point.x-u)/walkSpeedX;
+        dy=(point.y-v)/walkSpeedY;
+        const cost=Math.hypot(dx,dy);
+        const fraction=cost ? Math.min(budget/cost,1) : 1;
+        const endX=fraction===1 ? point.x : u+(point.x-u)*fraction;
+        const endY=fraction===1 ? point.y : v+(point.y-v)*fraction;
+        const steps=Math.max(1,Math.ceil(Math.hypot(endX-u,endY-v)));
+        for(let i=1;i<=steps;i++){
+          const nx=i===steps ? endX : u+(endX-u)*i/steps;
+          const ny=i===steps ? endY : v+(endY-v)*i/steps;
+          if(!canWalk(nx,ny)){
+            autoRun.cancel(hero);
+            walkIntent={move:[0,0]};
+            break;
+          }
+          hero.x=nx;
+          hero.y=ny;
         }
-        hero.x=nx;
-        hero.y=ny;
+        if(fraction<1 || hero.x!==point.x || hero.y!==point.y) break;
+        budget-=cost;
+        const next=autoRun.target(hero);
+        if(!next || next===point) break;
+        point=next;
+        if(budget<=0) break;
+      }
+      if(walkIntent.to && autoRun.ahead){
+        walkIntent={to:[point.x,point.y],ahead:autoRun.ahead()};
       }
     } else if (!flying && isSlippery?.(x,y)) {
       const grip=1-Math.exp(-dt*(dx || dy ? 9 : 5));

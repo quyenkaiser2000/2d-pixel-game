@@ -66,7 +66,7 @@ import { awakenConvergence, createSpiritRootProfile, getSpiritRoot, rollSpiritRo
 import {createTowerClient} from './tower/client.js';
 import {towerKeeper,towerSiteAt} from './tower/site.js';
 import { defaultMap, maps } from './maps/index.js';
-import {shorePoint,waterAt} from './maps/van-moc/layout.js';
+import {geography} from './maps/trials.js';
 import {bindTrialProgress} from './ui/trial-progress.js';
 import {cultivationPoints} from './skills/skill-grades.js';
 import { dungeons } from './maps/dungeons.js';
@@ -3421,7 +3421,8 @@ const updateTrial=bindTrialProgress(document.querySelector('#trial-progress'),as
   const distance=([x,y])=>Math.hypot(x-liveHero.x,y-liveHero.y);
   const [x,y]=data.dots.reduce((a,b)=>distance(a)<distance(b)?a:b);
   stopAutoForManualMove();
-  const bank=activeMap==='van-moc'&&waterAt(x,y)?shorePoint(x,y):null;
+  const layout=geography(activeMap);
+  const bank=layout.waterAt?.(x,y)?layout.shorePoint(x,y):null;
   if(!await game.goTo(bank?.x??x,bank?.y??y,{nearest:true,arrivalRadius:bank?6:32}))showStatus('Đã ở gần mục tiêu hoặc chưa thể di chuyển.');
 });
 const dungeonPanel=bindDungeons(dungeonDialog,{

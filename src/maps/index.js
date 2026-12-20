@@ -1,3 +1,4 @@
+import {assets as thunderAssets} from './thien-loi/assets.js';
 import {trials,trialArt} from './trials.js';
 import {arrivals} from '../npcs/people.js';
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
@@ -106,7 +107,19 @@ export const maps = new Map([
       .map(([key,n])=>[key,new URL('../../assets/maps/van-moc/'+n+'.webp',import.meta.url).href])),
     load:()=>import('./van-moc/map.js')
   }],
-  ...trials.filter(t=>t.id!=='van-moc').map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
+  ['xich-diem',{
+    name:'Xích Diễm Địa Cung',highRes:true,
+    renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
+    assets:{palace:new URL('../../assets/maps/xich-diem/dia-cung.png',import.meta.url).href},
+    load:()=>import('./xich-diem/map.js')
+  }],
+  ['thien-loi',{
+    name:'Thiên Lôi Cổ Điện',highRes:true,
+    renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
+    assets:thunderAssets,
+    load:()=>import('./thien-loi/map.js')
+  }],
+  ...trials.filter(t=>!['van-moc','xich-diem','thien-loi'].includes(t.id)).map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
     load:async()=>{const {createTrialMap}=await import('./trial-map.js');return {createMap:(ctx,art)=>createTrialMap(ctx,art,t)};}}]),
   [iceVeinMapId,{
     name:'Động Băng Mạch',

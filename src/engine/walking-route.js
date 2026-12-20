@@ -310,6 +310,11 @@ export function createAutoRun(world) {
     return route[cursor];
   }
 
+  // Keep a short preview for the server between movement packets.
+  function ahead(){
+    if(cursor+1<route.length) return route.slice(cursor+1,cursor+4).map(({x,y})=>[x,y]);
+  }
+
   // nearest: the last route ends at the closest reachable place instead of the requested point.
-  return {goTo,cancel,target,get manual(){return manual;},get nearest(){return nearestRoute;}};
+  return {goTo,cancel,target,ahead,get manual(){return manual;},get nearest(){return nearestRoute;}};
 }

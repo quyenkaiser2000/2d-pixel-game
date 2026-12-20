@@ -100,7 +100,7 @@ function rail(g,end,heightAt,back,winter) {
 
 // Local (x, depth) coordinates. Every board, longitudinal beam and railing
 // uses the same two ramps as the player's feet, including the slope breaks.
-export function createSnowBridge(half,width,heightAt,winter=true) {
+export function createSnowBridge(half,width,heightAt,winter=true,raster) {
   const end=half-4;
   const at=(x,y)=>[x,y-heightAt(x)];
   const deck=smallSprite(half*2+26,23,27,g=>{
@@ -167,8 +167,8 @@ export function createSnowBridge(half,width,heightAt,winter=true) {
         ellipse(g,'#f8fcfaab',x,y,.38+rng()*.66,.45);
       }
     }
-  });
-  const rails=[false,true].map(back=>smallSprite(half*2+24,35,9,g=>rail(g,end,heightAt,back,winter)));
+  },raster);
+  const rails=[false,true].map(back=>smallSprite(half*2+24,35,9,g=>rail(g,end,heightAt,back,winter),raster));
   const glow=smallSprite(half*2+38,39,11,g=>{
     for(const x of [-end,end]) {
       lamplight(g,x,-heightAt(x)-15,15,15);

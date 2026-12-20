@@ -1,3 +1,4 @@
+import {lightningImpact} from './thien-loi/impact.js';
 import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
@@ -25,6 +26,18 @@ const forestFrames={
   'doc-dang-vuong':[10,20,492,450]
 };
 const treeFrames=[[22,7,358,360],[394,7,371,356],[765,25,483,338]];
+const thunderFrames={
+  'loi-ngu':[13,25,481,438],'tu-dien-chu':[524,42,487,400],
+  'van-giap-trung':[1037,28,490,408],'loi-hat':[13,504,485,484],
+  'loi-ve':[575,481,428,515],'thien-loi-su':[1031,469,502,527]
+};
+const palaceFrames={
+  'nham-tich':[4,53,496,414],'hoa-giap-trung':[522,62,497,408],
+  'xich-hat':[1034,6,502,472],'nham-nha-tru':[5,554,514,442],
+  'hoa-ve':[545,512,403,501],'dia-hoa-ho-phap':[1031,513,505,500]
+};
+// The second row of the original trial boss sheet is Ma Viên.
+const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -59,13 +72,17 @@ export function createHuntRenderer(ctx,hero) {
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
-      const frame=species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
-      const atlas=frame && species.rank!=='mini'?(boss?'thu-yeu':'yeu-thu'):null;
-      const key=atlas??(species.skin?species.skin:boss?species.id+pose:existing || species.trial?species.art:species.id);
+      const palace=species.area==='xich-diem';
+      const thunder=species.area==='thien-loi';
+      const frame=thunder?thunderFrames[species.skin]:palace?(boss?apeFrames[pose]:palaceFrames[species.skin]):
+        species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
+      const atlas=frame?(thunder?'thien-loi/yeu-thu':boss?'van-moc/thu-yeu':palace?'xich-diem/yeu-thu':
+        'van-moc/'+(species.rank==='mini'?species.skin:'yeu-thu')):null;
+      const key=atlas??(boss?species.id+pose:existing || species.trial?species.art:species.id);
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=species.skin||atlas?new URL('../../assets/maps/van-moc/'+(atlas??species.skin)+'.webp',import.meta.url).href:
+        image.src=atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
           boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
       }
@@ -85,15 +102,15 @@ export function createHuntRenderer(ctx,hero) {
       ctx.fill();
       if(swim)wake(ctx,now,size,false);
       const attack=species.attacks[hunt.attack?.index];
-      if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??120))) {
+      if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
         ctx.translate(tx-x,ty-y);
         ctx.globalAlpha=.45+charged*.55;
-        ctx.fillStyle=hunt.phase==='recovery' && attack.linger?'#f0683a77':'#e47c5d49';
+        ctx.fillStyle=thunder?(hunt.phase==='recovery'?'#7945ff99':'#be63ff55'):hunt.phase==='recovery' && attack.linger?'#f0683a77':'#e47c5d49';
         ctx.lineWidth=1.6;
-        ctx.strokeStyle=charged>.72?'#fff1ac':'#972833';
+        ctx.strokeStyle=charged>.72?'#fff1ac':thunder?'#c8a6ff':'#972833';
         if (attack.shape==='circle') {
           ctx.beginPath();
           ctx.arc(0,0,attack.reach,0,Math.PI*2);
@@ -104,6 +121,7 @@ export function createHuntRenderer(ctx,hero) {
           ctx.fillRect(0,-attack.width,attack.reach,attack.width*2);
           ctx.strokeRect(0,-attack.width,attack.reach,attack.width*2);
         }
+        if(thunder&&hunt.phase==='recovery')lightningImpact(ctx,attack,hunt.attack);
         ctx.restore();
       }
       if (image.complete && image.naturalWidth) {
@@ -148,7 +166,7 @@ export function createHuntRenderer(ctx,hero) {
         ctx.restore();
       }
       if(swim)wake(ctx,now,size,true);
-      if(attack && species.skin==='dang-ngu' && hunt.phase==='recovery')spray(ctx,hunt,attack);
+      if(attack && (species.skin==='dang-ngu'||species.skin==='loi-ngu') && hunt.phase==='recovery')spray(ctx,hunt,attack);
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
       let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;

@@ -32,7 +32,7 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
         if(!alive.size){
           open=true;openedAt=now;
           spawn(boss,roster.length);
-          announce('Kết giới đã mở · '+plan.boss+' xuất hiện ở '+(plan.id==='van-moc'?'Cổ Thụ Ngàn Năm':'phía bắc')+'!');
+          announce('Kết giới đã mở · '+plan.boss+' xuất hiện ở '+(plan.id==='van-moc'?'Cổ Thụ Ngàn Năm':plan.id==='xich-diem'?'Ma Viên Điện':plan.id==='thien-loi'?'Cửu Thiên Lôi Điện':'phía bắc')+'!');
         }
       }
     }

@@ -18,15 +18,17 @@ const blend=(a,b,t)=>a+(b-a)*t;
 // Only the navigation mask is quantized. Interpolate shorelines and derive the
 // colour channels in world space so neighbouring cached tiles always agree.
 function paintTile(left,top){
-  const image=canvas(span,span),g=image.getContext('2d'),{at}=landscape();
+  const base=canvas(span,span),soil=base.getContext('2d'),{at}=landscape();
   const rng=randomFrom(left*811+top*47+329);
-  const pixels=g.createImageData(span,span),d=pixels.data;
+  const pixels=soil.createImageData(span,span),d=pixels.data;
   for(let j=0;j<span;j+=2)for(let i=0;i<span;i+=2){
     const x=left+i,y=top+j,u=x-x%8,v=y-y%8;
     const a=at(u,v),b=at(u+8,v),c=at(u,v+8),e=at(u+8,v+8);
     const weight=k=>blend(blend(+(a===k),+(b===k),(x-u)/8),blend(+(c===k),+(e===k),(x-u)/8),(y-v)/8);
     const broad=field(x/104,y/77,772),medium=field(x/29,y/18,615),grain=field(x/8,y/5,873);
-    const noise=(broad-.5)*24+(medium-.5)*17+(grain-.5)*26+(rng()-.5)*12;
+    // Broad stepped colour fields, with small breaks only along their edges.
+    const relief=broad*.68+medium*.24+grain*.08;
+    const noise=relief<.27?-8:relief<.42?-4:relief<.61?0:relief<.75?4:7;
     const fringe=(broad-.5)*155+(medium-.5)*45;
     const toxin=Math.min(1,Math.max(0,1.42-((x-4580)/1540)**2-((y-720)/1120)**2+fringe/430));
     const bog=Math.min(1,Math.max(0,1.48-((x-5860)/1460)**2-((y-2800)/1100)**2+fringe/510));
@@ -62,7 +64,12 @@ function paintTile(left,top){
     const z=(j*span+i)*4+3;
     d[z]=d[z+4]=d[z+span*4]=d[z+span*4+4]=255;
   }
-  g.putImageData(pixels,0,0);
+  soil.putImageData(pixels,0,0);
+  // Keep the soil pixel grid, but resolve reeds, silk and paving at PC density.
+  const image=canvas(span*2,span*2),g=image.getContext('2d');
+  g.imageSmoothingEnabled=false;
+  g.scale(2,2);
+  g.drawImage(base,0,0);
   g.translate(-left,-top);
   // Pad the survey on all sides so broken stones meet over tile boundaries.
   for(const {x,y,point,seed,drift} of roads){
@@ -90,20 +97,6 @@ function paintTile(left,top){
   }
   g.globalAlpha=1;
   drawHabitats(g,left,top,span,at);
-  // Broken clumps of leaves and fine, stepped grass edges on the forest floor.
-  for(let i=0;i<1050;i++){
-    const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span);
-    if(at(x,y)!==GRASS)continue;
-    const violet=((x-4580)/1540)**2+((y-720)/1120)**2<.65+field(x/113,y/79,40)*.6;
-    const patch=field(x/45,y/29,192);
-    if(patch<.37)continue;
-    g.fillStyle=violet?'#241d4060':'#0d322b63';
-    g.fillRect(x-3,y,7,2);
-    for(let k=0;k<3;k++){
-      g.fillStyle=violet?['#a694bd9e','#6c6599ae','#c497bd85'][k]:['#759451b0','#48845aa8','#98ac7775'][k];
-      g.fillRect(x-3+k*2,y-Math.floor(rng()*4),2+Math.floor(rng()*3),1+(patch>.68?2:0));
-    }
-  }
   for(let i=0;i<420;i++){
     const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span),k=at(x,y);
     if(k===WATER){
@@ -117,14 +110,19 @@ function paintTile(left,top){
       }
       continue;
     }
-    if(k!==GRASS || i%2)continue;
+    if(k!==GRASS || i%3)continue;
     const n=field(x/46,y/42,45);
-    if(n<.5)continue;
+    if(n<.61)continue;
     wash(g,x,y,11,5,'#0e29264a');
-    const h=2+rng()*6;
+    const h=4+rng()*5;
     for(let j=-2;j<=2;j++){
       const u=x+j*1.5,v=y-rng()*h;
-      polygon(g,j%2?'#98b36caa':'#4c8253',[[u,y],[u+1.5,y],[u+j*1.45,v-1]]);
+      const tint=field(x/180,y/140,192)>.52;
+      const blade=j%2?(tint?'#829965':'#679876'):'#4d7956';
+      const rise=Math.round(y-v)+1;
+      g.fillStyle='#203e35';g.fillRect(Math.round(u),y-rise+2,2,rise);
+      g.fillStyle=blade;g.fillRect(Math.round(u),y-rise,2,rise-1);
+      g.fillRect(Math.round(u)+Math.sign(j),y-rise-1,2,2);
       if(n>.7&&rng()<.13)ellipse(g,rng()<.5?'#ffd78d':'#e7c7f8',u+j*1.45,v,1.5,1.3);
     }
   }
@@ -167,9 +165,9 @@ export function createGround(){
       const key=v*10000+u;
       const tile=cache.get(key)??paintTile(u,v);
       cache.delete(key);cache.set(key,tile);
-      g.drawImage(tile,u,v);
+      g.drawImage(tile,u,v,span,span);
     }
-    const limit=Math.max(50,(Math.ceil(width/span)+2)*(Math.ceil(height/span)+2));
+    const limit=Math.max(18,(Math.ceil(width/span)+2)*(Math.ceil(height/span)+2));
     while(cache.size>limit)cache.delete(cache.keys().next().value);
     bridges.forEach(([u,v,w,h],i)=>{
       if(Math.abs(u-x-width/2)>width/2+w||Math.abs(v-y-height/2)>height/2+h)return;

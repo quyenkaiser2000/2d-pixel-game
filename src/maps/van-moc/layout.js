@@ -147,7 +147,6 @@ export function landscape(){
   // approaches open, while the forest closes around the back of each nest.
   const [tx,ty]=bossSeat,[dx,dy]=den;
   prop('grove',tx,ty-166,346,51);
-  for(const [x,y,h] of [[2000,1286,97],[2060,1280,117],[2119,1327,86]])prop('rock',x,y,h,h*.32);
   prop('cave',dx,dy-175,305,111);
   for(const [ox,oy,size] of [[-358,-212,133],[-282,-205,189],[-190,-216,236],[-90,-245,262],
     [52,-240,301],[185,-228,247],[286,-191,226],[382,-148,257],[471,-115,204],
@@ -182,10 +181,10 @@ export function landscape(){
     const local=x<2400&&y>3400?'bamboo':y<1550&&x>3200?'violet':kind?'fern':'jade';
     const side=plant()<.5?1:-1;
     for(const [ox,oy,tree,h] of [[195,-87,local,159],[254,-68,local,112],
-      [151,-66,kind?'pine':'rock',kind?99:72],[-196,-97,kind?'rock':local,kind?59:134],
+      [151,-66,kind?'pine':null,99],[-196,-97,kind?null:local,134],
       [-155,-67,kind?'fern':'cap',kind?73:41],[218,-42,kind?'fern':'cap',kind?65:32]]){
       const u=x+side*ox,v=y+oy+Math.floor(plant()*25);
-      if(at(u,v)!==GRASS||[[-32,0],[32,0],[0,-34],[0,30]].some(([i,j])=>at(u+i,v+j)!==GRASS))continue;
+      if(!tree||at(u,v)!==GRASS||[[-32,0],[32,0],[0,-34],[0,30]].some(([i,j])=>at(u+i,v+j)!==GRASS))continue;
       if(props.some(p=>Math.hypot(u-p.x,v-p.y)<43)||units.some(m=>Math.hypot(u-m.x,v-m.y)<102))continue;
       prop(tree,u,v,h+Math.floor(plant()*14),tree==='cap'?0:14);
     }
@@ -212,17 +211,6 @@ export function landscape(){
     // Leave the sight lines to the seal pillars clear without reseeding the forest.
     if((Math.abs(u-1580)<242 && v>1400 && v<1610) ||
        (Math.abs(u-2400)<103 && v>685 && v<1190))props.pop();
-  }
-  // Keep open ground free. Small clusters grow against the forest, away from paths.
-  const placed=props.filter(p=>at(p.x,p.y)!==FOREST);
-  for(let y=90;y<mapHeight;y+=144)for(let x=90;x<mapWidth;x+=162){
-    const u=x+Math.floor(rng()*76),v=y+Math.floor(rng()*84);
-    if(at(u,v)!==GRASS || at(u-32,v+7)!==GRASS || at(u+22,v+9)!==GRASS || at(u,v-40)!==FOREST || at(u,v+48)!==GRASS)continue;
-    if(placed.some(p=>Math.hypot(p.x-u,p.y-v)<120) ||
-       units.some(s=>Math.hypot(s.x-u,s.y-v)<115))continue;
-    if(u<3900)continue;
-    prop('rock',u,v,49,16);
-    prop('cap',u+22,v+9,26);
   }
   props.sort((a,b)=>a.y-b.y);
   terrain={grid,props,at,solid};

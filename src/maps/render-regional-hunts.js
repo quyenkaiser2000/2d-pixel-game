@@ -28,8 +28,29 @@ const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
 
+// Resample each atlas pose once, retaining dark contours at gameplay size.
+// The cached pixels stay fixed while the camera moves and zooms.
+function forestSprite(image,frame,w,h){
+  const sprite=document.createElement('canvas');
+  sprite.width=w*2;sprite.height=h*2;
+  const g=sprite.getContext('2d');
+  g.imageSmoothingQuality='high';
+  g.drawImage(image,...frame,0,0,sprite.width,sprite.height);
+  const pixels=g.getImageData(0,0,sprite.width,sprite.height);
+  const d=pixels.data,src=d.slice(),stride=sprite.width*4;
+  for(let i=stride+4;i<d.length-stride-4;i+=4){
+    if(!src[i+3])continue;
+    for(let k=i;k<i+3;k++){
+      const mean=(src[k-4]+src[k+4]+src[k-stride]+src[k+stride])*.25;
+      d[k]=src[k]+Math.max(-28,Math.min(24,(src[k]-mean)*.8));
+    }
+  }
+  g.putImageData(pixels,0,0);
+  return sprite;
+}
+
 export function createHuntRenderer(ctx,hero) {
-  const images=new Map();
+  const images=new Map(),forestSprites=new Map();
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
@@ -108,9 +129,8 @@ export function createHuntRenderer(ctx,hero) {
           if (!hunt.hp) ctx.rotate(.18+hunt.downAge/600);
           const w=frame?Math.round(height*frame[2]/frame[3]):boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
           if(frame){
-            ctx.imageSmoothingEnabled=true;
-            ctx.imageSmoothingQuality='high';
-            ctx.drawImage(image,...frame,Math.round(-w/2+lean),-height+bob+2,w,height);
+            if(!forestSprites.has(frame))forestSprites.set(frame,forestSprite(image,frame,w,height));
+            ctx.drawImage(forestSprites.get(frame),Math.round(-w/2+lean),-height+bob+2,w,height);
           }else ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
         }
         ctx.restore();

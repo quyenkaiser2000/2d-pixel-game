@@ -23,13 +23,13 @@ export function drawHabitats(g,left,top,span,at){
   for(const [kind,x,y] of nests){
     if(x<left-300||x>left+span+300||y<top-200||y>top+span+200)continue;
     const rand=randomFrom(x*7381+y);
-    wash(g,x,y,224,146,['#492e5559','#7c883b42','#248b8955'][kind]);
+    wash(g,x,y,224,146,['#31223964','#7c883b2a','#248b8932'][kind]);
     for(let i=0;i<45;i++){
       const a=(i+rand())*TAU/45,r=127+rand()*71;
       const u=x+r*Math.cos(a),v=y+r*.68*Math.sin(a);
       if(at(u,v)!==GRASS)continue;
-      wash(g,u,v,31,14,kind?'#10393752':'#28203c66');
-      for(let n=0;n<8;n++)drawStoneChip(g,u+rand()*44-22,v+rand()*18-9,1+rand()**3*5,.22,kind?stones:slate);
+      if(i%7===0)wash(g,u,v,20,8,'#14233350');
+      for(let n=0;n<2;n++)drawStoneChip(g,u+rand()*44-22,v+rand()*18-9,1.5+rand()**3*3,.22,kind?stones:slate);
       if(i%7===0){
         g.save();g.translate(u,v);
         if(kind)reeds(g,rand);

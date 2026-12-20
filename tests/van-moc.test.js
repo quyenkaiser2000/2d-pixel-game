@@ -77,3 +77,10 @@ test('Vạn Mộc · bãi nằm ngoài đường, Linh Oa và Đằng Ngư ở v
     if(rank==='normal'&&type!==0)assert.ok(shore,location);
   }
 });
+
+test('Vạn Mộc · đá rêu chỉ ghép vào vách Hang Nhện',()=>{
+  const [x,y]=forest.den;
+  const rocks=forest.landscape().props.filter(p=>p.kind==='rock');
+  assert.ok(rocks.length>0);
+  for(const p of rocks)assert.ok(Math.hypot(p.x-x,p.y-y)<510,[p.x,p.y].join());
+});

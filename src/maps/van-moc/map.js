@@ -35,15 +35,13 @@ function canopyLight(g,{x,y,width,height},t){
   g.translate(x,y);
   const drift=24*Math.sin(t*.21);
   g.save();g.transform(1,0,-.58,1,drift,0);
-  for(const [offset,w,alpha] of [[.31,84,.13],[.41,21,.08],[.45,44,.06],[.89,115,.09],[1.01,42,.05]]){
+  for(const [offset,w,alpha] of [[.31,84,.055],[.41,21,.038],[.45,44,.03],[.89,115,.04],[1.01,42,.025]]){
     const u=width*offset;
     const beam=g.createLinearGradient(u-w,0,u+w,0);
     beam.addColorStop(0,'#fff6ba00');beam.addColorStop(.45,'#fff6ba');beam.addColorStop(1,'#fff6ba00');
     g.globalAlpha=alpha;g.fillStyle=beam;g.fillRect(u-w,0,w*2,height);
   }
   g.restore();
-  wash(g,width*.22+drift,height*.72,width*.36,height*.13,'#c5eee90b');
-  wash(g,width*.84-drift,height*.28,width*.32,height*.1,'#e2f3de0a');
   g.scale(width,height);
   const shade=g.createRadialGradient(.5,.5,.28,.5,.5,.71);
   shade.addColorStop(0,'#09253a00');shade.addColorStop(1,'#081b3055');

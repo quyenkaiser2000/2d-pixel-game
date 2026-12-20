@@ -1,60 +1,97 @@
-import {canvas,randomFrom,ellipse} from '../../engine/pixels.js';
-import {landscape,cols,rows,cell,FOREST,GRASS,PATH,WATER,DECK,bridges} from './layout.js';
+import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
+import {field} from '../tong-mon/terrain-field.js';
+import {wash} from '../tong-mon/inlay-art.js';
+import {surveyRoad,layRoadStone} from '../snow-road-art.js';
+import {createSnowBridge} from '../snow-bridge.js';
+import {landscape,cols,rows,FOREST,GRASS,PATH,WATER,DECK,bridges,paths} from './layout.js';
 
-const palettes=[
-  ['#10282b','#112e2a','#193832','#214339','#264b38'],
-  ['#204333','#2b533c','#3a6443','#4b7345','#658249'],
-  ['#5e5c40','#746846','#84744f','#927f55','#a49061'],
-  ['#104050','#0f5360','#196671','#227980','#399593'],
-  ['#805e3c']
-];
-const marsh=['#132f36','#174143','#26554e','#366956','#568555'];
-const venom=['#262c3c','#353647','#394458','#465069','#59567a'];
-const span=384;
+const span=320;
+const paving=['#83968a','#839184','#a0a48b','#869688','#74877c'];
+const decks=bridges.map(()=>createSnowBridge(56,17,()=>0,false));
+const roads=paths.flatMap((route,r)=>surveyRoad(route,()=>25).map((p,i)=>({...p,seed:719*r+31*i})));
+const grass=[54,94,71],shade=[23,57,56],marsh=[48,82,79],poison=[67,72,92];
+const water=[19,85,99],bank=[101,160,140],trail=[116,122,92];
+const blend=(a,b,t)=>a+(b-a)*t;
+
+// Only the navigation mask is quantized. Interpolate shorelines and derive the
+// colour channels in world space so neighbouring cached tiles always agree.
 function paintTile(left,top){
-  const image=canvas(span,span),g=image.getContext('2d');
-  const {at}=landscape(),rng=randomFrom(left*811+top*47+329);
-  const wave=(x,y)=>Math.sin(x*.019+2*Math.sin(y*.024)+y*.008)
-    +Math.sin(y*.041+1.8*Math.cos(x*.035)-x*.017)+.74*Math.sin(y*.097+x*.06+Math.sin(x*.11));
-  const dab=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
-  for(let j=0;j<span;j+=cell)for(let i=0;i<span;i+=cell){
-    const x=i+left,y=j+top,k=at(x,y);
-    const swamp=x>4150&&y>1910&&y<3310;
-    const p=k===WATER&&swamp?marsh:k===GRASS&&x>3220+Math.sin(y*.015)*112&&y<1700+Math.sin(x*.009)*90?venom:palettes[k];
-    const n=wave(x,y),v=Math.max(0,Math.min(4,Math.floor(2.15+n*.7+rng()*.75)));
-    const grove=x<2320&&y<1370;
-    dab(i,j,8,8,p[v]??p[0]);
-    if(k===FOREST||k===DECK)continue;
-    for(let m=0;m<3;m++){
-      const u=i+(rng()*7|0),b=j+(rng()*7|0);
-      dab(u,b,2+(rng()*5|0),k===WATER?1:2+(rng()*3|0),p[Math.max(0,Math.min(4,v+(rng()<.57?-1:1)))]);
-    }
-    if(grove && rng()<.105){
-      dab(i,j+1,5,2,"#644931");dab(i+1,j,4,2,rng()<.55?"#d8a646":"#acc35e");
-    }
-    if(k===WATER){
-      if(at(x,y-8)!==k || at(x+8,y)!==k || at(x-8,y)!==k){
-        dab(i,j,8,5,'#112d31');dab(i,j+5,8,2,'#62bdb0');
-      }else if(at(x,y+8)!==k)dab(i,j+5,8,3,'#84c7a5');
-      if(rng()<.019){
-        ellipse(g,'#0c3a40',i,j+2,8,5);ellipse(g,'#498963',i,j,8,4);
-        dab(i-5,j-3,6,1,'#9fc373');
-        if(rng()<.2){dab(i-2,j-6,4,6,'#ed9ea9');dab(i-3,j-3,7,2,'#fff0bb');}
+  const image=canvas(span,span),g=image.getContext('2d'),{at}=landscape();
+  const rng=randomFrom(left*811+top*47+329);
+  const pixels=g.createImageData(span,span),d=pixels.data;
+  for(let j=0;j<span;j+=2)for(let i=0;i<span;i+=2){
+    const x=left+i,y=top+j,u=x-x%8,v=y-y%8;
+    const a=at(u,v),b=at(u+8,v),c=at(u,v+8),e=at(u+8,v+8);
+    const weight=k=>blend(blend(+(a===k),+(b===k),(x-u)/8),blend(+(c===k),+(e===k),(x-u)/8),(y-v)/8);
+    const broad=field(x/104,y/77,772),medium=field(x/29,y/18,615),grain=field(x/8,y/5,873);
+    const noise=(broad-.5)*39+(medium-.5)*16+(grain-.5)*11+(rng()-.5)*6;
+    const wet=weight(WATER)+weight(DECK);
+    const ground=y<1640+180*broad&&x>3200?poison:x>4700&&y<3480?marsh:grass;
+    const road=weight(PATH)*(.28+.42*medium);
+    const rim=wet>.01&&wet<1;
+    for(let k=0;k<3;k++){
+      let color=blend(ground[k],shade[k],weight(FOREST)*.9);
+      color=blend(color,trail[k],road)+noise;
+      if(wet>.05){
+        const lake=blend(water[k],bank[k],(1-wet)*.8)+noise*.52+9*field(x*.035,y*.27,57);
+        color=rim&&wet<.43?color*.66:wet<.68?bank[k]+35:lake;
       }
-    }else if(k===GRASS && rng()<.29){
-      const color=rng()<.18?'#9aba62':'#6c9852';
-      dab(i,j,7,2,'#183e34');dab(i+2,j-4,2,5,color);dab(i+5,j-2,2,3,color);
-      if(rng()<.07){dab(i+1,j-5,4,3,rng()<.5?'#fff1a0':'#e4c9f1');dab(i+6,j-3,2,2,'#ffca68');}
-    }else if(k===PATH&&rng()<.1){
-      const w=4+(rng()*10|0);
-      dab(i,j,w,4,'#534b3b');dab(i,j-1,w,3,'#ae9d77');dab(i+1,j-2,w-3,1,'#c9b68a');
+      const z=(j*span+i)*4+k;
+      d[z]=d[z+4]=d[z+span*4]=d[z+span*4+4]=color;
+    }
+    const z=(j*span+i)*4+3;
+    d[z]=d[z+4]=d[z+span*4]=d[z+span*4+4]=255;
+  }
+  g.putImageData(pixels,0,0);
+  g.translate(-left,-top);
+  // Pad the survey on all sides so broken stones meet over tile boundaries.
+  for(const {x,y,point,seed,drift} of roads){
+    if(x<left-50||y<top-44||x>left+span+50||y>top+span+50||at(x,y)!==PATH)continue;
+    const rand=randomFrom(seed+734);
+    wash(g,x,y,49,31,'#ab996a42');
+    for(let m=-1;m<=1;m++){
+      if(rand()<(m?.27:.09))continue;
+      layRoadStone(g,point,m*16+drift+rand()*3,5+rand()*1.7,6+rand()*2,rand,paving);
     }
   }
-  for(let i=0;i<12;i++){
-    const x=rng()*span,y=rng()*span;
-    const light=g.createRadialGradient(x,y,0,x,y,76);
-    light.addColorStop(0,i%3?'#0a203346':'#ebfa9035');light.addColorStop(1,'#10273000');
-    dab(0,0,span,span,light);
+  for(let i=0;i<420;i++){
+    const x=left+Math.floor(rng()*span),y=top+Math.floor(rng()*span),k=at(x,y);
+    if(k===WATER){
+      if(i%12)continue;
+      if(at(x+10,y)!==WATER||at(x,y-10)!==WATER){
+        ellipse(g,'#173b45',x,y,7,4);ellipse(g,'#789483',x,y-2,6,3);
+      }else if(rng()<.4){
+        ellipse(g,'#10434d',x,y+2,7,4);ellipse(g,'#488878',x,y,7,3);
+        ellipse(g,'#7aaf87',x-1,y-1,5,1);
+        if(i%36===0)ellipse(g,'#ffc3b5',x,y-3,2,2);
+      }
+      continue;
+    }
+    if(k!==GRASS || i%2)continue;
+    const n=field(x/46,y/42,45);
+    if(n<.5)continue;
+    wash(g,x,y,11,5,'#0e29264a');
+    const h=2+rng()*6;
+    for(let j=-2;j<=2;j++){
+      const u=x+j*1.5,v=y-rng()*h;
+      polygon(g,j%2?'#98b36caa':'#4c8253',[[u,y],[u+1.5,y],[u+j*1.45,v-1]]);
+      if(n>.7&&rng()<.13)ellipse(g,rng()<.5?'#ffd78d':'#e7c7f8',u+j*1.45,v,1.5,1.3);
+    }
+  }
+  // Scatter stones and reeds on both sides of cache boundaries using world coordinates.
+  for(let y=top-16;y<=top+span+16;y+=8)for(let x=left-16;x<=left+span+16;x+=8){
+    if(at(x,y)===WATER||at(x,y)===DECK)continue;
+    if(at(x+8,y)!==WATER&&at(x-8,y)!==WATER&&at(x,y+8)!==WATER&&at(x,y-8)!==WATER)continue;
+    const rand=randomFrom(x*137+y*379);
+    const u=x+rand()*6-3,v=y+rand()*6-3,r=3+rand()*8;
+    ellipse(g,'#102934ad',u,v+3,r+2,r*.58);
+    ellipse(g,'#324847',u,v,r,r*.65);
+    ellipse(g,'#5b706a',u,v-2,r*.96,r*.48);
+    ellipse(g,'#8ca67b',u-1,v-3,r*.77,r*.28);
+    if(rand()<.3)for(let n=-2;n<=2;n++){
+      const h=4+rand()*9;
+      polygon(g,n%2?'#517546':'#96b45e',[[u+n,v-2],[u+n+2,v-2],[u+n*3,v-h]]);
+    }
   }
   return image;
 }
@@ -62,43 +99,29 @@ function paintTile(left,top){
 export function createGround(){
   const cache=new Map();
   return (g,{x,y,width,height})=>{
-    for(let v=Math.floor((y+4)/span)*span;v<y+height+4;v+=span)for(let u=Math.floor((x+4)/span)*span;u<x+width+4;u+=span){
+    for(let v=Math.floor(y/span)*span;v<y+height;v+=span)for(let u=Math.floor(x/span)*span;u<x+width;u+=span){
       const key=v*10000+u;
       const tile=cache.get(key)??paintTile(u,v);
       cache.delete(key);cache.set(key,tile);
-      g.drawImage(tile,u-4,v-4);
+      g.drawImage(tile,u,v);
     }
-    while(cache.size>42)cache.delete(cache.keys().next().value);
-    for(const [u,v,w,h] of bridges)if(Math.abs(u-x-width/2)<width/2+w && Math.abs(v-y-height/2)<height/2+h)
-      drawBridge(g,u,v,w,h);
+    const limit=Math.max(50,(Math.ceil(width/span)+2)*(Math.ceil(height/span)+2));
+    while(cache.size>limit)cache.delete(cache.keys().next().value);
+    bridges.forEach(([u,v,w,h],i)=>{
+      if(Math.abs(u-x-width/2)>width/2+w||Math.abs(v-y-height/2)>height/2+h)return;
+      g.save();g.translate(u,v);g.scale(w/112,h/34);
+      decks[i].deck(g,0,0);decks[i].drawRail(g,0,-17,true);g.restore();
+    });
   };
 }
-
-function drawBridge(g,x,y,w,h){
-  const rng=randomFrom(x);
-  g.save();g.translate(x-w/2,y-h/2);
-  g.fillStyle='#071e2ea0';g.fillRect(0,8,w,h+9);
-  g.fillStyle='#412f27';g.fillRect(0,0,w,h+5);
-  for(let u=0;u<w;u+=16){
-    g.fillStyle=['#995f39','#a66d42','#895236'][rng()*3|0];g.fillRect(u,0,15,h);
-    g.fillStyle='#d7a35d';g.fillRect(u+1,0,2,h);
-    g.fillStyle='#623926';
-    for(let j=0;j<9;j++)g.fillRect(u+3+(rng()*11|0),rng()*(h-14)|0,1,14);
-  }
-  for(const b of [0,h]){
-    g.fillStyle='#332727';g.fillRect(-4,b-15,w+8,8);
-    g.fillStyle='#d39a55';g.fillRect(-4,b-15,w+8,2);
-    for(let i=0;i<=6;i++){
-      const u=Math.round(i*w/6);
-      g.fillStyle='#37232a';g.fillRect(u-6,b-23,12,30);
-      g.fillStyle='#ac6237';g.fillRect(u-4,b-20,4,24);
-      g.fillStyle='#dcaa60';g.fillRect(u-7,b-26,14,6);
-      g.fillStyle='#ffda81';g.fillRect(u-4,b-29,8,4);
-    }
-  }
-  g.restore();
+export function frontRails(g,hero){
+  bridges.forEach(([x,y,w,h],i)=>{
+    if(Math.abs(x-hero.x)>1250||Math.abs(y-hero.y)>800)return;
+    g.save();g.translate(x,y);g.scale(w/112,h/34);
+    if(Math.abs(hero.x-x)<w/2&&Math.abs(hero.y-y-h/2)<30)g.globalAlpha=.48;
+    decks[i].drawRail(g,0,17,false);g.restore();
+  });
 }
-
 export function overview(){
   const map=canvas(cols,rows),g=map.getContext('2d'),{grid}=landscape();
   const key=['#142f30','#447754','#c3a664','#288699','#f5c783'];

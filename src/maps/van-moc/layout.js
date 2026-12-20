@@ -1,3 +1,4 @@
+import {fixtures} from './landmarks.js';
 import {randomFrom} from '../../engine/pixels.js';
 
 export const mapWidth=7200,mapHeight=5400,spawn=[3600,4840];
@@ -21,10 +22,10 @@ export function zoneAt(x,y){
 export const sealed=(x,y)=>x<2400 && y<1420;
 export const gates=[[1580,1420,400,0],[2400,855,0,420]];
 export const bridges=[[3420,3070,440,132],[5400,1930,344,132],[2550,4460,328,132]];
-const paths=[
-  [spawn,[3240,4560],[2750,4460],[2340,4460],[1900,4380],[1470,4000],[1050,3800],[760,3340],[810,2910],[910,2450],[1030,2010],[1580,1630],bossSeat],
+export const paths=[
+  [spawn,[3600,4680],[3240,4560],[2750,4460],[2340,4460],[1900,4380],[1470,4000],[1050,3800],[760,3340],[810,2910],[910,2450],[1030,2010],[1580,1630],bossSeat],
   [[760,3340],[1360,3330],[1970,3160],[2360,2760],[2250,2130],[1930,1780],[1580,1630]],
-  [spawn,[3970,4660],[4540,4750],[4930,4430],den,[6110,3930],[6420,3470],[6160,3000],[6440,2610],[6130,2200],[5810,1930],[5130,1930],[4780,1540],[4770,1020]],
+  [[3600,4680],[3970,4660],[4540,4750],[4930,4430],den,[6110,3930],[6420,3470],[6160,3000],[6440,2610],[6130,2200],[5810,1930],[5130,1930],[4780,1540],[4770,1020]],
   [[4930,4430],[4770,3940],[5060,3400],[5470,3200],[5320,2660],[5730,2310],[5810,1930]],
   [[5470,3200],[6160,3000]],[[5730,2310],[6130,2200]],
   [[4770,1020],[4200,830],[3640,1240],[3080,1060],[2750,855],bossSeat],
@@ -102,9 +103,14 @@ export function landscape(){
     if(block)for(let j=-block;j<=block;j+=4)for(let i=-block;i<=block;i+=4)
       if(i*i+4*j*j<=block*block)solid[index(x+i,y+j)]=1;
   }
-  prop('tree',1380,865,272,82);
-  for(const [x,y] of [[1160,680],[1810,640],[2010,815],[1260,980],[1770,1020]])
+  prop('tree',1420,735,224,73);
+  for(const item of fixtures){
+    prop(item.kind,item.x,item.y,item.size,item.kind==='sign'?5:10);
+    Object.assign(props.at(-1),item);
+  }
+  for(const [x,y] of [[1160,680],[1810,640],[2010,815],[1260,980],[1830,1050]])
     prop('cap',x,y,52);
+  for(const [x,y,h] of [[1270,813,75],[1305,827,48],[1860,801,56],[1900,795,76],[1810,1058,44],[1280,1000,65],[1317,1009,42],[5625,4020,84],[5530,4060,51]])prop('rock',x,y,h,16);
   prop('cave',5390,4110,218,98);
   for(const [x,y] of [[5280,4120],[5300,4140],[5460,4110],[5490,4090],[5720,4075],[5700,4100]])prop('cap',x,y,35+rng()*22);
   for(const [x,y] of [[1250,3890],[1310,3830],[1680,3860],[1730,3890],[1830,4100],[1170,4000],[1430,4220],[2090,4250],[2310,4630],[1130,3530],[980,3670]]){
@@ -121,10 +127,14 @@ export function landscape(){
     const species=poison?['purple','ash','violet','wisteria']:bamboo?['bamboo','jade','bamboo','fern']:['jade','pine','fern','magnolia','jade'];
     const kind=species[Math.floor(rng()*species.length)];
     prop(kind,u,v,Math.round(123+rng()*97));
+    // Leave the sight lines to the seal pillars clear without reseeding the forest.
+    if((Math.abs(u-1580)<242 && v>1400 && v<1610) ||
+       (Math.abs(u-2400)<103 && v>685 && v<1190))props.pop();
   }
   const units=encounters();
   for(let i=0;i<8400;i++){
     const x=Math.floor(rng()*mapWidth),y=Math.floor(rng()*mapHeight);
+    if(Math.hypot(x-1580,y-900)<335||Math.hypot(x-3600,y-4840)<294)continue;
     if(at(x,y)!==GRASS || [x-65,x+65].some(u=>at(u,y)===PATH) || at(x,y+65)===PATH || at(x,y-65)===PATH || at(x+40,y)===GRASS && at(x-40,y)===GRASS && at(x,y+40)===GRASS && at(x,y-40)===GRASS)continue;
     if(units.some(s=>Math.hypot(s.x-x,s.y-y)<85) || bridges.some(([u,v,w])=>Math.abs(x-u)<w/2+48&&Math.abs(y-v)<95))continue;
     const mushroom=rng()<(x>3800?.63:.19);

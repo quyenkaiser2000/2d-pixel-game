@@ -100,7 +100,7 @@ function rail(g,end,heightAt,back) {
 
 // Local (x, depth) coordinates. Every board, longitudinal beam and railing
 // uses the same two ramps as the player's feet, including the slope breaks.
-export function createSnowBridge(half,width,heightAt) {
+export function createSnowBridge(half,width,heightAt,winter=true) {
   const end=half-4;
   const at=(x,y)=>[x,y-heightAt(x)];
   const deck=smallSprite(half*2+26,23,27,g=>{
@@ -128,7 +128,7 @@ export function createSnowBridge(half,width,heightAt) {
     line(g,edge(width+1),'#cf9360',.85);
     // Staggered icicles hang beneath the sheltered joist instead of
     // crossing the walkable surface.
-    for(const x of [-24,-21,-16,-4,-2,8,15,20,23]) {
+    if(winter)for(const x of [-24,-21,-16,-4,-2,8,15,20,23]) {
       const [,y]=at(x,width+4.1),h=1.5+rng()*4;
       polygon(g,'#89b7ce',[[x-1,y],[x+1,y],[x+.14,y+h]]);
       line(g,[[x-.58,y],[x,y+h*.73]],snow,.63);
@@ -145,7 +145,7 @@ export function createSnowBridge(half,width,heightAt) {
       for(const side of [-1,1]) {
         const [u,v]=at(x+2,side*(width-2.2));
         ellipse(g,ink,u,v,.6,.47);
-        if(rng()<.75) {
+        if(winter && rng()<.75) {
           const lip=side*width;
           polygon(g,'#d9eff7dc',[at(x,lip),at(x+4,lip),at(x+3,lip-side*rng()*3.5),at(x+.8,lip-side)]);
         }
@@ -158,6 +158,7 @@ export function createSnowBridge(half,width,heightAt) {
         const [u,v]=at(x,side*width);
         line(g,[[u-1.7,v-.92],[u+1.7,v-.92]],snow,.86);
       }
+      if(!winter)continue;
       const drift=[[0,-width],[4,-width],[6,-width+3],[4,-3],[1,-2],[3,2],
         [4,4],[6,width],[0,width],[-2,4],[-1,1],[-2,-4]];
       polygon(g,'#e8f7fae0',drift.map(([dx,dy])=>dx<0?[side*(half-dx),dy]:at(side*(half-dx),dy)));

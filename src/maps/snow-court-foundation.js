@@ -77,7 +77,7 @@ function drift(g,x,y,w,rand,slope=0) {
   }
 }
 
-export function drawFoundation(g,frame,rise,rand) {
+export function drawFoundation(g,frame,rise,rand,winter=true) {
   g.save();
   g.lineJoin='round';g.lineCap='round';
   // Footing, contact shadow and cold bounce from the snow on the toe.
@@ -121,6 +121,7 @@ export function drawFoundation(g,frame,rise,rand) {
     diamond(g,x,y+rise*.46,1.68,3.1,'#142e42');
     diamond(g,x,y+rise*.46,.92,1.73,'#98deda');
   }
+  if(!winter){g.restore();return;}
   // Thin meltwater spikes hang vertically from shaded joints. Wind
   // drifts break up at the corners instead of climbing the face.
   const [left,front]=rim[5];

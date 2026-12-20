@@ -1,3 +1,5 @@
+import {drawCourts,drawFixture} from './courts.js';
+import {wash} from '../tong-mon/inlay-art.js';
 import {canvasViewport,ellipse} from '../../engine/pixels.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {centeredView} from '../../engine/player-camera.js';
@@ -5,7 +7,7 @@ import {forestSprite} from '../tong-mon/forest-art.js';
 import {drawCliffWater} from '../tong-mon/cliff-waterfall.js';
 import {presence} from '../../net/presence.js';
 import {mapWidth,mapHeight,spawn,canWalk,landscape,zoneAt,markers,gates,WATER} from './layout.js';
-import {createGround,overview} from './terrain.js';
+import {createGround,overview,frontRails} from './terrain.js';
 
 function waterfall(x,y,width,length){
   const edge=Array.from({length:width+1},(_,i)=>[x+i-width/2,y+Math.sin(i*.24)]);
@@ -32,6 +34,26 @@ function barrier(g,gate,t,age){
   g.strokeText(label,0,-35);g.fillText(label,0,-35);g.restore();
 }
 
+function canopyLight(g,{x,y,width,height},t){
+  g.save();
+  g.translate(x,y);
+  const drift=24*Math.sin(t*.21);
+  g.save();g.transform(1,0,-.58,1,drift,0);
+  for(const [offset,w,alpha] of [[.31,84,.13],[.41,21,.08],[.45,44,.06],[.89,115,.09],[1.01,42,.05]]){
+    const u=width*offset;
+    const beam=g.createLinearGradient(u-w,0,u+w,0);
+    beam.addColorStop(0,'#fff6ba00');beam.addColorStop(.45,'#fff6ba');beam.addColorStop(1,'#fff6ba00');
+    g.globalAlpha=alpha;g.fillStyle=beam;g.fillRect(u-w,0,w*2,height);
+  }
+  g.restore();
+  wash(g,width*.22+drift,height*.72,width*.36,height*.13,'#c5eee927');
+  wash(g,width*.84-drift,height*.28,width*.32,height*.1,'#e2f3de20');
+  g.scale(width,height);
+  const shade=g.createRadialGradient(.5,.5,.28,.5,.5,.71);
+  shade.addColorStop(0,'#09253a00');shade.addColorStop(1,'#081b30a0');
+  g.fillStyle=shade;g.fillRect(0,0,1,1);g.restore();
+}
+
 export function createMap(ctx,art){
   const current=()=>presence.trial()?.id==='van-moc'?presence.trial():null;
   const {at,props}=landscape(),ground=createGround();
@@ -49,14 +71,14 @@ export function createMap(ctx,art){
       const bounds={x:cx,y:cy,width,height};
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
-      ground(ctx,bounds);
+      ground(ctx,bounds);drawCourts(ctx,bounds);
       const nearby=[];
       for(const p of props){
         if(p.y<cy-20)continue;
         if(p.y>cy+height+480)break;
         if(p.x+p.size<cx||p.x-p.size>cx+width||p.y-p.size>cy+height)continue;
         nearby.push(p);
-        ellipse(ctx,'#051f2490',p.x,p.y,p.size*.34,p.size*.074);
+        if(p.size>36)wash(ctx,p.x,p.y,p.size*.43,p.size*.129,'#071c28b0');
       }
       for(let x=Math.floor(cx/44)*44;x<cx+width;x+=44)for(let y=Math.floor(cy/23)*23;y<cy+height;y+=23){
         const u=x+Math.round(11*Math.sin(t+x+y)),v=y+Math.round(5*Math.cos(t*.9+x));
@@ -69,8 +91,14 @@ export function createMap(ctx,art){
       actor.drawDashGhosts();
       let drawn=false;
       function player(){actor.drawAfterimages();actor.drawHero();drawn=true;}
-      for(const {x,y,kind,size,variant} of nearby){
+      for(const p of nearby){
+        const {x,y,kind,size,variant}=p;
         if(y>hero.y&&!drawn)player();
+        const behind=y>hero.y&&y-hero.y<96&&Math.abs(x-hero.x)<(kind==='sign'?65:32);
+        if(behind)ctx.globalAlpha=.38;
+        const fixture=drawFixture(ctx,p,t,reduced,hero);
+        if(behind)ctx.globalAlpha=1;
+        if(fixture)continue;
         const tree=art[kind]?null:forestSprite(kind,'ancient',7341+variant*37);
         const img=tree?.image??art[kind],h=Math.round(size),w=Math.round(h*img.width/img.height);
         const covered=y>hero.y&&y-hero.y<h+40&&Math.abs(hero.x-x)<w*.4;
@@ -84,9 +112,10 @@ export function createMap(ctx,art){
           ctx.fillStyle=glow;ctx.fillRect(x-h,y-h*1.55,h*2,h*2);
         }
       }
-      if(!drawn)player();
+      if(!drawn)player();frontRails(ctx,hero);
       if(cx<1640&&cx+width>1430&&cy<2300&&cy+height>2070)
         for(const fall of falls)drawCliffWater(ctx,fall,t,reduced,bounds);
+      canopyLight(ctx,bounds,t);
       effects.drawCombatMotes();effects.drawPowder();
       if(!reduced)for(let i=0;i<46;i++){
         const x=(i*631+Math.sin(t+i)*22+Math.floor(cx/width)*width);

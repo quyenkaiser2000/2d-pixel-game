@@ -27,6 +27,9 @@ const atLanding=(map,state)=>{
 
 export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
   const trial=!!base.trial;
+  const clear=base.swim?.clear??canWalk;
+  const patrol=base.swim?.patrol;
+  const travel=base.swim?.move??canWalk;
   const leash=base.rank==='boss'?430:base.rank==='mini'?220:huntLeash;
   let kills=0,spawnAt, species=huntStats(base,kills,index);
   const key=species.id+':'+(index+1), radius=base.rank==='boss'?54:radiusFor(species);
@@ -59,7 +62,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     const step=Math.min(speed*dt,gap);
     const bearing=Math.atan2(to.y-state.y,to.x-state.x);
     for (const angle of [0,.65,-.65,1.2,-1.2]) {
-      const next=traceWalk(canWalk,state.x,state.y,Math.cos(bearing+angle)*step,Math.sin(bearing+angle)*step);
+      const next=traceWalk(travel,state.x,state.y,Math.cos(bearing+angle)*step,Math.sin(bearing+angle)*step);
       if (distance(next,state)<step*.45) continue;
       Object.assign(state,{x:next.x,y:next.y});
       return true;
@@ -73,7 +76,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       for (const player of players) {
         const {x,y}=player.state;
         if (huntAttackContains(attack,impact,state,player.state) &&
-            !traceWalk(canWalk,state.x,state.y,x-state.x,y-state.y).blocked) {
+            !traceWalk(clear,state.x,state.y,x-state.x,y-state.y).blocked) {
           const power=species.theme==='storm'?1+.65*(1-state.hp/species.hp):1;
           if(hitPlayer(player,species,power,key,Boolean(attack.aim)) && species.theme==='poison')
             state.hp=Math.min(species.hp,state.hp+Math.ceil(species.hp*.015));
@@ -81,7 +84,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         }
       }
       if (attack.charge) {
-        const next=traceWalk(canWalk,state.x,state.y,state.dx*attack.charge,state.dy*attack.charge);
+        const next=traceWalk(travel,state.x,state.y,state.dx*attack.charge,state.dy*attack.charge);
         Object.assign(state,{x:next.x,y:next.y});
       }
       releaseAttack();
@@ -106,7 +109,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
     const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
     const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
-        !traceWalk(canWalk,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
+        !traceWalk(clear,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
       const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
@@ -117,6 +120,15 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         return;
       }
       state.phase='idle';
+      if(patrol && state.hp===species.hp){
+        const wave=Math.sin(now/1450+index);
+        const to={x:home.x+(patrol.x-home.x)*wave,y:home.y+(patrol.y-home.y)*wave};
+        if(move(to,14,dt)){
+          state.dx=(patrol.x-home.x)*Math.sign(Math.cos(now/1450+index))/15;
+          state.dy=(patrol.y-home.y)*Math.sign(Math.cos(now/1450+index))/15;
+        }
+        return;
+      }
       if (distance(state,home)>2) {
         state.phase='chase';
         retreatAt ||= now;
@@ -128,11 +140,12 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     retreatAt=0;
     const gap=distance(state,target);
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
-    if (gap>range) {
+    if (gap>range && !patrol) {
       state.phase='chase';
-      move(pursuitPoint(state,target,slot,range,canWalk),species.theme==='storm'?136:species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
+      move(pursuitPoint(state,target,slot,range,travel),species.theme==='storm'?136:species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
+    if (gap>range) return;
     if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;
     if (gap>1) {
       state.dx=(target.x-state.x)/gap;
@@ -150,7 +163,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
   function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
         distance(from,home)>leash+85 || distance(from,state)>320 ||
-        traceWalk(canWalk,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
+        traceWalk(clear,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;
@@ -191,14 +204,14 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
 
   function pull(point) {
     if (!state.hp) return;
-    const stand=(x,y)=>distance(home,{x,y})<=leash && canWalk(x,y);
+    const stand=(x,y)=>distance(home,{x,y})<=leash && travel(x,y);
     const {x,y}=traceWalk(stand,state.x,state.y,point.x-state.x,point.y-state.y,1);
     Object.assign(state,{x,y});
   }
 
   return {key,elite:species.elite,home,tick,hit,melee,pull,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
-    snapshot:now=>({...state,x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
+    snapshot:now=>({...state,...(base.swim?.waterAt(state.x,state.y)&&{swimming:true}),x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,
       ...((trial || species.mutant) && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
       ...(trial && {duration:state.phase==='windup'?attack.windup:attack.recovery}),

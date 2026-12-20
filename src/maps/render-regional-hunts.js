@@ -1,3 +1,4 @@
+import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
@@ -76,10 +77,13 @@ export function createHuntRenderer(ctx,hero) {
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
       if (!hunt.hp) ctx.globalAlpha=Math.max(0,1-hunt.downAge/540);
-      ctx.fillStyle='#12232a70';
+      const swim=hunt.swimming;
+      const dip=swim?Math.round(size*.39+Math.sin(now/310+hunt.x)*1.3):0;
+      ctx.fillStyle=swim?'#082c3b9a':'#12232a70';
       ctx.beginPath();
       ctx.ellipse(0,1,size*.33,5,0,0,Math.PI*2);
       ctx.fill();
+      if(swim)wake(ctx,now,size,false);
       const attack=species.attacks[hunt.attack?.index];
       if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??120))) {
         const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
@@ -130,15 +134,25 @@ export function createHuntRenderer(ctx,hero) {
           const w=frame?Math.round(height*frame[2]/frame[3]):boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
           if(frame){
             if(!forestSprites.has(frame))forestSprites.set(frame,forestSprite(image,frame,w,height));
-            ctx.drawImage(forestSprites.get(frame),Math.round(-w/2+lean),-height+bob+2,w,height);
+            const sprite=forestSprites.get(frame),left=Math.round(-w/2+lean),top=-height+bob+2+dip;
+            if(swim){
+              ctx.save();
+              ctx.globalAlpha*=.29;
+              ctx.drawImage(sprite,left,top,w,height);
+              ctx.restore();
+              ctx.beginPath();ctx.rect(-w,-height,2*w,height);ctx.clip();
+            }
+            ctx.drawImage(sprite,left,top,w,height);
           }else ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
         }
         ctx.restore();
       }
+      if(swim)wake(ctx,now,size,true);
+      if(attack && species.skin==='dang-ngu' && hunt.phase==='recovery')spray(ctx,hunt,attack);
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
       let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
-      if(frame)top=-Math.round(size*(boss ? .92 : .90))-4;
+      if(frame)top=-Math.round(size*(boss ? .92 : .90))-4+dip;
       const named=locked===hunt.id || species.elite || species.leader;
       if(species.area==='rung-tuyet' && hero) {
         const dx=Math.abs(hero.x-x),dy=hero.y-y;

@@ -155,7 +155,8 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     const reach=46;
     const edge=hitDistance(hero,target);
     const {canWalk}=session.world;
-    const wall=edge>0 && traceWalk(canWalk,hero.x,hero.y,
+    const clear=target.crossWater?(x,y)=>canWalk(x,y)||target.crossWater(x,y):canWalk;
+    const wall=edge>0 && traceWalk(clear,hero.x,hero.y,
       (target.x-hero.x)*edge/distance,(target.y-hero.y)*edge/distance).blocked;
     const crowded=policy && session.nearbyPlayers?.(360);
     if (!wall && !crowded && cast(target,edge)) {

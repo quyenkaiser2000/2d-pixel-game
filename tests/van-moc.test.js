@@ -12,7 +12,8 @@ test('Vạn Mộc · đường đi đến từng bãi và hai lối vào Cổ Th
   const start={x:spawn[0],y:spawn[1]};
   assert.deepEqual(sharedPveMaps.get('van-moc').spawn,spawn);
   assert.equal(mobs.length,47);
-  for(const {x,y} of mobs)assert.ok(canWalk(x,y),[x,y].join());
+  const approaches=mobs.map(({x,y})=>forest.shorePoint(x,y));
+  for(const {x,y} of approaches)assert.ok(canWalk(x,y),[x,y].join());
   const seen=new Set(),todo=[spawn];
   for(let i=0;i<todo.length;i++){
     const [x,y]=todo[i];
@@ -21,7 +22,7 @@ test('Vạn Mộc · đường đi đến từng bãi và hai lối vào Cổ Th
       if(!seen.has(key)&&canWalk(u,v)){seen.add(key);todo.push([u,v]);}
     }
   }
-  for(const {x,y} of mobs)assert.ok(seen.has((x-x%8)+mapWidth*(y-y%8)),[x,y].join());
+  for(const {x,y} of approaches)assert.ok(seen.has((x-x%8)+mapWidth*(y-y%8)),[x,y].join());
   assert.ok(!canWalk(boss.x,boss.y));
   for(const [x,y,w] of forest.gates){
     const outside={x:x+(w?0:45),y:y+(w?45:0)};
@@ -66,6 +67,12 @@ test('Vạn Mộc · bãi nằm ngoài đường, Linh Oa và Đằng Ngư ở v
   assert.ok(forest.den[0]>forest.mapWidth-600);
   for(const {type,rank,x,y,pack} of mobs){
     const location='bãi '+(pack+1)+' tại '+x+','+y;
+    if(forest.waterAt(x,y)){
+      assert.ok(rank==='normal'&&type!==0);
+      assert.ok(forest.shorePoint(x,y));
+      continue;
+    }
+    assert.notEqual(type,2);
     assert.equal(at(x,y),forest.GRASS,location);
     let shore=false;
     for(let i=-200;i<=200;i+=8)for(let j=-200;j<=200;j+=8){

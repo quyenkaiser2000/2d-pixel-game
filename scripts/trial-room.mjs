@@ -15,7 +15,7 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
     const {rank,species,x,y,pack}=slot;
     const i=trialGroups.indexOf(rank);
     const base=huntSpecies.get(species);
-    const foe={...base,contribute,theme:i===3?plan.theme:undefined,
+    const foe={...base,contribute,swim:layout.swimRules?.(base.skin,{x,y},canWalk),theme:i===3?plan.theme:undefined,
       hp:Math.round(plan.hp*[.019,.055,.23,1][i]*difficulty.hp*(1+(size-1)*.35)),
       defense:Math.round(plan.defense*[.38,.62,.85,1][i]*difficulty.armor),
       attack:Math.round(plan.attack*[.32,.53,.78,1][i]*difficulty.damage),

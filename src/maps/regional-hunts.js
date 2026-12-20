@@ -95,7 +95,8 @@ for(const trial of trials){
       attacks,attack:trial.attack,defense:trial.defense,points:[],color:trial.color,
       tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
   };
-  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],profiles[art],1.28));
+  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
+    trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
   register('elite',0,trial.types[1],trial.names.at(-2),trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
   register('mini',0,trial.types[0],trial.names.at(-1),trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
   const storm=trial.theme==='storm';

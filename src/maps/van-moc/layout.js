@@ -47,6 +47,12 @@ export const pools=[
   [6570,1980,206,97],[385,3005,189,110],[2410,3205,139,88],[2860,2575,191,118],
   [3950,2570,220,133],[2800,1480,199,101],[6000,3370,143,87]
 ];
+// Shallow-water homes are explicit so changing a shoreline cannot silently
+// move an encounter to a different pool. Preserve pack and spawn ordering.
+const shoals={
+  4:[[1080,2616]],5:[[1528,3016],[1584,3024]],7:[[2384,3152]],
+  15:[[5936,2488],[6016,2520]],17:[[5736,2824],[5712,2728]]
+};
 export function encounters(){
   const slots=[];
   const add=(rank,type,x,y,pack)=>slots.push({rank,type,x,y,pack});
@@ -56,7 +62,15 @@ export function encounters(){
     const vertical=[6,17].includes(i);
     const dy=elite?48:0,dx=pair?(vertical?9:76):0;
     const tilt=vertical?73:[18,-27,7,-14,24][i%5];
-    add('normal',type,x-dx,y+dy+(pair?tilt:0),i);
+    if(shoals[i]){
+      for(const [u,v] of shoals[i])add('normal',type,u,v,i);
+      if(elite)add('elite',0,x+54,y-36,i);
+      return;
+    }
+    // One frog waits in the shallows, its partner stays on the bank.
+    const ford=i===3?[408,3112]:i===14?[6528,2080]:null;
+    if(ford)add('normal',type,...ford,i);
+    else add('normal',type,x-dx,y+dy+(pair?tilt:0),i);
     if(pair)add('normal',type,x+dx,y+dy-tilt,i);
     if(elite)add('elite',0,x,y-55,i);
   });
@@ -220,4 +234,33 @@ export function canWalk(x,y,open=false){
   if(!open && sealed(x,y))return false;
   const {at,solid}=landscape(),k=at(x,y);
   return (k===GRASS || k===PATH || k===DECK) && !solid[index(x,y)];
+}
+
+// Players still collide with the water. Only these two species can fight
+// across it, and neither may cross a closed seal, cliff or solid prop.
+export function waterAt(x,y){
+  return landscape().at(x,y)===WATER && !sealed(x,y);
+}
+export function shorePoint(x,y){
+  if(canWalk(x,y))return {x,y};
+  for(let r=8;r<=56;r+=4)for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,u=cell*Math.round((x+r*Math.cos(a))/cell),v=cell*Math.round((y+r*Math.sin(a))/cell);
+    if(canWalk(u,v)&&canWalk(u+4*Math.cos(a),v+4*Math.sin(a)))return {x:u,y:v};
+  }
+}
+export function swimRules(skin,home,walk){
+  const fish=skin==='dang-ngu';
+  if(!fish && skin!=='linh-oa')return;
+  const clear=(x,y)=>walk(x,y)||waterAt(x,y);
+  function move(x,y){
+    if(!waterAt(x,y))return !fish&&walk(x,y);
+    if(!fish)return [[24,0],[-24,0],[0,24],[0,-24]].some(([u,v])=>walk(x+u,y+v));
+    // Keep fish in a short run parallel to their own bank, even when pulled.
+    return Math.hypot(x-home.x,y-home.y)<=18 &&
+      waterAt(x-16,y)&&waterAt(x+16,y)&&waterAt(x,y-18)&&waterAt(x,y+8);
+  }
+  const bank=fish?shorePoint(home.x,home.y):null;
+  const horizontal=bank&&Math.abs(bank.x-home.x)<Math.abs(bank.y-home.y);
+  const patrol=fish?{x:home.x+(horizontal?15:0),y:home.y+(horizontal?0:15)}:null;
+  return {move,clear,patrol,waterAt};
 }

@@ -5,6 +5,7 @@ import {kheDrillMap,kheDrillTarget} from '../maps/khe-truc-drill.js';
 import {drawKheDrill} from '../maps/render-khe-drill.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
 import {itemPoints,kheDrillHarvest,nearbyItemPoints} from '../maps/harvest-sites.js';
+import {waterAt} from '../maps/van-moc/layout.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {createHuntRenderer} from '../maps/render-regional-hunts.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
@@ -147,7 +148,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // must not drag marks along a large boss or shift them for other viewers.
   function flightTarget(origin, key, target, radius=target.radius ?? 0) {
     // The reticle follows the creature. Range and damage use its nearest edge.
-    return {key,...nearestInArea(origin,target,radius),radius,aimX:target.x,aimY:target.y};
+    return {key,...(target.crossWater && {crossWater:target.crossWater}),...nearestInArea(origin,target,radius),radius,aimX:target.x,aimY:target.y};
   }
 
   function flyingSwordTargets(origin=hero,includePlayers=false) {
@@ -619,7 +620,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   function nearbyHunts(policy) {
     if (!presence.me() || presence.me().ko) return [];
     return presence.hunts().filter(mob=>mob.hp>0 && canSee(mob.x,mob.y) &&
-      (policy || Math.hypot(mob.x-hero.x,mob.y-hero.y)<=releaseRange)).map(mob=>({...mob,huntTarget:true,elite:huntSpecies.get(mob.species)?.elite}));
+      (policy || Math.hypot(mob.x-hero.x,mob.y-hero.y)<=releaseRange)).map(mob=>({...mob,huntTarget:true,crossWater:mob.swimming&&presence.map()==='van-moc'?waterAt:undefined,elite:huntSpecies.get(mob.species)?.elite}));
   }
 
   function canAutoCombat() {

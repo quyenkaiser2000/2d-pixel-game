@@ -146,3 +146,23 @@ for (const [appearance,skin] of [
     }
   }
 });
+
+test('Tự chạy qua góc giữa hai gói tin vẫn dùng đúng thời gian và va chạm máy chủ',()=>{
+  const motion=createPveMotion(player(),{origin:{x:40,y:100},canWalk:(x,y)=>y<105||y>108,now:0});
+  motion.input({q:1,to:[42,100],ahead:[[42,102],[42,112],[80,112]]},0);
+  motion.advance(40);
+  assert.equal(motion.snapshot().x,42);
+  assert.ok(Math.abs(motion.snapshot().y-(100+(.04-2/98.28)*73.44))<1e-6);
+  motion.advance(200);
+  assert.equal(motion.snapshot().x,42);
+  assert.ok(motion.snapshot().y>=104 && motion.snapshot().y<105);
+});
+
+test('Đổi sang điều khiển tay hủy cả đoạn đường dự kiến trên máy chủ',()=>{
+  const motion=createPveMotion(player(),{origin:{x:40,y:100},canWalk:()=>true,now:0});
+  motion.input({q:1,to:[42,100],ahead:[[42,130]]},0);
+  motion.input({q:2,move:[-1,0]},10);
+  motion.advance(100);
+  assert.ok(motion.snapshot().x<40);
+  assert.equal(motion.snapshot().y,100);
+});

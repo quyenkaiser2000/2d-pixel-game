@@ -19,7 +19,13 @@ const finitePair=value=>Array.isArray(value) && value.length===2 && value.every(
 export function createPveMotion(player,{canWalk,origin,now}) {
   let axes=idle, waypoint, activeUntil=now, last=now, dash, jump, nextDash=0, nextJump=0, staminaDelay=0;
   let melee, mounted, sequence=0, acknowledgment;
-  const autoRun={target:()=>waypoint,cancel:()=>{ waypoint=undefined; }};
+  const autoRun={
+    target(hero){
+      while(waypoint && waypoint.x===hero.x && waypoint.y===hero.y) waypoint=waypoint.next;
+      return waypoint;
+    },
+    cancel(){waypoint=undefined;}
+  };
   const character=createSwordsman([origin.x,origin.y],canWalk,()=>false,{axes:()=>axes},
     undefined,player,undefined,autoRun);
   const {hero}=character;
@@ -128,6 +134,15 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     axes=finitePair(sample.move) ? {x:Math.max(-1,Math.min(1,sample.move[0])),y:Math.max(-1,Math.min(1,sample.move[1]))} : idle;
     const to=sample.to;
     waypoint=(!axes.x && !axes.y && finitePair(to) && canWalk(...to)) ? {x:to[0],y:to[1]} : undefined;
+    // Only queue destinations. Each segment still uses server time and collision checks.
+    if(waypoint && Array.isArray(sample.ahead)){
+      let tail=waypoint;
+      for(const pair of sample.ahead.slice(0,3)){
+        if(!finitePair(pair) || !canWalk(...pair)) break;
+        tail.next={x:pair[0],y:pair[1]};
+        tail=tail.next;
+      }
+    }
     activeUntil=now+inputTimeout;
     mounted=!dash && !jump && !player.swordLunge && !sample.f && canInterrupt(now) && !player.health.meditator && isMounted(sample.mt)
       ? sample.mt : undefined;

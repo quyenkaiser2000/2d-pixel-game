@@ -264,6 +264,10 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
   const lobby=bindLobby(dialog,{presence,showStatus,online,dungeon:()=>selected,refresh:()=>refresh(false),
     invite:inviteMember,showMember,selectDungeon,points,
     canSelect:id=>!cards.get(id).button.disabled,
+    async changeDifficulty(level){
+      apply(await updateParty('mode',selected.id,level));
+      render();
+    },
     async confirmReady(level){
       apply(await updateParty('ready',selected.id,level));
       render();

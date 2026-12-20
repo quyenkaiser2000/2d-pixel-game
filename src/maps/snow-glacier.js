@@ -281,28 +281,29 @@ function cliff(g,rng) {
 // Narrow thawing seam between two fluted walls of ice. The channel bends
 // at the lip and thins as water accelerates toward the impact pool.
 const channel=(t,lane)=>[1125-11*(1-(1-t)**2)+lane*(1-.18*t+.21*t**8),141*t];
-function icefall(g,rng) {
+export function icefall(g,rng,winter=true) {
   const strip=(a,b,c)=>{
     const band=[];
     for(let j=0;j<=18;j++) band.push(channel(j/18,a+rng()*.81));
     for(let j=18;j>=0;j--) band.push(channel(j/18,b+rng()*.81));
     polygon(g,c,band);
   };
-  strip(-22,22,'#193852');
-  strip(-20,20,'#32617f');
-  strip(-14,14,'#3098aa');
+  strip(-22,22,winter?'#193852':'#163934');
+  strip(-20,20,winter?'#32617f':'#1c514a');
+  strip(-14,14,winter?'#3098aa':'#286c63');
   const ribbon=g.createLinearGradient(0,0,0,138);
-  ribbon.addColorStop(0,'#c4faff');
-  ribbon.addColorStop(.31,'#67d0d3');
-  ribbon.addColorStop(.7,'#3297aa');
-  ribbon.addColorStop(1,'#bcfff7');
+  ribbon.addColorStop(0,winter?'#c4faff':'#80c2a8');
+  ribbon.addColorStop(.31,winter?'#67d0d3':'#489d8c');
+  ribbon.addColorStop(.7,winter?'#3297aa':'#286f68');
+  ribbon.addColorStop(1,winter?'#bcfff7':'#98d5c0');
   strip(-9,9,ribbon);
   for(let i=0;i<29;i++) {
     const side=i%2?1:-1;
     const u=side*(i+2)*.7;
-    strip(u,u+1.6,i%3===0?'#d2fcff8f':'#3e8aad69');
+    const glint=winter?'#d2fcff8f':'#a1ddc353',shade=winter?'#3e8aad69':'#25666064';
+    strip(u,u+1.6,i%3===0?glint:shade);
   }
-  for(const s of [-1,1]) {
+  if(winter)for(const s of [-1,1]) {
     for(let i=0;i<26;i++) {
       const offset=(10+rng()*11)*s;
       const [x,y]=channel(rng()*.85,offset),length=Math.min(140-y,9+48*rng());
@@ -325,18 +326,18 @@ function icefall(g,rng) {
   }
   g.save();
   g.globalCompositeOperation='screen';
-  wash(g,pool.x,117,40,40,'#65edff79');
-  wash(g,pool.x,58,31,75,'#54f6de45');
+  wash(g,pool.x,117,40,40,winter?'#65edff79':'#55ac8f38');
+  wash(g,pool.x,58,31,75,winter?'#54f6de45':'#358c7838');
   g.restore();
   const water=g.createLinearGradient(0,134,0,152);
-  water.addColorStop(0,'#144669');
-  water.addColorStop(.48,'#267990');
-  water.addColorStop(1,'#78b9ce');
-  wash(g,pool.x,pool.y,38,14,'#21526ecc');
-  ellipse(g,'#103d55',pool.x,pool.y,pool.rx+.9,pool.ry+.7);
-  ellipse(g,water,pool.x,pool.y,pool.rx,pool.ry);
-  arc(g,pool.x,pool.y,pool.rx,pool.ry,0,Math.PI,'#def8ff',1.2);
-  arc(g,pool.x,pool.y,19,6,.3,2.7,'#9ad4e3',.8);
+  water.addColorStop(0,winter?'#144669':'#164b4c');
+  water.addColorStop(.48,winter?'#267990':'#276964');
+  water.addColorStop(1,winter?'#78b9ce':'#438578');
+  wash(g,pool.x,pool.y,38,14,winter?'#21526ecc':'#398e7d83');
+  if(winter)ellipse(g,'#103d55',pool.x,pool.y,pool.rx+.9,pool.ry+.7);
+  if(winter)ellipse(g,water,pool.x,pool.y,pool.rx,pool.ry);
+  arc(g,pool.x,pool.y,pool.rx,pool.ry,0,Math.PI,winter?'#def8ff':'#91c9b46b',1.2);
+  arc(g,pool.x,pool.y,19,6,.3,2.7,winter?'#9ad4e3':'#79ae9e',.8);
   for(let i=0;i<27;i++) {
     const x=pool.x+(rng()-.5)*38;
     const y=pool.y+(rng()-.5)*6;
@@ -349,7 +350,7 @@ function icefall(g,rng) {
   }
   g.save();
   g.globalCompositeOperation='screen';
-  wash(g,pool.x,pool.y-4,27,13,'#ebffffb5');
+  wash(g,pool.x,pool.y-4,27,13,winter?'#ebffffb5':'#a5ded077');
   g.restore();
 }
 

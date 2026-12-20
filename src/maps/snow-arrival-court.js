@@ -372,13 +372,16 @@ function snow(g,rand) {
   }
 }
 
-function court(g,lift) {
+function court(g,lift,winter=true) {
   const rand=randomFrom(19037);
   g.lineJoin='round';g.lineCap='round';
-  if(lift) drawFoundation(g,frame,lift,randomFrom(19037));
+  if(lift) drawFoundation(g,frame,lift,randomFrom(19037),winter);
   // Paint away-facing steps first so the deck occludes their upper riser.
   const [west,north,east]=arrivalStairs;
+  g.save();
+  if(!winter)g.translate(arrivalCourt.x-north.point(0,0)[0],0);
   stair(g,north,randomFrom(192),lift);
+  g.restore();
   floor(g,rand);
   edging(g);
   for(const side of [-1,1]) {
@@ -389,11 +392,13 @@ function court(g,lift) {
       g.restore();
     }
   }
+  if(!winter)return;
   snow(g,rand);
   stair(g,west,randomFrom(193),lift);
   stair(g,east,randomFrom(194),lift);
 }
 
+export const drawForestCourt=smallSprite(418,134,140,g=>court(g,rise,false));
 const plate=smallSprite(418,134,140,g=>court(g,rise));
 export function drawArrivalCourt(g,x,y,overview=false) {
   if(overview) {

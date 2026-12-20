@@ -89,17 +89,20 @@ import {trials,trialSpeciesId} from './trials.js';
 for(const trial of trials){
   const register=(rank,type,art,name,attacks,scale)=>{
     const id=trialSpeciesId(trial,rank,type);
-    huntSpecies.set(id,{id,art,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
+    const skin=trial.id==='van-moc'?({normal:['moc-doc-chu','linh-oa','dang-ngu'][type],
+      elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:undefined;
+    huntSpecies.set(id,{id,art,skin,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
       attacks,attack:trial.attack,defense:trial.defense,points:[],color:trial.color,
-      tint:rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
+      tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
   };
-  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],profiles[art],1.28));
-  register('elite',0,trial.types[1],trial.names.at(-2),profiles['sa-giap-thu-linh'],1.12);
-  register('mini',0,trial.types[0],trial.names.at(-1),profiles['dung-nham-hoa-tich'],1.65);
+  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
+    trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
+  register('elite',0,trial.types[1],trial.names.at(-2),trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
+  register('mini',0,trial.types[0],trial.names.at(-1),trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
   const storm=trial.theme==='storm';
   register('boss',0,trial.id,trial.boss,[
     line(trial.moves[0],storm?258:175,44,storm?520:720,930,storm?{charge:96}:{}),
     circle(trial.moves[1],164,980,1200),
     circle(trial.moves[2],88,850,1760,{aim:305,linger:trial.theme==='heat'?1500:850})
-  ],2.65);
+  ],trial.id==='van-moc'?2.12:2.65);
 }

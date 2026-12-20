@@ -17,7 +17,8 @@ export function pickSwordTarget(origin, axis, candidates, range, canWalk, allowT
     if (dx*x + dy*y < Math.abs(dx*y - dy*x)) continue;
     // A training post can be solid. Test the path up to its edge.
     const fraction = target.post ? Math.max(0, 1 - (target.radius ?? 0) / distance) : 1;
-    if (canWalk && traceWalk(canWalk,origin.x,origin.y,dx*fraction,dy*fraction).blocked) continue;
+    const clear=target.crossWater?(u,v)=>canWalk(u,v)||target.crossWater(u,v):canWalk;
+    if (canWalk && traceWalk(clear,origin.x,origin.y,dx*fraction,dy*fraction).blocked) continue;
     nearest = distance;
     chosen = target;
   }

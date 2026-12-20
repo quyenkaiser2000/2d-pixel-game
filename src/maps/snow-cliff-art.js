@@ -157,7 +157,7 @@ function weather(g,at,w,h,rand) {
 
 // Split stone planes on their own local axes so the mineral seams turn
 // around corners rather than lying flat across the whole screen.
-function facet(g,a,b,c,d,tone,colors,rand,beds) {
+export function facet(g,a,b,c,d,tone,colors,rand,beds,alpine=true) {
   const at=(s,t)=>mix(mix(a,b,s),mix(d,c,s),t);
   const width=Math.max(c[0]-d[0],b[0]-a[0]),h=Math.max(c[1]-b[1],d[1]-a[1]);
   const face=[a,b,c,d];
@@ -179,25 +179,25 @@ function facet(g,a,b,c,d,tone,colors,rand,beds) {
     for(const v of beds) {
       const u=.24+rand()*.48;
       const seam=[at(0,v),at(u-.12,v-.056),at(u,v+.009),at(u+.17,v-.019),at(1,v)];
-      line(g,shift(seam,-.3,1.1),'#b9e1ed73',.82);
-      line(g,seam,'#0c1e32c7',.93);
+      line(g,shift(seam,-.3,1.1),alpine?'#b9e1ed73':'#8dac9760',.82);
+      line(g,seam,alpine?'#0c1e32c7':'#142a2e80',.93);
       if(rand()<.44) line(g,[seam[2],at(u-.13,v+.14),at(u-.08,v+.21),at(u-.16,v+.4)],'#0b1f349e',.87);
     }
     line(g,[a,at(.04,.26),at(.12,.32),at(.04,.62),d],'#0a1c35b8',1.4);
-    if(tone>=3) line(g,[at(.11,.33),at(.1,.59),at(.066,.63)],'#acd2de9e',1);
+    if(alpine && tone>=3) line(g,[at(.11,.33),at(.1,.59),at(.066,.63)],'#acd2de9e',1);
   }
   for(let j=0;j<width*h/32;j++) {
     const [x,y]=at(rand(),rand());
     pixel(g,x,y,1+rand()*2.7,1,j%2?'#a6d1ee5a':'#07172664');
   }
-  weather(g,at,width,h,randomFrom(Math.floor(a[0]*1007+b[1]*723)));
+  if(alpine)weather(g,at,width,h,randomFrom(Math.floor(a[0]*1007+b[1]*723)));
   g.restore();
 }
 
 // One outcrop with a back slope, a broken upper rim and a wider foot.
 // Project several cross sections. The joining points are shared exactly
 // between adjacent sides, including the recessed strip beneath a ledge.
-export function shoulder(g,block,colors,rand,tips,foot) {
+export function shoulder(g,block,colors,rand,tips,foot,cover=cornice) {
   const {x,y,w,d,h,lean,cap,tilt,rank}=block;
   const n=Math.max(4,Math.min(9,Math.round(w/8)));
   const ribs=Array.from({length:n+1},(_,i)=>{
@@ -239,13 +239,13 @@ export function shoulder(g,block,colors,rand,tips,foot) {
       const light=Math.atan(normal)*1.61+(top?.35:-.25)+(rank===0?.47:0);
       const tone=clamp(Math.round(2.9+light+rand()-.5),1,6);
       if(terrace && j===1) polygon(g,colors[4],[a,b,c,p]);
-      else facet(g,a,b,c,p,tone,colors,rand,beds);
+      else facet(g,a,b,c,p,tone,colors,rand,beds,cover===cornice);
     }
   }
   if(terrace) {
     const start=Math.floor(rand()*(n-1)),end=Math.min(n,start+1+Math.ceil(rand()*3));
     const lip=waist.slice(start,end+1);
-    cornice(g,lip,neck.slice(start,end+1),Math.min(3.9,h*.083),h*tier-2,rand,tips);
+    cover(g,lip,neck.slice(start,end+1),Math.min(3.9,h*.083),h*tier-2,rand,tips);
   }
   // Upper plane narrows into a chipped skyline. The deep edge catches
   // powder; dark shale remains visible at the broken sides.
@@ -254,7 +254,7 @@ export function shoulder(g,block,colors,rand,tips,foot) {
     v-(.26+ribs[i].depth*1.55)*d*cap-thickness*(.64+rand()*.65)]);
   polygon(g,colors[5],[...back,...rim.slice().reverse()]);
   const room=h*(terrace?1-tier:1)-3;
-  cornice(g,rim,back,thickness,room,rand,tips);
+  cover(g,rim,back,thickness,room,rand,tips);
   const middle=Math.floor(n*.5);
   return mix(back[middle],rim[middle],.48);
 }

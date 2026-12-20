@@ -475,3 +475,4 @@ export function drawPlaza(ctx,land) {
   for(const rail of courtRails) stoneRail(ctx,rail);
   skywalkTerrace(ctx);
 }
+export {flags as layPlazaStone};

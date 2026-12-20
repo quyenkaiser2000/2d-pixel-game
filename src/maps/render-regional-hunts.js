@@ -1,3 +1,4 @@
+import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
@@ -16,12 +17,41 @@ function progress(hunt) {
   const attack=huntSpecies.get(hunt.species).attacks[hunt.attack?.index];
   return attack ? Math.max(0,Math.min(1,1-hunt.attack.remaining/(hunt.attack.duration??attack.windup))) : 0;
 }
+// Native atlas rectangles, with the baseline at the bottom of each frame.
+// Share the decoded sheet across enemy types and all three attack poses.
+const forestFrames={
+  'moc-doc-chu':[89,123,462,396], 'linh-oa':[696,69,472,445],
+  'dang-ngu':[35,680,548,488], 'thu-ve':[631,629,596,548],
+  'doc-dang-vuong':[10,20,492,450]
+};
+const treeFrames=[[22,7,358,360],[394,7,371,356],[765,25,483,338]];
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
 
+// Resample each atlas pose once, retaining dark contours at gameplay size.
+// The cached pixels stay fixed while the camera moves and zooms.
+function forestSprite(image,frame,w,h){
+  const sprite=document.createElement('canvas');
+  sprite.width=w*2;sprite.height=h*2;
+  const g=sprite.getContext('2d');
+  g.imageSmoothingQuality='high';
+  g.drawImage(image,...frame,0,0,sprite.width,sprite.height);
+  const pixels=g.getImageData(0,0,sprite.width,sprite.height);
+  const d=pixels.data,src=d.slice(),stride=sprite.width*4;
+  for(let i=stride+4;i<d.length-stride-4;i+=4){
+    if(!src[i+3])continue;
+    for(let k=i;k<i+3;k++){
+      const mean=(src[k-4]+src[k+4]+src[k-stride]+src[k+stride])*.25;
+      d[k]=src[k]+Math.max(-28,Math.min(24,(src[k]-mean)*.8));
+    }
+  }
+  g.putImageData(pixels,0,0);
+  return sprite;
+}
+
 export function createHuntRenderer(ctx,hero) {
-  const images=new Map();
+  const images=new Map(),forestSprites=new Map();
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
@@ -29,24 +59,31 @@ export function createHuntRenderer(ctx,hero) {
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
-      const key=boss?species.id+pose:existing || species.trial?species.art:species.id;
+      const frame=species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
+      const atlas=frame && species.rank!=='mini'?(boss?'thu-yeu':'yeu-thu'):null;
+      const key=atlas??(species.skin?species.skin:boss?species.id+pose:existing || species.trial?species.art:species.id);
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
+        image.src=species.skin||atlas?new URL('../../assets/maps/van-moc/'+(atlas??species.skin)+'.webp',import.meta.url).href:
+          boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
       }
       const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
       const size=Math.round((species.elite?64:existing?46:34)*(species.scale??1));
+
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
       if (!hunt.hp) ctx.globalAlpha=Math.max(0,1-hunt.downAge/540);
-      ctx.fillStyle='#12232a70';
+      const swim=hunt.swimming;
+      const dip=swim?Math.round(size*.39+Math.sin(now/310+hunt.x)*1.3):0;
+      ctx.fillStyle=swim?'#082c3b9a':'#12232a70';
       ctx.beginPath();
       ctx.ellipse(0,1,size*.33,5,0,0,Math.PI*2);
       ctx.fill();
+      if(swim)wake(ctx,now,size,false);
       const attack=species.attacks[hunt.attack?.index];
       if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??120))) {
         const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
@@ -91,17 +128,31 @@ export function createHuntRenderer(ctx,hero) {
               -size/2,-height+bob+6,size,height);
           }
         } else {
-          const height=boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
+          const height=frame?Math.round(size*(boss ? .92 : .90)):boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
           const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
           if (!hunt.hp) ctx.rotate(.18+hunt.downAge/600);
-          const w=boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
-          ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
+          const w=frame?Math.round(height*frame[2]/frame[3]):boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
+          if(frame){
+            if(!forestSprites.has(frame))forestSprites.set(frame,forestSprite(image,frame,w,height));
+            const sprite=forestSprites.get(frame),left=Math.round(-w/2+lean),top=-height+bob+2+dip;
+            if(swim){
+              ctx.save();
+              ctx.globalAlpha*=.29;
+              ctx.drawImage(sprite,left,top,w,height);
+              ctx.restore();
+              ctx.beginPath();ctx.rect(-w,-height,2*w,height);ctx.clip();
+            }
+            ctx.drawImage(sprite,left,top,w,height);
+          }else ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
         }
         ctx.restore();
       }
+      if(swim)wake(ctx,now,size,true);
+      if(attack && species.skin==='dang-ngu' && hunt.phase==='recovery')spray(ctx,hunt,attack);
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
       let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
+      if(frame)top=-Math.round(size*(boss ? .92 : .90))-4+dip;
       const named=locked===hunt.id || species.elite || species.leader;
       if(species.area==='rung-tuyet' && hero) {
         const dx=Math.abs(hero.x-x),dy=hero.y-y;

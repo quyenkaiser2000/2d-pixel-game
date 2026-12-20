@@ -157,3 +157,11 @@ test('Đồng bộ khu dùng kiếm kỹ ở Động Băng Mạch và Bắc Minh
   Object.assign(hero,origin);
   assert.ok(pvp.inSwordCastZone());
 });
+
+test('Ngắm cá từ bờ cho phép đường kiếm qua nước nhưng không qua vách',()=>{
+  const aim={x:1,y:0},bank=x=>x<16;
+  const fish={key:'van-moc-normal-2:9',x:48,y:0,hp:10,crossWater:x=>x>=16};
+  assert.equal(pickSwordTarget(origin,aim,[fish],80,bank),fish);
+  assert.equal(pickSwordTarget(origin,aim,[{...fish,crossWater:x=>x>=24}],80,bank),undefined);
+  assert.equal(pickSwordTarget(origin,aim,[{...fish,crossWater:undefined}],80,bank),undefined);
+});

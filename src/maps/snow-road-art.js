@@ -11,7 +11,7 @@ const centers=[[445,316],[snowPass.x,snowPass.y+45],...landmarks.map(o=>[o.x,o.y
 
 // Distances are measured before foreshortening. Sample a short distance
 // either side of a bend for the tangent, so both wheels take the corner.
-function survey(route) {
+function survey(route,widthAt=trailWidth) {
   const marks=[0];
   for(let i=1;i<route.length;i++) {
     const [x,y]=route[i],[a,b]=route[i-1];
@@ -35,7 +35,7 @@ function survey(route) {
     const point=(forward,across)=>[x+dx*forward-dy*across,y+pitch*(dy*forward+dx*across)];
     // Convert the map's perpendicular half-width into the distance
     // along the projected normal (the axes are no longer orthogonal).
-    const w=trailWidth(x,y)*Math.hypot(dx,dy*pitch)/pitch;
+    const w=widthAt(x,y)*Math.hypot(dx,dy*pitch)/pitch;
     points.push({x,y,point,w,drift:2.9*Math.sin(dist*.018)+1.2*Math.cos(dist*.031)});
   }
   return points;
@@ -43,7 +43,7 @@ function survey(route) {
 
 // Ground-plane ashlar, with a broken corner, a hairline fault, and a
 // leeward pocket of snow caught just below the upper bevel.
-function slab(g,point,offset,h,w,rand) {
+function slab(g,point,offset,h,w,rand,tones=stone) {
   const twist=(rand()-.5)*.46;
   const at=(a,b)=>point((a+twist*b)*h,offset+(b-twist*a)*w);
   const a=.73+rand()*.2,b=.16+rand()*.39;
@@ -51,7 +51,7 @@ function slab(g,point,offset,h,w,rand) {
     at(.31+rand()*.5,.99),at(-b,.96),at(-b-.09,.78),at(-a,.85),at(-1,.52)];
   polygon(g,'#384b626c',lower(face,1.6));
   polygon(g,'#54677b',lower(face,.94));
-  polygon(g,stone[Math.floor(rand()*stone.length)],face);
+  polygon(g,tones[Math.floor(rand()*tones.length)],face);
   const top=face.reduce((p,q)=>p[1]<q[1]?p:q);
   const center=at(0,0);
   for(let i=0;i<face.length;i++) {
@@ -70,7 +70,7 @@ function slab(g,point,offset,h,w,rand) {
     line(g,crack,'#465c76bf');
   }
   for(let i=0;i<4;i++) pixel(g,...at(rand()-.5,rand()-.5),1+rand()*1.5,1,i%2?'#d2ddd975':'#36465a52');
-  if(rand()<.49) {
+  if(tones===stone && rand()<.49) {
     const cap=[face[0],face[1],face[2],at(.47,-.64),at(.16,-.67),at(-.2,-.44),at(-.73,-.27)];
     polygon(g,'#637e9989',lower(cap,.85));
     polygon(g,'#e1edf3',cap);
@@ -221,3 +221,4 @@ export function paintSnowRoads(g,riverX,snow,distance,blocked) {
   }
   g.restore();
 }
+export {survey as surveyRoad,slab as layRoadStone};

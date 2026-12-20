@@ -45,8 +45,11 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
   let state, deadline, phaseAt, lastEnemyAt, attack, participants, lastHitAt, victim, generation=0, attackSequence=0;
   let cooldowns, bites, chaseMs, specialAt, previousSpecial;
 
+  let nextRitual,ritualAt;
   function reset() {
-    state={...guardFor(maxHp),...iceBoss.home,hp:maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
+    nextRitual='shelter';
+    ritualAt=Infinity;
+    state={...guardFor(maxHp),...iceBoss.home,stage:1,hp:maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
     deadline=lastEnemyAt=phaseAt=bites=chaseMs=specialAt=0;
     attack=participants=lastHitAt=victim=previousSpecial=undefined;
     cooldowns=new Map();
@@ -86,7 +89,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
       if (attack.kind==='bite' && player.health!==victim) continue;
       const entry=participants.get(player.health);
       if (!entry || entry.result || !iceBossHits(attack,player.state,state.x,state.y) ||
-          !clear(state,player.state)) continue;
+          (attack.kind!=='shelter' && attack.kind!=='shards' && !clear(state,player.state))) continue;
       const damage=calculateHitDamage(iceBoss[attack.kind].multiplier*difficultyModes[mode].damage,stats.attack,player.stats.defense,
         {defenderRoots:player.spiritRoots});
       const verdict=onHitPlayer(player,damage,now,attack.kind,attack.id);
@@ -126,6 +129,37 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     setPhase('windup',now,rule.windup);
   }
 
+  function ritual(players,now) {
+    const advance=state.stage===1 ? state.hp*10<=maxHp*7 : state.stage===2 && state.hp*10<=maxHp*3;
+    if (!advance && now<ritualAt) return false;
+    if (advance) {
+      state.stage++;
+      nextRitual=state.stage===2?'shelter':'shards';
+    }
+    const kind=nextRitual;
+    attack={id:++attackSequence,kind,x:state.x,y:state.y};
+    // Freeze the cast positions. Overlapping marks are a single hit per player.
+    if (kind==='shards') attack.marks=players.map(({state:{x,y}})=>({x,y}));
+    nextRitual=state.stage===2 || kind==='shards'?'shelter':'shards';
+    state.target='';
+    participants=new Map();
+    track(players);
+    setPhase('windup',now,iceBoss[kind].windup);
+    ritualAt=deadline+[Infinity,22000,15000][mode];
+    return true;
+  }
+
+  function resolveRitual(players,now) {
+    const success=players.length>0 && players.length===participants.size &&
+      players.every(p=>!iceBossHits(attack,p.state));
+    applyAttack(players,now);
+    recovery(now);
+    if (success) {
+      state.poise=0;
+      setPhase('broken',now,2000);
+    }
+  }
+
   function selectSpecial(distance, player, now, lineOfSight) {
     if (now<specialAt || (!enraged() && bites<(mode?1:2) && chaseMs<3300)) return;
     const ready=kind=>now>=(cooldowns.get(kind)??0);
@@ -159,6 +193,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     if (state.phase==='windup') {
       track(players);
       if (now<deadline) return;
+      if (attack.kind==='shelter' || attack.kind==='shards') return resolveRitual(players,now);
       if (attack.kind==='charge') setPhase('charge',now);
       else if (attack.kind==='leap') setPhase('pounce',now,iceBoss.leap.duration);
       else {
@@ -199,6 +234,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
       return;
     }
 
+    if (ritual(players,now)) return;
     const {player,distance}=nearestPlayer;
     const dx=distance?(player.state.x-state.x)/distance:state.facing;
     const dy=distance?(player.state.y-state.y)/distance:0;

@@ -86,19 +86,32 @@ export const huntSpecies=new Map([...huntCamps.values()].flat().map(species=>[sp
 
 // Instance-only enemies are registered for display and lock-on, never as public camps.
 import {trials,trialSpeciesId} from './trials.js';
+const fireMoves={
+  'hoa-nham-tich':[line('Phun Nham',106,17,720,990)],
+  'xich-giap-trung':[circle('Hỏa Giáp Bạo',55,790,1080)],
+  'sa-giap-hat':[line('Xích Vĩ Châm',60,14,540,920)],
+  'phong-nha-tru':[line('Liệt Nha Xung',100,18,760,1250,{charge:68})],
+  elite:[line('Hỏa Đao Trảm',112,26,790,1500),circle('Liệt Hỏa Toàn',88,980,1400)],
+  mini:[line('Phá Sơn Chùy',136,33,860,1250,{charge:42}),circle('Địa Hỏa Trận',72,1050,1650,{aim:184,linger:1200})]
+};
 for(const trial of trials){
+  const fire=trial.id==='xich-diem';
   const register=(rank,type,art,name,attacks,scale)=>{
     const id=trialSpeciesId(trial,rank,type);
     const skin=trial.id==='van-moc'?({normal:['moc-doc-chu','linh-oa','dang-ngu'][type],
-      elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:undefined;
+      elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:fire?({
+        normal:['nham-tich','hoa-giap-trung','xich-hat','nham-nha-tru'][type],
+        elite:'hoa-ve',mini:'dia-hoa-ho-phap',boss:'ma-vien'})[rank]:undefined;
     huntSpecies.set(id,{id,art,skin,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
       attacks,attack:trial.attack,defense:trial.defense,points:[],color:trial.color,
       tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
   };
   trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
-    trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
-  register('elite',0,trial.types[1],trial.names.at(-2),trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
-  register('mini',0,trial.types[0],trial.names.at(-1),trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
+    fire?fireMoves[art]:trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
+  register('elite',0,trial.types[1],trial.names.at(-2),fire?fireMoves.elite:
+    trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
+  register('mini',0,trial.types[0],trial.names.at(-1),fire?fireMoves.mini:
+    trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
   const storm=trial.theme==='storm';
   register('boss',0,trial.id,trial.boss,[
     line(trial.moves[0],storm?258:175,44,storm?520:720,930,storm?{charge:96}:{}),

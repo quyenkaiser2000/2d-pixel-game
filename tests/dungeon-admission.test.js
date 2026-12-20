@@ -179,13 +179,15 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
   assert.deepEqual([run.mode,run.size,run.revives],[1,2,3]);
 });
 
-test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và cho phép quay lại', {timeout:10000},async t=>{
-  const {clients,db,api}=await setupTeam(t,'luyen-khi-7');
+for(const [id,name,tier,locked,count] of [
+  ['van-moc','Vạn Mộc','luyen-khi-7','xich-diem',47],
+  ['xich-diem','Xích Diễm','luyen-khi-9','thien-loi',60]
+])test(name+' kiểm cảnh giới, đồng bộ phòng hai kết nối và cho phép quay lại', {timeout:10000},async t=>{
+  const {clients,db,api}=await setupTeam(t,tier);
   const leader=clients.get('leader'),member=clients.get('member');
-  const id='van-moc';
   assert.equal((await leader.call('party',{action:'create'})).status,200);
   db.prepare('insert into party_members(account_id,party_id) select ?,id from parties').run(member.accountId);
-  assert.equal((await leader.call('party',{action:'mode',id:'xich-diem',mode:0})).status,403);
+  assert.equal((await leader.call('party',{action:'mode',id:locked,mode:0})).status,403);
   assert.equal((await leader.call('party',{action:'mode',id,mode:0})).status,200);
   for(const client of [leader,member])assert.equal((await client.call('party',{action:'ready',id,mode:0})).status,200);
   assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);
@@ -208,9 +210,26 @@ test('Vạn Mộc kiểm cảnh giới, đồng bộ phòng hai kết nối và 
     return {ws,progress:await travel(id)};
   }
   const a=await join(leader),b=await join(member);
-  assert.equal(a.progress.dots.length,47);
+  assert.equal(a.progress.dots.length,count);
   assert.equal(a.progress.open,false);
-  assert.deepEqual(a.progress.dots,b.progress.dots);
+  // Swimming mobs move between sequential logins. Compare the same
+  // server tick for both clients, including every coordinate and rank.
+  const frames=new Map();
+  await new Promise(resolve=>{
+    function receive(raw){
+      const {trial}=JSON.parse(raw);
+      if(!trial)return;
+      const prior=frames.get(trial.remaining);
+      if(prior&&prior.ws!==this){
+        a.ws.off('message',receive);b.ws.off('message',receive);
+        resolve([prior.trial,trial]);
+      }else frames.set(trial.remaining,{ws:this,trial});
+    }
+    a.ws.on('message',receive);b.ws.on('message',receive);
+  }).then(([first,second])=>{
+    assert.equal(first.dots.length,count);
+    assert.deepEqual(first.dots,second.dots);
+  });
   b.ws.close();
   await once(b.ws,'close');
   assert.equal((await member.call('play',{action:'claim'})).status,200);

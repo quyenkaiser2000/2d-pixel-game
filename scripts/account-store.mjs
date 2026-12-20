@@ -30,6 +30,8 @@ export function* inventoryRows(equipment) {
   yield* Object.entries(equipment.materials);
   for (const [id,level] of Object.entries(equipment.flightGear?.levels??{})) {
     yield ['khi-'+id,level];
+    const look=equipment.flightGear.looks?.[id];
+    if (look) yield ['sac-khi-'+id,look];
     if (equipment.flightGear.active===id) yield ['mac-khi-'+id,1];
   }
   for (const [id, level] of Object.entries(equipment.artifacts.levels)) {
@@ -49,9 +51,11 @@ export function readInventory(rows) {
     delete materials[key];
     delete materials[equipped];
   }
-  const gear={levels:{},active:null};
+  const gear={levels:{},looks:{},active:null};
   for (const {id} of flightGear) {
     gear.levels[id]=materials['khi-'+id];
+    gear.looks[id]=materials['sac-khi-'+id];
+    delete materials['sac-khi-'+id];
     if (materials['mac-khi-'+id]===1) gear.active=id;
     delete materials['khi-'+id];
     delete materials['mac-khi-'+id];

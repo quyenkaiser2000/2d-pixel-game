@@ -1,7 +1,7 @@
 import {drawMirror} from '../effects/ancient-mirror.js';
 import {drawRobe,robeSheets} from './robe-poses.js';
 import {drawLotusFlight,drawLotusFront} from '../effects/lotus-flight.js';
-import {equippedFlightLevel,equippedFlightId,lotusId,mirrorId} from './artifact-catalog.js';
+import {flightAppearance,equippedFlightLevel,equippedFlightId,lotusId,mirrorId} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
@@ -378,6 +378,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (!rite) ascension=undefined;
     const flightLevel=equippedFlightLevel(hero.player);
     const flightId=flightLevel && equippedFlightId(hero.player);
+    const look=flightAppearance(hero.player,flightId,flightLevel);
     const onLotus=flightId===lotusId;
     const onMirror=flightId===mirrorId;
     const flying=flightLevel>0 && !rite && !hero.ko && !hero.meditating && !hero.stunned &&
@@ -400,9 +401,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     const flightDirection=hero.stride ? hero.moveDirection??hero.direction : hero.direction;
-    if (flying && onMirror) drawMirror(ctx,flightDirection,t,flightLevel,hero.stride);
-    else if (flying && onLotus) drawLotusFlight(ctx,flightDirection,t,flightLevel,hero.stride);
-    else if (flying) drawWindSword(ctx,flightDirection,t,flightLevel,hero.stride);
+    if (flying && onMirror) drawMirror(ctx,flightDirection,t,look,hero.stride);
+    else if (flying && onLotus) drawLotusFlight(ctx,flightDirection,t,look,hero.stride);
+    else if (flying) drawWindSword(ctx,flightDirection,t,look,hero.stride);
     if (!rite && stage===11 && !hero.ko && hero.hp>0) {
       ctx.save();
       ctx.globalAlpha*=.45;
@@ -453,7 +454,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.scale(spriteScale,spriteScale);
       drawRobe(ctx,flightArt,flightDirection,'seat',0,0,-3.7/spriteScale);
       ctx.restore();
-      drawLotusFront(ctx,flightLevel);
+      drawLotusFront(ctx,look);
     } else if (flightArt?.flight) {
       drawRobe(ctx,flightArt,flightDirection,'flight',0,0,-.65);
     } else if (dash.active && dash.swordLunge) {

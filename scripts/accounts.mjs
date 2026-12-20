@@ -52,6 +52,7 @@ export function publicProfile(progress) {
     mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
     flightLevel:equippedFlightLevel(player),flightId:player.equipment.flightGear.active,
+    flightLook:player.equipment.flightGear.looks?.[player.equipment.flightGear.active],
     artifact:equippedArtifact && canUseArtifact(player.tier,equippedArtifact) ? [equippedArtifact.id,equippedArtifact.level] : null,
     learnedSkills:player.skillBook.snapshot().learned,
     sword:player.skillBook.sword.snapshot()
@@ -407,7 +408,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         }
         const training = lesson?.step === 'lesson-craft';
         const options = {mode:body.mode, useBooster:body.useBooster === true};
-        const result = artifact ? applyArtifact(player,{action:body.action,id:body.id})
+        const result = artifact ? applyArtifact(player,{action:body.action,id:body.id,look:body.look})
           : !forging ? sellForgedItem(player, body.itemId)
           : training ? craftEquipment(player, trainingForgeRecipe, {mode:'forge', useBooster:true})
           : count === 1 ? craftEquipment(player, body.recipeId, options)

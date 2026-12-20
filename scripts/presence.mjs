@@ -478,7 +478,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, artifact:profile?.artifact, flightLevel:profile?.flightLevel, flightId:profile?.flightId, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, artifact:profile?.artifact, flightLevel:profile?.flightLevel, flightId:profile?.flightId,flightLook:profile?.flightLook, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,realmAccess:profile?.realmAccess, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
@@ -502,6 +502,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.achievement = profile.achievement;
           actor.flightLevel=profile.flightLevel;
           actor.flightId=profile.flightId;
+          actor.flightLook=profile.flightLook;
           equipCombatArtifact(actor,profile.artifact);
           actor.spiritRoots = profile.spiritRoots;
           actor.learnedSkills = profile.learnedSkills ?? [];
@@ -2389,7 +2390,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, flightLevel, flightId, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, flightLevel, flightId, flightLook, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -2402,7 +2403,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (Array.isArray(earlySkills)) player.earlySkills = earlySkills;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
-      if (flightLevel!==undefined) { player.flightLevel=flightLevel; player.flightId=flightId; }
+      if (flightLevel!==undefined) { player.flightLevel=flightLevel; player.flightId=flightId; player.flightLook=flightLook; }
       if (artifact!==undefined) equipCombatArtifact(player,artifact);
       if (mountSlotFree!==undefined) player.mountSlotFree=mountSlotFree;
       if (legacyCon!==undefined) player.legacyCon=legacyCon;
@@ -2705,7 +2706,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const pose=player.stunUntil<=now && !player.health.deadUntil && player.swordPose;
       const poseAge=pose ? (now-pose.at)/1000 : 0;
       const entry = {id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,adornment:player.adornment,
-        flightLevel:player.flightLevel||undefined,flightId:player.flightId||undefined,
+        flightLevel:player.flightLevel||undefined,flightId:player.flightId||undefined,flightLook:player.flightLook,
         artifact:player.artifact ?? undefined,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,

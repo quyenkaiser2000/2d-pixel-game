@@ -334,3 +334,29 @@
 #feature-icon[data-hud-page="flightGear"], [data-hud-page="flightGear"] .hud-shortcut-icon {
   background:url(../../assets/ui/artifacts/thanh-phong-kiem.png) center / contain no-repeat;
 }
+
+.flight-panel .bao-list canvas {width:clamp(48px,5.2vw,76px);flex:none;image-rendering:pixelated}
+.flight-panel .bao-astral {width:min(82%,26vh)}
+.flight-panel .bao-astral .bao-sample {
+  display:block;position:absolute;width:126%;height:105%;z-index:2;image-rendering:pixelated;pointer-events:none;
+}
+.flight-panel .bao-halo {opacity:.28}
+.flight-panel .bao-glow {opacity:.2}
+.flight-panel .bao-plinth {display:none}
+.flight-panel .bao-level {margin:3px auto;color:#ecd39c;font-size:.92em}
+.flight-panel .bao-caption {padding:4px 6px 12px}
+.flight-looks {display:flex;justify-content:center;gap:6px}
+.flight-looks:not(:empty) {margin-top:8px}
+.flight-looks button {min-width:34px;padding:5px 8px;color:#b7e2db}
+.flight-looks button[aria-pressed=true] {background:#ffdf9a;color:#132833;border-color:#fff1c2}
+.flight-looks button:disabled[aria-pressed=false] {opacity:.4}
+@media (max-width:900px) {
+  .flight-panel .bao-list {grid-template-columns:repeat(3,1fr)}
+  .flight-panel .bao-list canvas {width:60px}
+}
+@media (max-width:620px) {
+  .flight-panel .bao-astral {width:80%}
+  .flight-panel .bao-caption p {font-size:12px}
+  .flight-looks {gap:3px}
+  .flight-looks button {min-width:27px;padding:5px 3px}
+}

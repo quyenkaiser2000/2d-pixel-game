@@ -1,3 +1,4 @@
+import {drawIceRitual} from './ice-ritual.js';
 import {drawBossLockRing} from '../../net/boss-lock.js';
 import {clamp,ellipse,pixel} from '../../engine/pixels.js';
 import {presence} from '../../net/presence.js';
@@ -21,7 +22,7 @@ function poseFor({phase,attack,gait},age) {
   }
 }
 
-export function createIceBossRenderer(image, motion, reducedEffects) {
+export function createIceBossRenderer(image, motion, reducedEffects, crystals, hero) {
   let state;
 
   function update(dt) {
@@ -71,6 +72,10 @@ export function createIceBossRenderer(image, motion, reducedEffects) {
     const attack=state?.attack;
     if (!attack || attack.kind==='bite') return;
     const age=phaseAge(time);
+    if (attack.kind==='shelter' || attack.kind==='shards') {
+      drawIceRitual(ctx,attack,age,state.phase==='windup',reducedEffects.matches,crystals,hero);
+      return;
+    }
     if (state.phase==='recovery' && attack.kind==='leap') {
       landingEffect(ctx,attack,age);
       return;

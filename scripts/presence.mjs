@@ -73,7 +73,7 @@ import {createKunBoss} from './pve-kun-boss.mjs';
 import {createBossSkills} from './pve-boss-skills.mjs';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
 import {createPveMotion} from './pve-motion.mjs';
-import {dungeons} from '../src/maps/dungeons.js';
+import {dungeons,difficultyModes} from '../src/maps/dungeons.js';
 import {createCraneCapture} from './crane-capture.mjs';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
@@ -209,10 +209,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
 
   const retiredDungeonRewards=new Map();
-  function createIceEncounter(preview=false) {
+  function createIceEncounter(preview=false,mode=0,size=1) {
     const damageByRoom=new Map();
     const encounter={};
-    encounter.boss=createIceBoss({
+    encounter.boss=createIceBoss({mode,size,
       onHitPlayer(player,damage,now,_kind,attackId) {
         if (player.safeUntil>now) return 'protected';
         if (guarded({id:iceBoss.id,name:iceBoss.name},player,iceBoss.id+':'+attackId,now)) return 'block';
@@ -266,15 +266,15 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         batPending.add(bat);
         room.batRewards.push({bat,encounter:`${batLife}:${bat}:${generation}`,ids:[Number(killer.accountId)],at:now});
       }
-    },bat=>preview || !batPending.has(bat));
+    },bat=>preview || !batPending.has(bat),difficultyModes[mode]);
     return encounter;
   }
   function openDungeonRoom(run) {
     const existing=dungeonRooms.get(run.id);
     if (existing) return existing;
     // Mỗi lượt bí cảnh (một tổ đội) có boss và dơi riêng.
-    const {boss,bats,batPending}=createIceEncounter(run.preview===true);
-    const room={id:run.id,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
+    const {boss,bats,batPending}=createIceEncounter(run.preview===true,run.mode,run.size);
+    const room={id:run.id,revives:run.revives,mode:run.mode,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
       attackers:new Set(),batRewards:[],boss,bats,batPending};
     dungeonRooms.set(run.id,room);
     return room;
@@ -2484,10 +2484,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         send(ws,{t:'dungeon-denied',m:iceVeinMapId});
         continue;
       }
-      // Chết trong bí cảnh là mất lượt: ghi lại để không vào lại được (phần tổng kết thưởng sẽ gắn ở đây).
+      // Deduct one shared revive per death. Re-entry starts at the entrance.
       if (!room.preview && player.health.deadUntil>now && player.accountId!=null && player.dungeonEliminated!==room.id) {
         player.dungeonEliminated=room.id;
-        void Promise.resolve().then(()=>persistence?.eliminateDungeonRun?.(room.id,player.accountId,now)).catch(error=>{
+        void Promise.resolve().then(()=>persistence?.eliminateDungeonRun?.(room.id,player.accountId,now)).then(left=>{
+          if (left!=null) room.revives=Math.min(room.revives,left);
+        }).catch(error=>{
           if (player.dungeonEliminated===room.id) player.dungeonEliminated=undefined;
           console.error('Không ghi nhận người rời bí cảnh',error);
         });
@@ -2745,7 +2747,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
          hunts:hunts.snapshots(player.map,player.state,now),
-         iceBoss:room?.boss.snapshot(now),
+         iceBoss:room && {...room.boss.snapshot(now),mode:room.mode,revives:room.revives},
          iceBats:batsByRoom.get(room),
         kunBoss:player.map===seaMapId ? kunSnapshot : undefined,
         wolf:player.map===wolfMap && player.accountId!=null ? snowWolf.snapshot(now) : undefined,
@@ -2936,6 +2938,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       mounted:Boolean(player?.state?.mt),mountId:player?.state?.mt,
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
-  return {partyChanged:social.field.changed,news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, swordLocked,
+  return {partyChanged:async(id,action)=>{
+    if(['mode','enter','leave'].includes(action))social.lobby.invalidate(id);
+    await social.field.changed(id);
+  },news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, swordLocked,
     lootContext, refreshCranePending, beginLootUse, beginCraneCapture, close};
 }

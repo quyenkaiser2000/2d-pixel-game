@@ -996,12 +996,13 @@ presence.onForge(news => {
 });
 // Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
 presence.onRespawn(() => {
+  const fromDungeon=dungeons.has(activeMap);
   const {map, x, y} = respawnPoint;
   if (activeMap === map && !pendingMap) game?.restorePosition(x, y);
   else { initialPosition = {map, x, y}; showMap(map); }
   // Địa chỉ #bản-đồ quyết định nơi vào lại khi F5: phải đổi theo, nếu không sẽ quay về nơi vừa gục.
   rememberMapInUrl(map, true);
-  showStatus('Đã được truyền tống về Tông Môn');
+  showStatus(fromDungeon?'Đã về Tông Môn · Mở Bí Cảnh để kiểm tra lượt hồi sinh của đội.':'Đã được truyền tống về Tông Môn');
 });
 
 const locationBox = mapName.closest('.hud-location');
@@ -3408,11 +3409,12 @@ async function sweepPendingLoot() {
 // Receipts may arrive after the combat event or while another screen is open.
 setInterval(()=>{ if (onlineAccount) void itemWorkspace.refresh(); },12000);
 const dungeonPanel=bindDungeons(dungeonDialog,{
+  presence,showStatus,showMember:member=>socialUI?.showMember(member),
   openDialog,inviteDialog:partyInviteDialog,invite:()=>socialUI?.invite(),activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
-  async enter(id) {
+  async enter(id,mode) {
     if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào bí cảnh lúc này.');
-    const result=await accounts.enterDungeon(id);
+    const result=await accounts.enterDungeon(id,mode);
     if (result.items.some(item=>item.id===id && item.active)) {
       dungeonReturnMap=activeMap;
       dungeonAdmission=id;
@@ -3715,7 +3717,7 @@ accounts.init().then(async ({account, offline}) => {
         applyForgeSave(reply);
       }});
     bindRankings(rankingDialog,{getPlayer:()=>player,presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
-    socialUI=bindSocial({presence,player,getHero:()=>liveHero,openDialog,isDialogOpen,
+    socialUI=bindSocial({presence,openLobby:key=>dungeonPanel.lobby(key),player,getHero:()=>liveHero,openDialog,isDialogOpen,
       refreshMap:()=>{if (liveHero && !tower?.active) minimap.draw(liveHero,mapDialog.open);},
       enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
       fighting:()=>game?.combatRecovery?.()>0,maps,

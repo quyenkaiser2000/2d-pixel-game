@@ -147,7 +147,7 @@ export function bindTargetHud(panel, lockButton, notice) {
     if (detail.hidden !== (about === '')) detail.hidden = about === '';
     if (panel.dataset.rank !== targetRank) panel.dataset.rank = targetRank;
     const hideRank = targetRank !== 'boss' && targetRank !== 'elite';
-    if (!hideRank) setText(rank,targetRank==='boss'?'Boss':'Tinh anh');
+    if (!hideRank) setText(rank,targetRank==='boss' ? (target.stage?'Pha '+target.stage:'Boss') : 'Tinh anh');
     if (rank.hidden !== hideRank) rank.hidden = hideRank;
     setText(name, targetName);
     const hasHealth = Number.isFinite(maxHp);

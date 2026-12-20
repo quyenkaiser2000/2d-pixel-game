@@ -1,3 +1,4 @@
+import {difficultyModes,bossHpScale} from '../src/maps/dungeons.js';
 import {pveSwordOffense} from './sword-dao.mjs';
 import {guardFor,drainGuard} from '../src/skills/boss-poise.js';
 import {artifactStrike} from './artifact-combat.mjs';
@@ -38,12 +39,17 @@ function nearest(state, players, radius) {
   return best && {player:best,distance};
 }
 
-export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDefeat,onReset=()=>{},respawns=!onDefeat}) {
+export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamage=()=>{},onDefeat,onReset=()=>{},respawns=!onDefeat}) {
+  const maxHp=Math.round(iceBoss.maxHp*bossHpScale(mode,size));
+  const enraged=()=>mode===2 && state.hp>0 && state.hp<=maxHp/2;
   let state, deadline, phaseAt, lastEnemyAt, attack, participants, lastHitAt, victim, generation=0, attackSequence=0;
   let cooldowns, bites, chaseMs, specialAt, previousSpecial;
 
+  let nextRitual,ritualAt;
   function reset() {
-    state={...guardFor(iceBoss.maxHp),...iceBoss.home,hp:iceBoss.maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
+    nextRitual='shelter';
+    ritualAt=Infinity;
+    state={...guardFor(maxHp),...iceBoss.home,stage:1,hp:maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
     deadline=lastEnemyAt=phaseAt=bites=chaseMs=specialAt=0;
     attack=participants=lastHitAt=victim=previousSpecial=undefined;
     cooldowns=new Map();
@@ -63,7 +69,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       if (!result) onResult(player,{attackId:attack.id,kind:attack.kind,result:'dodge'});
     }
     const kind=attack.kind;
-    if (kind!=='bite') specialAt=now+specialPauseMs;
+    if (kind!=='bite') specialAt=now+(enraged()?0:specialPauseMs);
     setPhase('recovery',now,iceBoss[kind].recovery);
     state.lift=0;
     participants=undefined;
@@ -83,8 +89,8 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       if (attack.kind==='bite' && player.health!==victim) continue;
       const entry=participants.get(player.health);
       if (!entry || entry.result || !iceBossHits(attack,player.state,state.x,state.y) ||
-          !clear(state,player.state)) continue;
-      const damage=calculateHitDamage(iceBoss[attack.kind].multiplier,stats.attack,player.stats.defense,
+          (attack.kind!=='shelter' && attack.kind!=='shards' && !clear(state,player.state))) continue;
+      const damage=calculateHitDamage(iceBoss[attack.kind].multiplier*difficultyModes[mode].damage,stats.attack,player.stats.defense,
         {defenderRoots:player.spiritRoots});
       const verdict=onHitPlayer(player,damage,now,attack.kind,attack.id);
       entry.result=verdict==='block' || verdict==='protected'?verdict:'hit';
@@ -114,7 +120,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     victim=player.health;
     participants=new Map();
     track(players);
-    cooldowns.set(kind,now+rule.cooldown);
+    cooldowns.set(kind,now+rule.cooldown*(enraged() ? .55 : 1));
     if (kind==='bite') bites++;
     else {
       bites=chaseMs=0;
@@ -123,8 +129,39 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     setPhase('windup',now,rule.windup);
   }
 
+  function ritual(players,now) {
+    const advance=state.stage===1 ? state.hp*10<=maxHp*7 : state.stage===2 && state.hp*10<=maxHp*3;
+    if (!advance && now<ritualAt) return false;
+    if (advance) {
+      state.stage++;
+      nextRitual=state.stage===2?'shelter':'shards';
+    }
+    const kind=nextRitual;
+    attack={id:++attackSequence,kind,x:state.x,y:state.y};
+    // Freeze the cast positions. Overlapping marks are a single hit per player.
+    if (kind==='shards') attack.marks=players.map(({state:{x,y}})=>({x,y}));
+    nextRitual=state.stage===2 || kind==='shards'?'shelter':'shards';
+    state.target='';
+    participants=new Map();
+    track(players);
+    setPhase('windup',now,iceBoss[kind].windup);
+    ritualAt=deadline+[Infinity,22000,15000][mode];
+    return true;
+  }
+
+  function resolveRitual(players,now) {
+    const success=players.length>0 && players.length===participants.size &&
+      players.every(p=>!iceBossHits(attack,p.state));
+    applyAttack(players,now);
+    recovery(now);
+    if (success) {
+      state.poise=0;
+      setPhase('broken',now,2000);
+    }
+  }
+
   function selectSpecial(distance, player, now, lineOfSight) {
-    if (now<specialAt || (bites<2 && chaseMs<3300)) return;
+    if (now<specialAt || (!enraged() && bites<(mode?1:2) && chaseMs<3300)) return;
     const ready=kind=>now>=(cooldowns.get(kind)??0);
     const landing=ready('leap') && distance<=iceBoss.leap.range+65
       ? leapLanding(state,player.state) : undefined;
@@ -156,6 +193,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     if (state.phase==='windup') {
       track(players);
       if (now<deadline) return;
+      if (attack.kind==='shelter' || attack.kind==='shards') return resolveRitual(players,now);
       if (attack.kind==='charge') setPhase('charge',now);
       else if (attack.kind==='leap') setPhase('pounce',now,iceBoss.leap.duration);
       else {
@@ -196,6 +234,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       return;
     }
 
+    if (ritual(players,now)) return;
     const {player,distance}=nearestPlayer;
     const dx=distance?(player.state.x-state.x)/distance:state.facing;
     const dy=distance?(player.state.y-state.y)/distance:0;
@@ -219,16 +258,16 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     if (!state.hp || !from || player.health.deadUntil || !stand(from.x,from.y)) return false;
     if (reflected) { applyDamage(player,reflected,now); return true; }
     const broken=direct && state.phase==='broken' && now<deadline;
-    const strike=pveSwordOffense(player,{id:iceBoss.id,x:state.x,y:state.y,hp:state.hp,maxHp:iceBoss.maxHp},multiplier,broken);
+    const strike=pveSwordOffense(player,{id:iceBoss.id,x:state.x,y:state.y,hp:state.hp,maxHp},multiplier,broken);
     const critical=broken || strike.critical;
     multiplier=strike.multiplier*(broken ? 1.5 : 1);
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);
     },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
-      attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:iceBoss.maxHp,direct,opening
+      attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:maxHp,direct,opening
     }));
-    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,iceBoss.maxHp),now,critical);
+    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,maxHp),now,critical);
     return true;
   }
 
@@ -262,7 +301,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
   }
 
   return {tick, hit, melee, target:()=>state.hp?{x:state.x,y:state.y,radius:iceBoss.hitRadius}:undefined,
-    snapshot:now=>({...state,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
+    snapshot:now=>({...state,maxHp,enraged:enraged(),generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
       windupMs:state.phase==='windup'?Math.max(0,deadline-now):undefined,
       respawnMs:state.phase==='defeated'?Math.max(0,deadline-now):undefined,
       flash:lastHitAt!==undefined && now-lastHitAt<180})};

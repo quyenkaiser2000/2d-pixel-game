@@ -25,7 +25,7 @@ test('Lượt bí cảnh sang ngày mới lúc 00:00 giờ Việt Nam',()=>{
   assert.equal(nextDungeonAdmission(dungeon,{...admitted,admitted_until:0},after).day,'2026-12-09');
 });
 
-test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
+test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
   const folder=await mkdtemp(join(tmpdir(),'party-dungeon-'));
   const file=join(folder,'game.sqlite');
   const names=['leader','member','third','outsider'];
@@ -70,13 +70,13 @@ test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ ph�
   for (const player of [member,third]) add.run(player.accountId,partyId);
   for (const player of [leader,member]) assert.equal((await player.call('party',{action:'ready'})).status,200);
   assert.equal((await leader.enter()).status,409);
-  assert.deepEqual((await (await leader.call('dungeons')).json()).items,[{id,used:0,limit:3,active:false}]);
+  assert.deepEqual((await (await leader.call('dungeons')).json()).items,[{id,used:0,limit:3,active:false,mode:0,cleared:[]}]);
   assert.equal((await third.call('party',{action:'ready'})).status,200);
   assert.equal((await member.enter()).status,409);
   const results=await Promise.all([leader.enter(),leader.enter()]);
   for (const result of results) {
     assert.equal(result.status,200);
-    assert.deepEqual((await result.json()).items,[{id,used:0,limit:3,active:true}]);
+    assert.deepEqual((await result.json()).items,[{id,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
   }
   const run=api.dungeonRun(leader.accountId,id);
   assert.ok(run?.id);
@@ -108,7 +108,7 @@ test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ ph�
   const roomMessage=m=>m.m===id && m.iceBoss;
   assert.ok(await mapReply(memberSocket,roomMessage));
   const used=async player=>(await (await player.call('dungeons')).json()).items[0].used;
-  assert.equal(await used(member),1);
+  assert.equal(await used(member),0);
   assert.equal(await used(leader),0);
   assert.equal(await used(third),0);
   const closed=once(memberSocket,'close');
@@ -118,18 +118,52 @@ test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ ph�
   memberSocket=await member.connect();
   await arrive(memberSocket);
   assert.ok(await mapReply(memberSocket,roomMessage));
-  assert.equal(await used(member),1);
+  assert.equal(await used(member),0);
   memberSocket.close();
-  assert.deepEqual((await (await member.enter()).json()).items,[{id,used:1,limit:3,active:true}]);
+  assert.deepEqual((await (await member.enter()).json()).items,[{id,used:0,limit:3,active:true,mode:0,cleared:[],revives:5}]);
 
-  // Chết là mất lượt: người đã vào bị loại, không vào lại được; người chưa vào thì không bị ảnh hưởng.
+  // Người chưa vào không tiêu lượt hồi sinh. Sau 5 lần hồi sinh, đội gục sẽ đóng phòng.
   await api.eliminateDungeonRun(run.id,leader.accountId,Date.now());
   assert.equal(api.dungeonRun(leader.accountId,id)?.id,run.id);
+  for(let left=4;left>=0;left--){
+    await api.eliminateDungeonRun(run.id,member.accountId,Date.now());
+    assert.equal(api.dungeonRun(member.accountId,id).revives,left);
+  }
   await api.eliminateDungeonRun(run.id,member.accountId,Date.now());
   assert.equal(api.dungeonRun(member.accountId,id),undefined);
-  assert.equal(api.dungeonRun(third.accountId,id)?.id,run.id);
+  assert.equal(api.dungeonRun(third.accountId,id),undefined);
 
   await api.finishDungeonRun(run.id,Date.now());
   assert.equal(api.dungeonRun(member.accountId,id),undefined);
   assert.equal((await leader.enter()).status,409);
+});
+
+test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng và kiểm tra mốc vượt của từng người',async t=>{
+  const {sqlitePartySchema,runSqlite,managePartyDungeons,findDungeonRun}=await import('../scripts/party-dungeons.mjs');
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec(`create table accounts(id integer primary key, username text);
+    create table character_appearances(account_id integer,name text);
+    create table dungeon_admissions(account_id integer,dungeon_id text,day text,used integer,admitted_until integer);
+    insert into accounts values(1,'Quân'),(2,'Vân');
+    ${sqlitePartySchema}`);
+  const call=(uid,action,mode)=>runSqlite(db,managePartyDungeons(uid,{action,id,mode},1000));
+  call(1,'create');
+  db.exec('insert into party_members(account_id,party_id) select 2,id from parties');
+  assert.equal(call(1,'mode',-1).status,409);
+  assert.equal(call(1,'mode',1).status,409);
+  db.prepare('insert into dungeon_clears values(1,?,0)').run(id);
+  assert.equal(call(2,'mode',1).status,409);
+  call(2,'ready',0);
+  const changed=call(1,'mode',1);
+  assert.ok(changed.party.members.every(m=>!m.ready));
+  assert.equal(call(2,'ready',0).status,409);
+  call(1,'ready',1);
+  call(2,'ready',1);
+  assert.equal(call(1,'enter',1).status,409);
+  db.prepare('insert into dungeon_clears values(2,?,0)').run(id);
+  assert.equal(call(1,'enter',1).status,200);
+  assert.equal(call(1,'mode',0).status,409);
+  const run=runSqlite(db,findDungeonRun(2,id,1001));
+  assert.deepEqual([run.mode,run.size,run.revives],[1,2,3]);
 });

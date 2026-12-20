@@ -29,6 +29,7 @@ import {playCombatCue} from '../effects/combat-sound.js';
 import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import {arenaMap} from './arena-motion.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
+import {iceRitualCue} from '../maps/dong-bang-mach/boss-rules.js';
 import {iceVeinMapId} from '../maps/dong-bang-mach/layout.js';
 import {iceBatIds, iceBatName, inIceBatCamp} from '../maps/dong-bang-mach/bat-rules.js';
 import {trainingTargetKey} from '../npcs/training-target.js';
@@ -688,15 +689,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const rules=bossRules(), kind=boss.attack?.kind;
       const detail=boss.phase==='windup' ? rules[kind]?.name ?? iceBossWarnings[kind] : boss.phase==='pounce' ? 'Đang nhảy bổ' :
         boss.phase==='attack' ? rules[kind]?.name : boss.phase==='recovery' && kind!=='bite' ? 'Đang hồi thế' :
-          boss.phase==='defeated' ? `Hồi sinh sau ${Math.ceil(boss.respawnMs/1000)} giây` : '';
+          boss.phase==='defeated' ? (boss.mode!=null?'Đã vượt bí cảnh':`Hồi sinh sau ${Math.ceil(boss.respawnMs/1000)} giây`) : '';
       const broken=boss.phase==='broken';
       const danger=boss.phase==='windup';
       const hunt=boss.guard && boss.hp ? {
         variant:rules.name,profile:{guard:boss.guard,color:'#ffda99'},poise:boss.poise,
-        cue:broken ? ['break','Phá thế · Bạo kích',1-boss.phaseAgeMs/2000] :
-          [danger?'danger':'move',detail || 'Đang giao chiến',danger?boss.phaseAgeMs/Math.max(1,boss.attack?.windupMs??(boss.phaseAgeMs+(boss.windupMs??0))):0]
+        cue:iceRitualCue(boss,hero) ?? (broken ? ['break','Phá thế · Bạo kích',1-boss.phaseAgeMs/2000] :
+          [danger?'danger':'move',detail || (boss.enraged?'Cuồng nộ':'Đang giao chiến'),danger?boss.phaseAgeMs/Math.max(1,boss.attack?.windupMs??(boss.phaseAgeMs+(boss.windupMs??0))):0])
       } : undefined;
-      hud.showTarget({hunt,name:rules.name,rank:'boss',hp:boss.hp,maxHp:rules.maxHp,visible:true,
+      hud.showTarget({hunt,name:rules.name,rank:'boss',stage:boss.stage,hp:boss.hp,maxHp:boss.maxHp??rules.maxHp,visible:true,
         locked:isBossLock(lockedId),detail:hunt?'':detail,focusName:boss.target});
       return;
     }

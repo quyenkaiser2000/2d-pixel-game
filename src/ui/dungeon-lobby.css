@@ -1,0 +1,116 @@
+#dungeons-dialog.dl-open > :is(.dungeons-layout,.dungeons-list,.dungeon-footer,[data-loot-dungeon]){display:none}
+.dl-tabs,.dl footer,.dl footer>div,.dl-search,.dl-meta,.dl-actions,.dl-person,.dl-entry {display:flex;align-items:center;gap:8px}
+.dl-tabs {margin-left:16px;gap:0}
+.dl-tabs button,.dl :is(button,input,select) {
+  background:linear-gradient(#26444b,#142c36);border:1px solid #536f72;color:#e9e4cb;
+  font:inherit;padding:8px 12px;border-radius:3px;min-width:0;cursor:pointer
+}
+.dl-tabs button {border-radius:0;padding-inline:18px}
+.dl-tabs button[aria-pressed=true],.dl button.dl-primary {
+  color:#ffe6a8;border-color:#e2b474;background:linear-gradient(#735435,#493321);
+  box-shadow:inset 0 0 0 2px #382c24,inset 0 0 16px #ebba5238;font-weight:bold
+}
+.dl button:disabled {cursor:default;opacity:.7}
+.dl button:focus-visible,.dl input:focus,.dl select:focus {outline:1px solid var(--gold)}
+.dl input {background:#091f29;cursor:text}
+.dl input::placeholder {color:#9cb5b5}
+.dl option {background:#102632;color:var(--ink)}
+.dl-grid {display:grid;grid-template-columns:46% 1fr;gap:var(--pad);height:clamp(395px,57dvh,486px)}
+.dl-browser,.dl-detail {min-width:0;display:flex;flex-direction:column;min-height:0;border:1px solid #607571;background:#0a2029cc}
+.dl-browser {padding:12px}
+.dl-search input {flex:1}
+.dl-meta {margin:10px 0;color:#acc5c3;font-size:.93em}
+.dl-meta strong {color:var(--gold)}
+.dl-meta button {margin-left:auto;border:none;padding:4px 0;background:none;color:#99e0cf}
+.dl-list,.dl [data-room],.dl form {overflow:auto;scrollbar-width:thin;scrollbar-color:#8e8058 #0a2029}
+.dl-list {flex:1}
+.dl button.dl-entry {width:100%;text-align:left;gap:12px;margin-bottom:7px;border-radius:0;background:linear-gradient(110deg,#213d43,#102a34)}
+.dl button.dl-entry[aria-pressed=true] {
+  background:linear-gradient(100deg,#55422d,#2a3936 70%);border-color:#dfb86f;
+  box-shadow:inset 3px 0 #efc475,inset 0 0 14px #d492332b
+}
+.dl-entry img,.dl-person img {width:46px;height:46px;object-fit:cover;image-rendering:pixelated;border-radius:50%;border:1px solid #cdab66;background:#102330;box-shadow:0 0 0 2px #10232b,0 0 0 3px #6d7155}
+.dl-entry div,.dl-person div {min-width:0}
+.dl-entry div:last-child {margin-left:auto;text-align:right;flex:none}
+.dl small,.dl-person strong,.dl-entry strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl small {color:#adc7c5;font-size:.86em}
+.dl-entry b {color:#96e8d7;font-size:.9em}
+.dl-entry strong,.dl-person strong {color:#ffe7b3;margin-bottom:2px}
+.dl-detail {border-color:#9e865b}
+.dl-detail header {
+  padding:20px;position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid var(--line);
+  background:linear-gradient(90deg,#061725ee, #06172599 50%,transparent),var(--scene) center 48%/cover;
+  text-shadow:0 2px 5px #061222;flex:none
+}
+.dl-detail header::after {content:'';position:absolute;inset:3% 0 0 59%;z-index:-1;background:var(--beast) center / contain no-repeat;scale:-1 1;image-rendering:pixelated}
+.dl-detail header small {color:#a6f8e8}
+.dl-detail h3 {margin:4px 0;color:#ffedc1;font-size:1.68em}
+.dl-detail p {margin:0;color:#c6dcd9;font-size:.93em}
+.dl [data-room],.dl form {padding:var(--pad);flex:1}
+.dl [data-room] {display:flex;flex-direction:column;gap:9px}
+.dl-person,.dl-slot {min-height:56px;flex:none;border-bottom:1px solid #34515a;padding:4px 6px 8px;gap:12px}
+.dl-person img {width:38px;height:38px}
+.dl-person div {flex:1}
+.dl-person button {padding:5px 7px;font-size:.88em;flex:none}
+.dl-slot {border:1px dashed #486665;color:#87a7aa;display:grid;place-items:center;background:#09202a80}
+.dl-actions {margin-top:auto;justify-content:space-between;flex-wrap:wrap}
+.dl-actions button:last-child {margin-left:auto}
+.dl-actions button {font-size:.93em}
+.dl-empty {height:100%;display:grid;place-content:center;text-align:center;gap:10px;color:var(--gold)}
+.dl-empty img {width:80px;justify-self:center;image-rendering:pixelated}
+.dl-empty small {white-space:normal}
+.dl form {display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+.dl form label {display:grid;gap:4px;color:var(--gold);min-width:0}
+.dl form :is(input,select) {width:100%;font-size:.93em}
+.dl form :disabled {opacity:.45}
+.dl form p,.dl form div {grid-column:1/-1}
+.dl form div {text-align:right}
+.dl footer {margin-top:12px;border-top:1px solid #907852;padding-top:12px;justify-content:space-between}
+.dl footer>div {margin-left:auto;flex:none}
+.dl footer span {font-size:.93em;color:#f2d6a2}
+.dl [data-host] {margin-right:8px}
+.dl [data-quick-mode] {border-color:#9b8358}
+.dl[aria-busy=true] button {pointer-events:none}
+@media(max-height:630px),(max-width:860px){
+  .dl-tabs {margin-left:4px}
+  .dl-tabs button,.dl :is(button,input,select){padding:6px 8px}
+  .dl-grid {height:clamp(218px,calc(100dvh - 146px),425px);gap:8px}
+  .dl-browser,.dl [data-room],.dl form {padding:7px}
+  .dl-meta {margin:3px 0}
+  .dl-entry img,.dl-person img {width:30px;height:30px}
+  .dl-detail header {padding:7px 12px}
+  .dl-detail h3 {margin:0;font-size:1.35em}
+  .dl-detail header small {float:right;margin-right:1px;color:#fff1cb;background:#0b1f2fce;padding:1px 5px}
+  .dl-slot,.dl-person {min-height:34px;padding:1px 5px}
+  .dl [data-room],.dl form {gap:5px}
+  .dl footer {padding-top:6px;margin-top:6px}
+  .dl-actions {position:sticky;bottom:0;background:#102832;gap:3px}
+  .dl-person button,.dl-actions button {padding:5px 6px}
+}
+@media(max-width:735px){
+  .dl-grid {grid-template-columns:44% 1fr}
+  .dl-entry img {display:none}
+  .dl-search select {max-width:43%}
+  .dl-tabs button {padding-inline:7px}
+  #dungeons-dialog .dungeon-count {font-size:11px}
+}
+@media(max-width:620px){
+  #dungeons-dialog .dungeon-count {display:none}
+  #dungeons-dialog .dl-tabs {margin-left:auto}
+  .dl-grid {display:flex;flex-direction:column;height:auto}
+  .dl-browser {height:210px}
+  .dl-detail {height:315px}
+  .dl footer {flex-wrap:wrap}
+  .dl footer>div {margin:auto;gap:4px}
+  .dl [data-host] {margin:0}
+  .dl-entry img {display:block}
+  .dl form {gap:7px}
+  #dungeons-dialog .hud-dialog-heading h2 {font-size:16px}
+}
+.dl .dl-person .dl-inspect {
+  display:flex;flex:1;align-items:center;gap:10px;min-width:0;text-align:left;
+  padding:2px 0;background:none;box-shadow:none;border:0;font:inherit;
+}
+.dl-inspect strong span,.dl .dl-inspect:hover strong {color:#95f2df}
+.dl-person .dl-ready,.dl-person .dl-wait {flex:none;font-size:.86em;color:#b4c7c9}
+.dl-person .dl-ready {color:#83ebc5}

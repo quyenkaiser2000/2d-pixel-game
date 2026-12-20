@@ -131,7 +131,7 @@ export function createMap(ctx, atlases, player) {
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     const viewZoom=createViewZoom({response:5});
-    const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects);
+    const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects,atlases.crystals,hero);
     const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects);
 
     return (dt,time)=>{

@@ -1,3 +1,4 @@
+import {createLobby,lobbyQuery} from './dungeon-lobby.mjs';
 import {fieldAction,createFieldParty} from './field-party.mjs';
 import {rankingSchema,rankingQuery} from './realm-ranking.mjs';
 import {randomUUID} from 'node:crypto';
@@ -30,6 +31,7 @@ const unavailable='Không thể liên hệ đạo hữu này.';
 
 export function* socialQuery(id,args) {
   const {op,target,post,now=Date.now()}=args;
+  if (op==='lobby') return yield* lobbyQuery(id,args);
   if (op==='field') return yield* fieldAction(id,args);
   if (op==='ranking') return yield* rankingQuery(id,args);
   if (op==='unranked') return yield query('select c.account_id from @characters c left join @realm_rankings r on c.account_id=r.account_id left join @pet_rankings p on c.account_id=p.account_id where r.account_id is null or p.account_id is null limit 25');
@@ -103,6 +105,15 @@ export function createSocial(players,send,roomKey,store) {
   const online=()=>[...players.values()].filter(p=>p.accountId && p.play && !p.disconnectUntil && p.map);
   const tell=(p,data)=>send(p.ws,{t:'social',...data});
   const field=createFieldParty(online,tell,store,roomKey);
+  const lobby=createLobby(online,tell,store,field,async(p,text,key,now)=>{
+    const post={channel:'world',from:uid(p),name:p.name,text,at:now,actor:p.id,key:randomUUID(),recruit:key};
+    const result=await store.social(uid(p),{op:'post',post,now});
+    if(result.error)return result.error;
+    for(const peer of online())if(!result.blocked.includes(uid(peer))){
+      remember(peer,post);
+      tell(peer,{post});
+    }
+  });
   const rates=new Map(),receipts=new WeakMap();
   function remember(p,m) {
     if (!m.key || m.from===uid(p)) return;
@@ -124,6 +135,7 @@ export function createSocial(players,send,roomKey,store) {
     const peer=online().find(a=>input.actor ? a.id===input.actor && roomKey(a)===room : uid(a)===input.target);
     const target=peer?uid(peer):Number.isSafeInteger(input.target)&&input.target>0?input.target:undefined;
     const ask=args=>store.social(id,{...args,now});
+    if (op==='lobby') return lobby.receive(p,input,now);
     if (op==='field') return field.handle(p,input,now);
     if (op==='ranking' && store.ranking) {
       const order=['realm','pet'].includes(input.order)?input.order:'power';
@@ -151,7 +163,9 @@ export function createSocial(players,send,roomKey,store) {
     }
     if (op==='inspect') {
       // Keep on-map inspection replies separate from chat profiles, even after a new selection.
-      const reply=data=>tell(p,Number.isSafeInteger(input.selection)?{...data,selection:input.selection}:data);
+      const reply=data=>tell(p,Number.isSafeInteger(input.lobbyInspect)
+        ? {lobbyInspect:input.lobbyInspect,...data.profile?{member:data.profile}:{memberError:data.error}}
+        : Number.isSafeInteger(input.selection)?{...data,selection:input.selection}:data);
       if (!target || target===id) return reply({error:unavailable});
       const result=await ask({op,target});
       if (result.error) return reply(result);
@@ -206,6 +220,6 @@ export function createSocial(players,send,roomKey,store) {
     for (const a of online()) tell(a,{post});
     Promise.resolve().then(()=>store.social(0,{op:'news',post})).catch(e=>console.error('social news',e));
   }
-  return {news,receive,field};
+  return {news,receive,field,lobby};
 }
 const itemView=(equipment,id)=>({id,level:getEnhancementLevel(equipment,id)});

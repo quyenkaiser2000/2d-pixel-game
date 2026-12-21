@@ -75,7 +75,7 @@ export function sealFlameState(motion,time,reduced) {
   return {runes,charge,pulses,arrival:Math.max(...pulses),flare,release,reduced};
 }
 
-export function drawSealAltar(ctx,hero,flame,time) {
+export function drawSealAltar(ctx,hero,flame,time,extinguished=false) {
   ctx.save();
   ctx.translate(cx,cy);
   const dx=hero.x-cx,dy=hero.y-cy;
@@ -86,6 +86,6 @@ export function drawSealAltar(ctx,hero,flame,time) {
     const overlap=clamp((36-Math.abs(dx))/24,0,1)*clamp((dy+95+flame.flare*22)/30,0,1);
     ctx.globalAlpha*=1-.82*overlap;
   }
-  drawSealFlame(ctx,fireY,time,flame);
+  if(!extinguished)drawSealFlame(ctx,fireY,time,flame);
   ctx.restore();
 }

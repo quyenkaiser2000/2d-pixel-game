@@ -688,6 +688,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             }
             if (input.m==='tieu-vu' && !player.retreatReady && from) return deny('Hãy hoàn thành bài Nhập Môn Đan trước.');
           } else if (input.t==='s' && (input.m===tideId || player.map===tideId || dungeons.has(input.m) || dungeons.has(player.map) || input.m===seaMapId || player.map===seaMapId)) return;
+          if(input.m===tideId&&['won','lost'].includes(invasion.summary(now).status)){
+            if(travelRequest)reportTravel(undefined,'Trận đã kết thúc. Vui lòng đợi mở lại.');
+            return;
+          }
           if(input.m===tideId&&(player.accountId==null||player.realmAccess?.dungeon===false)){
             if(travelRequest)reportTravel(undefined,'Thú Triều yêu cầu đăng nhập và Luyện Khí 5.');
             return;
@@ -1182,6 +1186,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   };
   const invasion=createInvasion({
+    announce:message=>social.news(message),
     multiplier:huntOptions.playerMultiplier,
     hurt(player,amount,key,kind,type,now){
       if(player.safeUntil>now||player.state.da||player.state.j?.[0]>7)return 0;
@@ -1198,7 +1203,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     try{
       const gifts=await persistence.rewardHuntDefeat(source,event,ids,now);
       for(const gift of gifts)deliverLoot(gift);
-    }catch(error){console.error('Không lưu được thưởng Thú Triều',error);}
+      return gifts;
+    }catch(error){console.error('Không lưu được thưởng Thú Triều',error);throw error;}
   }
 
   const hunts=createRegionalHunts(huntWalkability,huntOptions);

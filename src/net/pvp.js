@@ -426,6 +426,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
     // Each map paints this layer before hunts, remote actors and the local hero.
     return {...localRenderer,
+      get invasion(){return presence.tide();},
       get enemies(){
         return presence.tide()?.mobs.map(m=>({...m,id:m.unit,selected:lockedId===m.id}));
       },drawDashGhosts(depthLayers) {

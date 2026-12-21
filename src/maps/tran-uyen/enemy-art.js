@@ -87,7 +87,22 @@ export function createEnemyArt(art){
       airborne?10*Math.sin(Math.PI*m.timer/m.leap):
       moving?bounce*Math.cos(phase)**2:0;
     g.save();g.translate(x,y);
-    if(state==='dead')g.globalAlpha=Math.max(0,m.timer/.35);
+    if(state==='dead'){
+      const fade=Math.max(0,m.timer/.35);
+      if(spec.boss&&!reduced){
+        const burst=1-fade;
+        g.save();
+        g.globalAlpha=Math.sin(burst*Math.PI);
+        wash(g,0,-size*.45,size*.66,size*.55,'#cd61fbad');
+        for(let i=0;i<56;i++){
+          const a=i*2.4,r=size*(.12+burst*.68)*(.4+(i%9)/14);
+          g.fillStyle=['#feeac8','#b66aff','#fe7b93'][i%3];
+          g.fillRect(Math.round(r*Math.cos(a)),Math.round(r*Math.sin(a)*.73-size*(.42+.24*burst)),3,3+i%6);
+        }
+        g.restore();
+      }
+      g.globalAlpha=fade;
+    }
     ellipse(g,'#0c081c8c',0,1,size*.35,size*.076);
     wash(g,0,-6,size*.57,size*.19,spec.color+(state==='cast'?'80':'37'));
     g.save();

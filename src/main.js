@@ -979,7 +979,7 @@ const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;

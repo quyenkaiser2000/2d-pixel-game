@@ -20,14 +20,19 @@ test('Thú Triều tập kết chung, tiếp viện, hết giờ và mở lại'
   const end=gatheringMs+battleMs;
   match.tick(.05,end,[a]);
   assert.equal(match.summary(end).status,'lost');
+  assert.equal(match.snapshot(a,end,true).result.reason,'timeout');
+  assert.equal(match.snapshot(a,end,true).result,undefined);
+  assert.equal(match.snapshot(b,end,true).result.elapsed,battleMs);
   assert.ok(match.expired(end+resetMs));
   match.tick(.05,end+resetMs,[]);
   assert.equal(match.summary(end+resetMs).status,'ready');
 });
 
-test('Thú Triều tính sát thương PvE qua 10 đợt, chỉ thưởng người góp sức một lần',()=>{
+test('Thú Triều tính sát thương PvE qua 10 đợt, chỉ thưởng người góp sức một lần',async()=>{
   const a=player(1),b=player(2),paid=[],bonuses=[];
-  const match=createInvasion({hurt:()=>0,reward:(_,ids)=>paid.push(ids),bonus:(source,event,ids)=>bonuses.push([source,ids]),wait:0});
+  const match=createInvasion({hurt:()=>0,wait:0,
+    reward:async(_,ids)=>{paid.push(ids);return [{accountId:1,gifts:[{id:'linh-thach',count:30}]}];},
+    bonus:async(source,event,ids)=>{bonuses.push([source,ids]);return [{accountId:1}];}});
   let now=0;
   for(;now<100000;now+=100){
     match.tick(.1,now,[a,b]);
@@ -44,9 +49,17 @@ test('Thú Triều tính sát thương PvE qua 10 đợt, chỉ thưởng ngư�
     }
   }
   match.tick(.1,now+100,[a,b]);
+  await Promise.resolve();
   const view=match.snapshot(a,now);
+  assert.equal(view.receipts[tideId][0].count,30);
+  assert.equal(view.receipts['tide-top'],'limited');
+  assert.equal(match.snapshot(b,now).receipts,undefined);
   assert.equal(view.wave,10);
   assert.equal(view.status,'won');
+  assert.equal(view.result.reason,'victory');
+  assert.equal(view.result.completed,10);
+  assert.equal(view.result.ranked[0].rank,1);
+  assert.equal(view.result.ranked[1].kills,0);
   assert.ok(view.score>0);
   assert.deepEqual(paid,[[1]]);
   assert.deepEqual(bonuses,[...Array.from({length:10},(_,i)=>['tide-wave-'+(i+1),[1]]),['tide-top',[1]]]);
@@ -95,4 +108,38 @@ test('Đồng hạng theo đòn hạ, hỗ trợ vẫn có thưởng đợt, kh�
   assert.equal(board.top.length,2);
   assert.equal(board.top[0].kills+board.top[1].kills,index);
   assert.equal(board.top[1].rank,index%2?2:1);
+});
+
+test('Người đầu mở đúng 5 phút chung, rời đi không đặt lại giờ, hết hạn trống thì hủy',()=>{
+  const news=[],a=player(1),b=player(2);
+  const match=createInvasion({hurt:()=>0,reward:assert.fail,announce:m=>news.push(m)});
+  match.tick(.05,10,[]);
+  assert.equal(match.summary(10).status,'ready');
+  match.tick(.05,100,[a]);
+  const first=match.summary(100);
+  assert.equal(first.remaining,300000);
+  match.tick(.05,300,[]);
+  match.tick(.05,180100,[b]);
+  assert.equal(match.snapshot(b,180100).remaining,120000);
+  assert.equal(match.summary(180100).event,first.event);
+  assert.equal(news.length,1);
+  match.tick(.05,300099,[b]);
+  assert.equal(match.summary(300099).status,'gather');
+  match.tick(.05,300100,[]);
+  assert.equal(match.summary(300100).status,'ready');
+  match.tick(.05,300200,[b]);
+  assert.notEqual(match.summary(300200).event,first.event);
+  assert.equal(match.summary(300200).remaining,300000);
+});
+
+test('Quái vượt tuyến và phá tế đàn trước khi hết giờ',()=>{
+  const a=player(1),match=createInvasion({hurt:()=>0,reward:assert.fail,wait:0});
+  for(let t=0;t<battleMs;t+=100){
+    match.tick(.1,t,[a]);
+    if(!match.running)break;
+  }
+  const s=match.snapshot(a,battleMs);
+  assert.ok(s.breach.lanes.length);
+  assert.equal(s.reason,'altar');
+  assert.equal(s.hp,0);
 });

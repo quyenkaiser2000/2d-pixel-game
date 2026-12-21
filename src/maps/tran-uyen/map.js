@@ -1,7 +1,8 @@
+import {ritual,portal,chains,barrier,atmosphere} from './ritual.js';
 import {roster} from './enemies.js';
 import {drawBasic} from './abyss-fx.js';
 import {createEnemyArt,drawThreat} from './enemy-art.js';
-import {makeChains,drawChains} from './gate.js';
+import {makeChains} from './gate.js';
 import {canvas,canvasViewport,ellipse} from '../../engine/pixels.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
@@ -19,7 +20,7 @@ import {huyetPhongSprite,drawHuyetFrontQi} from '../tong-mon/huyet-phong.js';
 import {createForestEffects} from '../tong-mon/forest-effects.js';
 import {createSectAtmosphere} from '../tong-mon/atmosphere.js';
 import {smallBuildingSprite,drawSmallBuilding} from '../tong-mon/small-building-art.js';
-import {drawBreach,drawRelic} from './breach.js';
+import {drawRelic} from './breach.js';
 import {pyres,shrines,snags,ruins,standards,planting,portals,towers,id,title,scale,world,local,mapWidth,mapHeight,spawn,markers,zoneAt,maple,createIsland} from './layout.js';
 import {buildTerrain,project} from './terrain.js';
 
@@ -63,13 +64,20 @@ export function createMap(ctx,art){
     const [hx,hy]=hero?local(hero.x,hero.y):[-999,-999];
     const viewer={x:hx,y:hy,jumpHeight:(hero?.jumpHeight??0)/scale,mounted:hero?.mounted};
     const t=reduced?0:time;
-    motion.update(t,lit);
+    const fx=ritual(actor?.invasion,reduced);
+    const shattered=fx?.broken?Math.floor(fx.end*4):0;
+    motion.update(t,shattered?new Set([...lit].slice(shattered)):lit);
+    g.save();
+    if(fx?.flash)g.translate(Math.round(Math.sin(t*51)*fx.flash*3),Math.round(Math.cos(t*41)*fx.flash*2));
     const light=motion.lighting(reduced),sky=air.frame(t,reduced);
     g.drawImage(terrain,0,0,mapWidth,mapHeight);
     g.save();project(g);
     air.drawGround(g,bounds,sky);
     drawWallLights(g,light,t);
-    if(sealArrayVisible(bounds))drawSealLight(g,light,t);
+    if(sealArrayVisible(bounds)){
+      drawSealLight(g,light,t);
+      barrier(g,fx,t);
+    }
     for(const shrine of shrines){
       const dx=shrine.x-sealPlaza.x,dy=shrine.y-sealPlaza.y;
       if(!sealArrayVisible({...bounds,x:x-dx,y:y-dy}))continue;
@@ -90,11 +98,16 @@ export function createMap(ctx,art){
         switch(p.type){
           case 'basalt':case 'snag':drawRelic(g,p,art.basalt,viewer);break;
           case 'pavilion':drawSmallBuilding(g,p,viewer,t,reduced);break;
-          case 'chains':drawChains(g,p,viewer);break;
-          case 'seal':drawBreach(g,p,t);drawSealGate(g,p,viewer,light,t);break;
-          case 'seal-altar':drawSealAltar(g,viewer,light,t);break;
+          case 'chains':chains(g,p,viewer,fx,t);break;
+          case 'seal':portal(g,p,fx,t);drawSealGate(g,p,viewer,light,t);break;
+          case 'seal-altar':drawSealAltar(g,viewer,light,t,shattered>=3);break;
           case 'seal-ward':drawSealWard(g,p,viewer,light,t);break;
-          case 'rune':drawSealRune(g,p,viewer,motion,t,reduced);break;
+          case 'rune':
+            if(shattered>p.runeIndex){
+              const fall=reduced?1:Math.min(1,fx.end*4-p.runeIndex-1);
+              g.translate(p.x,p.y);g.rotate(fall*1.36);g.translate(-p.x,-p.y);g.globalAlpha=1-.82*fall;
+            }
+            drawSealRune(g,p,viewer,motion,t,reduced);break;
           case 'tree':case 'shrub':foliage(g,p,viewer,t,reduced);break;
           default:drawSectBrazier(g,p,t,reduced,viewer);
         }
@@ -124,6 +137,7 @@ export function createMap(ctx,art){
     layers.sort((a,b)=>a.y-b.y);
     for(const layer of layers)layer.draw();
     g.save();project(g);air.drawAir(g,bounds,sky,viewer);g.restore();
+    g.restore();atmosphere(g,b,fx,t);
   }
   function createRenderer({hero},actor,effects,manualZoom=()=>1){
     const zoom=createViewZoom({response:4});

@@ -586,11 +586,25 @@
     </section>
     <p class="daily-status" role="status" data-daily-status></p>
   </dialog>
+  <section id="ty-notice" hidden aria-live="polite">
+    <strong></strong><span></span><button class="ty-join" hidden>Tham chiến</button>
+  </section>
+  <dialog id="ty-result" class="hud-dialog" aria-labelledby="ty-result-title">
+    <header class="hud-dialog-heading"><h2 id="ty-result-title"></h2><button class="hud-dialog-close" aria-label="Đóng" autofocus>×</button></header>
+    <p></p>
+    <div class="ty-columns">
+      <section><h3>Chiến tích cá nhân</h3><div class="ty-summary"></div>
+      <h3>Phần thưởng</h3><div class="ty-receipts"></div></section>
+      <section><h3>Bảng trảm ma</h3><ol></ol></section>
+    </div>
+    <footer><time></time><button class="ty-join">Rời chiến trường</button></footer>
+  </dialog>
   <aside id="tide-hud" hidden>
     <div><strong></strong><time></time></div>
     <div class="ty-life"><i></i><b></b></div>
     <nav><button>Tây <span></span></button><button>Trung <span></span></button><button>Đông <span></span></button></nav>
     <small></small><em></em>
+    <button id="ty-reopen" hidden>Xem tổng kết</button>
     <button class="ty-rank" aria-expanded="false" aria-controls="ty-board"></button>
     <section id="ty-board" hidden>
       <header>Thập đại trảm ma</header>
@@ -606,7 +620,7 @@
       <section>
         <div class="ty-state"></div>
         <h3>Thủ hộ tế đàn</h3>
-        <p>Chặn 10 đợt quái từ ba Ma Môn. Hạ Ma Quân trước khi tế đàn bị phá hoặc hết 20 phút.</p>
+        <p>Người đầu tiên vào sẽ mở 5 phút tập kết. Giữ tế đàn, diệt đủ 10 đợt và Ma Quân trong 20 phút.</p>
         <div class="ty-enemies" role="group" aria-label="Xem cách đối phó"></div>
         <div class="ty-tip"><b></b><span></span></div>
         <div class="ty-gifts"><b>Thưởng mỗi ngày · 1 lần mỗi mốc</b><span>Thắng trận · 30 Linh Thạch + 3 Triều Ngọc</span><small>Góp sức mỗi đợt +2 Linh Thạch · Top 10 hạ quái khi thắng +2 Triều Ngọc</small></div>

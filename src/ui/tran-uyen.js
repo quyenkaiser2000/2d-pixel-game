@@ -1,6 +1,6 @@
 import {roster} from '../maps/tran-uyen/enemies.js';
 import {rallyPoints} from '../maps/tran-uyen/layout.js';
-const clock=ms=>[Math.floor(ms/60000),Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
+import {bindOutcome,clock} from './tide-outcome.js';
 const phase={ready:'Đang mở',gather:'Tập kết',running:'Giao chiến',won:'Đã giữ vững',lost:'Thất thủ'};
 const details={
   'huyet-nga':'Né ngang khi Ma Khuyển lao tới để tránh bị hút máu.',
@@ -52,9 +52,13 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
     }));
   }
   lanes.forEach((b,i)=>b.onclick=()=>{b.blur();go(...rallyPoints[i]);});
+  const outcome=bindOutcome({openDialog,enter,join:()=>button.click()});
   function update(){
     const here=inside(),state=(here?presence.tide():presence.worldBossInfo()?.tide);
-    const {count=0,status='ready',remaining=0,wave=0}=state??{};
+    const {count=0,status='ready',wave=0}=state??{};
+    const offset=here?state?.offset:presence.worldBossInfo()?.offset;
+    const remaining=Math.max(0,(state?.deadline??0)-Date.now()-(offset??0));
+    outcome(state,here,remaining);
     const ended=status==='won'||status==='lost';
     button.toggleAttribute('data-live',status==='running'||status==='gather');
     if(dialog.open){

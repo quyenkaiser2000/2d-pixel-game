@@ -253,10 +253,12 @@ function connect() {
     const worldBoss=data.iceBoss ?? data.kunBoss;
     worldBossState=worldBoss && {...worldBoss,receivedAt:now};
     trialState=data.trial;
-    const lastMarkers=tideState?.markers;
+    const previousTide=tideState;
     tideState=data.tide;
     if(tideState){
-      tideState.markers=tideState.markers?.map(([x,y,boss])=>({x,y,kind:boss?'ma-quan':''}))??lastMarkers??[];
+      tideState.offset=data.at-Date.now();
+      if(previousTide&&previousTide.event===tideState.event)tideState.result??=previousTide.result;
+      tideState.markers=tideState.markers?.map(([x,y,boss])=>({x,y,kind:boss?'ma-quan':''}))??previousTide?.markers??[];
       tideState.mobs=tideState.mobs.map(row=>{
         if(!Array.isArray(row))return row;
         const [unit,kind,x,y,hp,maxHp,angle,stride,flash]=row;

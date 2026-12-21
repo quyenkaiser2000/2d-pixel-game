@@ -1,3 +1,4 @@
+import {flights,stepLift} from '../src/maps/tran-uyen/steps.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createIsland,snags,ruins,pyres,planting,towers,standards,lanes,rallyPoints,sites,approaches,trails,roads,world,core,gate,spawn,mapWidth,mapHeight} from '../src/maps/tran-uyen/layout.js';
@@ -108,5 +109,19 @@ test('Ma Môn · cầu thang thông, không đi xuyên hai mặt bệ',()=>{
       assert.ok(!canWalk(x+s*174,y+164));
       assert.ok(!canWalk(x+s*196,y+116));
     }
+  }
+});
+
+test('Trấn Uyên lifts walking actors only across each painted stair flight',()=>{
+  assert.equal(flights.length,17);
+  for(const {x,top,bottom,width} of flights){
+    const [u,v]=world(x,(top+bottom)/2);
+    const hero={x:u,y:v,stride:1,direction:2};
+    assert.ok(stepLift(hero)>0,JSON.stringify(hero));
+    assert.equal(stepLift({...hero,moveDirection:-2}),stepLift(hero));
+    assert.equal(stepLift({...hero,moveDirection:1}),0);
+    assert.equal(stepLift({...hero,stride:0}),0);
+    assert.equal(stepLift({...hero,mounted:true}),0);
+    assert.equal(stepLift({...hero,x:world(x+width,top)[0]}),0);
   }
 });

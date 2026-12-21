@@ -1,3 +1,6 @@
+import {bridgeRails} from './inscriptions.js';
+import {understorySites} from './relief.js';
+import {stepLift} from './steps.js';
 import {ritual,portal,chains,barrier,atmosphere} from './ritual.js';
 import {roster} from './enemies.js';
 import {drawBasic} from './abyss-fx.js';
@@ -18,7 +21,7 @@ import {sealGroves} from '../tong-mon/seal-groves.js';
 import {groveCover,shedPetals} from '../tong-mon/grove-tree-art.js';
 import {huyetPhongSprite,drawHuyetFrontQi} from '../tong-mon/huyet-phong.js';
 import {createForestEffects} from '../tong-mon/forest-effects.js';
-import {createSectAtmosphere} from '../tong-mon/atmosphere.js';
+import {battlefieldAir} from './battlefield.js';
 import {smallBuildingSprite,drawSmallBuilding} from '../tong-mon/small-building-art.js';
 import {drawRelic} from './breach.js';
 import {pyres,shrines,snags,ruins,standards,planting,portals,towers,id,title,scale,world,local,mapWidth,mapHeight,spawn,markers,zoneAt,maple,createIsland} from './layout.js';
@@ -44,17 +47,24 @@ function foliage(g,p,hero,t,reduced){
 export function createMap(ctx,art){
   const enemyArt=createEnemyArt(art);
   const {land,canWalk,slideAlong}=createIsland();
-  const terrain=buildTerrain(land,art.basalt);
+  const sites=understorySites(land);
+  const terrain=buildTerrain(land,art.basalt,art.ridge,sites);
   const fires=[...pyres,...sealPlaza.braziers.map(([x,y],i)=>({x,y,type:'seal-brazier',phase:i*22})),...sealStairBraziers];
-  const plants=[...sealGroves(land,planting),{...maple,...huyetPhongSprite(art.huyetPhong),type:'tree'}];
+  const models=new Map();
+  const brush=sites.map(site=>{
+    const key=[site.kind,site.size,site.lean].join('/');
+    if(!models.has(key))models.set(key,sealGroves(land,[site])[0]);
+    return {...models.get(key),...site};
+  });
+  const plants=[...sealGroves(land,planting),...brush,{...maple,...huyetPhongSprite(art.huyetPhong),type:'tree'}];
   const runes=runeLocations.map(([x,y],runeIndex)=>({x,y,runeIndex,h:runeHeight,type:'rune',recoil:0}));
   const cornerFires=fires.filter(p=>p.type==='seal-brazier');
   const enemyFires=shrines.flatMap(({x,y})=>cornerFires.map(p=>({
     ...p,x:p.x+x-sealPlaza.x,y:p.y+y-sealPlaza.y
   })));
-  const props=[...makeChains(portals),...ruins,...enemyFires,...snags,...plants,...fires,...sealWardObjects(standards),...towers.map(p=>({...p,...smallBuildingSprite(p)})),...runes,sealAltar,...portals.map(p=>({...p,...sealGateSprite(p)}))];
+  const props=[...bridgeRails(land.crossings),...makeChains(portals),...ruins,...enemyFires,...snags,...plants,...fires,...sealWardObjects(standards),...towers.map(p=>({...p,...smallBuildingSprite(p)})),...runes,sealAltar,...portals.map(p=>({...p,...sealGateSprite(p)}))];
   const motion=createSealMotion(),lit=new Set(runes.map(r=>r.runeIndex));
-  const forest=createForestEffects(land,plants),air=createSectAtmosphere(land,props);
+  const forest=createForestEffects(land,plants),air=battlefieldAir(land);
   const objects=props.map(p=>{
     const [x,y]=world(p.x,p.y);
     return {type:p.type,x,y,w:p.w*scale||60,h:p.h*scale||100};
@@ -97,6 +107,9 @@ export function createMap(ctx,art){
         g.save();project(g);
         switch(p.type){
           case 'basalt':case 'snag':drawRelic(g,p,art.basalt,viewer);break;
+          case 'rail':
+            if(viewer.y<p.y&&viewer.y>p.y-66&&Math.abs(viewer.x-p.x)<23)g.globalAlpha=.48;
+            g.drawImage(p.image,p.x-36,p.y-112,p.w,p.h);break;
           case 'pavilion':drawSmallBuilding(g,p,viewer,t,reduced);break;
           case 'chains':chains(g,p,viewer,fx,t);break;
           case 'seal':portal(g,p,fx,t);drawSealGate(g,p,viewer,light,t);break;
@@ -162,7 +175,7 @@ export function createMap(ctx,art){
     }
     return overview;
   }
-  return {id,title,mapWidth,mapHeight,spawn,canWalk,slideAlong,zoneAt,objects,trainingPosts:[],minimapMarkers:markers,
+  return {id,title,mapWidth,mapHeight,spawn,canWalk,slideAlong,stepLift,zoneAt,objects,trainingPosts:[],minimapMarkers:markers,
     drawLandscape,createRenderer,createOverview,dispose(){terrain.width=0;overview=undefined;},
     leavesFootprint:()=>false,emitsDashDust:canWalk,
     environment:{palette:{cloudLight:['#d7d5ed','#ebd6df'],cloudShadow:'#484463',cloudMid:'#857da0',

@@ -1,4 +1,6 @@
-import {polygon,ellipse,randomFrom} from '../../engine/pixels.js';
+import {tones} from './relief.js';
+import {sigil} from './battlefield.js';
+import {polygon,ellipse,randomFrom,canvas} from '../../engine/pixels.js';
 import {bridgeOffset} from '../tong-mon/bridges.js';
 import {pier} from '../tong-mon/tran-uyen-art.js';
 import {sealPathRows} from '../tong-mon/tran-uyen-ground.js';
@@ -6,7 +8,7 @@ import {arc,diamond,outline,sealInlay,cloudMark,wash,TAU} from '../tong-mon/inla
 
 const ink='#170f26',gold='#d4a878',bronze='#89614f';
 const line=(g,points,c,w=1)=>outline(g,points,c,w,false);
-const colors=['#7edcef','#eca1ff','#ff955f'];
+const colors=tones;
 
 function crest(g,x,y,r,side){
   const light=colors[side+1];
@@ -55,27 +57,20 @@ export function bindBridge(g,b,side){
   const light=colors[side+1],span=b.end-b.start;
   const at=(t,d)=>bridgeOffset(b.along(b.start+span*t),d);
   const edge=d=>Array.from({length:41},(_,i)=>at(i/40,d));
-  polygon(g,'#211c38a8',[...edge(-75),...edge(75).reverse()]);
+  polygon(g,'#211c3866',[...edge(-75),...edge(75).reverse()]);
   for(const s of [-1,1]){
     for(const d of [42,54,69]){
       const points=edge(s*d);
       line(g,points,ink,5);line(g,points,d===42?light:gold,1.6);
     }
     for(let j=1;j<16;j+=2)diamond(g,...at(j/16,s*48),4,6,light);
-    for(let i=0;i<4;i++){
-      const chain=[];
-      for(let k=0;k<=16;k++){
-        const [x,y]=at((i+k/16)/4,s*76);
-        chain.push([x,y-25+Math.sin(Math.PI*k/16)*14]);
-      }
-      line(g,chain,ink,6);line(g,chain,gold,2);
-    }
-    for(let i=0;i<=4;i++){
-      const [x,y]=at(i/4,s*76),h=i%2?27:43;
-      pier(g,x,y,h,10,true);
-      wash(g,x,y-h-6,24,28,light+'62');
-      diamond(g,x,y-h-6,6,10,ink);diamond(g,x,y-h-6,4,8,light);
-      diamond(g,x,y-h-6,1.5,5,'#ffffef');
+    // Weight-bearing voussoirs follow the bend all the way into the bank.
+    for(let j=0;j<18;j++){
+      const a=j/18,b=(j+.96)/18;
+      const block=[at(a,s*55),at(a,s*68),at(b,s*68),at(b,s*55)];
+      polygon(g,j%2?'#625872':'#544b61',block);outline(g,block,ink,1);
+      line(g,block.slice(0,2),'#b0a0b4');
+      if(j%3===1)diamond(g,...at((a+b)/2,s*61),3,4,gold);
     }
   }
   for(const t of [0,1]){
@@ -91,5 +86,43 @@ export function bindBridge(g,b,side){
       cloudMark(g,21,0,15,gold);g.restore();
     }
   }
-  crest(g,...at(.5,0),38,side);
+  sigil(g,...at(.5,0),39,side);
+}
+
+// Rails are tall sprites, separated from the deck and sorted at the foot
+// of each pier. Paint each curved segment just once at full world density.
+export function bridgeRails(crossings){
+  const rails=[];
+  crossings.forEach((b,lane)=>{
+    const at=(t,s)=>bridgeOffset(b.along(b.start+(b.end-b.start)*t),s*75);
+    for(const s of [-1,1])for(let j=0;j<=4;j++){
+      const [x,y]=at(j/4,s),h=j%2?32:46;
+      const image=canvas(144,280),g=image.getContext('2d');
+      g.setTransform(2,0,0,2,72-2*x,224-2*y);
+      if(j){
+        const sample=k=>at((j-1+k)/4,s);
+        const edge=Array.from({length:13},(_,n)=>sample(n/12));
+        for(const [offset,c,w] of [[3,ink,7],[0,bronze,4],[-2,gold,1]]){
+          line(g,edge.map(([u,v])=>[u,v+offset]),c,w);
+        }
+        // Use alternating broad and edge-on links between the two capitals.
+        for(let k=0;k<=13;k++){
+          const t=k/13,[u,v]=sample(t),[px,py]=sample(Math.min(1,t+.02));
+          const height=(78-h)*(1-t)+h*t-8-11*Math.sin(t*Math.PI);
+          const slope=2*h-78-11*Math.PI*Math.cos(t*Math.PI);
+          g.save();g.translate(u,v-height);g.rotate(Math.atan2(py-v-slope*.02,px-u));
+          const a=k%2?1:2.5;
+          arc(g,0,0,4.3,a,0,TAU,ink,3.3);arc(g,0,0,4.3,a,0,TAU,'#927881',1.8);
+          arc(g,0,0,4.3,a,Math.PI,TAU,'#f4ce97',.85);
+          g.restore();
+        }
+      }
+      pier(g,x,y,h,10,true);
+      wash(g,x,y-h-6,22,25,tones[lane]+'86');
+      diamond(g,x,y-h-6,5,9,ink);diamond(g,x,y-h-6,3,7,tones[lane]);
+      diamond(g,x,y-h-6,1,4,'#fffffa');
+      rails.push({type:'rail',image,x,y,w:72,h:140});
+    }
+  });
+  return rails;
 }

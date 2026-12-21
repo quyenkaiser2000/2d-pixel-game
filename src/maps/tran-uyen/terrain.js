@@ -1,14 +1,16 @@
+import {fractures,groundCover,shoulders,ridges,plateHeight,laneAt,scree} from './relief.js';
+import {bastion,sigil} from './battlefield.js';
 import {gateFooting} from './gate.js';
 import {drawRelic} from './breach.js';
 import {bindBridge,engrave} from './inscriptions.js';
-import {canvas,randomFrom,polygon,pixel,ellipse} from '../../engine/pixels.js';
+import {canvas,randomFrom,polygon,pixel} from '../../engine/pixels.js';
 import {sampleClimate} from '../tong-mon/range-art.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {buildSealCliff} from '../tong-mon/tran-uyen-cliff.js';
 import {drawIslandBridge,drawBridgeStructure} from '../tong-mon/bridge-art.js';
 import {causeway,footpath,compass,sedge} from '../tong-mon/tran-uyen-ground.js';
 import {drawTranUyen,drawSealDais,gateThreshold,pier,tile,gem} from '../tong-mon/tran-uyen-art.js';
-import {beveled,outline,path,diamond,wash,TAU} from '../tong-mon/inlay-art.js';
+import {beveled,outline,path,wash} from '../tong-mon/inlay-art.js';
 import {sealPlaza,sealGate} from '../tong-mon/island-layout.js';
 import {drawOpenPaving,drawSealPaving} from '../tong-mon/seal-array.js';
 import {axis,piers,sides,west,north,scale,mapWidth,mapHeight,trails,planting,snags,ruins,shrines,pyres,lanes,portals,towers} from './layout.js';
@@ -24,6 +26,7 @@ function crags(g,land){
   const image=g.createImageData(w,h),data=image.data;
   const cliffs=[[0,-1300,-700],[1900,0,940]].map(([south,base,cy])=>
     buildSealCliff(land,field,{west,east:west+w,base,south,cx:axis,cy}));
+  const heights=new Uint8Array(w);
   for(let j=0;j<h;j++)for(let k=0;k<w;k++){
     const i=(j*w+k)*4,x=west+k,y=north+j,m=land.marginAt(x,y);
     const grain=((x*739^y*1531^x*y*71)>>>3&7)*.52-1.82;
@@ -32,12 +35,18 @@ function crags(g,land){
     data[i+3]=255;
     if(m>0){
       const shelf=field(x/22,y/12,91),fold=field(x/8,y/6,81);
-      const moss=field(x/39,y/24,27)>.54 && south?14:0;
-      const strata=Math.floor(7*field(x/16,(y+x*.19)/7,43));
-      const c=45+field(x/94,y/66,73)*21+Math.floor(shelf*6)*4+fold*7+grain*2+strata*3;
-      data[i]=c-moss-(south?8:19);
-      data[i+1]=c-5+moss*.6-(south?9:34);
-      data[i+2]=c+18-moss*.7-(south?6:32);
+      const z=plateHeight(x,y,fold,shelf),edge=z-heights[k];
+      heights[k]=z;
+      const l=laneAt(x);
+      const ridge=field(x/97,y/59,73);
+      const moss=south?Math.max(0,ridge-.37)*29:0;
+      const veil=Math.min(1,m/46);
+      const detail=Math.min(11,Math.max(-14,edge*8))+(z-3)*4+grain*1.4;
+      const c=46+ridge*27+fold*10+detail*veil+Math.max(0,14-m);
+      const warmth=(south?0:ridge*.8+.2);
+      data[i]=c-moss*.48+(south?-2:[-22,6,21][l]*warmth);
+      data[i+1]=c-3+moss*.8-(south?0:[5,24,21][l]*warmth);
+      data[i+2]=c+17-moss*.37+(south?1:[18,9,-16][l]*warmth);
       if(m<14)cliff.rim(data,i,x,y,m,grain);
     }else{
       sample(x,y,weather);
@@ -54,10 +63,36 @@ function crags(g,land){
 
 const slate=['#69677e','#605b70','#736c81','#625f79','#6d6679'];
 const ash=['#56455d','#564a67','#463e54','#5f5067','#453854'];
+function wardCompass(g,y,reach){
+  for(const s of sides){
+    g.save();g.translate(axis,y);g.scale(s,1);
+    const wing=[[30,-16],[reach-29,-16],[reach,0],[reach-29,16],[30,16]];
+    polygon(g,'#181a35',wing);
+    outline(g,wing,'#0b1023',6);
+    outline(g,wing,'#bd9668',1.5);
+    for(const d of sides){
+      outline(g,[[42,d*10],[reach-30,d*10],[reach-14,0]],'#587b98',2,false);
+    }
+    wash(g,reach-28,0,28,18,'#60dbff64');
+    gem(g,reach-28,0,10,8);
+    g.restore();
+  }
+  compass(g,axis,y);
+  wash(g,axis,y,35,22,'#66eaff83');
+  gem(g,axis,y,9,12);
+}
+
 function platform(g,x,y,w,h,cut,south=false){
   const ring=d=>beveled(x,y,w-d,h-d,cut-.58*d);
   const random=randomFrom(x+y),colors=south?ash:slate;
-  polygon(g,'#211b35',ring(0).map(([a,b])=>[a,b+6]));
+  // The lower courses project past the floor. Leave the approaches open.
+  for(const [offset,color] of [[22,'#0c081a69'],[16,'#140f22'],[13,'#504457'],[10,'#241e34'],[5,'#62586c'],[3,'#352a3e']]){
+    polygon(g,color,ring(0).map(([a,b])=>[a,b+offset]));
+  }
+  for(let a=x-w+cut+8;a<x+w-cut;a+=22){
+    pixel(g,a,y+h,1,14,'#171127');
+    pixel(g,a+1,y+h,1,12,'#ba908573');
+  }
   g.save();path(g,ring(0));g.clip();
   for(let j=0,b=y-h;b<y+h;b+=15,j++)for(let a=x-w-j%2*18;a<x+w;a+=36){
     tile(g,[[a,b],[a+36,b],[a+36,b+15],[a,b+15]],colors[Math.floor(random()*5)]);
@@ -89,11 +124,12 @@ function arena(g){
     g.save();g.translate(x-sealPlaza.x,y-sealPlaza.y);
     drawSealDais(g);
     drawOpenPaving(g);
+    sigil(g,sealPlaza.x,sealPlaza.y,55,side);
     g.restore();
   }
 }
 
-export function buildTerrain(land,atlas){
+export function buildTerrain(land,atlas,ridge,sites){
   const ground=canvas(mapWidth/scale,mapHeight/scale),g=ground.getContext('2d');
   crags(g,land);
   g.imageSmoothingEnabled=false;
@@ -118,7 +154,11 @@ export function buildTerrain(land,atlas){
       if(land.marginAt(x,y)>8)pixel(g,x,y,rng()*3+1,1.5,p.kind==='maple'?'#e0674590':'#8ab2958c');
     }
   }
-  scars(g,land,rng);
+  groundCover(g,land);
+  fractures(g,land);
+  scree(g,land,ridge,sites);
+  shoulders(g,land);
+  ridges(g,ridge);
   for(const route of trails)footpath(g,route,938);
   causeway(g,[[axis,1130,47],[axis,1170,48],[axis,1210,45]],77);
 
@@ -130,23 +170,7 @@ export function buildTerrain(land,atlas){
   }
   for(const {x:u,side:s} of lanes){
     platform(g,u,415,235,142,39);
-    const color=s<0?'#7adef7':s>0?'#f9ac6f':'#e5a6fb';
-    const points=beveled(u,415,71,43,24);
-    polygon(g,'#353146',points);
-    outline(g,points,'#cbab7c',2);
-    outline(g,beveled(u,415,64,37,22),'#857390',1);
-    for(const dx of [-1,1]){
-      for(const d of [26,38,50]){
-        const v=u+dx*d;
-        outline(g,[[v,403],[v-dx*8,415],[v,427]],color,2,false);
-      }
-    }
-    wash(g,u,415,42,29,color+'55');
-    diamond(g,u,415,14,28,'#191526');
-    diamond(g,u,415,11,24,color);
-    diamond(g,u,415,8,19,'#28203c');
-    diamond(g,u,415,4,11,color);
-
+    bastion(g,u,s);
   }
   for(const [x,y] of piers)pier(g,x,y,18,7,true);
   for(const p of towers)platform(g,p.x,p.y-18,70,46,19);
@@ -162,57 +186,33 @@ export function buildTerrain(land,atlas){
       engrave(g,rows,lanes[index].side);
     }
     drawBridgeStructure(g,b,land.marginAt);
-    drawIslandBridge(g,b,land.marginAt);
+    drawIslandBridge(g,{...b,rails:[]},land.marginAt);
     bindBridge(g,b,lanes[index].side);
   }
   platform(g,axis,1122,149,60,38);
-  compass(g,axis,1122);
+  wardCompass(g,1122,130);
   platform(g,axis,1747,111,50,32);
-  compass(g,axis,1747);
+  wardCompass(g,1747,96);
   drawTranUyen(g,{threshold:false});
   drawSealPaving(g);
   for(let i=0;i<3;i++){
     const y=1536+i*32;
     for(const s of sides){
       const pts=[[axis,y],[axis+s*28,y+11],[axis+s*28,y+17],[axis,y+7]];
-      polygon(g,'#39314c',pts);outline(g,pts,'#c49e71',1);
+      polygon(g,'#235471',pts);
+      outline(g,pts,'#151126',4);
+      outline(g,pts,'#e3c48a',1.2);
+      wash(g,axis+s*12,y+8,24,13,'#52cfff54');
     }
     gem(g,axis,y+4,5,8);
   }
 
   arena(g);
   const shadow=g.createLinearGradient(0,-360,0,300);
-  shadow.addColorStop(0,'#26032020');shadow.addColorStop(1,'#26032000');
+  shadow.addColorStop(0,'#2603200a');shadow.addColorStop(1,'#26032000');
   g.fillStyle=shadow;g.fillRect(west,north,ground.width,300-north);
   anchors(g,land,rng,atlas);
   return ground;
-}
-
-function scars(g,land,rng){
-  const line=(pts,c,w)=>outline(g,pts,c,w,false);
-  for(let i=0;i<190;i++){
-    let x=west+rng()*mapWidth/scale,y=north+rng()*1300;
-    if(land.marginAt(x,y)<46||lanes.some(l=>Math.abs(x-l.x)<155)||Math.abs(x-axis)<346&&y<-560)continue;
-    const pts=[[x,y]],angle=rng()*TAU;
-    for(let j=0;j<12;j++){
-      const a=angle+rng()*2-1;
-      x+=22*Math.cos(a);y+=15*Math.sin(a);
-      if(land.marginAt(x,y)<8)break;
-      pts.push([x,y]);
-    }
-    if(pts.length<3)continue;
-    for(let j=1;j<pts.length;j++){
-      const [x,y]=pts[j],width=1+Math.sin(Math.PI*j/pts.length)*rng()*7;
-      const segment=[pts[j-1],[(x+pts[j-1][0])/2+rng()*6-3,(y+pts[j-1][1])/2+rng()*6-3],[x,y]];
-      line(segment,'#ef26391a',width*3);line(segment,'#190f23',width+3);
-      line(segment,'#a72632',width*.7);line(segment,'#ff8042',width*.27);
-      for(let n=0;n<5;n++)rubble(g,x+rng()*16-8,y+rng()*14-7,rng()*3+1,rng);
-    }
-    for(const [x,y] of pts){
-      if(rng()<.32)wash(g,x,y,30,20,'#ff2d2d5c');
-      line([[x,y],[x+5,y+6],[x+16,y+10]],'#170f2288',1);
-    }
-  }
 }
 
 function anchors(g,land,rng,atlas){

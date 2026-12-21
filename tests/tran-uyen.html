@@ -104,7 +104,7 @@ function hud(){
   ctx.restore();
 }
 const combat=document.querySelector('#combat');
-const render=world.createRenderer({hero},{get focusOffset(){return !tide&&mobs[0]&&roster[mobs[0].kind].range>300?Math.max(0,Math.min(120,(hero.y-mobs[0].y)*.4)):0;},get enemies(){return mobs;},drawCrowd(layers,b){
+const render=world.createRenderer({hero},{get focusOffset(){return !tide&&mobs[0]?Math.max(0,(hero.y-mobs[0].y+roster[mobs[0].kind].size)*.5-75):0;},get enemies(){return mobs;},drawCrowd(layers,b){
   let count=0;
   for(const p of crowd){
     if(p.x<b.x-45||p.x>b.x+b.width+45||p.y<b.y-12||p.y>b.y+b.height+92)continue;
@@ -130,7 +130,7 @@ sites.forEach(([name],i)=>{
 function choose(kind){
   nextId=1;labels=[];
   for(const k of ['slow','stun','ward','mark','burn','bleed'])delete hero[k];
-  zoom=kind==='ma-quan'?.65:kind==='nhiep-hon'?.93:1.23;crowd=[];select.value='0';slash=0;target=null;hero.hp=2500;
+  zoom=kind==='ma-quan'?.65:kind==='nhiep-hon'?.90:kind==='do-hon'?1.08:1.23;crowd=[];select.value='0';slash=0;target=null;hero.hp=2500;
   tide=kind==='wave'?createTide(world.canWalk):null;
   if(tide){mobs=tide.mobs;visit(8);return;}
   mobs=[];

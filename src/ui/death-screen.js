@@ -1,9 +1,10 @@
 import { presence } from '../net/presence.js';
 import { respawnSeconds } from '../net/pvp-rules.js';
 
-/* Màn hình gục: cả khung game chuyển xám, giữa màn hình báo bị ai hạ và đếm ngược về Tông Môn. */
+/* Màn hình gục: cả khung game chuyển xám, giữa màn hình báo bị ai hạ và đếm ngược hồi sinh. */
 export function createDeathScreen(world, panel) {
   const killer = panel.querySelector('[data-death-killer]');
+  const destination=panel.querySelector('[data-death-destination]');
   const count = panel.querySelector('[data-death-count]');
   let timer, endsAt = 0;
 
@@ -21,7 +22,9 @@ export function createDeathScreen(world, panel) {
   presence.onKnockout(name => {
     killer.textContent = name ? `Bởi ${name}` : '';
     killer.hidden = !name;
-    endsAt = performance.now() + respawnSeconds * 1000;
+    const rallyIn=presence.me()?.rallyIn;
+    destination.textContent=rallyIn?'Hồi sinh tại khu tập kết Trấn Uyên sau':'Truyền tống về Tông Môn sau';
+    endsAt = performance.now() + (rallyIn ?? respawnSeconds * 1000);
     panel.hidden = false;
     world.classList.add('knocked-out');
     clearInterval(timer);

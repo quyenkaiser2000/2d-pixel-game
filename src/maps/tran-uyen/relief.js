@@ -2,7 +2,7 @@ import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {sealPathRows,flake,sedge} from '../tong-mon/tran-uyen-ground.js';
 import {wash,outline,TAU} from '../tong-mon/inlay-art.js';
-import {lanes,trails,sides,planting,snags,ruins,axis,standards,maple} from './layout.js';
+import {lanes,sides,planting,snags,ruins,axis,standards,maple} from './layout.js';
 
 export const tones=['#64e6fc','#d897ff','#ff9050'];
 const veins=['#266c93','#992f88','#cf332b'];
@@ -84,13 +84,13 @@ export function shoulders(g,land){
 
 export function groundCover(g,land){
   const rng=randomFrom(1249);
-  for(const p of [...planting,...snags,...ruins,...standards,maple]){
+  for(const p of [...planting,...snags,...ruins,...standards,maple,...land.trees.filter(p=>p.type==='tree'),...land.rocks]){
     const r=p===maple?132:p.w?p.w*.43:p.type==='seal-ward'?24:p.size*59;
     wash(g,p.x+9,p.y+3,r*1.55,r*.66,'#0e0b20d6');
     ellipse(g,'#0b0a1da1',p.x,p.y+1,r*.39,r*.11);
     for(let i=0;i<r*.48;i++){
       const a=rng()*TAU,d=(.42+rng())*r,x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d*.5;
-      if(land.marginAt(x,y)<11)continue;
+      if(land.marginAt(x,y)<11||land.rifts.at(Math.round(x),Math.round(y))>0)continue;
       if(i%5===0)flake(g,x,y,3+rng()*9,rng);
       else sedge(g,x,y,rng,p.y>350&&p.kind!=='maple'&&p!==maple);
     }
@@ -116,35 +116,6 @@ export function ridges(g,image){
   }
 }
 
-// Compact stands along the ravine. Keep the silhouette low and leave
-// the approach and the player-facing edge of each landmark clear.
-export function understorySites(land){
-  const sites=[];
-  const rng=randomFrom(7339);
-  const distance=(dx,dy)=>Math.hypot(dx,dy/.60);
-  const roads=[...lanes.map(l=>l.lower),...trails].flatMap(route=>sealPathRows(route,16).map(row=>{
-    const [x,y]=row(),[u,v]=row(1);
-    return {x,y,r:distance(x-u,y-v)};
-  }));
-  for(const s of sides){
-    for(const [dx,y] of [[219,638],[310,775],[225,905],[512,866],[876,645],
-        [1170,596],[1008,857],[775,981],[421,1025],[321,1265],[281,1576]]){
-      const x=axis+dx*s;
-      if(s===1&&y>1200)continue;
-      for(let j=0;j<12;j++){
-        const u=Math.round(x+(rng()-.5)*166),v=Math.round(y+(rng()-.5)*83);
-        if(land.marginAt(u,v)<28)continue;
-        if(standards.some(p=>Math.hypot(p.x-u,p.y-v)<44))continue;
-        const large=j<3;
-        if(roads.some(p=>distance(p.x-u,p.y-v)<p.r+(large?40:13)))continue;
-        sites.push({x:u,y:v,kind:large?['mist','pine','maple'][j]:'fern',
-          lean:s,seed:Math.floor(rng()*1e6),type:large?'tree':'shrub',size:large ? .36+.08*Math.floor(rng()*3) : 1+.15*Math.floor(rng()*4)});
-      }
-    }
-  }
-  return sites;
-}
-
 // Small pieces of the escarpment and dead brush, painted below the
 // silhouettes so their extremities disappear into the same scree.
 export function scree(g,land,ridge,sites){
@@ -163,6 +134,54 @@ export function scree(g,land,ridge,sites){
     for(let j=0;j<16;j++){
       const xx=u+(rng()-.5)*w*1.34,yy=y+(rng()-.4)*w*.25;
       if(land.marginAt(xx,yy)>9)flake(g,xx,yy,2+rng()**2*8,rng);
+    }
+  }
+}
+
+// Collect fallen needles, shale and windblown ash along the actual verge.
+// Leave an open band down the road so combat tells remain readable.
+export function wornVerge(g,land){
+  for(const {upper,lower,side} of lanes)for(const road of [upper,lower]){
+    const rng=randomFrom(4127+road[0][0]),rows=sealPathRows(road,7);
+    for(const s of sides){
+      for(const row of rows){
+        const [x,y]=row(s);
+        if(land.marginAt(x,y)<14)continue;
+        const patches=field(x/75,y/51,992);
+        const leaves=y>500,hot=side===1&&y<240;
+        const colors=leaves?(x<axis?['#7985bc','#6f749c','#a5acde']:['#ed7833','#be3930','#fea955']):
+          hot?['#ff8042','#80444a','#fbac58']:['#aaa1af','#595976','#787489'];
+        if(patches>.38)wash(g,x,y,24,12,leaves?'#28213290':'#120f215a');
+        for(let j=0;j<patches*19;j++){
+          const [u,v]=row(s*(1+(rng()-.46)*.63),rng()*15);
+          const k=1+rng()**4*4;
+          pixel(g,u,v,k+1,2,'#110b20a6');
+          pixel(g,u,v-1,k,1,colors[j%3]+(j%4?'79':'d0'));
+        }
+      }
+    }
+  }
+}
+
+// Fractures fade into the outer courses. Their outlines belong to the
+// chipped stone and stop short of the stair treads and seal itself.
+export function weatherCourt(g,x,y,width,height,side){
+  const rng=randomFrom(x+31*y);
+  for(const s of sides){
+    for(let j=0;j<4;j++){
+      let u=x+s*width,v=y+(j-1.6)*height*.43;
+      const points=[[u,v]];
+      for(let k=0;k<6;k++){
+        u-=s*(4+rng()*10);v+=rng()*19-9;
+        points.push([u,v]);
+        if(k%2===0)outline(g,[[u,v],[u-s*8,v-10],[u-s*19,v-13]],'#170f2396',1,false);
+      }
+      wash(g,points[0][0],points[0][1],64,32,tones[side+1]+'39');
+      outline(g,points.map(([a,b])=>[a,b+1.8]),'#ddccbd6c',1.4,false);
+      outline(g,points,'#120d22af',2,false);
+      for(const [a,b] of points){
+        for(let i=0;i<6;i++)pixel(g,a+rng()*14-7,b+rng()*6-3,1+rng()*2,1,i%2?'#1a0f27ac':'#d7b79552');
+      }
     }
   }
 }

@@ -50,7 +50,7 @@ export function engrave(g,route,side){
       line(g,hook,'#282135',3);line(g,hook,gold);
     }
   }
-  for(let i=9;i<rows.length-5;i+=18)crest(g,...rows[i](),24,side);
+  for(let i=12;i<rows.length-8;i+=32)crest(g,...rows[i](),24,side);
 }
 
 export function bindBridge(g,b,side){

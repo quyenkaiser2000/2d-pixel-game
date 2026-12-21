@@ -1,4 +1,5 @@
-import {fractures,groundCover,shoulders,ridges,plateHeight,laneAt,scree} from './relief.js';
+import {paintRifts} from './rift-art.js';
+import {wornVerge,weatherCourt,fractures,groundCover,shoulders,ridges,plateHeight,laneAt,scree} from './relief.js';
 import {bastion,sigil} from './battlefield.js';
 import {gateFooting} from './gate.js';
 import {drawRelic} from './breach.js';
@@ -125,6 +126,7 @@ function arena(g){
     drawSealDais(g);
     drawOpenPaving(g);
     sigil(g,sealPlaza.x,sealPlaza.y,55,side);
+    weatherCourt(g,sealPlaza.x,sealPlaza.y,166,109,side);
     g.restore();
   }
 }
@@ -156,6 +158,7 @@ export function buildTerrain(land,atlas,ridge,sites){
   }
   groundCover(g,land);
   fractures(g,land);
+  paintRifts(g,land,west,north);
   scree(g,land,ridge,sites);
   shoulders(g,land);
   ridges(g,ridge);
@@ -168,9 +171,11 @@ export function buildTerrain(land,atlas,ridge,sites){
       engrave(g,road,side);
     }
   }
+  wornVerge(g,land);
   for(const {x:u,side:s} of lanes){
     platform(g,u,415,235,142,39);
     bastion(g,u,s);
+    weatherCourt(g,u,415,225,142,s);
   }
   for(const [x,y] of piers)pier(g,x,y,18,7,true);
   for(const p of towers)platform(g,p.x,p.y-18,70,46,19);
@@ -216,11 +221,11 @@ export function buildTerrain(land,atlas,ridge,sites){
 }
 
 function anchors(g,land,rng,atlas){
-  for(const p of [...ruins,...snags,...pyres]){
+  for(const p of [...ruins,...land.rocks,...snags,...pyres]){
     const span=p.type==='snag'?p.w*.44:p.w ? .55*p.w : 24;
     wash(g,p.x+5,p.y+3,span*1.6,span*.55,'#0a0615ee');
     wash(g,p.x,p.y,span,span*.24,'#090615ef');
-    if(p.w){
+    if(p.w&&p.type==="snag"){
       g.save();g.translate(p.x,p.y);g.transform(1,0,-.46,-.24,0,0);
       g.globalAlpha=.42;
       drawRelic(g,{...p,x:0,y:0},atlas,{x:0,y:0},true);

@@ -1,5 +1,5 @@
+import {drawVents} from './rift-art.js';
 import {bridgeRails} from './inscriptions.js';
-import {understorySites} from './relief.js';
 import {stepLift} from './steps.js';
 import {ritual,portal,chains,barrier,atmosphere} from './ritual.js';
 import {roster} from './enemies.js';
@@ -47,7 +47,7 @@ function foliage(g,p,hero,t,reduced){
 export function createMap(ctx,art){
   const enemyArt=createEnemyArt(art);
   const {land,canWalk,slideAlong}=createIsland();
-  const sites=understorySites(land);
+  const sites=land.trees;
   const terrain=buildTerrain(land,art.basalt,art.ridge,sites);
   const fires=[...pyres,...sealPlaza.braziers.map(([x,y],i)=>({x,y,type:'seal-brazier',phase:i*22})),...sealStairBraziers];
   const models=new Map();
@@ -62,7 +62,7 @@ export function createMap(ctx,art){
   const enemyFires=shrines.flatMap(({x,y})=>cornerFires.map(p=>({
     ...p,x:p.x+x-sealPlaza.x,y:p.y+y-sealPlaza.y
   })));
-  const props=[...bridgeRails(land.crossings),...makeChains(portals),...ruins,...enemyFires,...snags,...plants,...fires,...sealWardObjects(standards),...towers.map(p=>({...p,...smallBuildingSprite(p)})),...runes,sealAltar,...portals.map(p=>({...p,...sealGateSprite(p)}))];
+  const props=[...bridgeRails(land.crossings),...makeChains(portals),...ruins,...land.rocks,...enemyFires,...snags,...plants,...fires,...sealWardObjects(standards),...towers.map(p=>({...p,...smallBuildingSprite(p)})),...runes,sealAltar,...portals.map(p=>({...p,...sealGateSprite(p)}))];
   const motion=createSealMotion(),lit=new Set(runes.map(r=>r.runeIndex));
   const forest=createForestEffects(land,plants),air=battlefieldAir(land);
   const objects=props.map(p=>{
@@ -83,6 +83,7 @@ export function createMap(ctx,art){
     g.drawImage(terrain,0,0,mapWidth,mapHeight);
     g.save();project(g);
     air.drawGround(g,bounds,sky);
+    drawVents(g,bounds,land,t,reduced);
     drawWallLights(g,light,t);
     if(sealArrayVisible(bounds)){
       drawSealLight(g,light,t);

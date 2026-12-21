@@ -102,6 +102,15 @@ export function battlefieldAir(land){
   banks.push([axis,1060,1090,88,2,.22],[axis,1770,840,76,0,.31]);
   lights.push([axis,1374,209,156,'ice',.24],[axis+302,1492,156,85,'peach',.28]);
   shafts.push([axis-144,1580,195,708,'ice',.45,.51]);
+  for(const side of sides){
+    const tint=side===1?'peach':'ice';
+    shafts.push([axis+side*734,917,176,716,tint,.52,.45],[axis+side*1114,321,111,589,tint,.45,.39]);
+    banks.push([axis+side*805,765,703,89,2,.28]);
+    lights.push([axis+side*830,819,215,116,tint,.22]);
+  }
+  for(const {x,y,kind,seed} of land.rifts.vents){
+    if(seed%17<1)lights.push([x,y,86,51,['ice','lilac','peach'][kind],.3]);
+  }
   const air=createMountainAir({seed:7381,ambient:.12,shafts,banks,lights,wisps,drawPool:drawStaticSprite});
   const sea=createCloudSea(land);
   return {...air,drawGround(g,b,sky){

@@ -1,3 +1,4 @@
+import {gradeMaterial} from './material-grade.js';
 import {trialModes} from '../maps/trials.js';
 import {pointsLabel} from '../skills/skill-grades.js';
 import {bindLobby} from './dungeon-lobby.js';
@@ -88,8 +89,9 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     bossArt.hidden=!selected.bossArt;
     if(selected.bossArt)bossArt.src=selected.bossArt;
 
-    rewards.replaceChildren(...selected.rewards.map(({image,name})=>{
+    rewards.replaceChildren(...selected.rewards.map(({id,image,name})=>{
       const item=element('li');
+      gradeMaterial(item,id,'row');
       item.title=name;
       item.append(artwork(image),element('span',name));
       return item;

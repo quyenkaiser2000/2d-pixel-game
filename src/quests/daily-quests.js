@@ -47,7 +47,7 @@ const gift = (id, name, count) => Object.freeze({id, name, count});
 const stones = count => gift('linh-thach', 'Linh Thạch', count);
 const herb = count => gift('alchemy:herb', 'Linh thảo', count);
 const core = count => gift('alchemy:core', 'Yêu Đan Tuyết Lang', count);
-const frost = count => gift('alchemy:frost', 'Hàn Tinh Luyện Đan', count);
+const frost = count => gift('alchemy:frost', 'Hàn Tinh Dược', count);
 const metal = count => gift('linh-thiet', 'Linh Thiết', count);
 const feed = count => gift('thuc-an-linh-thu', 'Thức Ăn Linh Thú', count);
 const ward = count => gift('phu-ho-ren', 'Phù Hộ Rèn', count);

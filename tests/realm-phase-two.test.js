@@ -96,11 +96,11 @@ test('Kinh mạch, hộ thể và uy áp có hiệu lực thật',()=>{
   assert.equal(calculateHitDamage(1,100,0,{attackerRoots:roots(11),defenderRoots:roots(11)}),92);
 });
 
-test('Thưởng Lang Vương x5 một lần, không cộng tu vi',()=>{
+test('Thưởng Lang Vương một lần, không cộng tu vi',()=>{
   const result=awardWolf({progress:profile()},'king',3);
-  assert.equal(result.receipt.stones,60);
+  assert.equal(result.receipt.stones,13);
   assert.equal(result.progress.cultivation.progress,0);
-  assert.equal(result.progress.cultivation.initiation.rootFragments,5);
+  assert.equal(result.progress.cultivation.initiation.rootFragments,0);
   assert.equal(awardWolf(result,'king',3).progress,undefined);
 });
 

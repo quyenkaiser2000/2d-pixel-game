@@ -1,3 +1,4 @@
+import {inspect,pinButton} from './material-guide.js';
 import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
@@ -282,6 +283,10 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
         const {label,source}=materials.get(id);
         return `<div class="bao-ingredient" title="${source}"><img alt="" src="${materialIconUrl(id)}"><span>${label}<small>${source}</small></span><b class="${held<need?'short':''}">${number(held)}/${need}</b></div>`;
       }).join('');
+    if(!maxed){
+      cost.querySelectorAll('.bao-ingredient').forEach((node,i)=>inspect(node,entries[i][0]));
+      pinButton(cost.querySelector('h4'),{page:slot,id:selected,name:item.name+' '+steps[level+1],costs:Object.fromEntries(entries)});
+    }
     if (flight && !maxed) cost.insertAdjacentHTML('beforeend',
       '<p class="bao-risk">Thất bại mất Linh Thạch và nguyên liệu, giữ nguyên tầng.</p>');
     const actions=find('.bao-actions');
@@ -331,9 +336,9 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     }
   }
 
-  return hero=>{
+  return (hero,focus)=>{
     player=hero.player;
-    if (!busy) selected=activeArtifact(player.equipment,slot)?.id??catalog[0].id;
+    if (!busy) selected=catalog.find(row=>row.id===focus)?.id??activeArtifact(player.equipment,slot)?.id??catalog[0].id;
     stage.classList.remove('is-awakened');
     render();
   };

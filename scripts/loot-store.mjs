@@ -24,7 +24,8 @@ import {randomInt} from 'node:crypto';
 import {comprehendSwordSkill} from '../src/skills/sword-study.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
-import {usedChests,consumeChest,finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
+import {dungeonDay} from './dungeon-admission.mjs';
+import {admission,usedChests,consumeChest,finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 import {purgeDaily,recordDaily} from './daily-store.mjs';
 import {lootDailyEvent} from '../src/quests/daily-quests.js';
 
@@ -131,9 +132,18 @@ export function* rewardPvpVictory(winner,loser,now) {
 export function* lootView(accountId,now=Date.now()) {
   const rows=yield query(`select event_id,source,gifts,rolled_at from @loot_receipts
     where account_id=? and claimed_at is null and source not like 'crane-proof:%' order by rolled_at,event_id`,accountId);
-  const [used]=yield query('select count(*) as total from @loot_receipts where account_id=? and source=? and window_key=?',
-    accountId,'kun-boss',dayAt(now));
-  return {receipts:displayReceipts(rows),kunLeft:Math.max(0,lootSources['kun-boss'].limit-Number(used.total))};
+  const hour='hour:'+Math.floor(now/3600000),day=dayAt(now);
+  const totals=yield query(`select source,window_key,count(*) as n from @loot_receipts
+    where account_id=? and window_key in (?,?) group by source,window_key`,accountId,hour,day);
+  const remaining={};
+  for(const [key,{limit,window}] of Object.entries(lootSources)){
+    if(!limit||window==='run')continue;
+    const row=totals.find(r=>r.source===key&&r.window_key===(window==='hour'?hour:day));
+    remaining[key]={limit,left:Math.max(0,limit-Number(row?.n??0))};
+  }
+  const [record]=yield admission(accountId);
+  const chestsLeft=dailyChests-(record?.day===dungeonDay(now)?Number(record.used):0);
+  return {receipts:displayReceipts(rows),kunLeft:remaining['kun-boss'].left,remaining,chestsLeft};
 }
 
 function* dungeonRecipients(runId,ids) {

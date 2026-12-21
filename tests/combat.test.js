@@ -221,15 +221,15 @@ test('Kiếm Khí trừ 3, 4 và 6 máu của Tuyết Lang, hạ quái ở đòn
   const {equipment} = hero.player;
   assert.deepEqual(equipment.inventory, []);
   const expected = {
-    fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0,
-    'cuc-linh-tuy':0, 'linh-thiet':2, 'phu-ho-ren':0
+    fang:1, hide:1, frost:0, thorn:0, scale:0, moon:0,
+    'cuc-linh-tuy':0, 'linh-thiet':0, 'phu-ho-ren':0
   };
   for (const [id,count] of Object.entries(expected)) assert.equal(equipment.materials[id],count,id);
-  assert.equal(getSpiritStones(hero.player), 12);
+  assert.equal(getSpiritStones(hero.player), 5);
   combat.attack();
   advanceFrames(20);
   for (const [id,count] of Object.entries(expected)) assert.equal(equipment.materials[id],count,id);
-  assert.equal(getSpiritStones(hero.player), 12);
+  assert.equal(getSpiritStones(hero.player), 5);
 });
 
 test('Tuyết Lang chỉ gieo và cấp vật phẩm hiếm một lần khi bị hạ', () => {
@@ -241,12 +241,16 @@ test('Tuyết Lang chỉ gieo và cấp vật phẩm hiếm một lần khi bị
   enemy.toggleTarget();
   killWolf(combat, enemy, advanceFrames);
   assert.equal(enemy.wolf.hp, 0);
-  assert.equal(rolls, 3);
+  assert.equal(rolls, 7);
+  assert.equal(hero.player.equipment.materials['kiem-bach-nha'], 1);
+  assert.equal(hero.player.cultivation.initiation.alchemy.materials.core, 1);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
   assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
   combat.attack();
   advanceFrames(30);
-  assert.equal(rolls, 3);
+  assert.equal(rolls, 7);
+  assert.equal(hero.player.equipment.materials['kiem-bach-nha'], 1);
+  assert.equal(hero.player.cultivation.initiation.alchemy.materials.core, 1);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
   assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
 });

@@ -1,3 +1,6 @@
+import {gradeMaterial} from './material-grade.js';
+import {materialIcon} from './loot-icons.js';
+import {inspect,pinButton} from './material-guide.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {equipmentMaterials,getEquipmentItem,getEnhancementLevel} from '../characters/equipment.js';
 
@@ -53,8 +56,19 @@ export function bindSmithSupplies(host,{getPlayer,submit,online}) {
     list.replaceChildren(...smithSupplies.map(({id,name,costs,source})=>{
       const row=el('li');
       const caption=el('span',name+' ×'+(materials[id]??0));
+      gradeMaterial(caption,id);
       caption.append(el('small',costs?Object.entries(costs).map(([key,count])=>count+' '+names.get(key)).join(' + '):source));
-      row.append(caption);
+      row.dataset.smith=id;
+      if(costs){
+        const details=caption.querySelector('small');
+        details.replaceChildren();
+        for(const [key,count] of Object.entries(costs)){
+          const ingredient=el('span',names.get(key)+' '+(materials[key]??0)+'/'+count);
+          gradeMaterial(ingredient,key);ingredient.prepend(materialIcon(key));inspect(ingredient,key);details.append(ingredient,'  ');
+        }
+        pinButton(row,{page:'smith',id,name,costs});
+      }
+      row.prepend(materialIcon(id),caption);
       if (costs) row.append(button('Chế',{action:'smith',id},Object.entries(costs).some(([key,count])=>(materials[key]??0)<count)));
       return row;
     }));

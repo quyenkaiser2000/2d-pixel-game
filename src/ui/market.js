@@ -1,3 +1,4 @@
+import {gradeMaterial} from './material-grade.js';
 import {marketItem,marketKinds,marketGrades,allowance,marketTax,pillPairLimit} from '../characters/market.js';
 import {showItemImage} from './equipment-panel.js';
 import {materialIcon} from './loot-icons.js';
@@ -78,7 +79,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       if (!dialog.open && version===noticeVersion) {notice(pending>0);badge(unread);}
     } catch { /* Retry on the next poll. */ }
   }
-  function start(section) {
+  function start(section,query='') {
     tab=section;page=0;selected=view=undefined;
     const inbox=tab==='mail';
     const title=inbox?'Hộp thư':'Phường Thị';
@@ -87,10 +88,13 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     find('nav').hidden=inbox;
     filter.hidden=summary.hidden=pages.hidden=true;
     for (const node of [list,info,find('.mt-wallet')]) node.replaceChildren();
-    reset();
+    reset();search.value=query;
     if (!dialog.open) openDialog(dialog);
     load();
   }
+  dialog.addEventListener('find-market-item',event=>{
+    if(enabled()&&!busy&&level()>=3)start('buy',event.detail);
+  });
   mail.hidden=trigger.hidden=false;
   mail.onclick=()=>{if (enabled() && !busy) start('mail');};
   trigger.onclick=()=>{
@@ -203,6 +207,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       const row=button('',()=>{show(m);if (m.unread) load({read:m.id});},'mt-row');
       row.dataset.id=m.id;
       const subject=el('span',(m.sold?'Đã bán ':'Đã mua ')+item.name+' ×'+m.qty);
+      gradeMaterial(subject,item.id);
       subject.append(gradeLine(item,(item.pill?item.grade+' · ':'')+new Date(m.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})));
       row.append(icon(item),subject,el('small',m.unread?'Mới':''),el('b',(m.sold?'+':'−')+number(m.total-m.tax)+' LT'));
       list.append(row);
@@ -246,7 +251,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     for (const r of visible) {
       const item=marketItem(r.item??r.id);
       const b=button('',()=>select(b,r,item),'mt-row');
-      const copy=el('span',r.label??item.name);
+      const copy=gradeMaterial(el('span',r.label??item.name),item.id);
       const sub=history?new Date(r.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):
         mine?timeLeft(r.expires-now()):r.reason || item.grade+' · '+item.kind;
       copy.append(gradeLine(item,(item.pill && (history||mine)?item.grade+' · ':'')+sub));
@@ -265,7 +270,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     }
   }
   function detail(r,item) {
-    info.replaceChildren(icon(item),el('h3',r.label??item.name));
+    info.replaceChildren(icon(item),gradeMaterial(el('h3',r.label??item.name),item.id));
     info.scrollTop=0;
     const add=text=>info.append(el('p',text));
     if (item?.pill) info.append(gradeLine(item,item.grade+' · '+item.description));

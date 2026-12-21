@@ -273,7 +273,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   // Người chơi mới đủ tầng vào tổ đội mà không cần đi chính tuyến.
   const positioned={...afterForge.progress,tier:'luyen-khi-5',location:{map:'tong-mon',x:1760,y:1039},
     cultivation:{...afterForge.progress.cultivation,
-      initiation:{...afterForge.progress.journeys['tu-luyen'],rootTiers:{hoa:5,kim:5},rootFragments:2}}};
+      initiation:{...afterForge.progress.journeys['tu-luyen'],rootTiers:{hoa:5,kim:5},rootFragments:3}}};
   await api.saveHealth(accountId,{...health,lastCombatAt:0});
   const positionedRevision=afterForge.revision+1;
   assert.equal((await seed(loginToken,afterForge.revision,positioned)).status,200);

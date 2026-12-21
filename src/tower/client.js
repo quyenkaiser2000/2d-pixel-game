@@ -170,7 +170,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     },
     open(item){
       if(run || panel.isOpen()) return;
-      if(!item.rank) return panel.open();
+      if(!item.rank) return panel.open(item.shop?'shop':'climb');
       const entry=player.towerBoard?.permanent?.[item.rank-1];
       if(entry) panel.inspect(entry);
       else panel.open('rank');

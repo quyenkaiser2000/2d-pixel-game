@@ -120,3 +120,30 @@ test('Máy chủ chế nhiều lần, kiểm tra số lần và báo phẩm Thư
   assert.equal((await call('forge', 'POST', {...request, revision:1, count:3})).status, 409);
   assert.ok(revision > 1);
 });
+
+test('Tuyết Vĩ Mao chỉ tăng tỷ lệ khi chọn, Băng Tàm Ti chỉ tiêu hao khi hỏng', () => {
+  const player = playerWith({fang:6,'tuyet-vi-mao':2,'bang-tam-ti':1});
+  const options = {useFur:true,useSilk:true};
+  const view = previewForge(player,blueprint,options);
+  assert.equal(view.chance,95);
+  assert.equal(view.maxBatch,2);
+  assert.deepEqual(view.protectedCosts,{fang:2});
+  assert.deepEqual(view.failureCosts,{'bang-tam-ti':1});
+  assert.equal(previewForge(player,blueprint).chance,90);
+  const crafted = craftEquipmentBatch(player,blueprint.id,{...options,roll:()=>.94});
+  assert.equal(crafted.succeeded,1);
+  assert.deepEqual(crafted.consumed,{fang:2,'tuyet-vi-mao':1});
+  const failed = craftEquipmentBatch(player,blueprint.id,{...options,roll:fail});
+  assert.deepEqual(failed.consumed,{'bang-tam-ti':1,'tuyet-vi-mao':1});
+  assert.equal(player.equipment.materials.fang,4);
+  assert.equal(craftEquipmentBatch(player,blueprint.id,options),null);
+});
+
+test('Chế hàng loạt dừng khi hết Băng Tàm Ti, không tự bỏ bảo vệ', () => {
+  const player = playerWith({fang:6,'bang-tam-ti':1});
+  const result = craftEquipmentBatch(player,blueprint.id,{useSilk:true,count:3,roll:fail});
+  assert.equal(result.stopped,'booster');
+  assert.equal(result.attempts,1);
+  assert.equal(player.equipment.materials.fang,6);
+  assert.equal(player.equipment.materials['bang-tam-ti'],0);
+});

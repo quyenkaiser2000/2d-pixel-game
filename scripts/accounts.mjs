@@ -413,7 +413,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
           return;
         }
         const training = lesson?.step === 'lesson-craft';
-        const options = {mode:body.mode, useBooster:body.useBooster === true};
+        const options = {mode:body.mode, useBooster:body.useBooster === true,
+          useFur:body.useFur === true, useSilk:body.useSilk === true};
         const result = artifact ? applyArtifact(player,{action:body.action,id:body.id,look:body.look})
           : !forging ? sellForgedItem(player, body.itemId)
           : training ? craftEquipment(player, trainingForgeRecipe, {mode:'forge', useBooster:true})

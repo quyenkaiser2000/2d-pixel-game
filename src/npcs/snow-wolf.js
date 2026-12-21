@@ -1,12 +1,12 @@
 import {recordImpact} from '../effects/battle-readout.js';
 import {kingArts,rotation,inKingArt} from './wolf-king.js';
 import {freshWolf,pursuitPoint,wolfCue,wolfRanks} from './hunt-tactics.js';
-import {wolfEncounterExtras,wolfFactor} from '../characters/loot-catalog.js';
+import {rollWolf,wolfStones} from '../characters/loot-catalog.js';
 import {clamp} from '../engine/pixels.js';
 import {grantSpiritStones} from '../characters/currency.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
-import {addCraftMaterials, rollEquipmentDrops} from '../characters/equipment-crafting.js';
-import {enhancementMetalId, enhancementProtectionId, equipmentMaterialDrops, refinementMaterialId} from '../characters/equipment.js';
+import {addCraftMaterials} from '../characters/equipment-crafting.js';
+import {enhancementProtectionId, refinementMaterialId} from '../characters/equipment.js';
 import {calculateHitDamage} from '../skills/combat-stats.js';
 import {techniques} from '../skills/sword-combo.js';
 import {swordDomainEffect} from '../skills/sword-domain.js';
@@ -15,8 +15,7 @@ const lockRange = 270;
 const lockReleaseRange = 330;
 const wolfBiteMultiplier = 1.05;
 const wolfPounceMultiplier = 1.95;
-const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
-export const wolfSpiritStones = wolfEncounterExtras.stones;
+export const wolfSpiritStones = wolfStones[0];
 
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit, onStrike, onGuard, onSword, onArea, onDodge, rank=0} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
@@ -104,15 +103,11 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       wolf.age=0;
       encounter.outcome='won';
       if (onDefeat) { onDefeat(); return; }
-      const loot = rollEquipmentDrops('tuyet-lang', rollLoot);
-      const factor=wolfFactor(rank);
-      for (const id of Object.keys(loot)) loot[id]*=factor;
-      addCraftMaterials(hero.player.equipment, loot);
-      hero.player.cultivation.initiation.alchemy.materials.core+=factor*wolfEncounterExtras.core;
-      hero.player.cultivation.initiation.alchemy.materials.frost+=factor*wolfEncounterExtras.frost;
-      hero.player.cultivation.initiation.rootFragments+=factor*wolfEncounterExtras.fragments;
-      grantSpiritStones(hero.player, factor*wolfSpiritStones);
-      if (factor>1) hud.showStatus?.(wolfStats.name+' · Chiến lợi phẩm ×'+factor);
+      const {materials:loot,core,stones}=rollWolf(rank,rollLoot);
+      addCraftMaterials(hero.player.equipment,loot);
+      hero.player.cultivation.initiation.alchemy.materials.core+=core;
+      grantSpiritStones(hero.player,stones);
+      hud.showStatus?.(wolfStats.name+' · +'+stones+' Linh Thạch');
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
       encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);
     }

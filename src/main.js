@@ -1,3 +1,7 @@
+import {bindGuide} from './ui/material-guide.js';
+import {marketItem} from './characters/market.js';
+import {itemName,openItemDetail,closeItemDetail} from './ui/item-detail.js';
+import {itemPoints} from './maps/harvest-sites.js';
 import {tideId,tideProtectionMs} from './maps/tran-uyen/event.js';
 import {bindTide} from './ui/tran-uyen.js';
 import {bindPetHud} from './ui/pet-hud.js';
@@ -982,7 +986,7 @@ const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 // Trang vừa tự tải lại vì game cập nhật: đi tiếp vào bản đồ người chơi đang mở dở.
@@ -2798,7 +2802,7 @@ function tick(now, simulationOnly = false) {
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
       if (onlineAccount && player && applyWolfReward(player, presence.wolfReward())) {
-        if (presence.wolfReward().rank) showStatus('Thưởng săn sói ×'+[1,2,3,5][presence.wolfReward().rank]);
+        showStatus('Đã nhận thưởng săn Tuyết Lang.');
         if (liveHero) liveHero.wolfPickupUntil=performance.now()+1300;
         hud.onChapterProgress();
         void accounts.play('sync');
@@ -3340,6 +3344,46 @@ function showItemInteraction() {
   hud.interactButton.hidden=false;
   setText(hud.interactLabel,label);
 }
+async function goToMaterial({page,id,shop,...options}){
+  if(!liveHero||pendingMap||!liveHero.hp||playBlocked||tower?.active)return;
+  const destination=page==='smith'?'enhancement':page==='refine'?'craft':page;
+  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','tower','market','site','hunt','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
+  closeItemDetail();
+  for(const dialog of [featureDialog,quietSeatDialog,alchemistDialog,itemDialog])if(dialog.open)dialog.close();
+  itemWorkspace.close();
+  if(isDialogOpen())return;
+  if(featureLevels[destination]&&!featureUnlocked(player,destination))return showStatus('Cần Luyện Khí '+featureLevels[destination]+'.');
+  switch(page){
+    case 'site':return guideToItemPoint(id==='herb'?{...herbs[0],map:defaultMap,name:'Linh Dược Các'}:itemPoints.find(site=>site.id===id));
+    case 'hunt':{
+      const camp=id==='tuyet-lang'?snowWolfDen:huntSpecies.get(id);
+      if(camp)return guideToItemPoint({map:camp.area??camp.map,name:camp.name},camp);
+      return;
+    }
+    case 'tower':
+      if(activeMap!==defaultMap&&!await travelToMap(defaultMap))return;
+      return approachTower({...towerKeeper,shop});
+    case 'dungeon':return dungeonPanel.open(id);
+    case 'boss':return worldBossPanel.open();
+    case 'market':return marketDialog.dispatchEvent(new CustomEvent('find-market-item',{detail:marketItem(id)?.name??''}));
+    case 'exchange':return itemWorkspace.open('exchange');
+    case 'daily':return dailyButton.click();
+    case 'checkin':return checkinButton.click();
+    case 'furnace':return openAlchemist('furnace',false,id);
+  }
+  showFeature(destination,liveHero,liveCombatPower,{...options,id,mode:page==='refine'?'refine':options.mode});
+  openDialog(featureDialog);
+  const panel=featureDialog.querySelector('[data-hud-panel="'+destination+'"]');
+  if(page==='smith')panel.querySelector('.item-workspace-tabs button:last-child')?.click();
+  if(page==='mounts'&&options.tab)panel.querySelector('[data-mount-tab="'+CSS.escape(options.tab)+'"]')?.click();
+  const target=page==='smith'?'[data-smith]':page==='alchemy'?'[data-alchemy-recipe]':'[data-forge-select]';
+  const node=[...panel.querySelectorAll(target)].find(n=>(n.dataset.smith??n.dataset.alchemyRecipe??n.dataset.forgeSelect)===id);
+  if(node){
+    node.scrollIntoView({block:'nearest',inline:'nearest'});
+    node.animate([{outline:'2px solid #ffd887'},{outline:'2px solid transparent'}],{duration:1600});
+  }
+}
+
 function openItemFeature(page) {
   if (!liveHero || pendingMap) return;
   itemWorkspace.close();
@@ -3408,7 +3452,7 @@ async function claimHuntLoot() {
         huntClaims.splice(0,batch.length);
         if (error.message==='Phần thưởng đã nhận hoặc chưa có.') continue;
         for (const {gifts,name} of batch) {
-          rewards.show(gifts.map(({id,name:label,count})=>({label:`${label} · chờ nhận`,amount:count,icon:materialIconUrl(id)})));
+          rewards.show(gifts.map(({id,name:label,count})=>({id,label:`${label} · chờ nhận`,amount:count,icon:materialIconUrl(id)})));
           showStatus(`${error.message} Đồ của ${name} đang ở Thưởng chờ nhận.`);
         }
         continue;
@@ -3788,6 +3832,8 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
+    bindGuide({player:()=>player,account:account.username,status:showStatus,loot:accounts.loadLoot,
+      inspect:id=>openItemDetail(id,player),name:itemName,go:action=>goToMaterial(action).catch(error=>showStatus(error.message))});
     bindMarket(marketDialog,{accounts,openDialog,showStatus,level:()=>realmLevel(player.tier),
       enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen(),
       apply:reply=>{

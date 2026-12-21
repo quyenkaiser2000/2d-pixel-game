@@ -99,7 +99,7 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(wolfReceipt.count, 1);
   assert.deepEqual(await api.awardWolf(accountId, 'sqlite-wolf-test'), wolfReceipt);
   const {account:afterWolf} = await (await call('account', {token:newToken})).json();
-  assert.equal(restorePlayer(afterWolf.progress).player.cultivation.initiation.rootFragments, 1);
+  assert.equal(restorePlayer(afterWolf.progress).player.cultivation.initiation.rootFragments, 0);
   assert.equal((await (await call('account', {token})).json()).account, null);
 
   const cavePosition={map:'dong-bang-mach',x:1680,y:2112};

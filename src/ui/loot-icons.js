@@ -1,4 +1,5 @@
-const forgeIcons=new Set(['cuc-linh-tuy','fang','frost','hide','linh-thach','linh-thiet','moon','phu-ho-ren','scale','thorn']);
+import {gradeMaterial} from './material-grade.js';
+const forgeIcons=new Set(['thanh-phong-linh-phan','han-suong-bang-tam','nguyet-hoa-linh-lo','cuc-linh-tuy','fang','frost','hide','linh-thach','linh-thiet','moon','phu-ho-ren','scale','thorn']);
 const regionalIcons=new Set([
   'moi-thu-hac', 'thuc-an-linh-thu', 'long-hac-rung', 'linh-vu-so-khai',
   'an-cat', 'an-chuyen-ren', 'an-kiem-dau', 'bac-minh-tran-hai',
@@ -58,6 +59,8 @@ const mountMaterials = new Map([
   ['thuy-lan', 'thuy-lan']
 ]);
 export function materialIconUrl(id) {
+  if (id==="alchemy:frost") return new URL("../../assets/ui/alchemy/frost.png",import.meta.url).href;
+  if (id==="core") id="alchemy:core";
   const alchemy = id?.startsWith?.('alchemy:') ? id.slice(8) : id;
   if (alchemyIcons.has(alchemy)) return new URL('../../assets/ui/alchemy/' + alchemy + '.png', import.meta.url).href;
   const mount = mountMaterials.get(id);
@@ -77,5 +80,5 @@ export function materialIcon(id) {
   image.className='loot-item-icon';
   image.alt='';
   image.src=materialIconUrl(id);
-  return image;
+  return gradeMaterial(image,id,'icon');
 }

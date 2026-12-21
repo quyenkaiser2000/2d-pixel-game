@@ -62,9 +62,10 @@ function journey({boost=false,failOnce=false}={}) {
       assert.ok(gathered.changed,gathered.reason);
       harvests++;
     }
-    while(materials().core<cost*(needs.core??0) || materials().frost<cost*(needs.frost??0)) {
+    while(materials().frost<cost*(needs.frost??0)) hunt('bang-tam');
+    while(materials().core<cost*(needs.core??0)) {
       const prior=saved.progress.cultivation.progress;
-      saved.progress=awardWolf(saved,'victory-'+wins,wins%4).progress;
+      saved.progress=awardWolf(saved,'victory-'+wins,wins%4,()=>.1).progress;
       assert.equal(saved.progress.cultivation.progress,prior);
       wins++;
       assert.ok(wins<50);
@@ -116,7 +117,7 @@ test('Phàm Nhân đến Trúc Cơ qua hái thuốc, nhận thưởng, luyện �
     assert.equal(run.wins,options.failOnce?14:12);
     assert.equal(run.failures,options.failOnce?1:0);
     if (!options.boost) assert.equal(run.seconds,options.failOnce?9500:9000);
-    else assert.ok(run.seconds>=6000 && run.seconds<6100);
+    else assert.equal(run.seconds,9000-run.stones*30);
   }
 });
 

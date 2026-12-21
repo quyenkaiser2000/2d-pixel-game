@@ -332,7 +332,7 @@ test('Bán món vừa chế tạo chỉ trả Linh Thạch một lần và dọn
 
 test('Tuyết Lang cấp nguyên liệu Tùng Mộc, ba bộ sau cần nguyên liệu đặc trưng', () => {
   const player = createPlayer(perfectedTier);
-  for (let i = 0; i < 8; i++) addCraftMaterials(player.equipment, equipmentMaterialDrops['tuyet-lang']);
+  for (let i = 0; i < 8; i++) addCraftMaterials(player.equipment, rollEquipmentDrops('tuyet-lang',()=>.01));
   for (const {id:slot} of equipmentSlots) {
     const blueprint = getForgeRecipe(`hoang-tung-moc-${slot}`);
     assert.equal(previewForge(player, blueprint).canCraft, true);
@@ -505,16 +505,16 @@ test('Tinh luyện kiểm tra đúng món Thượng, giữ phôi và linh tủy 
   assert.equal(craftEquipment(player, blueprint.id, {...refine, ...successfulRoll}), null);
 });
 
-test('Tuyết Lang gieo Cực Linh Tủy và Phù Hộ Rèn độc lập với tỷ lệ 0,5% và 12%', () => {
+test('Tuyết Lang gieo Cực Linh Tủy và Phù Hộ Rèn độc lập với tỷ lệ 0,5% và 5%', () => {
   const common = equipmentMaterialDrops['tuyet-lang'];
   const wolfDrop = (...values) => {
     const rolls = values.values();
     return rollEquipmentDrops('tuyet-lang', () => rolls.next().value);
   };
-  assert.deepEqual(wolfDrop(.00499, .12), {...common, [refinementMaterialId]:1});
-  assert.deepEqual(wolfDrop(.005, .11999), {...common, [enhancementProtectionId]:1});
-  assert.deepEqual(wolfDrop(.00499, .11999), {...common, [refinementMaterialId]:1, [enhancementProtectionId]:1});
-  assert.deepEqual(wolfDrop(.005, .12), common);
+  assert.deepEqual(wolfDrop(.00499, .05), {...common, [refinementMaterialId]:1});
+  assert.deepEqual(wolfDrop(.005, .04999), {...common, [enhancementProtectionId]:1});
+  assert.deepEqual(wolfDrop(.00499, .04999), {...common, [refinementMaterialId]:1, [enhancementProtectionId]:1});
+  assert.deepEqual(wolfDrop(.005, .05), common);
   assert.deepEqual(rollEquipmentDrops('phong-nha-tru', () => assert.fail('Quái này không gieo vật phẩm hiếm')),
     equipmentMaterialDrops['phong-nha-tru']);
 });

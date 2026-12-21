@@ -1,3 +1,5 @@
+import {gradeMaterial} from './material-grade.js';
+import {inspect,pinButton} from './material-guide.js';
 import {abilities,petStats,restoreSpirit,roles,slots as gearSlots,sets,grades,unlock,recipe} from '../characters/linh-thu.js';
 import {kunMounts,craneMounts,deerMounts,tigerMounts} from '../characters/mounts.js';
 import {craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneAttributes,craneMaterials} from '../characters/crane.js';
@@ -47,7 +49,7 @@ function icon(id) {
   const image=element('img');
   image.src=new URL(`../../assets/ui/mounts/${newArt[id]}.webp`,import.meta.url).href;
   image.alt='';
-  return image;
+  return gradeMaterial(image,id,'icon');
 }
 
 function card(parent,title,description,art) {
@@ -87,6 +89,7 @@ function materialFact(parent,id,stock,need) {
   const {label,source}=materials[id]??{label:id,source:''};
   const held=stock[id]??0;
   const row=fact(parent,label,need===undefined?number.format(held):`${held}/${need}`,source,icon(id));
+  gradeMaterial(row.querySelector('span'),id);
   if (need!==undefined && held<need) row.dataset.missing='';
 }
 
@@ -325,8 +328,9 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
         if(count<n){text.className='short';missing=true;}
         part.append(icon(key),element('span',name),text);
         part.title=materials[key]?.source??'';
-        line.append(part);
+        inspect(part,key);line.append(part);
       }
+      pinButton(line,{page:'mounts',id:a.id+'-'+id,tab,gearIndex,petId:a.id,name:(a.name||mount.name)+' · '+label,costs:cost});
       box.append(line);
       const disabled=missing||!isActive||id==='evolution'&&a.level<a.tier*10;
       box.append(button(label,()=>fire(id,target),busy||disabled,'mount-primary'));
@@ -557,5 +561,12 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
     const label=controls.querySelector('[data-recovery-time]');
     if(label&&wait) setText(label,'Đang hồi phục · '+wait+' giây');
   });
-  return view=>{ hero=view; render(); };
+  return (view,focus)=>{
+    hero=view;
+    if(focus?.petId){
+      panel.dataset.focusPet=focus.petId;
+      gearIndex=focus.gearIndex??0;
+    }
+    render();
+  };
 }

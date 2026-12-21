@@ -1,3 +1,4 @@
+import {materialGrades,materialGradeName} from './material-grades.js';
 import {equipmentMaterials,baseItemId,getEquipmentItem,getEnhancementLevel} from './equipment.js';
 import {forgeSalePrice,forgeBoosters} from './equipment-crafting.js';
 import {alchemyMaterials,pillRecipes,pillQualities,pillGrades,pillCount,effectText} from './alchemy.js';
@@ -60,12 +61,11 @@ export function allowance(quota,item) {
   return Math.max(0,Math.min(quota.limit-quota.used,item.daily-(quota.items[marketFamily(item.id)]??0),
     item.gear?quota.gearLimit-quota.gearUsed:Infinity));
 }
-const rare=new Set(['cuc-linh-tuy','phu-ho-ren','vay-con-to','dung-hoa-tam','bang-mach-tinh-hach','lien-tam-chau','an-chuyen-ren']);
 const ores=new Set(['linh-thiet','frost','sa-thiet','xich-sa-thach','hac-dieu-thach','hoa-tinh','vun-linh-thiet','trieu-ngoc']);
 const herbs=new Set(['linh-lo','thanh-lien-tu','tung-moc-tam','truc-bi','alchemy:herb']);
 const labels=['Hạ phẩm','Trung phẩm','Thượng phẩm','Cực phẩm'];
 export const marketKinds=['Trang bị','Đan dược','Linh thảo','Khoáng thạch','Nguyên liệu','Vật tư'];
-export const marketGrades=labels;
+export const marketGrades=[...Object.values(materialGrades),...labels];
 export function marketItem(id) {
   if (pillCatalog.has(id)) return pillCatalog.get(id);
   const gear=getEquipmentItem(id);
@@ -80,8 +80,8 @@ export function marketItem(id) {
   if (!limits.has(id) || !(herb || supply || material)) return;
   const kind=supply && /-(dan|tan)$/.test(id)?'Đan dược':supply?'Vật tư':
     herbs.has(id)?'Linh thảo':ores.has(id)?'Khoáng thạch':'Nguyên liệu';
-  const grade=rare.has(id)?2:supply || id==='alchemy:core' || id==='alchemy:frost' || id==='linh-thiet'?1:0;
-  return {id,name:herb||supply?.name||material.label,kind,grade:labels[grade],
+  const grade=materialGradeName(id)??labels[supply?1:0];
+  return {id,name:herb||supply?.name||material.label,kind,grade,
     description:supply?.description||material?.source||'Đan Phòng',...limits.get(id)};
 }
 export function marketStock(player) {

@@ -1,3 +1,6 @@
+import {materialIcon} from './loot-icons.js';
+import {ingredient} from './material-catalog.js';
+import {inspect,pinButton} from './material-guide.js';
 import {ordersPage} from './alchemy-orders.js';
 import {skillTree,specialties} from './alchemy-study.js';
 import {alchemyStudy, activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
@@ -89,7 +92,7 @@ function furnacePage(p,id,busy) {
   const costs=Object.entries(f.cost??{}).map(([key,n])=>{
     const stones=key==='stones';
     const have=stones?p.currency.linhThach:p.cultivation.initiation.alchemy.materials[key];
-    return `<div class="dan-row" title="${stones?'Linh thạch':alchemyMaterialSources[key]}">
+    return `<div class="dan-row" data-furnace-cost="${ingredient(key,true)}" title="${stones?'Linh thạch':alchemyMaterialSources[key]}">
       <span>${stones?'Linh thạch':alchemyMaterials[key]}</span>
       <strong class="${have<n?'dan-missing':''}">${have} / ${n}</strong></div>`;
   }).join('');
@@ -99,8 +102,8 @@ function furnacePage(p,id,busy) {
       <div class="dan-stage"><i data-vessel="${id}"></i><b>${f.tier} phẩm</b></div>
       <section><h3>${f.name}${f.owned?' +'+f.level:''}</h3>
         ${row(f.effect,'+'+f.bonus+'%'+(f.owned && f.cost?' → +'+(f.bonus+1)+'%':''))}
-        ${!f.unlocked?'<p>Đạt Nhất phẩm Đan Sư để nhận Thanh Đồng Lô và mở chế tạo.</p>':
-          f.cost?`<h4>${f.owned?'Nâng cấp lên +'+(f.level+1):'Chế tạo'} · Nguyên liệu</h4>${costs}`:'<p>Đã đạt cấp tối đa +5.</p>'}
+        ${!f.unlocked?'<p>Đạt Nhất phẩm Đan Sư để nhận Thanh Đồng Lô và mở chế tạo.</p>':''}
+        ${f.cost?`<h4>${f.owned?'Nâng cấp lên +'+(f.level+1):'Chế tạo'} · Nguyên liệu</h4>${costs}`:f.unlocked?'<p>Đã đạt cấp tối đa +5.</p>':''}
         <div class="dan-pot-actions">
           ${f.owned?action(f.active?'remove':'equip',f.active?'Tháo lò':'Trang bị'):''}
           ${f.cost && f.unlocked?action(operation,f.owned?'Nâng cấp':'Chế tạo',!f.affordable):''}
@@ -127,6 +130,15 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study
       page==='arts'?skillTree(p,art,disabled):
       page==='schools'?specialties(p,choice,disabled):
       page==='furnace'?furnacePage(p,pot,busy):page==='profile'?overview(p,profile):page==='recipes'?recipes(p):exams(p,profile,selected,busy);
+    if(page==='furnace'){
+      const f=furnaceInfo(p,pot),nodes=body.querySelectorAll('[data-furnace-cost]');
+      nodes.forEach(node=>{
+        const key=node.dataset.furnaceCost;
+        node.firstElementChild.prepend(materialIcon(key));
+        inspect(node,key);
+      });
+      if(nodes.length)pinButton(nodes[0].previousElementSibling,{page:'furnace',id:pot,name:f.name,costs:Object.fromEntries(Object.entries(f.cost).map(([k,n])=>[ingredient(k,true),n]))});
+    }
     body.scrollTop=0;
     if (message) {
       const status=body.querySelector('[role=status]');
@@ -204,5 +216,5 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study
     finally { busy=false; }
     if (dialog.open && getPlayer()===player && page!=='recipes') show(page,selected,page==='trial'?message:'');
   });
-  return (name='profile',use=false)=>{shop=use;pot=activeFurnace(getPlayer())?.id ?? 'bronze';show(name);openDialog(dialog);};
+  return (name='profile',use=false,focus)=>{shop=use;pot=focus??activeFurnace(getPlayer())?.id ?? 'bronze';show(name);openDialog(dialog);};
 }

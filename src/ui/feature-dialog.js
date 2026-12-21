@@ -145,21 +145,21 @@ export function bindFeatureDialog(dialog, actions) {
       }
     }
     if (page === 'equipment') showEquipment(hero);
-    if (page === 'flightGear') showFlightGear(hero);
+    if (page === 'flightGear') showFlightGear(hero,highlight?.id);
     if (page === 'artifacts') {
       artifactBack.hidden=!artifactFromEquipment;
-      showArtifacts(hero);
+      showArtifacts(hero,highlight?.id);
     }
     artifactFromEquipment=false;
-    if (page === 'craft') { showCraft(hero); craftTools.showMain(); }
-    if (page === 'alchemy') showAlchemy(player);
-    if (page === 'enhancement') { showEnhancement(hero); riftTools.showMain(); }
+    if (page === 'craft') { showCraft(hero,highlight); craftTools.showMain(); }
+    if (page === 'alchemy') showAlchemy(player,highlight?.id);
+    if (page === 'enhancement') { showEnhancement(hero,highlight); riftTools.showMain(); }
 
     if (page === 'skills') showSkills(hero);
     if (page === 'appearance') showAppearance(hero,highlight);
     if (page === 'achievements') void showAchievements(hero);
     if (page === 'quests') showChapterJournal(player);
-    if (page === 'mounts') showMounts(hero);
+    if (page === 'mounts') showMounts(hero,highlight);
     if (page === 'spirit-roots') {
       const choosingRoot = actions.choosingRoot();
       const {profile, testing} = choosingRoot ? {profile:player.spiritRoots, testing:false} : actions.getSpiritRootView(player);

@@ -101,11 +101,11 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
   }
 });
 
-test('Một vòng săn bốn cấp sói cho 11 yêu đan và 132 Linh thạch, không tăng tu vi',()=>{
+test('Một vòng săn bốn cấp sói luôn trúng cho 11 yêu đan và 35 Linh thạch, không tăng tu vi',()=>{
   let save={progress:{tier:'luyen-khi-1',cultivation:{progress:0}}};
-  for(let i=0;i<4;i++) save=awardWolf(save,'battle-'+i,i);
+  for(let i=0;i<4;i++) save=awardWolf(save,'battle-'+i,i,()=>0);
   assert.equal(save.progress.cultivation.initiation.alchemy.materials.core,11);
-  assert.equal(save.progress.currency.linhThach,132);
+  assert.equal(save.progress.currency.linhThach,35);
   assert.equal(save.progress.cultivation.progress,0);
 });
 

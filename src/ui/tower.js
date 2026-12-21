@@ -1,3 +1,4 @@
+import {gradeMaterial} from './material-grade.js';
 import {getEquipmentItem} from '../characters/equipment.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
@@ -50,7 +51,7 @@ function rewards(items) {
   const list=node('ul','tt-gifts');
   for(const {id,name,amount} of items) {
     const item=node('li');
-    item.append(icon(id),node('span','',name),node('b','','×'+number.format(amount)));
+    item.append(icon(id),gradeMaterial(node('span','',name),id),node('b','','×'+number.format(amount)));
     list.append(item);
   }
   return list;

@@ -1,3 +1,4 @@
+import {renderEnemies} from '../maps/tran-uyen/enemy-motion.js';
 import {tideId} from '../maps/tran-uyen/event.js';
 import {roster as tideRoster} from '../maps/tran-uyen/enemies.js';
 import {socialScene} from '../ui/social-scene.js';
@@ -429,7 +430,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     return {...localRenderer,
       get invasion(){return presence.tide();},
       get enemies(){
-        return presence.tide()?.mobs.map(m=>({...m,id:m.unit,selected:lockedId===m.id}));
+        return renderEnemies(presence.tide(),lockedId,performance.now());
       },drawDashGhosts(depthLayers) {
       combat.drawSwordGround(ctx,project);
       const hunts=presence.map()===tideId?[]:presence.hunts().filter(visible),now=performance.now();

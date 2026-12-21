@@ -2,7 +2,9 @@ import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
 import {crispFrame} from '../crisp-frame.js';
 import {wash} from '../tong-mon/inlay-art.js';
-import {basics,roster} from './enemies.js';
+import {animationFrame,bodyMotion,drawMotionAccents} from './enemy-motion.js';
+export {animationFrame} from './enemy-motion.js';
+import {roster} from './enemies.js';
 
 // Source rectangles and foot pivots. Attacking weapons extend past the normal cell.
 const poses={
@@ -21,44 +23,17 @@ const feet={
   'do-hon':[290,602,908,1226],
   'ma-quan':[297,603,922,1233]
 };
-// One full cycle per pair of planted feet. Keep body lift and contacts
-// on the same distance clock regardless of the frame rate.
-const cycles={'huyet-nga':72,'nhiep-hon':96,'thiet-giap':66,'do-hon':76,'ma-quan':96};
-function gait(m){return (m.stride/cycles[m.kind])%1;}
-export function animationFrame(m){
-  const dir=(Math.round(m.angle*4/Math.PI)+8)%8;
-  const row=[1,4,0,4,1,3,2,3][dir];
-  if(m.basic&&m.kind==='thiet-giap'&&row!==4){
-    // Alternate the lead fist rather than reusing the two-handed ground slam.
-    const punch=m.basic.progress>=.42&&m.basic.progress<.82;
-    const col=punch?(m.hand>0?1:2):0;
-    const mirror=col===2&&(row===1||row===3);
-    return {row,col,flip:(dir===0||dir===7)!==mirror};
-  }
-  const walking=m.state==='move',leaping=m.kind==='huyet-nga'&&m.state==='cast'&&m.timer<=m.leap;
-  const p=m.basic?.progress,release=basics[m.kind].ranged?.25:.47;
-  const casting=(m.state==='cast'&&!leaping)||(p>=.08&&p<release);
-  const hit=m.state==='hit'||leaping||(p>=release&&p<.81);
-  const beat=Math.floor(gait(m)*4);
-  let col=walking?[0,1,0,2][beat]:0;
-  let flip=dir===0||dir===1||dir===7;
-  if(row===4){
-    // The original three-quarter sheet has only one extended stride.
-    col=casting?2:hit?3:walking?beat%2:0;
-  }else{
-    const raised=m.kind==='do-hon'&&(row===1||row===3);
-    if(casting)col=raised?3:1;
-    if(hit&&raised)return {row:row===1?4:2,col:3,flip:row===3?!flip:flip};
-    if(hit)col=3;
-    // The second side and rear strides on these two sheets face right.
-    if(col===2&&(row===1||row===3)&&['ma-quan','thiet-giap'].includes(m.kind))flip=!flip;
-  }
-  return {row,col,flip};
-}
-
 export function createEnemyArt(art){
   const cache=new Map();
-  function sprite(id,row,col){
+  // Cache one raster per pose. Wait for wheel zoom to settle before
+  // rebuilding; the 75 units in a wave share the same few frames.
+  let density,pending,changed;
+  function sprite(id,row,col,ratio,time){
+    density??=ratio;
+    if(Math.abs(ratio-density)>.025){
+      if(!pending||Math.abs(ratio-pending)>.012){pending=ratio;changed=time;}
+      else if(time-changed>.14){density=ratio;pending=undefined;cache.clear();}
+    }else pending=undefined;
     const key=id+row+col;
     if(cache.has(key))return cache.get(key);
     const original=row===4,source=art[original?id:id+'-dirs'];
@@ -67,25 +42,22 @@ export function createEnemyArt(art){
     const [sx,sy,w,h,cx,cy]=original?poses[id][col]:
       [x,y,Math.round((col+1)*313.5)-x,Math.round((row+1)*313.5)-y,ax,feet[id][row]];
     const scale=roster[id].size/(original?600:313.5);
-    const image=canvas(Math.round(w*scale),Math.round(h*scale)),g=image.getContext('2d');
+    const raster=Math.min(1,scale*density);
+    const image=canvas(Math.round(w*raster),Math.round(h*raster)),g=image.getContext('2d');
     g.imageSmoothingQuality='high';
     g.drawImage(source,sx,sy,w,h,0,0,image.width,image.height);
-    crispFrame(g,image.width,image.height,.42);
-    const frame={image,left:Math.round((sx-cx)*scale),top:Math.round((sy-cy)*scale)};
+    crispFrame(g,image.width,image.height,raster<.65 ? .98 : .68);
+    const frame={image,left:(sx-cx)*scale,top:(sy-cy)*scale,w:w*scale,h:h*scale};
     cache.set(key,frame);return frame;
   }
   return function draw(g,m,time,reduced,label=true){
     const {kind,x,y,hp,maxHp,state}=m,spec=roster[kind];
     const t=reduced?0:time+m.id*.31,size=spec.size;
     const {row,col,flip}=animationFrame(m);
-    const frame=sprite(kind,row,col);
+    const transform=g.getTransform(),ratio=transform.a;
+    const frame=sprite(kind,row,col,ratio,time);
     const hover=kind==='nhiep-hon'||spec.boss;
-    const moving=state==='move',phase=gait(m)*Math.PI*2;
-    const airborne=kind==='huyet-nga'&&state==='cast'&&m.timer<=m.leap;
-    const bounce=kind==='huyet-nga'?5:kind==='thiet-giap'?2:3;
-    const lift=reduced?0:hover?9+Math.sin(t*3)*4:
-      airborne?10*Math.sin(Math.PI*m.timer/m.leap):
-      moving?bounce*Math.cos(phase)**2:0;
+    const offset=bodyMotion(m,t,reduced);
     g.save();g.translate(x,y);
     if(state==='dead'){
       const fade=Math.max(0,m.timer/.35);
@@ -103,28 +75,26 @@ export function createEnemyArt(art){
       }
       g.globalAlpha=fade;
     }
-    ellipse(g,'#0c081c8c',0,1,size*.35,size*.076);
+    const contact=hover?0.8:1-Math.max(0,-offset.y)*.015;
+    ellipse(g,'#0c081c8c',0,1,size*.35*contact,size*.076*contact);
+    if(!reduced)drawMotionAccents(g,m,size,spec.color,offset);
     wash(g,0,-6,size*.57,size*.19,spec.color+(state==='cast'?'80':'37'));
     g.save();
-    if(m.basic&&!reduced){
-      const p=m.basic.progress;
-      const lean=hover?0:p<.39?-5*Math.sin(p/.39*Math.PI):
-        Math.min(22,size*.15)*Math.sin((p-.39)/.61*Math.PI);
-      g.translate(Math.round(lean*Math.cos(m.angle)),Math.round(lean*Math.sin(m.angle)));
-    }
-    g.scale(flip?-1:1,1);
-    if(moving&&!hover&&!reduced&&row!==4){
-      const sway=(row===0||row===2)?2:1;
-      g.translate(Math.round(sway*Math.sin(phase)),0);
-    }
-    g.drawImage(frame.image,frame.left,frame.top-Math.round(lift));
+    // Align the two edges to device pixels even on fractional camera zoom.
+    const dx=Math.round(transform.e+(x+offset.x)*ratio);
+    const dy=Math.round(transform.f+(y+offset.y)*ratio);
+    g.setTransform(flip?-1:1,0,0,1,dx,dy);
+    g.imageSmoothingEnabled=false;
+    const left=Math.round(frame.left*ratio),top=Math.round(frame.top*ratio);
+    const w=Math.round(frame.w*ratio),h=Math.round(frame.h*ratio);
+    g.drawImage(frame.image,left,top,w,h);
     if(m.flash>0){
-      g.globalCompositeOperation='lighter';g.globalAlpha*=.5;
-      g.drawImage(frame.image,frame.left,frame.top-Math.round(lift));
+      g.globalCompositeOperation='lighter';g.globalAlpha*=.38;
+      g.drawImage(frame.image,left,top,w,h);
     }
     g.restore();
     if(hp>0){
-      const w=spec.boss?170:spec.elite?130:64,top=-size-(hover?26:14);
+      const w=spec.boss?170:spec.elite?130:64,top=-size-(spec.boss?43:hover?32:18);
       g.fillStyle=spec.elite||spec.boss?'#cca467':'#171224';g.fillRect(-w/2-1,top-1,w+2,8);
       g.fillStyle='#2a101c';g.fillRect(-w/2,top,w,6);
       g.fillStyle='#eb5a53';g.fillRect(-w/2+1,top+1,(w-2)*hp/maxHp,4);

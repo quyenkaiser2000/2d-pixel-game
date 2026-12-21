@@ -1,3 +1,4 @@
+import {trackEnemies} from '../maps/tran-uyen/enemy-motion.js';
 import {tideId} from '../maps/tran-uyen/event.js';
 import {roster as tideRoster} from '../maps/tran-uyen/enemies.js';
 import {mergePresenceLook} from './presence-look.js';
@@ -266,6 +267,7 @@ function connect() {
           radius:Math.round(tideRoster[kind].size*.28),flash:flash*.09,state:'move',zones:[],timer:0};
       });
     }
+    if(tideState)trackEnemies(tideState,previousTide,now);
     hunts=tideState?.mobs??data.hunts??[];
     iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;

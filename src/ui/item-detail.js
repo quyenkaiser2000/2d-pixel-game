@@ -76,6 +76,8 @@ export function dropQuantity(sourceId,gift){
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
+    source.rankIVShare ?
+      `Cấp I–III · Người kết liễu nhận thưởng. Đồng đội ở gần có thể nhận thêm phần riêng nếu góp ít nhất ${source.rankIVShare*100}% máu tối đa. Cấp IV · Ai gây sát thương từ ${source.rankIVShare*100}% máu tối đa đều nhận thưởng. Nếu không ai đạt, người gây sát thương cao nhất nhận thưởng.` :
     source.minShare ? `Gây ít nhất ${source.minShare*100}% máu tối đa của thủ lĩnh` :
       source.minDamage ? `Gây ít nhất ${source.minDamage} sát thương` :
       source.window==='hour' || source.window==='run' ? 'Thưởng cho người kết liễu' : '',

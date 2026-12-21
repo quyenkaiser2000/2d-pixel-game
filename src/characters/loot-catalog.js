@@ -97,7 +97,7 @@ export const lootSources=Object.freeze({
     reward('nguyet-hoa-linh-lo','Nguyệt Hoa Linh Lộ'),token('ban-ve-phap-y-xich-lo','Bản Vẽ Pháp Y Xích Lô')),
   'nguyet-anh-chu':ordinary('Nguyệt Ảnh Chu',reward('moon','Tơ Nguyệt Ảnh'),reward('nguyet-hoa-linh-lo','Nguyệt Hoa Linh Lộ'),18,1),
   'hai-giap-trung':ordinary('Hải Giáp Trùng',reward('lam-trieu-sa','Lam Triều Sa'),reward('hai-linh-chau','Hải Linh Châu'),45,6),
-  'tuyet-lang':{name:'Tuyết Lang',limit:12,window:'hour',minShare:.10,guaranteed:[],
+  'tuyet-lang':{name:'Tuyết Lang',limit:12,window:'hour',rankIVShare:.10,guaranteed:[],
     extraRewards:[reward('linh-thach','Linh Thạch',wolfStones[0])],
     separate:[chance(.5,reward('cuc-linh-tuy','Cực Linh Tủy')),chance(5,reward('phu-ho-ren','Phù Hộ Rèn')),
       chance(.5,token('kiem-bach-nha','Kiếm Bạch Nha')),chance(75,reward('hide','Da Tuyết Lang')),

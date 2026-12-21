@@ -35,3 +35,14 @@ test('Bản Vẽ Băng Mạch đã ngừng sử dụng và giới hạn nhận t
   assert.ok(describeItem('linh-thach').sources.some(line=>line.startsWith('Tuyết Lang') && line.includes('×5/7/10/13')));
   assert.ok(describeItem('vay-lam-ngoc').exchanges.some(line=>line.includes('30 Ấn Săn Côn')));
 });
+
+test('Điều kiện nhận thưởng Tuyết Lang phân biệt cấp I–III và IV', () => {
+  const rule = describeItem('fang',{}).sources.find(line=>line.startsWith('Tuyết Lang ·'));
+  assert.match(rule,/Cấp I–III · Người kết liễu nhận thưởng/);
+  assert.match(rule,/Đồng đội ở gần.*10%/);
+  assert.match(rule,/Cấp IV · .*10% máu tối đa/);
+  assert.match(rule,/Nếu không ai đạt, người gây sát thương cao nhất/);
+  assert.match(rule,/12 lượt thưởng mỗi giờ/);
+  assert.doesNotMatch(rule,/Gây ít nhất 10% máu tối đa của thủ lĩnh/);
+  assert.ok(describeItem('han-tru-bi',{}).sources.some(line=>line.includes('Gây ít nhất 15%')));
+});

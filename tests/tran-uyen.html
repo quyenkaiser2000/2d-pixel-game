@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="vi"><meta charset="utf-8"><title>Trấn Uyên Thú Triều · Thử địa hình</title>
-<link rel="icon" href="data:,"><style>button,select{background:#261d32;color:#ffe0ac;border:1px solid #856345;padding:6px;margin:2px;cursor:pointer}body{background:#120f19;color:#ffcf93;text-align:center;margin:0}canvas{width:min(100vw,150vh)}footer{padding:10px}</style>
+<html lang="vi"><meta charset="utf-8"><title>Trấn Uyên Thú Triều · Thử giao tranh</title>
+<link rel="icon" href="data:,"><style>button,select{background:#261d32;color:#ffe0ac;border:1px solid #856345;padding:6px;margin:2px;cursor:pointer}body{background:#120f19;color:#ffcf93;text-align:center;margin:0}canvas{width:min(100vw,133vh)}footer{padding:10px}</style>
 <canvas width="1920" height="1080"></canvas>
-<footer><strong></strong> · WASD hoặc phím mũi tên để đi · Cuộn để thu phóng · <select><option value="0">Không mô phỏng</option><option value="1">120 người chia 3 tuyến</option><option value="2">120 người cùng Trung quan</option></select> <span></span><nav></nav></footer>
+<footer><div id="foes"></div><div id="combat"></div><strong></strong> · WASD hoặc phím mũi tên để đi · Cuộn để thu phóng · <select><option value="0">Không mô phỏng</option><option value="1">120 người chia 3 tuyến</option><option value="2">120 người cùng Trung quan</option></select> <span></span><nav></nav></footer>
 <script type="module">
 import {createMap,assets} from '../src/maps/tran-uyen/map.js';
-import {sites,rallyPoints} from '../src/maps/tran-uyen/layout.js';
+import {roster} from '../src/maps/tran-uyen/enemies.js';
+import {createEnemy,createTide,updateEnemy,strike} from '../src/maps/tran-uyen/tide.js';
+import {sites,rallyPoints,approaches} from '../src/maps/tran-uyen/layout.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {robeSheets,drawRobe} from '../src/characters/robe-poses.js';
 const ctx=document.querySelector('canvas').getContext('2d'),keys=new Set();
@@ -27,7 +29,7 @@ const select=document.querySelector('select');
 select.onchange=()=>{
   const mode=Number(select.value);
   crowd=[];
-  if(mode)visit(2);
+  if(mode){tide=null;mobs=[];visit(2);}
   for(let i=0;mode&&i<120;i++){
     const [u,v]=rallyPoints[mode===1?i%3:1],n=mode===1?Math.floor(i/3):i;
     const theta=n*2.4,r=Math.sqrt(n+1)*48;
@@ -39,8 +41,10 @@ select.onchange=()=>{
     }});
   }
 };
-ctx.canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(1.9,Math.max(.86,zoom-e.deltaY*.001));};
-const render=world.createRenderer({hero},{drawCrowd(layers,b){
+ctx.canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(1.9,Math.max(.7,zoom-e.deltaY*.001));};
+let mobs=[],tide=null,slash=0,target=null;
+const combat=document.querySelector('#combat');
+const render=world.createRenderer({hero},{get enemies(){return mobs;},drawCrowd(layers,b){
   let count=0;
   for(const p of crowd){
     if(p.x<b.x-45||p.x>b.x+b.width+45||p.y<b.y-12||p.y>b.y+b.height+92)continue;
@@ -48,6 +52,10 @@ const render=world.createRenderer({hero},{drawCrowd(layers,b){
   }
   document.querySelector('span').textContent=crowd.length?'Đang vẽ '+count+'/'+crowd.length:'';
 },drawDashGhosts:noop,drawAfterimages:noop,drawHero(){
+  if(slash>.22&&target){
+    ctx.save();ctx.lineWidth=4;ctx.strokeStyle='#89fff5';
+    ctx.beginPath();ctx.moveTo(hero.x,hero.y-16);ctx.lineTo(target.x,target.y-30);ctx.stroke();ctx.restore();
+  }
   ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(1.25,1.25);
   ctx.fillStyle='#130e1ba8';ctx.beginPath();ctx.ellipse(0,0,15,4,0,0,Math.PI*2);ctx.fill();
   drawRobe(ctx,robe,hero.direction,'walk',hero.stride?1+Math.floor(hero.stride/7)%8:0);ctx.restore();
@@ -59,6 +67,40 @@ sites.forEach(([name],i)=>{
   const button=document.createElement('button');button.textContent=name;
   button.onclick=()=>visit(i);document.querySelector('nav').append(button);
 });
+function choose(kind){
+  zoom=kind==='ma-quan'?.76:1;crowd=[];select.value='0';slash=0;target=null;hero.hp=2500;
+  tide=kind==='wave'?createTide():null;
+  if(tide){mobs=tide.mobs;visit(8);return;}
+  mobs=[];
+  if(!kind){visit(0);return;}
+  const lane=['huyet-nga','do-hon'].includes(kind)?0:kind==='nhiep-hon'?2:1;
+  const [x]=approaches[lane][0];
+  const m=createEnemy(kind,1,lane,[x,1050]);
+  mobs.push(m);m.selected=true;
+  Object.assign(hero,{x:x-Math.min(105,roster[kind].range*.42),y:1200+roster[kind].range});
+}
+for(const [kind,name] of [...Object.entries(roster).map(([id,p])=>[id,p.name]),['wave','10 đợt'],['','Xem địa hình']]){
+  const button=document.createElement('button');button.textContent=name;
+  button.onclick=()=>{choose(kind);button.blur();};document.querySelector('#foes').append(button);
+}
+function fight(dt){
+  if(!hero.hp){combat.textContent='Đã gục · Chọn lại đối thủ để thử lại';return;}
+  const damage=(p,n)=>{p.hp=Math.max(0,p.hp-n);};
+  if(tide)tide.tick(dt,[hero],damage);
+  else if(mobs.length)updateEnemy(mobs[0],dt,[hero],damage,false);
+  slash=Math.max(0,slash-dt);
+  if(keys.has('j')&&!slash){
+    let range=368;target=null;
+    for(const m of mobs){
+      const d=Math.hypot(m.x-hero.x,m.y-hero.y);
+      if(m.hp&&d<range){range=d;target=m;}
+    }
+    if(target){strike(target,360);slash=.37;}
+  }
+  const info=tide?'Đợt '+tide.wave+'/10 · Tế đàn '+tide.altar.hp+' · '+({running:'Đang thủ',won:'Thắng',lost:'Thất thủ'}[tide.status]):
+    mobs.length?(mobs[0].hp?'Máu địch '+mobs[0].hp+' · Giai đoạn '+mobs[0].phase:'Đã hạ đối thủ'):'';
+  combat.textContent=info?'Giữ J để đánh · Máu bạn '+hero.hp+' · '+info:'';
+}
 const key=e=>({KeyW:'ArrowUp',KeyA:'ArrowLeft',KeyS:'ArrowDown',KeyD:'ArrowRight'}[e.code]??e.key);
 onkeydown=e=>{
   if(e.key.startsWith('Arrow'))e.preventDefault();
@@ -68,9 +110,9 @@ onkeyup=e=>keys.delete(key(e));onblur=()=>keys.clear();
 let last=performance.now();
 function tick(now){
   const dt=Math.min(.08,(now-last)/1000);last=now;
-  move(dt);render(dt,now/1000);
+  move(dt);fight(dt);render(dt,now/1000);
   document.querySelector('strong').textContent=world.zoneAt(hero.x,hero.y);
   requestAnimationFrame(tick);
 }
-visit(0);window.preview={world,hero,visit};requestAnimationFrame(tick);
+choose('ma-quan');window.preview={world,hero,visit,choose,get mobs(){return mobs;}};requestAnimationFrame(tick);
 </script></html>

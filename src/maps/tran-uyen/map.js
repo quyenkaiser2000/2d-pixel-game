@@ -1,3 +1,5 @@
+import {createEnemyArt,drawThreat} from './enemy-art.js';
+import {enemyAssets} from './enemies.js';
 import {makeChains,drawChains} from './gate.js';
 import {canvas,canvasViewport,ellipse} from '../../engine/pixels.js';
 import {centeredView} from '../../engine/player-camera.js';
@@ -21,6 +23,7 @@ import {pyres,shrines,snags,ruins,standards,planting,portals,towers,id,title,sca
 import {buildTerrain,project} from './terrain.js';
 
 export const assets={
+  ...enemyAssets,
   basalt:new URL('../../../assets/maps/tran-uyen/basalt.png',import.meta.url).href,
   huyetPhong:new URL('../../../assets/maps/tong-mon/huyet-phong-tran-mach.webp',import.meta.url).href};
 
@@ -40,6 +43,7 @@ function foliage(g,p,hero,t,reduced){
 }
 
 export function createMap(ctx,art){
+  const enemyArt=createEnemyArt(art);
   const {land,canWalk,slideAlong}=createIsland();
   const terrain=buildTerrain(land,art.basalt);
   const fires=[...pyres,...sealPlaza.braziers.map(([x,y],i)=>({x,y,type:'seal-brazier',phase:i*22})),...sealStairBraziers];
@@ -103,6 +107,11 @@ export function createMap(ctx,art){
     if(actor){
       actor.drawDashGhosts(layers);
       actor.drawCrowd?.(layers,b);
+      for(const mob of actor.enemies??[]){
+        if(mob.x<b.x-600||mob.x>b.x+b.width+600||mob.y<b.y-600||mob.y>b.y+b.height+600)continue;
+        if(mob.zones?.length)drawThreat(g,mob,reduced);
+        layers.push({y:mob.y,draw:()=>enemyArt(g,mob,time,reduced)});
+      }
       layers.push({y:hero.y,draw(){actor.drawAfterimages();actor.drawHero();}});
     }
     layers.sort((a,b)=>a.y-b.y);

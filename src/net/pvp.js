@@ -1,3 +1,5 @@
+import {tideId} from '../maps/tran-uyen/event.js';
+import {roster as tideRoster} from '../maps/tran-uyen/enemies.js';
 import {socialScene} from '../ui/social-scene.js';
 import {drawReadout,recordImpact} from '../effects/battle-readout.js';
 import {createArtifactEffects} from '../effects/artifact-casts.js';
@@ -64,7 +66,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const bossRules = () => worldEncounter()?.boss;
   const isBossLock = key => Boolean(key && key===bossRules()?.id);
   const isBatLock = key => presence.map()===iceVeinMapId && iceBatIds.includes(key);
-  const isHuntLock=key=>typeof key==='string' && huntSpecies.has(key.split(':')[0]);
+  const isHuntLock=key=>typeof key==='string' && (key.startsWith('uyen:')||huntSpecies.has(key.split(':')[0]));
   const isPveLock = key => isBossLock(key) || isBatLock(key) || isHuntLock(key);
   const bossRange = () => Math.max(releaseRange,bossRules()?.lockRange ?? 0);
   const arena = () => presence.map() === arenaMap && Boolean(presence.me());
@@ -424,9 +426,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
     let layered=false;
     // Each map paints this layer before hunts, remote actors and the local hero.
-    return {...localRenderer, drawDashGhosts(depthLayers) {
+    return {...localRenderer,
+      get invasion(){return presence.tide();},
+      get enemies(){
+        return presence.tide()?.mobs.map(m=>({...m,id:m.unit,selected:lockedId===m.id}));
+      },drawDashGhosts(depthLayers) {
       combat.drawSwordGround(ctx,project);
-      const hunts=presence.hunts().filter(visible),now=performance.now();
+      const hunts=presence.map()===tideId?[]:presence.hunts().filter(visible),now=performance.now();
       // Party members can stand at different heights on opposite banks.
       // Sort their feet with the scenery and leave labels above all bodies.
       layered=Boolean(depthLayers && renderOptions.project);
@@ -676,10 +682,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (idleLock) setLock(null);
       return;
     }
-    if (presence.map()!==iceVeinMapId) return;
+    const defending=presence.map()===tideId;
+    if (!defending && presence.map()!==iceVeinMapId) return;
     if (presence.me()?.ko || lockedTrainingTarget() || lockedWildCrane()) return;
     if (lockedHero() && (!safe() || isPveLock(lockedId))) return;
-    const nearest=nearbyBats(batLockRange)[0];
+    const distance=m=>Math.hypot(m.x-hero.x,m.y-hero.y)-m.radius;
+    const nearest=defending ? nearbyHunts().filter(m=>distance(m)<=100).sort((a,b)=>distance(a)-distance(b))[0]
+      : nearbyBats(batLockRange)[0];
     const id=nearest?.id ?? (nearbyWorldBoss() ? bossRules().id : null);
     if (!id) return;
     setLock(id,true);
@@ -729,6 +738,14 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       return;
     }
     if (target?.huntTarget) {
+      if(presence.map()===tideId){
+        const spec=tideRoster[target.kind];
+        shownLock=true;
+        hud.showTarget({name:spec.name,rank:spec.boss?'boss':spec.elite?'elite':undefined,
+          hp:target.hp,maxHp:target.maxHp,visible:true,locked:true,
+          detail:target.state==='cast'?target.skill:spec.boss?'Giai đoạn '+target.phase:''});
+        return;
+      }
       const species=huntSpecies.get(target.species);
       const strike=species.attacks[target.attack?.index];
       const warning=target.phase==='windup' && strike;

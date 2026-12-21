@@ -36,7 +36,7 @@ function giltLine(g,points) {
   line(g,points.slice(0,2),gilt,.8);
 }
 
-function gem(g,x,y,w,h) {
+export function gem(g,x,y,w,h) {
   diamond(g,x,y,w+1.5,h+1.5,ink);
   diamond(g,x,y,w+.6,h+.6,gilt);
   diamond(g,x,y,w,h,'#363459');
@@ -49,7 +49,7 @@ function ring(inset) {
   return beveled(0,0,rx-inset,ry-inset,chamfer-(2-Math.SQRT2)*inset);
 }
 
-function tile(g,p,shade) {
+export function tile(g,p,shade) {
   polygon(g,shade,p);
   outline(g,p,'#342f4699',.95);
   line(g,move(p.slice(0,2),0,1),'#d3c3da55',.9);
@@ -137,7 +137,7 @@ function weather(g,random) {
 
 // Wall tops have thickness in the ground plane. Vertical faces drop straight
 // down from the front edge; sloping returns keep their masonry courses level.
-function wall(g,a,b,height,random) {
+export function wall(g,a,b,height,random) {
   const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
   const blocks=Math.max(1,Math.round(length/28));
   const x=-dy/length*4,y=dx/length*3;
@@ -214,7 +214,7 @@ function wall(g,a,b,height,random) {
 }
 
 // A cut stone pier with stepped feet, recessed shaft and a bronze jewel setting.
-function pier(g,x,y,h,span,spire=false) {
+export function pier(g,x,y,h,span,spire=false) {
   g.save();
   g.translate(x,y);
   ellipse(g,'#17132973',2,2,span+3,4);
@@ -252,7 +252,7 @@ function pier(g,x,y,h,span,spire=false) {
   g.restore();
 }
 
-function battlements(g,random) {
+function battlements(g,random,compact=false) {
   for(const side of [-1,1]) {
     const flankX=side*flank,far=side*(entry+6);
     const rail=(a,b,h)=>a[0]<=b[0]?wall(g,a,b,h,random):wall(g,b,a,h,random);
@@ -265,6 +265,11 @@ function battlements(g,random) {
     pier(g,side*(rx+porch)/2,corner+(rx-porch)/2+15,26,6);
     rail([side*porch,junction+15],[flankX,ry],12);
     rail([flankX,ry],[side*entry,ry],12);
+    if(compact){
+      rail([flankX,ry+17],[side*entry,ry+17],18);
+      pier(g,flankX,ry+17,24,7,true);
+      continue;
+    }
     wall(g,[side*porch,terrace.y-cy+5],[side*porch,face+6],11,random);
     pier(g,flankX,ry,15,6);
     pier(g,side*(entry+5),ry,14,6);
@@ -277,7 +282,7 @@ function battlements(g,random) {
   }
 }
 
-function stair(g,flight) {
+export function stair(g,flight) {
   const {x,top,bottom,width,reverse}=flight;
   const half=width/2,pitch=stairPitch(flight),count=Math.round((bottom-top)/pitch);
   const random=randomFrom(top*37);
@@ -336,7 +341,7 @@ function stair(g,flight) {
   }
 }
 
-function gateThreshold(ctx) {
+export function gateThreshold(ctx) {
   ctx.save();
   ctx.translate(sealContact.x,sealContact.y);
   // The canopy casts a shallow shadow across the rear of the landing.
@@ -361,7 +366,7 @@ function gateThreshold(ctx) {
 }
 
 // Draw once into the terrain stamp, using the same geometry as collision.
-export function drawTranUyen(ctx) {
+export function drawTranUyen(ctx,{threshold=true}={}) {
   const random=randomFrom(11703);
   ctx.save();
   ctx.lineJoin='round';
@@ -376,6 +381,25 @@ export function drawTranUyen(ctx) {
   stair(ctx,sealNorthStair);
   stair(ctx,sealTerraceStair);
   for(const [x,y,h,span] of finialPiers) pier(ctx,x,y,h,span,true);
-  gateThreshold(ctx);
+  if(threshold)gateThreshold(ctx);
+  ctx.restore();
+}
+
+// A freestanding seal has an exit stair instead of the long gate terrace.
+export function drawSealDais(ctx) {
+  const random=randomFrom(11703);
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.translate(cx,cy);
+  polygon(ctx,'#140e237a',move(ring(-9),7,19));
+  polygon(ctx,ink,move(ring(0),0,15));
+  court(ctx,random);
+  battlements(ctx,random,true);
+  ctx.translate(-cx,-cy);
+  stair(ctx,sealNorthStair);
+  stair(ctx,{...sealTerraceStair,top:cy+ry-1,bottom:cy+ry+38});
+  for(const [x,y,h,span] of finialPiers){
+    if(y<terrace.y) pier(ctx,x,y,h,span,true);
+  }
   ctx.restore();
 }

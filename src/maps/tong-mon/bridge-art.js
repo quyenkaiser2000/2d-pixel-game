@@ -449,7 +449,7 @@ export function drawIslandBridge(ctx,bridge,marginAt) {
   }
   // Carve the route into the side flags, leaving the whole central lane clear.
   const stone=marginAt?spiritStone[bridgeSurfaces[id]??'cloud']:undefined;
-  if(stone) {
+  if(stone && !bridge.customPaving) {
     const [dark,gem,light]=stone;
     for(const side of [-1,1]) {
       const lane=half-10;
@@ -463,7 +463,7 @@ export function drawIslandBridge(ctx,bridge,marginAt) {
       pixel(ctx,foot.x-1,foot.y,2,1,light);
     }
   }
-  if(stone) {
+  if(stone && !bridge.customPaving) {
     drawBridgeApron(ctx,bridge,marginAt,true,stone);
     if(id==='moon-link') drawLibraryBridgeLanding(ctx,bridge);
     else if(id!=='thong-thien') drawBridgeApron(ctx,bridge,marginAt,false,stone);

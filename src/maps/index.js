@@ -1,3 +1,5 @@
+import {tideId} from './tran-uyen/event.js';
+import {assets as tideAssets} from './tran-uyen/assets.js';
 import {assets as thunderAssets} from './thien-loi/assets.js';
 import {trials,trialArt} from './trials.js';
 import {arrivals} from '../npcs/people.js';
@@ -127,6 +129,7 @@ export const maps = new Map([
     load:()=>import('./dong-bang-mach/map.js'),
     assets:iceVeinAssets
   }],
+  [tideId,{name:'Trấn Uyên Thú Triều',highRes:true,assets:tideAssets,load:()=>import('./tran-uyen/map.js')}],
   [seaMapId,{
     name:seaName,
     highRes:true,

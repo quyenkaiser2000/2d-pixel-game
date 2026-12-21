@@ -6,7 +6,7 @@ import { retreatMapId } from '../maps/cultivation-retreat.js';
 import { traceWalk } from '../engine/walk-collision.js';
 
 import {trials} from '../maps/trials.js';
-export const safeMaps = new Set([...trials.map(t=>t.id),'tong-mon', retreatMapId, iceVeinMapId, seaMapId, lavaMapId]); // vùng an toàn: không PK
+export const safeMaps = new Set(['tran-uyen-thu-trieu',...trials.map(t=>t.id),'tong-mon', retreatMapId, iceVeinMapId, seaMapId, lavaMapId]); // vùng an toàn: không PK
 export const respawnPoint = {map:'tong-mon', x:1700, y:1095};   // giữa quảng trường Tông Môn, trước tế đàn
 export const respawnSeconds = 3;
 export const comboKnockdownMs = 400;

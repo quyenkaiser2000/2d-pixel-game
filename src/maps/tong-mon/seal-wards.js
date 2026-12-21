@@ -76,9 +76,9 @@ function standard(g) {
   jewel(g,0,-62,2.7,5,'#81c0d7');
 }
 
-export function sealWardObjects() {
+export function sealWardObjects(sites=wards) {
   const images={};
-  return wards.map(site=>{
+  return sites.map(site=>{
     const {kind}=site,[w,above,,paint]=assets[kind],anchor=7;
     images[kind]??=carveStone(w,above,anchor,1966,[],paint);
     return {...site,image:images[kind],w,h:above+anchor,anchor};

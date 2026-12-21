@@ -54,7 +54,7 @@ function outsideCourt(x,y,r) {
 
 // Thin exfoliated plates sit almost flush with the soil. Tall outcrops and their
 // collision footprints are separate scenery so that the player can walk behind them.
-function flake(g,x,y,r,rand) {
+export function flake(g,x,y,r,rand) {
   const d=r*(.24+rand()*.21),h=Math.min(4,r*.22);
   const shape=[[-1,.1],[-.68,-.82],[-.16,-1],[.65,-.79],[1,-.16],[.7,.67],[.1,1],[-.7,.78]]
     .map(([a,b])=>[x+(a+rand()*.18)*r,y+(b+rand()*.21)*d]);
@@ -158,7 +158,7 @@ function slab(g,a,b,from,to,color,rng,wear) {
   }
 }
 
-function causeway(g,points,seed) {
+export function causeway(g,points,seed) {
   const rows=sealPathRows(points,17),rng=randomFrom(seed);
   const colors=['#78748c','#747088','#837d93','#716d83','#80798f'];
   ribbon(g,rows,'#1d192f85',4);
@@ -201,7 +201,7 @@ export function footpath(g,points,seed,colors=['#89738b49','#757184b8','#857b8cb
 }
 
 // A low bronze compass at the fork points to the two bridges and the stair.
-function compass(g,x,y) {
+export function compass(g,x,y) {
   g.save();
   g.translate(x,y);
   g.scale(1,pitch);

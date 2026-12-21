@@ -1,3 +1,4 @@
+import {roster as tideRoster} from '../maps/tran-uyen/enemies.js';
 import {mergePresenceLook} from './presence-look.js';
 import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
 import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
@@ -53,7 +54,7 @@ let playIdentity, playState, playBlocked;
 const meditationGraceMs = 5000;
 let pendingMeditation = null;          // {request, active, timer}
 let resumeMeditation = null;           // {timer, request?} khi mất kết nối giữa lúc đang thiền
-let trialState;
+let trialState,tideState;
 let reconnectTimer;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
@@ -252,7 +253,20 @@ function connect() {
     const worldBoss=data.iceBoss ?? data.kunBoss;
     worldBossState=worldBoss && {...worldBoss,receivedAt:now};
     trialState=data.trial;
-    hunts=data.hunts??[];
+    const previousTide=tideState;
+    tideState=data.tide;
+    if(tideState){
+      tideState.offset=data.at-Date.now();
+      if(previousTide&&previousTide.event===tideState.event)tideState.result??=previousTide.result;
+      tideState.markers=tideState.markers?.map(([x,y,boss])=>({x,y,kind:boss?'ma-quan':''}))??previousTide?.markers??[];
+      tideState.mobs=tideState.mobs.map(row=>{
+        if(!Array.isArray(row))return row;
+        const [unit,kind,x,y,hp,maxHp,angle,stride,flash]=row;
+        return {id:'uyen:'+unit,unit,kind,species:kind,x,y,hp,maxHp,angle:angle/100,stride,
+          radius:Math.round(tideRoster[kind].size*.28),flash:flash*.09,state:'move',zones:[],timer:0};
+      });
+    }
+    hunts=tideState?.mobs??data.hunts??[];
     iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;
     if (data.me?.wolfHurtAt && data.me.wolfHurtAt !== me?.wolfHurtAt) lastKiller = 'Tuyết Lang';
@@ -305,7 +319,7 @@ function connect() {
       pendingTravel=undefined;
     }
     remotes.clear();
-    trialState=undefined;
+    trialState=tideState=undefined;
     hunts=[];
     me = null;
     meMap = undefined;
@@ -413,7 +427,7 @@ export const presence = {
   },
   setMap(id,{preview=false}={}) {
     if (mapId !== id) {
-      trialState=undefined;
+      trialState=tideState=undefined;
       resetArena();
       positionCorrection=undefined;
       meMap = undefined;
@@ -423,7 +437,7 @@ export const presence = {
     mapId = id;
     mapPreview=preview;
     remotes.clear();
-    trialState=undefined;
+    trialState=tideState=undefined;
     hunts=[];
     if (!socket) connect();
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));
@@ -649,6 +663,7 @@ export const presence = {
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
+  tide:()=>tideState,
   trial:()=>trialState,
   worldBoss:() => worldBossState,
   iceBats:() => iceBats,

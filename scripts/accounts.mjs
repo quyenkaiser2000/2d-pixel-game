@@ -364,7 +364,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (status===400) throw new RequestError(400,message);
         if (status===200 && ['create','leave','enter','mode'].includes(action) && accountApi.partyChanged) {
           const actor=await store.authenticated(digest);
-          if (actor) await accountApi.partyChanged(actor.id,action).catch(error=>console.error('party refresh',error));
+          const opened=action==='enter' ? items?.find(item=>item.id===body.id && item.active) : undefined;
+          const detail=opened ? {dungeon:opened.id,mode:opened.mode} : undefined;
+          if (actor) await accountApi.partyChanged(actor.id,action,detail).catch(error=>console.error('party refresh',error));
         }
         send(res,200,{items,party});
         return;

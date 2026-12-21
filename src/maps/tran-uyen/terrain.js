@@ -1,15 +1,16 @@
-import {bindBridge,engrave,brokenCourt} from './inscriptions.js';
+import {drawRelic} from './breach.js';
+import {bindBridge,engrave} from './inscriptions.js';
 import {canvas,randomFrom,polygon,pixel,ellipse} from '../../engine/pixels.js';
 import {sampleClimate} from '../tong-mon/range-art.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {buildSealCliff} from '../tong-mon/tran-uyen-cliff.js';
 import {drawIslandBridge,drawBridgeStructure} from '../tong-mon/bridge-art.js';
-import {causeway,footpath,compass,flake,sedge} from '../tong-mon/tran-uyen-ground.js';
-import {drawTranUyen,gateThreshold,pier,tile,gem} from '../tong-mon/tran-uyen-art.js';
+import {causeway,footpath,compass,sedge} from '../tong-mon/tran-uyen-ground.js';
+import {drawTranUyen,drawSealDais,gateThreshold,pier,tile,gem} from '../tong-mon/tran-uyen-art.js';
 import {beveled,outline,path,diamond,wash,arc,TAU} from '../tong-mon/inlay-art.js';
-import {sealGate} from '../tong-mon/island-layout.js';
+import {sealPlaza,sealGate} from '../tong-mon/island-layout.js';
 import {drawSealPaving} from '../tong-mon/seal-array.js';
-import {axis,piers,sides,west,north,scale,mapWidth,mapHeight,trails,planting,lanes,portals,towers} from './layout.js';
+import {axis,piers,sides,west,north,scale,mapWidth,mapHeight,trails,planting,snags,ruins,shrines,pyres,lanes,portals,towers} from './layout.js';
 
 export function project(g){
   g.scale(scale,scale);
@@ -31,10 +32,11 @@ function crags(g,land){
     if(m>0){
       const shelf=field(x/22,y/12,91),fold=field(x/8,y/6,81);
       const moss=field(x/39,y/24,27)>.54 && south?14:0;
-      const c=51+field(x/94,y/66,73)*21+Math.floor(shelf*6)*3+fold*6+grain;
+      const strata=Math.floor(7*field(x/16,(y+x*.19)/7,43));
+      const c=45+field(x/94,y/66,73)*21+Math.floor(shelf*6)*4+fold*7+grain*2+strata*3;
       data[i]=c-moss-(south?8:19);
-      data[i+1]=c-5+moss*.6-(south?9:48);
-      data[i+2]=c+18-moss*.7-(south?6:44);
+      data[i+1]=c-5+moss*.6-(south?9:34);
+      data[i+2]=c+18-moss*.7-(south?6:32);
       if(m<14)cliff.rim(data,i,x,y,m,grain);
     }else{
       sample(x,y,weather);
@@ -69,44 +71,25 @@ function platform(g,x,y,w,h,cut,south=false){
 }
 
 function arena(g){
-  const rng=randomFrom(363);
-  platform(g,axis,-815,330,221,90,true);
+  platform(g,axis,-790,324,204,86,true);
   for(const portal of portals){
     g.save();g.translate(portal.x-axis,0);
     platform(g,axis,-1064,183,81,36,true);
     g.save();g.translate(0,portal.y-sealGate.y);gateThreshold(g);g.restore();
     g.restore();
   }
-  g.save();g.translate(axis,-815);g.scale(1.32,.87);
-  wash(g,0,0,242,242,'#1c0c2fd1');
-  for(let i=0;i<16;i++){
-    g.rotate(TAU/16);
-    const a=Math.PI/16;
-    const spot=(r,t)=>[r*Math.cos(t),r*Math.sin(t)];
-    const rim=[[165,0],[141,-a],[100,-a],[112,0],[100,a],[141,a]].map(p=>spot(...p));
-    polygon(g,'#2b2139',rim);outline(g,rim,'#97605e',1.4);
-    diamond(g,144,0,10,4,'#c17258');
-    for(let j=0;j<6;j++){
-      const p=spot(186,j*TAU/96);
-      diamond(g,...p,2,2,'#d29a75');
-    }
-    if(i%2){
-      const pts=[[34,0]];
-      for(let r=48;r<222;r+=9+rng()*15)pts.push([r,(rng()-.5)*20]);
-      outline(g,pts,'#1c1027',5,false);outline(g,pts,'#e85c48',1.4,false);
-    }
+  for(const {x,y,side} of shrines){
+    const light=side<0?'#55cfff':side>0?'#fa743b':'#ec87ff';
+
+    for(const s of sides)wash(g,x+s*152,y+74,77,40,light+'3d');
+    g.save();g.translate(x-sealPlaza.x,y-sealPlaza.y);
+    drawSealDais(g);
+    drawSealPaving(g);
+    g.restore();
   }
-  for(const r of [55,70,96,174,179,192]){
-    arc(g,0,0,r,r,0,TAU,'#21152e',5);
-    arc(g,0,0,r,r,0,TAU,'#a66859',1.5);
-  }
-  wash(g,0,0,90,90,'#e84d456b');
-  diamond(g,0,0,29,48,'#f6965a');diamond(g,0,0,26,44,'#24152f');
-  diamond(g,0,0,9,35,'#ff6f49');
-  g.restore();
 }
 
-export function buildTerrain(land){
+export function buildTerrain(land,atlas){
   const ground=canvas(mapWidth/scale,mapHeight/scale),g=ground.getContext('2d');
   crags(g,land);
   g.imageSmoothingEnabled=false;
@@ -115,7 +98,12 @@ export function buildTerrain(land){
   for(let i=0;i<15900;i++){
     const x=west+rng()*ground.width,y=north+rng()*ground.height;
     if(land.marginAt(x,y)<20)continue;
-    if(i%5===0&&y>100)flake(g,x,y,4+rng()*13,rng);
+    if(y<320){
+      for(let j=0;j<4;j++){
+        const u=x+(rng()-rng())*32,v=y+(rng()-rng())*15;
+        if(land.marginAt(u,v)>1)rubble(g,u,v,1+rng()**4*4,rng);
+      }
+    }
     else if(i%3===0&&y>600)sedge(g,x,y,rng,true);
     else pixel(g,x,y,4,1,'#cbb3d446');
   }
@@ -126,6 +114,7 @@ export function buildTerrain(land){
       if(land.marginAt(x,y)>8)pixel(g,x,y,rng()*3+1,1.5,p.kind==='maple'?'#e0674590':'#8ab2958c');
     }
   }
+  scars(g,land,rng);
   for(const route of trails)footpath(g,route,938);
   causeway(g,[[axis,1130,47],[axis,1170,48],[axis,1210,45]],77);
 
@@ -186,12 +175,12 @@ export function buildTerrain(land){
     }
     gem(g,axis,y+4,5,8);
   }
-  for(const {side,x} of lanes)if(side)brokenCourt(g,x,side);
+
   arena(g);
   const shadow=g.createLinearGradient(0,-360,0,300);
-  shadow.addColorStop(0,'#2603204d');shadow.addColorStop(1,'#26032000');
+  shadow.addColorStop(0,'#26032020');shadow.addColorStop(1,'#26032000');
   g.fillStyle=shadow;g.fillRect(west,north,ground.width,300-north);
-  scars(g,land,rng);
+  anchors(g,land,rng,atlas);
   return ground;
 }
 
@@ -208,25 +197,41 @@ function scars(g,land,rng){
       pts.push([x,y]);
     }
     if(pts.length<3)continue;
-    line(pts,'#ef263928',21);line(pts,'#200f21',10);line(pts,'#951630',4);line(pts,'#ff603e',1.5);
+    for(let j=1;j<pts.length;j++){
+      const [x,y]=pts[j],width=1+Math.sin(Math.PI*j/pts.length)*rng()*7;
+      const segment=[pts[j-1],[(x+pts[j-1][0])/2+rng()*6-3,(y+pts[j-1][1])/2+rng()*6-3],[x,y]];
+      line(segment,'#ef26391a',width*3);line(segment,'#190f23',width+3);
+      line(segment,'#a72632',width*.7);line(segment,'#ff8042',width*.27);
+      for(let n=0;n<5;n++)rubble(g,x+rng()*16-8,y+rng()*14-7,rng()*3+1,rng);
+    }
     for(const [x,y] of pts){
       if(rng()<.32)wash(g,x,y,30,20,'#ff2d2d5c');
       line([[x,y],[x+5,y+6],[x+16,y+10]],'#170f2288',1);
     }
   }
+}
+
+function anchors(g,land,rng,atlas){
+  for(const p of [...ruins,...snags,...pyres]){
+    const span=p.type==='snag'?p.w*.44:p.w ? .55*p.w : 24;
+    wash(g,p.x+5,p.y+3,span*1.6,span*.55,'#0a0615ee');
+    wash(g,p.x,p.y,span,span*.24,'#090615ef');
+    if(p.w){
+      g.save();g.translate(p.x,p.y);g.transform(1,0,-.46,-.24,0,0);
+      g.globalAlpha=.42;
+      drawRelic(g,{...p,x:0,y:0},atlas,{x:0,y:0},true);
+      g.restore();
+    }
+    for(let j=0;j<44;j++){
+      const x=p.x+(rng()-rng())*span*1.7,y=p.y+(rng()-rng())*span*.48;
+      if(land.marginAt(x,y)<4)continue;
+      rubble(g,x,y,rng()*3+1,rng);
+    }
+    if(!p.w)wash(g,p.x,p.y-4,60,32,'#ff772b61');
+  }
   for(const {x,side} of lanes){
     for(const s of sides){
       const a=x+s*92,b=x+s*(side?304:332);
-      for(const [u,v,h] of [[b,-1014,129],[b+s*52,-976,77],[b-s*35,-990,48],[x+s*191,-450,81]]){
-        wash(g,u,v,69,22,'#110b1ae3');
-        for(let i=0;i<5;i++){
-          const z=u-32+i*15,t=v-h*(i===2?1:.3+rng()*.52);
-          const pts=[[z-10,v],[z-7,t+21],[z+7*s,t],[z+11,t+17],[z+12,v]];
-          polygon(g,'#1b1224',pts);outline(g,pts,'#0c0a17',2);
-          polygon(g,'#52304b',[pts[1],pts[2],[z+2,t+28],[z-4,v]]);
-          line([pts[0],pts[1],pts[2]],'#ac5254',1.5);
-        }
-      }
       for(let j=0;j<24;j++){
         if(j===12||j===13)continue;
         const t=j/23,u=a+(b-a)*t,v=-1141+76*t+Math.sin(t*Math.PI)*80;
@@ -236,4 +241,11 @@ function scars(g,land,rng){
       }
     }
   }
+}
+
+function rubble(g,x,y,r,rng){
+  const a=Math.round(x),b=Math.round(y);
+  pixel(g,a-r,b,r*2,r*.55,'#160d20b0');
+  pixel(g,a-r,b-r*.35,r*1.6,r*.58,rng()<.5?'#5b4c66':'#453451');
+  pixel(g,a-r,b-r*.35,r*.84,1,'#95839766');
 }

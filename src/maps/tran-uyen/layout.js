@@ -1,5 +1,5 @@
 import {runeLocations} from '../tong-mon/layout.js';
-import {sealPlaza,sealGate,sealSolidAt} from '../tong-mon/island-layout.js';
+import {sealPlaza,sealGate,sealSolidAt,sealPlazaEdge} from '../tong-mon/island-layout.js';
 import {sacredPlantings} from '../tong-mon/forest-layout.js';
 import {createSceneryCollision} from '../tong-mon/scenery-collision.js';
 import {buildBridge,fitBridgeToBanks,bridgeDistance,onBridgeRail,slideAlongBridge} from '../tong-mon/bridges.js';
@@ -25,6 +25,7 @@ export const lanes=[-1,0,1].map(side=>{
     points:[upper.at(-1),lower[0]],bend:[[x-side*60,-124],[x-side*60,35]]});
   return {side,x,portal,upper,lower,bridge};
 });
+export const shrines=lanes.map(({x,side})=>({x,y:-790,side}));
 export const portals=lanes.map(l=>l.portal);
 export const gate=world(axis,portals[1].y);
 export const spawn=world(axis,1680);
@@ -33,11 +34,11 @@ export const sites=[
   ['Tập kết',...spawn],['Trận nhãn',...world(axis-60,1410)],
   ['Trung quan',...world(axis,415)],['Tây quan',...world(axis-1080,415)],
   ['Đông quan',...world(axis+1080,415)],['Cầu Tây',...world(axis-1036,-50)],
-  ['Cầu Đông',...world(axis+1036,-50)],['Đấu trường',...world(axis,-810)],
+  ['Cầu Đông',...world(axis+1036,-50)],['Đấu trường',...world(axis+66,-732)],
   ['Ma môn',...world(axis,-1050)],['Huyết Phong',...world(3145,1500)],
   ['Tây Ma Môn',...world(axis-1080,-1050)],['Đông Ma Môn',...world(axis+1080,-1050)],
   ['Cầu Trung tâm',...world(axis,-50)],['Nội thành',...world(axis,1122)],
-  ['Tàn Nguyệt',...world(axis-1080,-790)],['Xích Nhật',...world(axis+1080,-790)],
+  ['Tàn Nguyệt',...world(axis-1080+65,-732)],['Xích Nhật',...world(axis+1080+65,-732)],
   ['Đường Đông',...world(axis+720,830)]
 ];
 export const markers=sites.map(([name,x,y])=>({name,x,y,kind:'site'}));
@@ -50,17 +51,22 @@ export function zoneAt(x,y){
   return label;
 }
 
-export const roads=lanes.flatMap(l=>[l.upper,l.lower]);
+export const roads=lanes.map(l=>l.lower);
 export const trails=sides.map(side=>[[0,1124],[190,1190],[240,1330],[226,1410],[225,1450],[172,1650],[80,1758]]
   .map(([x,y])=>[axis+side*x,y,17]));
 const trace=road=>sealPathRows(road,12).map(row=>row());
-export const approaches=lanes.map(({upper,lower,bridge})=>[
-  ...trace(upper),...bridge.stations.slice(1,-1).map(p=>[p.x,p.y]),...trace(lower),
+// Pass between the altar and the two back pillars, rejoining the south stair.
+const templePaths=lanes.map(({x,side})=>[
+  [0,-1090],[0,-918],[64,-856],[69,-773],[44,-715],[32,-691],[0,-668],[0,-620],
+  [side*46,-520],[0,-280]
+].map(([dx,y])=>[x+dx*(side||1),y]));
+export const approaches=lanes.map(({lower,bridge},i)=>[
+  ...templePaths[i],...bridge.stations.slice(1,-1).map(p=>[p.x,p.y]),...trace(lower),
   [axis,1180],[axis,1322]
 ].map(([x,y])=>world(x,y)));
 
 export const towers=lanes.flatMap(l=>sides.map(s=>({type:'pavilion',x:l.x+s*310,y:445,width:134,style:'precinct'})));
-export const pyres=lanes.flatMap(l=>sides.flatMap(s=>[[145,-1080],[252,-674],[205,530]].map(([dx,y])=>({
+export const pyres=lanes.flatMap(l=>sides.flatMap(s=>[[145,-1080],[205,530]].map(([dx,y])=>({
   type:'ritual-brazier',x:l.x+s*dx,y,phase:dx+s*10,h:64
 }))));
 export const piers=lanes.flatMap(l=>[-180,180].flatMap(dx=>[-106,106].map(dy=>[l.x+dx,415+dy])));
@@ -73,6 +79,7 @@ function post(x,y,kind='lamp'){
 }
 for(const {x} of lanes)for(const s of sides){
   for(const y of [-298,190])post(x+s*102,y);
+  post(x+s*177,-790,'standard');
   for(const y of [288,562])post(x+s*248,y,'standard');
   for(const y of [330,502])post(x+s*222,y);
 }
@@ -91,13 +98,15 @@ plant(2490,1420,'maple',1.1,-1);
 plant(2545,1502,'pine',.73,-1);
 
 export const ruins=lanes.flatMap(({x,side})=>sides.flatMap(s=>[
-  {x:x+s*(side?304:332),y:-1014,w:91,h:134},
-  {x:x+s*191,y:-450,w:48,h:88}
+  {x:x+s*(side?304:332),y:-1014,w:176,h:168,type:"basalt",s,variant:2},
+  {x:x+s*191,y:-456,w:120,h:80,type:"basalt",s,variant:3},
+  {x:x+s*170,y:-245+18*s,w:s<0?116:83,h:92,type:"basalt",s,variant:s<0?3:2},
+  {x:x+s*174,y:184-14*s,w:s>0?128:79,h:86,type:"basalt",s,variant:3}
 ]));
 export const snags=lanes.flatMap(({x,side})=>sides.flatMap(s=>[
   [x+s*345,-610+42*s,1.07],[x+s*205,-392+23*s,.75],
-  [x+s*(side?242:338),-885+s*24,.82],[x+s*284,244,.76]
-].map(([x,y,size])=>({x,y,size,s,type:'snag',w:162,h:163}))));
+  [x+s*(side?276:378),-885+s*24,.82],[x+s*284,244,.76]
+].map(([x,y,size],i)=>({x,y,size,s,type:'snag',w:165*size,h:165*size,variant:(i+side+1+(s>0?1:0))%2}))));
 const shelves=[[0,1370,504,473],[0,992,722,284],[0,444,471,392],[1080,448,493,410],[715,843,576,264]];
 const basin=[[0,-810,504,495],[1080,-798,479,469],[0,-505,355,382],[1110,-510,339,380]];
 function margin(x,y){
@@ -131,7 +140,16 @@ export function createIsland(){
       if(hit.side<bridge.width/2-8)return true;
     }
     if(marginAt(u,v)<6||sealSolidAt(u,v)||solid(u,v))return false;
-    if(ruins.some(p=>Math.abs(u-p.x)<p.w*.8&&Math.abs(v-p.y)<17))return false;
+    if(v<-600)for(const shrine of shrines){
+      const dx=u-shrine.x,dy=v-shrine.y;
+      if(Math.abs(dx)>232||Math.abs(dy)>175)continue;
+      const a=axis+dx,b=sealPlaza.y+dy;
+      if(dy<120&&sealSolidAt(a,b))return false;
+      if(dy>=120&&Math.abs(dx)>40&&Math.abs(sealPlazaEdge(a,b))<5)return false;
+      if(dy>=134&&Math.abs(Math.abs(dx)-47)<6)return false;
+      if(runeLocations.some(([x,y])=>((a-x)/14)**2+((b-y)/8)**2<1))return false;
+    }
+    if(ruins.some(p=>Math.abs(u-p.x)<p.w*.39&&Math.abs(v-p.y)<p.w*.1))return false;
     if(snags.some(p=>Math.abs(u-p.x)<10&&Math.abs(v-p.y)<6))return false;
     if(pyres.some(p=>((u-p.x)/14)**2+((v-p.y)/7)**2<1))return false;
     if(piers.some(([x,y])=>Math.abs(u-x)<8&&Math.abs(v-y)<5))return false;

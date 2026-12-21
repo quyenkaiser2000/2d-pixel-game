@@ -252,7 +252,7 @@ export function pier(g,x,y,h,span,spire=false) {
   g.restore();
 }
 
-function battlements(g,random) {
+function battlements(g,random,compact=false) {
   for(const side of [-1,1]) {
     const flankX=side*flank,far=side*(entry+6);
     const rail=(a,b,h)=>a[0]<=b[0]?wall(g,a,b,h,random):wall(g,b,a,h,random);
@@ -265,6 +265,11 @@ function battlements(g,random) {
     pier(g,side*(rx+porch)/2,corner+(rx-porch)/2+15,26,6);
     rail([side*porch,junction+15],[flankX,ry],12);
     rail([flankX,ry],[side*entry,ry],12);
+    if(compact){
+      rail([flankX,ry+17],[side*entry,ry+17],18);
+      pier(g,flankX,ry+17,24,7,true);
+      continue;
+    }
     wall(g,[side*porch,terrace.y-cy+5],[side*porch,face+6],11,random);
     pier(g,flankX,ry,15,6);
     pier(g,side*(entry+5),ry,14,6);
@@ -377,5 +382,24 @@ export function drawTranUyen(ctx,{threshold=true}={}) {
   stair(ctx,sealTerraceStair);
   for(const [x,y,h,span] of finialPiers) pier(ctx,x,y,h,span,true);
   if(threshold)gateThreshold(ctx);
+  ctx.restore();
+}
+
+// A freestanding seal has an exit stair instead of the long gate terrace.
+export function drawSealDais(ctx) {
+  const random=randomFrom(11703);
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.translate(cx,cy);
+  polygon(ctx,'#140e237a',move(ring(-9),7,19));
+  polygon(ctx,ink,move(ring(0),0,15));
+  court(ctx,random);
+  battlements(ctx,random,true);
+  ctx.translate(-cx,-cy);
+  stair(ctx,sealNorthStair);
+  stair(ctx,{...sealTerraceStair,top:cy+ry-1,bottom:cy+ry+38});
+  for(const [x,y,h,span] of finialPiers){
+    if(y<terrace.y) pier(ctx,x,y,h,span,true);
+  }
   ctx.restore();
 }

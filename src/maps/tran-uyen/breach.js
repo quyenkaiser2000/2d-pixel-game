@@ -30,33 +30,19 @@ export function drawBreach(g,p,time){
   g.restore();
 }
 
-// Jagged, fire-scarred trunks. The spreading roots follow the contact shadow.
-export function drawSnag(g,p){
-  g.save();g.translate(p.x,p.y);g.scale(p.s*p.size,p.size);
-  wash(g,0,0,54,14,'#170818ef');
-  const branch=(points,w)=>{
-    for(const [color,k,offset] of [['#110c1b',1.4,0],['#382134',1,0],['#96504c',.23,-.32]]){
-      g.strokeStyle=color;
-      for(let i=1;i<points.length;i++){
-        const width=w*(1-(i-1)/points.length);
-        g.lineWidth=width*k;
-        g.beginPath();g.moveTo(points[i-1][0]+offset*width,points[i-1][1]);
-        g.lineTo(points[i][0]+offset*width,points[i][1]);g.stroke();
-      }
-    }
-  };
-  g.lineCap='round';
-  for(const s of [-1,1]){
-    branch([[0,-14],[s*13,-3],[s*32,0],[s*42,6]],9);
-    branch([[0,-14],[s*4,-2],[s*13,9],[s*21,11]],7);
-  }
-  branch([[0,-4],[-6,-31],[8,-63],[4,-86],[17,-103],[12,-126]],16);
-  branch([[4,-52],[-22,-64],[-34,-89],[-52,-96],[-56,-109]],9);
-  branch([[-28,-75],[-53,-73],[-68,-86]],4);
-  branch([[6,-72],[32,-79],[45,-96],[68,-101]],8);
-  branch([[39,-89],[34,-107],[42,-121]],4);
-  branch([[10,-97],[-9,-111],[-13,-133],[-23,-139]],5);
-  branch([[-6,-36],[19,-47],[33,-63]],6);
-  for(let i=0;i<6;i++)pixel(g,-5+i,-30-i*2,2,3,'#ff653d');
+// Each frame has its own ground contact and trunk pivot in the atlas.
+const frames=[
+  [14,10,604,590,311,548],[655,172,574,414,164,365],
+  [10,646,605,586,296,505],[636,811,607,402,304,327]
+];
+export function drawRelic(g,p,atlas,viewer,shadow=false){
+  const [sx,sy,w,h,ax,ay]=frames[p.variant];
+  const k=p.w/w,dx=viewer.x-p.x,dy=p.y-viewer.y;
+  g.save();
+  g.translate(p.x,p.y);
+  if(shadow)g.filter="brightness(0)";
+  g.scale(p.s,1);
+  if(dy>0&&dy<ay*k&&Math.abs(dx)<p.w*.43)g.globalAlpha=.41;
+  g.drawImage(atlas,sx,sy,w,h,-ax*k,-ay*k,p.w,h*k);
   g.restore();
 }

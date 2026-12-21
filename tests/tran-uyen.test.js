@@ -82,3 +82,17 @@ test('Ba tuyến tách biệt ở phía bắc, trụ và cây bám trên đất'
     }
   }
 });
+
+test('Tế đàn có chân bệ và trụ chắn, hai lối qua hai bên đều thông',()=>{
+  for(const lane of approaches){
+    const [x]=lane[0],y=world(0,-790)[1];
+    assert.equal(canWalk(x,y),false);
+    for(const [rx,ry] of [...runeLocations,...sealPlaza.braziers]){
+      assert.equal(canWalk(x+(rx-sealPlaza.x)*2,y+(ry-sealPlaza.y)*2),false);
+    }
+    for(const s of [-1,1]){
+      clear([[0,-164],[0,-127],[s*68,-65],[s*68,15],[s*32,98],[0,124],[0,171]]
+        .map(([a,b])=>[x+2*a,y+2*b]),12);
+    }
+  }
+});

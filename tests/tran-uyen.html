@@ -187,7 +187,7 @@ onkeydown=e=>{
 onkeyup=e=>keys.delete(key(e));onblur=()=>keys.clear();
 let last=performance.now();
 function tick(now){
-  const dt=Math.min(.08,(now-last)/1000);last=now;
+  const dt=Math.max(0,Math.min(.08,(now-last)/1000));last=now;
   clock+=dt;if(hero.hp||!mobs.length)move(dt,movementRate(hero)*(keys.has('Shift')?2.25:1));fight(dt);render(dt,clock);hud();
   document.querySelector('strong').textContent=world.zoneAt(hero.x,hero.y);
   requestAnimationFrame(tick);

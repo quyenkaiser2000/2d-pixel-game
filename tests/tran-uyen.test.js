@@ -1,3 +1,6 @@
+import {crossingRows,southRoad} from '../src/maps/tran-uyen/paving.js';
+import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
+import {flights,stepLift} from '../src/maps/tran-uyen/steps.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createIsland,snags,ruins,pyres,planting,towers,standards,lanes,rallyPoints,sites,approaches,trails,roads,world,core,gate,spawn,mapWidth,mapHeight} from '../src/maps/tran-uyen/layout.js';
@@ -107,6 +110,64 @@ test('Ma Môn · cầu thang thông, không đi xuyên hai mặt bệ',()=>{
     for(const s of [-1,1]){
       assert.ok(!canWalk(x+s*174,y+164));
       assert.ok(!canWalk(x+s*196,y+116));
+    }
+  }
+});
+
+test('Trấn Uyên lifts walking actors only across each painted stair flight',()=>{
+  assert.equal(flights.length,17);
+  for(const {x,top,bottom,width} of flights){
+    const [u,v]=world(x,(top+bottom)/2);
+    const hero={x:u,y:v,stride:1,direction:2};
+    assert.ok(stepLift(hero)>0,JSON.stringify(hero));
+    assert.equal(stepLift({...hero,moveDirection:-2}),stepLift(hero));
+    assert.equal(stepLift({...hero,moveDirection:1}),0);
+    assert.equal(stepLift({...hero,stride:0}),0);
+    assert.equal(stepLift({...hero,mounted:true}),0);
+    assert.equal(stepLift({...hero,x:world(x+width,top)[0]}),0);
+  }
+});
+
+test('Trấn Uyên · bờ vực, lòng nước, dung nham và gốc cây dùng đúng vùng va chạm',()=>{
+  for(const p of [...land.rocks,...land.trees,...ruins,...snags,...planting]){
+    assert.ok(land.marginAt(p.x,p.y)>0);
+    assert.ok(land.rifts.at(p.x,p.y)<0);
+    if(p.type!=='shrub')assert.equal(canWalk(...world(p.x,p.y)),false);
+  }
+  assert.equal(land.rifts.falls.length,2);
+  for(const {streams} of land.rifts.falls)for(const {x,y} of streams){
+    assert.ok(land.marginAt(x,y+4)>0&&land.marginAt(x,y+5)<=0);
+    for(let i=0;i<30;i++)assert.ok(land.rifts.at(x,y-i)>0);
+  }
+  for(const {x,y} of land.rifts.vents)assert.equal(canWalk(...world(x,y)),false);
+});
+
+test('Trấn Uyên · cả hai đội hình thử 120 người đều đứng trên nền hợp lệ',()=>{
+  for(const split of [true,false])for(let i=0;i<120;i++){
+    const [x,y]=rallyPoints[split?i%3:1],n=split?Math.floor(i/3):i;
+    const r=Math.sqrt(n+1)*48,a=n*2.4;
+    assert.ok(canWalk(x+r*Math.sin(a),y-182+r*.51*Math.cos(a)));
+  }
+});
+
+test('Trấn Uyên · sáu đầu cầu trùng tim đường, hai mép lát khớp mặt cầu',()=>{
+  for(const [i,bridge] of land.crossings.entries()){
+    const lane=lanes[i],{rows,first,last}=crossingRows(bridge,lane);
+    for(const [index,d] of [[first,bridge.start],[last,bridge.end]]){
+      for(const s of [-1,0,1]){
+        const [x,y]=rows[index](s),[a,b]=bridgeOffset(bridge.along(d),s*bridge.width/2);
+        assert.ok(Math.hypot(x-a,y-b)<1e-6);
+      }
+    }
+    for(const path of [rows,southRoad(lane)]){
+      for(let j=1;j<path.length;j++){
+        const a=path[j-1],b=path[j],[x,y]=a(0),[u,v]=b(0);
+        for(const edge of [-1,1]){
+          const [l,t]=a(edge),[r,h]=b(edge);
+          assert.ok((r-l)*(u-x)+(h-t)*(v-y)>0,'Mép đường bị gập');
+        }
+        for(const s of [-.6,0,.6])assert.ok(canWalk(...world(...b(s))));
+      }
     }
   }
 });

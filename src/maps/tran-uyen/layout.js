@@ -1,3 +1,5 @@
+import {fringes} from './fringes.js';
+import {carveRifts} from './rifts.js';
 import {runeLocations} from '../tong-mon/layout.js';
 import {sealPlaza,sealGate,sealSolidAt,sealPlazaEdge} from '../tong-mon/island-layout.js';
 import {sacredPlantings} from '../tong-mon/forest-layout.js';
@@ -96,7 +98,7 @@ for(const s of sides){
   for(const [x,y,kind,k] of [[280,1215,'maple',.9],[336,1300,'pine',.82],
     [304,1604,'mist',.65],[382,1500,'pine',1],[420,1130,'maple',.88],[537,1095,'pine',.62],
     [260,889,'pine',.64],[323,850,'mist',.52],[781,1022,'maple',.9],[845,970,'pine',.8],
-    [1250,710,'maple',.76],[1280,735,'mist',.62]]){
+    [1245,772,'maple',.76],[1285,745,'mist',.62]]){
     if(s===1&&y>=1215&&y<1604)continue;
     plant(axis+s*x,y+(s===1?9:-7),kind,k*(1+.08*s),s);
   }
@@ -104,16 +106,22 @@ for(const s of sides){
 plant(2490,1420,'maple',1.1,-1);
 plant(2545,1502,'pine',.73,-1);
 
-export const ruins=lanes.flatMap(({x,portal})=>sides.flatMap(s=>[
+export const ruins=lanes.flatMap(({x,portal,side})=>sides.flatMap(s=>[
   {x:x+s*portal.anchor,y:-1014,w:176,h:168,type:"basalt",s,variant:2},
-  {x:x+s*191,y:-456,w:120,h:80,type:"basalt",s,variant:3},
-  {x:x+s*170,y:-245+18*s,w:s<0?116:83,h:92,type:"basalt",s,variant:s<0?3:2},
+  {x:x+s*(s<0?[158,155,229]:[158,155,194])[side+1],y:s<0?[-421,-464,-490][side+1]:-466,w:120,h:80,type:"basalt",s,variant:3},
+  {x:x+s*170,y:-245+10*s,w:s<0?116:83,h:92,type:"basalt",s,variant:s<0?3:2},
   {x:x+s*174,y:184-14*s,w:s>0?128:79,h:86,type:"basalt",s,variant:3}
 ]));
-export const snags=lanes.flatMap(({x,side})=>sides.flatMap(s=>[
-  [x+s*345,-610+42*s,1.07],[x+s*205,-392+23*s,.75],
-  [x+s*(side?276:378),-885+s*24,.82],[x+s*284,244,.76]
-].map(([x,y,size],i)=>({x,y,size,s,type:'snag',w:165*size,h:165*size,variant:(i+side+1+(s>0?1:0))%2}))));
+// Trunks follow the high banks, leaving the inner court and chains unobstructed.
+const banks=[
+  [[-345,-637],[-180,-415],[-276,-909],[-284,244],[345,-568],[205,-369],[266,-866],[294,234]],
+  [[-345,-652],[-205,-415],[-373,-909],[-284,244],[345,-568],[170,-404],[353,-861],[284,244]],
+  [[-375,-632],[-170,-410],[-266,-909],[-284,244],[345,-578],[205,-369],[276,-861],[284,244]]
+];
+export const snags=lanes.flatMap(({x,side})=>banks[side+1].map(([dx,y],i)=>{
+  const size=[1.07,.75,.82,.76][i%4];
+  return {x:x+dx,y,size,s:Math.sign(dx),type:'snag',w:165*size,h:165*size,variant:(i+side+1+(dx>0?1:0))%2};
+}));
 const shelves=[[0,1370,504,473],[0,992,722,284],[0,444,471,392],[1080,448,493,410],[715,843,576,264]];
 const basin=[[0,-810,504,495],[1080,-798,479,469],[0,-505,355,382],[1110,-510,339,380]];
 function margin(x,y){
@@ -136,8 +144,13 @@ export function createIsland(){
   }
   const crossings=lanes.map(l=>fitBridgeToBanks(l.bridge,marginAt));
   const bridgeAt=(x,y)=>crossings.find(b=>x>b.bounds.left&&x<b.bounds.right&&y>b.bounds.top&&y<b.bounds.bottom);
-  const land={cloudBottom:north+rows,biomeAt:()=>5,crossings,marginAt,nearBridge:bridgeAt,cloudTop:north,cloudRight:west+cols,abyss:true};
-  const solid=createSceneryCollision([...portals,...standards,...planting,{...maple,type:'tree'}]);
+  const land={rifts:carveRifts(axis,marginAt),cloudBottom:north+rows,biomeAt:()=>5,crossings,marginAt,nearBridge:bridgeAt,cloudTop:north,cloudRight:west+cols,abyss:true};
+  const grove=[...portals,...standards,...planting,{...maple,type:'tree'}];
+  const {trees,rocks}=fringes(land,axis,[...roads,...trails,...lanes.map(l=>l.upper)],
+    [...grove,...snags,...ruins,...towers,...pyres]);
+  land.trees=trees;
+  land.rocks=rocks;
+  const solid=createSceneryCollision([...grove,...trees,...rocks.map(p=>({...p,type:'rock'}))]);
   function canWalk(x,y){
     if(!(x>=0&&y>=0&&x<mapWidth&&y<mapHeight))return false;
     const [u,v]=local(x,y),bridge=bridgeAt(u,v);
@@ -146,7 +159,7 @@ export function createIsland(){
       if(onBridgeRail(bridge,hit))return false;
       if(hit.side<bridge.width/2-8)return true;
     }
-    if(marginAt(u,v)<6||sealSolidAt(u,v)||solid(u,v))return false;
+    if(marginAt(u,v)<6||land.rifts.at(Math.round(u),Math.round(v))>0||sealSolidAt(u,v)||solid(u,v))return false;
     if(v<-600)for(const portal of portals){
       const dx=Math.abs(u-portal.x),dy=v-portal.y;
       if(dx>50&&dx<187&&Math.abs(dy+Math.max(0,dx-147)-82)<14)return false;

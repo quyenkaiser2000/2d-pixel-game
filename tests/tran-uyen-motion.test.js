@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {animationFrame,bodyMotion,renderEnemies,trackEnemies} from '../src/maps/tran-uyen/enemy-motion.js';
 import {createEnemy,updateEnemy} from '../src/maps/tran-uyen/tide.js';
+import {walkFrame} from '../src/maps/tran-uyen/locomotion.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
 
 const packet=(x,event=1)=>({status:'running',event,mobs:[{
@@ -63,3 +64,26 @@ for(const k of Object.keys(roster)){
     }
   });
 }
+
+test('travel uses separate distance-driven frames in every direction',()=>{
+  for(const [kind,period] of Object.entries({'huyet-nga':94,'thiet-giap':76,'do-hon':82,'ma-quan':82})){
+    for(let direction=0;direction<8;direction++){
+      const m=createEnemy(kind,1,1);
+      m.angle=direction*Math.PI/4;
+      const frames=new Set();
+      for(m.stride=0;m.stride<period;m.stride++){
+        const frame=animationFrame(m);
+        assert.equal(frame.travel,true);
+        assert.deepEqual(animationFrame({...m,stride:m.stride+period}),frame);
+        const {row,col}=frame;
+        const {rect:[x,y,w,h,px,py]}=walkFrame(kind,row,col);
+        assert.ok(x<px&&px<x+w&&y<py&&py<y+h);
+        assert.ok(x>=0&&y>=0&&x+w<=(row<3?1774:1536)&&y+h<=(row<3?887:1024));
+        frames.add(col);
+      }
+      assert.equal(frames.size,kind==='ma-quan'?5:6);
+      assert.equal(animationFrame({...m,state:'idle'}).travel,undefined);
+    }
+  }
+  assert.equal(animationFrame(createEnemy('nhiep-hon',1,1)).travel,undefined);
+});

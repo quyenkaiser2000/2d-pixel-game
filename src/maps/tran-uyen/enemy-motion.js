@@ -2,7 +2,7 @@ import {basics} from './enemies.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const t=clamp(x);return t*t*(3-2*t);};
-const strideLength={'huyet-nga':72,'nhiep-hon':96,'thiet-giap':86,'do-hon':82,'ma-quan':96};
+const strideLength={'huyet-nga':94,'nhiep-hon':96,'thiet-giap':76,'do-hon':82,'ma-quan':82};
 const flying=k=>k==='nhiep-hon'||k==='ma-quan';
 const gait=m=>(m.stride/strideLength[m.kind])%1;
 
@@ -66,6 +66,12 @@ export function animationFrame(m){
   let flip=dir===0||dir===1||dir===7,col=0;
   const k=m.kind;
   if(m.state==='move'){
+    if(k!=='nhiep-hon'){
+      // Retrace the upstroke so the folded wings never snap open.
+      col=k==='ma-quan'?[0,1,2,3,4,3,2,1][Math.floor(gait(m)*8)]:Math.floor(gait(m)*6);
+      if((row===0||row===2)&&col>=3&&k==='thiet-giap')flip=!flip;
+      return {row,col,flip,travel:true};
+    }
     const step=Math.floor(gait(m)*4);
     col=row===4?step%2:[0,1,0,2][step];
   }else if(m.basic||m.state==='cast'||m.state==='hit'){
@@ -94,17 +100,16 @@ export function bodyMotion(m,t,reduced){
   const [wind,strike]=beats(m),moving=m.state==='move',heavy=k==='thiet-giap';
   const dog=k==='huyet-nga',axe=k==='do-hon',p=gait(m)*Math.PI*2;
   let lift=0,forward=0,side=0;
-  if(hover){
+  if(moving&&k!=='nhiep-hon'){
+    // The feet already lift inside each frame. Only leave the ground
+    // during the hound's suspension phase or the boss's wing beat.
+    lift=boss?14-7*Math.sin(p):dog?5*Math.max(0,Math.cos(p)):0;
+  }else if(hover){
     const cycle=t*(boss?2.45:3.65);
     lift=(boss?14:10)+Math.sin(cycle)*(boss?6:4);
     side=Math.cos(cycle*.5)*(boss?4:2);
     lift+=(wind*(boss?18:10)-strike*(boss?6:4))*(m.basic ? .58 : 1);
     forward=-(boss?9:5)*wind+(boss?13:8)*strike;
-  }else if(moving){
-    const foot=Math.sin(p);
-    lift=dog?5*foot*foot:(heavy?3:4)*(1-foot*foot);
-    side=(heavy?4:dog?1.3:2.4)*foot;
-    forward=(dog?1.5:2)*Math.sin(p*2);
   }else{
     const power=m.basic ? .72 : 1;
     forward=power*((dog?10:heavy?17:21)*strike-(dog?6:heavy?7:11)*wind);
@@ -133,7 +138,7 @@ export function drawMotionAccents(g,m,size,color,offset){
     const heavy=k==='thiet-giap';
     g.save();
     g.translate(-s*spread-c*age*strideLength[k]*.5,c*spread*.33-s*age*strideLength[k]*.5);
-    g.globalAlpha=(1-age/.56)*.65;
+    g.globalAlpha=(1-age/.56)*.42;
     for(let i=0;i<(heavy?6:3);i++){
       const a=2.4*i,r=(heavy?38:23)*age;
       g.fillStyle=i===0?color:'#b49a9b';

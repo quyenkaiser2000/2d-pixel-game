@@ -1,3 +1,4 @@
+import {walkFrame} from './locomotion.js';
 import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
 import {crispFrame} from '../crisp-frame.js';
@@ -28,24 +29,38 @@ export function createEnemyArt(art){
   // Cache one raster per pose. Wait for wheel zoom to settle before
   // rebuilding; the 75 units in a wave share the same few frames.
   let density,pending,changed;
-  function sprite(id,row,col,ratio,time){
+  function sprite(id,row,col,ratio,time,travel){
     density??=ratio;
     if(Math.abs(ratio-density)>.025){
       if(!pending||Math.abs(ratio-pending)>.012){pending=ratio;changed=time;}
       else if(time-changed>.14){density=ratio;pending=undefined;cache.clear();}
     }else pending=undefined;
-    const key=id+row+col;
+    const key=id+row+col+(travel?'w':'');
     if(cache.has(key))return cache.get(key);
-    const original=row===4,source=art[original?id:id+'-dirs'];
+    const walk=travel?walkFrame(id,row,col):null;
+    const original=row===4,source=art[walk?.sheet??(original?id:id+'-dirs')];
     const ax=Math.round((col+.5)*313.5);
     const x=Math.round(col*313.5),y=Math.round(row*313.5);
-    const [sx,sy,w,h,cx,cy]=original?poses[id][col]:
-      [x,y,Math.round((col+1)*313.5)-x,Math.round((row+1)*313.5)-y,ax,feet[id][row]];
-    const scale=roster[id].size/(original?600:313.5);
+    const [sx,sy,w,h,cx,cy]=walk?.rect??(original?poses[id][col]:
+      [x,y,Math.round((col+1)*313.5)-x,Math.round((row+1)*313.5)-y,ax,feet[id][row]]);
+    const scale=roster[id].size/(walk?.size??(original?600:313.5));
     const raster=Math.min(1,scale*density);
     const image=canvas(Math.round(w*raster),Math.round(h*raster)),g=image.getContext('2d');
     g.imageSmoothingQuality='high';
     g.drawImage(source,sx,sy,w,h,0,0,image.width,image.height);
+    // The general carries the axe on one side. Swap the leading boot
+    // below the belt/cape on the return step without flipping the weapon.
+    if(walk&&id==='do-hon'&&col>=3&&(row===0||row===2)){
+      const axis=Math.round((cx-sx)*image.width/w);
+      const half=Math.round(61*image.width/w);
+      const line=Math.round(((row===0?468:797)-sy)*image.height/h);
+      g.save();
+      g.beginPath();g.rect(axis-half,line,half*2,image.height-line);g.clip();
+      g.clearRect(0,0,image.width,image.height);
+      g.translate(axis*2,0);g.scale(-1,1);
+      g.drawImage(source,sx,sy,w,h,0,0,image.width,image.height);
+      g.restore();
+    }
     crispFrame(g,image.width,image.height,raster<.65 ? .98 : .68);
     const frame={image,left:(sx-cx)*scale,top:(sy-cy)*scale,w:w*scale,h:h*scale};
     cache.set(key,frame);return frame;
@@ -53,9 +68,9 @@ export function createEnemyArt(art){
   return function draw(g,m,time,reduced,label=true){
     const {kind,x,y,hp,maxHp,state}=m,spec=roster[kind];
     const t=reduced?0:time+m.id*.31,size=spec.size;
-    const {row,col,flip}=animationFrame(m);
+    const {row,col,flip,travel}=animationFrame(m);
     const transform=g.getTransform(),ratio=transform.a;
-    const frame=sprite(kind,row,col,ratio,time);
+    const frame=sprite(kind,row,col,ratio,time,travel);
     const hover=kind==='nhiep-hon'||spec.boss;
     const offset=bodyMotion(m,t,reduced);
     g.save();g.translate(x,y);

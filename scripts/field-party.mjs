@@ -191,7 +191,20 @@ export function createFieldParty(online,tell,store,roomKey) {
     }
     notice(action==='create'?'Đã lập đội.':action==='kick'?'Đã mời thành viên rời đội.':'Đã rời đội.');
   }
-  return {refresh,changed,tick,handle};
+  // Đội trưởng vừa mở bí cảnh: báo cho đội viên đang trực tuyến để máy họ tự vào theo.
+  function started(id,dungeon,mode) {
+    const all=index(),actor=all.get(Number(id)),team=actor?.fieldTeam;
+    if (!team || team.leader!==uid(actor)) return 0;
+    let told=0;
+    for (const member of team.members) {
+      const peer=member.id!==uid(actor) && all.get(member.id);
+      if (!peer) continue;
+      tell(peer,{dungeonStart:{dungeon,mode,leader:actor.name}});
+      told++;
+    }
+    return told;
+  }
+  return {refresh,changed,started,tick,handle};
 }
 
 // Damage counts only if it was dealt while in this team, during this monster life.

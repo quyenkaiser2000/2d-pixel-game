@@ -15,6 +15,7 @@ import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {isStaleCodeError, staleCodeMessage} from './ui/stale-code.js';
 import {canAutoReload, newerBuildAvailable, reloadInto, takeResume} from './net/build-check.js';
+import {bindDungeonFollow} from './ui/dungeon-follow.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {bindAlchemist} from './ui/alchemist.js';
 import {handleOrder} from './characters/alchemy-service.js';
@@ -3453,18 +3454,24 @@ const dungeonPanel=bindDungeons(dungeonDialog,{
   presence,showStatus,showMember:member=>socialUI?.showMember(member),
   openDialog,inviteDialog:partyInviteDialog,invite:()=>socialUI?.invite(),activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
-  async enter(id,mode) {
-    if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào bí cảnh lúc này.');
-    const result=await accounts.enterDungeon(id,mode);
-    if (result.items.some(item=>item.id===id && item.active)) {
-      dungeonReturnMap=activeMap;
-      dungeonAdmission=id;
-      if (await showMap(id)) rememberMapInUrl(id);
-    }
-    return result;
-  },
+  enter:enterDungeon,
   leave:leaveIceDungeon
 });
+async function enterDungeon(id,mode) {
+  if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào bí cảnh lúc này.');
+  const result=await accounts.enterDungeon(id,mode);
+  if (result.items.some(item=>item.id===id && item.active)) {
+    dungeonReturnMap=activeMap;
+    dungeonAdmission=id;
+    if (await showMap(id)) rememberMapInUrl(id);
+  }
+  return result;
+}
+// Đội viên tự vào khi đội trưởng mở bí cảnh.
+bindDungeonFollow({presence,showStatus,
+  known:id=>dungeons.has(id) && Boolean(onlineAccount),
+  inside:id=>activeMap===id || pendingMap===id,
+  enter:enterDungeon});
 // Nút "Rời bí cảnh" luôn hiện trên HUD và trong bản đồ khi đang ở trong bí cảnh.
 function syncDungeonLeave() {
   const inside=dungeons.has(activeMap) || activeMap===seaMapId;

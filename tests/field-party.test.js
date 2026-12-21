@@ -214,3 +214,18 @@ test('two parties contest the same wolf through all four lives including Tuyết
   }
   assert.deepEqual(events,[[0,[1,2]],[1,[1,2]],[2,[1,2]],[3,[1,2,3,4]]]);
 });
+
+test('đội trưởng mở bí cảnh thì chỉ đội viên đang trực tuyến được báo để tự vào theo',async t=>{
+  const {actors:[a,b,c,d],run,invite,party}=setup(t);
+  await run(a,'create');
+  await run(b,'join',null,await invite(b));
+  await run(c,'join',null,await invite(c));
+  for (const p of [a,b,c,d]) p.events.length=0;
+  assert.equal(party.started(b.accountId,'van-moc',1),0);
+  assert.equal(b.events.length+c.events.length,0);
+  assert.equal(party.started(a.accountId,'van-moc',1),2);
+  assert.deepEqual(b.events.at(-1),{dungeonStart:{dungeon:'van-moc',mode:1,leader:'Hero 1'}});
+  assert.deepEqual(c.events.at(-1),{dungeonStart:{dungeon:'van-moc',mode:1,leader:'Hero 1'}});
+  assert.equal(a.events.length+d.events.length,0);
+  assert.equal(party.started(d.accountId,'van-moc',0),0);
+});

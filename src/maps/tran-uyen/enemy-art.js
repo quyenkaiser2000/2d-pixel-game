@@ -21,15 +21,21 @@ const feet={
   'do-hon':[290,602,908,1226],
   'ma-quan':[297,603,922,1233]
 };
+// One full cycle per pair of planted feet. Keep body lift and contacts
+// on the same distance clock regardless of the frame rate.
+const cycles={'huyet-nga':72,'nhiep-hon':96,'thiet-giap':66,'do-hon':76,'ma-quan':96};
+function gait(m){return (m.stride/cycles[m.kind])%1;}
 export function animationFrame(m){
   const dir=(Math.round(m.angle*4/Math.PI)+8)%8;
   const row=[1,4,0,4,1,3,2,3][dir];
-  const walking=m.state==='move',casting=m.state==='cast',hit=m.state==='hit';
-  const beat=Math.floor(m.stride/(Math.min(24,roster[m.kind].size*.2)))%4;
+  const walking=m.state==='move',leaping=m.kind==='huyet-nga'&&m.state==='cast'&&m.timer<=m.leap;
+  const casting=m.state==='cast'&&!leaping,hit=m.state==='hit'||leaping;
+  const beat=Math.floor(gait(m)*4);
   let col=walking?[0,1,0,2][beat]:0;
   let flip=dir===0||dir===1||dir===7;
   if(row===4){
-    col=casting?2:hit?3:col===2?0:col;
+    // The original three-quarter sheet has only one extended stride.
+    col=casting?2:hit?3:walking?beat%2:0;
   }else{
     const raised=m.kind==='do-hon'&&(row===1||row===3);
     if(casting)col=raised?3:1;
@@ -65,16 +71,21 @@ export function createEnemyArt(art){
     const {row,col,flip}=animationFrame(m);
     const frame=sprite(kind,row,col);
     const hover=kind==='nhiep-hon'||spec.boss;
-    const lift=hover?9+Math.sin(t*3)*4:state==='move'?Math.abs(Math.sin(m.stride*Math.PI/(size*.4)))*3:0;
+    const moving=state==='move',phase=gait(m)*Math.PI*2;
+    const airborne=kind==='huyet-nga'&&state==='cast'&&m.timer<=m.leap;
+    const bounce=kind==='huyet-nga'?5:kind==='thiet-giap'?2:3;
+    const lift=reduced?0:hover?9+Math.sin(t*3)*4:
+      airborne?10*Math.sin(Math.PI*m.timer/m.leap):
+      moving?bounce*Math.cos(phase)**2:0;
     g.save();g.translate(x,y);
-    if(!reduced&&state==='hit'&&kind==='huyet-nga'){
-      const dash=80*Math.sin(Math.PI*m.timer/.44);
-      g.translate(dash*Math.cos(m.angle),dash*Math.sin(m.angle));
-    }
     if(state==='dead')g.globalAlpha=Math.max(0,m.timer/.35);
     ellipse(g,'#0c081c8c',0,1,size*.35,size*.076);
     wash(g,0,-6,size*.57,size*.19,spec.color+(state==='cast'?'80':'37'));
     g.save();g.scale(flip?-1:1,1);
+    if(moving&&!hover&&!reduced&&row!==4){
+      const sway=(row===0||row===2)?2:1;
+      g.translate(Math.round(sway*Math.sin(phase)),0);
+    }
     g.drawImage(frame.image,frame.left,frame.top-Math.round(lift));
     if(m.flash>0){
       g.globalCompositeOperation='lighter';g.globalAlpha*=.5;

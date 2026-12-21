@@ -1,4 +1,4 @@
-import {approaches,core} from './layout.js';
+import {approaches,core,pedestalContact} from './layout.js';
 import {roster} from './enemies.js';
 
 const hound='huyet-nga',ghost='nhiep-hon',guard='thiet-giap',general='do-hon',lord='ma-quan';
@@ -21,14 +21,62 @@ export function strike(m,amount){
 
 // Telegraph and damage use the same locked coordinates, including the cone direction.
 export function covers(zone,p){
-  const dx=p.x-zone.x,dy=p.y-zone.y;
+  const point=zone.shape==='rush'&&p.altar?pedestalContact(zone):p;
+  const dx=point.x-zone.x,dy=point.y-zone.y;
   const u=dx*Math.cos(zone.angle)+dy*Math.sin(zone.angle);
   if(zone.shape==='rush')return u>=-15&&u<=zone.r&&Math.abs(dx*Math.sin(zone.angle)-dy*Math.cos(zone.angle))<=34;
   const d=Math.hypot(dx,dy);
   return d<=zone.r&&(zone.shape!=='fan'||u>=d*.26);
 }
 
-function prepare(m,target){
+// Trace the same terrain for the warning, the leap and pursuit. Sampling the
+// segment prevents a long frame from carrying a hound through a bridge rail.
+function openDistance(m,angle,length,canWalk){
+  const dx=Math.cos(angle),dy=Math.sin(angle);
+  let d=0;
+  while(d<length){
+    const next=Math.min(length,d+3);
+    if(!canWalk(m.x+dx*next,m.y+dy*next))break;
+    d=next;
+  }
+  return d;
+}
+const free=()=>true;
+const biteReach=40;
+function rush(m,players,damage,canWalk){
+  const z=m.zones[0],dx=Math.cos(z.angle),dy=Math.sin(z.angle);
+  const travelled=Math.hypot(m.x-z.x,m.y-z.y);
+  const end=z.r*(1-m.timer/m.leap);
+  const step=openDistance(m,z.angle,Math.max(0,end-travelled),canWalk);
+  let contact=Infinity;
+  const candidates=[];
+  for(const p of players){
+    if(p.hp<=0||!covers(z,p))continue;
+    const point=p.altar?pedestalContact(z):p;
+    const d=(point.x-m.x)*dx+(point.y-m.y)*dy;
+    if(d< -1e-6||d>step+biteReach)continue;
+    if(openDistance(m,z.angle,d,canWalk)<d)continue;
+    candidates.push([p,d]);
+    contact=Math.min(contact,Math.max(0,d-biteReach));
+  }
+  const move=Math.min(contact,step);
+  m.x+=dx*move;m.y+=dy*move;
+  if(!candidates.length&&m.timer&&step>=end-travelled-1e-6)return;
+  // Stop at first contact. A miss ends at the actual landing point.
+  z.r=Math.min(z.r,travelled+move+(candidates.length?biteReach+1e-6:0));
+  resolve(m,candidates.filter(([,d])=>d<=contact+biteReach+1e-6).map(([p])=>p),damage);
+}
+
+function pursue(m,target,dt,canWalk){
+  const gap=distance(m,target)-biteReach;
+  m.angle=Math.atan2(target.y-m.y,target.x-m.x);
+  const step=openDistance(m,m.angle,Math.min(gap,roster[hound].speed*dt),canWalk);
+  m.state=step?'move':'idle';
+  m.x+=Math.cos(m.angle)*step;m.y+=Math.sin(m.angle)*step;
+  m.stride+=step;
+}
+
+function prepare(m,target,canWalk){
   const spec=roster[m.kind],angle=Math.atan2(target.y-m.y,target.x-m.x);
   m.follow=false;
   m.angle=angle;m.state='cast';m.skill=spec.skill;
@@ -36,7 +84,12 @@ function prepare(m,target){
   m.timer=m.duration=spec.windup-(m.phase-1)*.12;
   const area=(p,r,shape='disk')=>({x:p.x,y:p.y,r,angle,shape});
   switch(m.kind){
-    case hound:m.zones=[area(m,155,'rush')];break;
+    case hound:{
+      const reach=openDistance(m,angle,155,canWalk);
+      m.leap=.18;
+      m.zones=[area(m,reach,'rush')];
+      break;
+    }
     case ghost:m.zones=[area(target,69)];break;
     case guard:m.zones=[area(m,145)];break;
     case general:m.zones=[area(m,205,'fan')];break;
@@ -122,12 +175,12 @@ function resolve(m,players,damage){
 }
 
 // Summons inherit the current waypoint so they never turn back to the gate.
-export function stepPack(mobs,dt,players,damage,nextId,hold=false){
+export function stepPack(mobs,dt,players,damage,nextId,hold=false,canWalk=free){
   for(const p of players)if(!p.altar)tickAfflictions(p,dt,damage);
   const pending=[];
   for(const m of mobs){
     if(m.master&&!m.master.hp)strike(m,m.hp);
-    updateEnemy(m,dt,players,damage,hold);
+    updateEnemy(m,dt,players,damage,hold,canWalk);
     if(!m.call)continue;
     for(const side of [-1,1]){
       const add=createEnemy(m.call,nextId(),m.lane,[m.x+side*48,m.y]);
@@ -139,11 +192,15 @@ export function stepPack(mobs,dt,players,damage,nextId,hold=false){
   mobs.push(...pending);
 }
 
-export function updateEnemy(m,dt,players,damage,hold=false){
+export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   const spec=roster[m.kind];
   m.timer=Math.max(0,m.timer-dt);m.cooldown=Math.max(0,m.cooldown-dt);m.flash=Math.max(0,m.flash-dt);
   if(!m.hp)return;
   if(m.state==='cast'){
+    if(m.kind===hound&&m.timer<=m.leap){
+      rush(m,players,damage,canWalk);
+      return;
+    }
     if(m.timer)return;
     resolve(m,players,damage);return;
   }
@@ -156,13 +213,15 @@ export function updateEnemy(m,dt,players,damage,hold=false){
     }
   }
   m.zones=[];
-  let target,range=spec.range;
+  const hunting=m.kind===hound&&m.attack>0;
+  let target,range=hunting?410:spec.range;
   for(const p of players){
     if(p.hp<=0)continue;
     const d=distance(m,p);
     if(d<=range){target=p;range=d;}
   }
-  if(target&&!m.cooldown)prepare(m,target);
+  if(target&&!m.cooldown&&range<=spec.range)prepare(m,target,canWalk);
+  else if(target&&hunting&&!hold)pursue(m,target,dt,canWalk);
   else if(target||hold)m.state='idle';
   else{
     m.state='move';
@@ -171,7 +230,7 @@ export function updateEnemy(m,dt,players,damage,hold=false){
 }
 
 // An instance owns its units and clock. Callers supply defenders and damage handling.
-export function createTide(){
+export function createTide(canWalk=free){
   const altar={altar:true,x:core[0],y:core[1],hp:12000},mobs=[];
   let wave=0,id=0,queue=[],clock=0,status='running';
   function start(){
@@ -192,7 +251,7 @@ export function createTide(){
       stepPack(mobs,dt,targets,(p,n,source,type)=>{
         if(p===altar)altar.hp=Math.max(0,altar.hp-n);
         else damage(p,n,source,type);
-      },()=>++id);
+      },()=>++id,false,canWalk);
       for(let i=mobs.length-1;i>=0;i--)if(!mobs[i].hp&&!mobs[i].timer)mobs.splice(i,1);
       if(!altar.hp)status='lost';
       else if(!queue.length&&!mobs.length){

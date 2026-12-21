@@ -1,6 +1,6 @@
 // Distances and speeds use the same world units as the three approaches.
 export const roster={
-  'huyet-nga':{name:'Huyết Nha Ma Khuyển',size:98,hp:450,speed:156,damage:95,range:142,windup:.52,delay:1.1,color:'#ff6754',skill:'Phệ Huyết'},
+  'huyet-nga':{name:'Huyết Nha Ma Khuyển',size:98,hp:450,speed:156,damage:95,range:142,windup:.70,delay:1.1,color:'#ff6754',skill:'Phệ Huyết'},
   'nhiep-hon':{name:'Nhiếp Hồn Quỷ Cơ',size:102,hp:380,speed:102,damage:125,range:340,windup:.86,delay:1.5,color:'#44f5de',skill:'Quỷ Hỏa'},
   'thiet-giap':{name:'Thiết Giáp Ngục Thú',size:142,hp:1350,speed:77,damage:180,range:122,windup:1,delay:1.65,color:'#ff9c40',skill:'Chấn Địa'},
   'do-hon':{name:'Đồ Hồn Ma Tướng',size:172,hp:4200,speed:95,damage:240,range:181,windup:.94,delay:1.4,color:'#ff6347',skill:'Đoạt Mệnh Phủ',elite:true},

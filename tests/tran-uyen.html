@@ -88,7 +88,8 @@ function hud(){
   if(hero.mark)states.push('Ma Ấn +25%');
   print(172,121,states.join(' · '),'#ffc691');
   if(!tide&&m.skill){
-    const note=m.state==='cast'?'Tụ lực':m.state==='hit'?'Xuất chiêu':'Hồi chiêu';
+    const note=m.state==='cast'?(m.timer<=m.leap?'Lao tới':'Tụ lực'):
+      m.state==='hit'?'Xuất chiêu':m.cooldown?'Hồi '+m.cooldown.toFixed(1)+' s':'Sẵn sàng';
     ctx.fillStyle='#0e0c1be6';ctx.fillRect(443,652,394,49);
     print(640,683,m.hp?m.skill+'  ·  '+note:'Đã hạ '+spec.name,'#ffe8b6',21);
     if(m.state==='cast'){ctx.fillStyle=spec.color;ctx.fillRect(443,697,394*(1-m.timer/m.duration),4);}
@@ -123,7 +124,7 @@ function choose(kind){
   nextId=1;labels=[];
   for(const k of ['slow','stun','ward','mark','burn','bleed'])delete hero[k];
   zoom=kind==='ma-quan'?.65:kind==='nhiep-hon'?.93:1.23;crowd=[];select.value='0';slash=0;target=null;hero.hp=2500;
-  tide=kind==='wave'?createTide():null;
+  tide=kind==='wave'?createTide(world.canWalk):null;
   if(tide){mobs=tide.mobs;visit(8);return;}
   mobs=[];
   if(!kind){visit(0);return;}
@@ -147,7 +148,7 @@ function fight(dt){
   };
   if(tide)tide.tick(dt,[hero],damage);
   else if(mobs.length){
-    stepPack(mobs,dt,[hero],damage,()=>++nextId);
+    stepPack(mobs,dt,[hero],damage,()=>++nextId,false,world.canWalk);
     mobs=mobs.filter((m,i)=>!i||m.hp||m.timer);
   }
   for(const m of mobs){

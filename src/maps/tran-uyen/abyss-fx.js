@@ -77,7 +77,7 @@ function impact(g,m,z,f,c){
   if(m.kind==='huyet-nga'){
     g.rotate(z.angle);
     for(const y of [-22,0,22]){
-      const x=155+f*12;
+      const x=r+f*8;
       line(g,[[6,y],[x*.63,y-8],[x,y],[x*.65,y+6]],'#ec132e',0,true);
       line(g,[[24,y],[x*.7,y-3],[x,y]],ivory,3);
       spark(g,x-13,y,9,c);

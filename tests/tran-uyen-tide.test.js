@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createEnemy,updateEnemy,createTide,strike} from '../src/maps/tran-uyen/tide.js';
+import {createIsland} from '../src/maps/tran-uyen/layout.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
 import {animationFrame} from '../src/maps/tran-uyen/enemy-art.js';
 
@@ -38,11 +39,12 @@ test('Ma Quân thresholds and overlapping damage',()=>{
   }
 });
 test('all three lanes reach an undefended altar',()=>{
-  const t=createTide();
+  const {canWalk}=createIsland();
+  const t=createTide(canWalk);
   for(let i=0;i<1500&&t.status==='running';i++)t.tick(.1,[],()=>{});
   assert.equal(t.status,'lost');
   assert.equal(t.mobs.length,3);
-  assert.ok(t.mobs.every(m=>m.attack>0));
+  assert.ok(t.mobs.every(m=>m.attack>0&&canWalk(m.x,m.y)));
 });
 test('win after single central boss in wave ten',()=>{
   const t=createTide(),bosses=[];
@@ -55,4 +57,58 @@ test('win after single central boss in wave ten',()=>{
   }
   assert.deepEqual(bosses,[[10,1]]);
   assert.equal(t.status,'won');
+});
+
+test('Phệ Huyết moves in world coordinates, bites only on contact and stays put',()=>{
+  const m=createEnemy('huyet-nga',1,0,[0,0]),p={x:130,y:0,hp:1000};
+  const tick=dt=>updateEnemy(m,dt,[p],(a,n)=>a.hp-=n);
+  tick(0);tick(m.duration-.1);
+  assert.ok(m.x>0&&m.x<90);assert.equal(p.hp,1000);
+  tick(.1);assert.equal(m.x,90);assert.equal(p.hp,905);
+  tick(.5);assert.equal(m.x,90);assert.equal(p.hp,905);
+  p.x=310;tick(.2);assert.ok(m.x>90);assert.equal(m.state,'move');
+});
+
+test('sidestep leaves the hound at the end of its original line until it turns to chase',()=>{
+  for(const frames of [1,14,42]){
+    const m=createEnemy('huyet-nga',1,0,[0,0]),p={x:0,y:112,hp:500};
+    const tick=dt=>updateEnemy(m,dt,[p],()=>assert.fail('miss dealt damage'));
+    tick(0);p.x=170;
+    for(let i=0;i<frames;i++)tick(m.duration/frames);
+    assert.ok(Math.abs(m.x)<1e-6);assert.ok(Math.abs(m.y-155)<1e-6);
+    tick(.2);assert.equal(m.state,'hit');
+    tick(.3);assert.ok(m.x>0&&m.y<155);
+  }
+});
+
+test('rush and pursuit respect walls even on a long frame',()=>{
+  const m=createEnemy('huyet-nga',1,0,[0,0]),p={x:110,y:0,hp:500};
+  const tick=dt=>updateEnemy(m,dt,[p],()=>assert.fail('hit through rail'),false,x=>x<55);
+  tick(0);assert.ok(m.zones[0].r<55);
+  tick(1);tick(.6);assert.ok(m.x>50&&m.x<55);
+});
+
+test('both front diagonals alternate stride and recovery without a long idle hold',()=>{
+  for(const kind of Object.keys(roster)){
+    for(const angle of [Math.PI/4,3*Math.PI/4]){
+      const m=createEnemy(kind,1,1);m.angle=angle;
+      let last=-1,held=0;
+      for(m.stride=0;m.stride<96;m.stride++){
+        const {col}=animationFrame(m);
+        held=col===last?held+1:1;
+        assert.ok(held<=24);
+        last=col;
+      }
+    }
+  }
+});
+
+test('Ma Quân locks its cast, switches on death or range loss, then resumes its route',()=>{
+  const m=createEnemy('ma-quan',1,1),a={x:m.x+20,y:m.y,hp:200},b={x:m.x-200,y:m.y,hp:200};
+  const tick=dt=>updateEnemy(m,dt,[b,a],()=>{});
+  tick(0);assert.equal(m.zones[0].x,a.x);
+  a.hp=0;tick(.3);assert.equal(m.zones[0].x,a.x);
+  tick(1);tick(2);assert.equal(m.zones[0].x,b.x);
+  a.hp=200;b.y+=500;tick(2);tick(2);assert.equal(m.zones[0].x,a.x);
+  a.x+=500;tick(2);tick(1);assert.equal(m.state,'move');
 });

@@ -15,6 +15,16 @@ export const local=(x,y)=>[x/scale+west,y/scale+north];
 export const axis=sealPlaza.x,sides=[-1,1];
 export const maple=sacredPlantings.find(p=>p.id==='huyet-phong');
 export const core=world(axis,sealPlaza.y);
+// Physical edge of the octagonal pedestal, one terrain sample outside the
+// blocked footprint. Attackers remain outside while damage goes to the core.
+export function pedestalContact(origin){
+  const dx=origin.x-core[0],dy=origin.y-core[1],d=Math.hypot(dx,dy);
+  if(!d)return origin;
+  const {rx,ry,cut}=sealPlaza.pedestal;
+  const x=Math.abs(dx),y=Math.abs(dy);
+  const k=Math.min(1,scale*Math.min(rx/x,ry/y,(rx+ry-cut)/(x+y))+3/d);
+  return {x:core[0]+k*dx,y:core[1]+k*dy};
+}
 export const lanes=[-1,0,1].map(side=>{
   const x=axis+side*1080;
   const portal={...sealGate,x,y:-1090,anchor:side?304:332,name:['Tây Ma Môn','Ma Môn','Đông Ma Môn'][side+1]};

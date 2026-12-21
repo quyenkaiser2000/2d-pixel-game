@@ -13,6 +13,7 @@ import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
+import {isStaleCodeError, staleCodeMessage} from './ui/stale-code.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {bindAlchemist} from './ui/alchemist.js';
 import {handleOrder} from './characters/alchemy-service.js';
@@ -2197,6 +2198,18 @@ function setChapterRouteNotice(message) {
 }
 
 function showMapLoadError(id, route, phase, error) {
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.textContent = 'Tải lại trang';
+  reload.addEventListener('click', () => location.reload());
+  const details = document.createElement('small');
+  details.textContent = `${phase} · ${error?.message ?? String(error)}`;
+  if (isStaleCodeError(error)) {
+    // Thử lại vẫn dùng module cũ đang nằm trong trang, nên chỉ mời tải lại.
+    loadError.replaceChildren(staleCodeMessage(maps.get(id).name) + ' ', reload, details);
+    loadError.hidden = false;
+    return;
+  }
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = 'Thử lại';
@@ -2209,12 +2222,6 @@ function showMapLoadError(id, route, phase, error) {
       rememberMapInUrl(id);
     }
   });
-  const reload = document.createElement('button');
-  reload.type = 'button';
-  reload.textContent = 'Tải lại trang';
-  reload.addEventListener('click', () => location.reload());
-  const details = document.createElement('small');
-  details.textContent = `${phase} · ${error?.message ?? String(error)}`;
   loadError.replaceChildren(`Chưa thể tải ${maps.get(id).name}. `, button, reload, details);
   loadError.hidden = false;
 }

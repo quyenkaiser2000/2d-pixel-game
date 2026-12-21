@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import { createAccountApi } from './accounts.mjs';
 import { attachPresence } from './presence.mjs';
+import { buildIdSource } from './build-id.mjs';
 import { cacheControl, compressible, fileValidators, isUnchanged, preferredEncoding } from './static-cache.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -24,6 +25,7 @@ const trialName=process.argv[2]==='--local-admin' ? process.argv[3] : undefined;
 if (process.argv[2]==='--local-admin' && (!trialName || host!=='127.0.0.1' || process.env.DATABASE_URL)) {
   throw Error('Dùng node scripts/serve.mjs --local-admin "Tên nhân vật" với SQLite trên 127.0.0.1');
 }
+const currentBuild = buildIdSource(root);
 const accounts = await createAccountApi(dataFile, legacyFile,{trialName});
 const contentTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
@@ -59,6 +61,11 @@ function respond(res, status) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/api/build' && (req.method === 'GET' || req.method === 'HEAD')) {
+      const body = Buffer.from(JSON.stringify({build: await currentBuild()}));
+      res.writeHead(200, {'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store', 'Content-Length':body.length});
+      return res.end(req.method === 'HEAD' ? undefined : body);
+    }
     if (url.pathname.startsWith('/api/')) return await accounts(req, res, url.pathname);
     if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405);
     const filename = resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
@@ -73,7 +80,8 @@ const server = createServer(async (req, res) => {
       const html = await readFile(filename, 'utf8');
       const online = '<meta name="luyen-kiem-online" content="true">';
       const preview = localDungeonPreview ? '<meta name="luyen-kiem-dungeon-preview" content="true">' : '';
-      const page = Buffer.from(html.replace('<!-- ACCOUNT_SERVER -->', online + preview + (trialName ? '<meta name="local-admin-trial">' : '')));
+      const build = `<meta name="luyen-kiem-build" content="${await currentBuild()}">`;
+      const page = Buffer.from(html.replace('<!-- ACCOUNT_SERVER -->', online + build + preview + (trialName ? '<meta name="local-admin-trial">' : '')));
       const encoding = preferredEncoding(req.headers['accept-encoding']);
       const body = encoding ? await compressors[encoding](page) : page;
       res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache', 'Vary':'Accept-Encoding',

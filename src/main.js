@@ -14,6 +14,7 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {isStaleCodeError, staleCodeMessage} from './ui/stale-code.js';
+import {canAutoReload, newerBuildAvailable, reloadInto, takeResume} from './net/build-check.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {bindAlchemist} from './ui/alchemist.js';
 import {handleOrder} from './characters/alchemy-service.js';
@@ -980,6 +981,8 @@ let socialUI;
 const isDialogOpen = () => alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
+// Trang vừa tự tải lại vì game cập nhật: đi tiếp vào bản đồ người chơi đang mở dở.
+let resumeAfterUpdate=takeResume();
 let localDungeonEntry=false;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
@@ -2528,6 +2531,12 @@ async function showMap(id, route) {
       })
     : mapTransition.start(map.name, Boolean(game));
   let phase = 'Tải dữ liệu';
+  // Hỏi song song với lúc tải: nếu máy chủ đã chạy bản mới thì code trong trang đã cũ.
+  const updated = newerBuildAvailable();
+  const reloadForUpdate = () => {
+    const returnMap = dungeons.has(id) ? dungeonReturnMap ?? activeMap : undefined;
+    return canAutoReload(id) && reloadInto(id, returnMap);
+  };
 
   try {
     const [module, atlases] = await Promise.all([
@@ -2537,6 +2546,7 @@ async function showMap(id, route) {
       loadGameFont()
     ]);
     if (token !== request) return;
+    if (await updated && token === request && reloadForUpdate()) return false;
     phase = 'Khởi tạo bản đồ';
     mapTransition.prepare();
     if (!document.hidden) {
@@ -2645,6 +2655,7 @@ async function showMap(id, route) {
     return true;
   } catch (error) {
     if (token !== request) return;
+    if ((await updated || isStaleCodeError(error)) && token === request && reloadForUpdate()) return false;
     await covered;
     if (token !== request) return;
     console.error(`Không thể mở bản đồ ${id} · ${phase}`, error);
@@ -2667,6 +2678,11 @@ async function showMapFromHash() {
   const hash = location.hash.slice(1);
   // Tài khoản online: lần vào đầu tiên theo vị trí máy chủ đã lưu, không tin địa chỉ #bản-đồ (có thể cũ hoặc bị sửa tay).
   const fromServer = onlineAccount && !activeMap;
+  const resumed = !activeMap && maps.has(resumeAfterUpdate?.map) && !mapEntryIssue(resumeAfterUpdate.map) ? resumeAfterUpdate.map : undefined;
+  resumeAfterUpdate = undefined;
+  // Bản đồ đang mở dở trước khi trang tự tải lại; máy chủ vẫn duyệt lại khi vào (requestMap).
+  // Không vào được thì về chỗ như mọi lần tải trang.
+  if (resumed && await showMap(resumed)) return rememberMapInUrl(resumed, true);
   const id = !fromServer && maps.has(hash) ? hash : initialPosition?.map ?? defaultMap;
   const issue = mapEntryIssue(id);
   if (issue) {
@@ -3764,6 +3780,15 @@ accounts.init().then(async ({account, offline}) => {
       const {items}=await accounts.loadDungeons().catch(()=>({items:[]}));
       if (items.some(item=>item.id===id && item.active)) dungeonAdmission=id;
       else initialPosition=undefined;
+    }
+    if (dungeons.has(resumeAfterUpdate?.map) && resumeAfterUpdate.map!==dungeonAdmission) {
+      // Vừa vào bí cảnh thì game cập nhật: vé vào vẫn còn trên máy chủ, đi thẳng vào lại.
+      const id=resumeAfterUpdate.map;
+      const {items}=await accounts.loadDungeons().catch(()=>({items:[]}));
+      if (items.some(item=>item.id===id && item.active)) {
+        dungeonAdmission=id;
+        dungeonReturnMap=resumeAfterUpdate.returnMap;
+      } else resumeAfterUpdate=undefined;
     }
   }
   if (!player) return;

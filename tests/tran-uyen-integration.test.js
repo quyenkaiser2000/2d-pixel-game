@@ -143,3 +143,26 @@ test('Quái vượt tuyến và phá tế đàn trước khi hết giờ',()=>{
   assert.equal(s.reason,'altar');
   assert.equal(s.hp,0);
 });
+
+test('Trấn Uyên giữ số hạ, sát thương và thứ hạng qua nhiều lần gục',()=>{
+  const a=player(1),match=createInvasion({wait:0,hurt:()=>0,reward:assert.fail});
+  match.tick(.05,0,[a]);
+  const point=match.snapshot(a,0).markers[0];
+  a.state=point;
+  const [unit]=match.nearby(point);
+  assert.ok(unit.hit(a,0,0,{reflected:1e6}));
+  const earned=match.snapshot(a,0);
+  assert.equal(earned.kills,1);
+  for(let i=0;i<6;i++){
+    a.health.hp=0;
+    a.health.deadUntil=i*6000+5000;
+    match.tick(.05,i*6000+100,[a]);
+    a.health={hp:300,deadUntil:0};
+    a.state={x:spawn[0],y:spawn[1]};
+    match.tick(.05,i*6000+5000,[a]);
+    const view=match.snapshot(a,i*6000+5000);
+    assert.equal(view.kills,1);
+    assert.equal(view.rank,1);
+    assert.equal(view.score,earned.score);
+  }
+});

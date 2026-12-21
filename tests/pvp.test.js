@@ -1228,3 +1228,58 @@ test('Linh thú · hai phía thấy Hổ Thế khi chủ vào PvP, không có đ
     assert.ok(!attacker.inbox.some(e=>e.t==='hit'&&e.a===opening.v));
   }
 });
+
+for(const finish of [false,true])test(finish
+  ? 'Trấn Uyên: hết giờ khi gục vẫn xem được tổng kết cho tới khi đóng trận'
+  : 'Trấn Uyên: chết ở Ma Môn, sau 5 giây hồi đầy máu tại Tập kết và bảo hộ 3 giây',async t=>{
+  const {tideId:m,gatheringMs}=await import('../src/maps/tran-uyen/event.js');
+  const {approaches,spawn,zoneAt}=await import('../src/maps/tran-uyen/layout.js');
+  const [x,y]=approaches[1][0];
+  let offset=0;
+  const clock=Date.now.bind(Date);
+  t.mock.method(Date,'now',()=>clock()+offset);
+  const server=createServer(),saved=[];
+  const multiplayer=attachPresence(server,()=>({accountId:101,name:'Đạo hữu',location:{map:m,x,y:y+50},
+    stats:{attack:60,defense:0,maxHp:1,maxQi:120,maxStamina:120}}),
+    {saveLocation:async(id,pos)=>saved.push(pos),saveHealth:async()=>{}});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await multiplayer.close();server.close();});
+  const peer=await open(server.address().port,'101');
+  t.after(()=>peer.ws.close());
+  peer.send({t:'map',m});
+  const gathering=await peer.next(msg=>msg.tide?.status==='gather');
+  offset=gatheringMs+100;
+  const death=await peer.next(msg=>msg.me?.ko,5000);
+  assert.ok(death.me.rallyIn>4800 && death.me.rallyIn<=5000,String(death.me.rallyIn));
+  if(finish){
+    const {resetMs}=await import('../src/maps/tran-uyen/event.js');
+    offset+=death.tide.remaining+100;
+    await peer.next(msg=>msg.t==='respawn' && msg.m===m);
+    await peer.next(msg=>msg.tide?.reason==='timeout' && msg.me?.ko===0);
+    offset+=resetMs;
+    await peer.next(msg=>msg.t==='dungeon-denied' && msg.m===m);
+    return;
+  }
+  offset+=4200;
+  await peer.next(msg=>msg.me?.rallyIn<1000);
+  assert.ok(!peer.inbox.some(msg=>msg.t==='respawn'));
+  offset+=900;
+  const revived=await peer.next(msg=>msg.t==='respawn');
+  assert.equal(revived.m,m);
+  assert.deepEqual([revived.x,revived.y],spawn);
+  assert.equal(zoneAt(...spawn),'Tập kết');
+  peer.send({t:'s',m,q:1,d:1,st:0,move:[0,0]});
+  const alive=await peer.next(msg=>msg.me?.caveMotion?.[0]===1);
+  assert.equal(alive.me.h,alive.me.mh);
+  assert.equal(alive.me.safe,1);
+  assert.deepEqual(alive.me.caveMotion.slice(1,3),spawn);
+  assert.equal(alive.tide.event,gathering.tide.event);
+  assert.equal(alive.tide.count,1);
+  offset+=2450;
+  peer.inbox.length=0;
+  await peer.next(msg=>msg.me?.safe===1);
+  offset+=650;
+  peer.inbox.length=0;
+  await peer.next(msg=>msg.me?.safe===0);
+  assert.deepEqual(saved,[]);
+});

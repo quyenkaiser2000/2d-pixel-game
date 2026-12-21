@@ -1,3 +1,4 @@
+import {tideId} from '../maps/tran-uyen/event.js';
 import {roster as tideRoster} from '../maps/tran-uyen/enemies.js';
 import {mergePresenceLook} from './presence-look.js';
 import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
@@ -131,12 +132,11 @@ function connect() {
       for (const listener of forgeListeners) listener(data);
       return;
     }
-    // Máy chủ truyền tống về Tông Môn khi hồi sinh (gửi kèm map đích nên đọc trước bộ lọc map).
+    // Máy chủ quyết định điểm hồi sinh (gửi kèm map đích nên đọc trước bộ lọc map).
     if (data.t === 'respawn') {
-      if (data.me?.huntHurt?.at && data.me.huntHurt.at!==me?.huntHurt?.at) lastKiller=data.me.huntHurt.name;
-    const wasKo = Boolean(me?.ko);
-      if (mapId === data.m && !wasKo) return;          // đã ở Tông Môn rồi: bỏ qua lệnh nhắc lại
-      if (me) me = {...me, ko:0};
+      const wasKo = Boolean(me?.ko);
+      if (mapId === data.m && !wasKo && data.m!==tideId) return;          // đã ở Tông Môn rồi: bỏ qua lệnh nhắc lại
+      if (me) me = {...me, ko:0, rallyIn:undefined, caveMotion:undefined};
       for (const listener of respawnListeners) listener(data);
       return;
     }
@@ -273,6 +273,7 @@ function connect() {
     if (data.me?.worldBossHurtAt && data.me.worldBossHurtAt !== me?.worldBossHurtAt) {
       lastKiller=sharedPveMaps.get(data.m)?.boss.name;
     }
+    if (data.me?.huntHurt?.at && data.me.huntHurt.at!==me?.huntHurt?.at) lastKiller=data.me.huntHurt.name;
     const batHit=data.me?.iceBatHit;
     const newBatHit=batHit && batHit.at !== me?.iceBatHit?.at && batHit.ageMs<450;
     if (newBatHit) lastKiller=iceBatName;

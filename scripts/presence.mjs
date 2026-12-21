@@ -1,5 +1,5 @@
 import {createInvasion} from './tran-uyen.mjs';
-import {tideId} from '../src/maps/tran-uyen/event.js';
+import {tideId,battlefield,rallySpawn,tideRespawnMs,tideProtectionMs} from '../src/maps/tran-uyen/event.js';
 import {roster as tideRoster} from '../src/maps/tran-uyen/enemies.js';
 import {createPetBattle} from '../src/characters/pet-battle.js';
 import {createSocial} from './social.mjs';
@@ -1404,7 +1404,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     return true;
   }
 
-  function moveToRespawn(player, now) {
+  function knockOut(player,now){
+    const event=player.map===tideId && invasion.running ? invasion.summary(now).event : undefined;
+    player.health.tideEvent=event;
+    player.health.deadUntil=now+(event?tideRespawnMs:respawnMs);
+    player.swordIntent=0;
+  }
+
+  function moveToRespawn(player, now, destination) {
     player.swordIntent=0;
     clearFoundation(player);
     endGuardianSword(player);
@@ -1433,8 +1440,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.combatRide=player.supportPending=undefined;
     player.mountEffects=player.craneReturnedAt=undefined;
     player.cranePveSlowUntil=0;
-    player.map = respawnPoint.map;
-    player.state = {x:respawnPoint.x,y:respawnPoint.y,d:2,f:0,da:0,st:0};
+    player.map = destination.map;
+    player.tideSlowUntil=0;
+    if(destination.map===tideId){
+      player.caveMotion=createPveMotion(player,{origin:destination,canWalk:battlefield.canWalk,now});
+    }
+    player.state = {x:destination.x,y:destination.y,d:2,f:0,da:0,st:0};
     player.stateAt=now;
     player.moveBudget=0;
     player.arenaSequence = 0;
@@ -1445,9 +1456,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.knockdownUntil = 0;
   }
 
-  function sendRespawn(ws, player, now) {
+  function sendRespawn(ws, player, now, destination=respawnPoint) {
     player.respawnSentAt = now;
-    send(ws, {t:'respawn', m:respawnPoint.map, x:respawnPoint.x, y:respawnPoint.y});
+    const {map,x,y}=destination;
+    send(ws, {t:'respawn', m:map, x, y});
   }
 
   function stopMeditation(player,now) {
@@ -1712,8 +1724,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         .catch(error=>console.error('Không lưu được Ấn Kiếm Đấu',error));
     }
     if (ko) {
-      target.health.deadUntil = now + respawnMs;
-      target.swordIntent = 0;
+      knockOut(target,now);
     }
     if (detail.down && !ko && !(target.knockdownUntil > now)) {
       target.knockdownUntil = now + detail.down;
@@ -2461,8 +2472,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.health.hp = Math.max(0, player.health.hp - remaining);
     player.health.hurtAt = now;
     if (player.health.hp === 0) {
-      player.health.deadUntil = now + respawnMs;
-      player.swordIntent = 0;
+      knockOut(player,now);
       // Gục thì ghi ngay. Máu bị trừ thường ghi theo nhịp mỗi giây (healthStore.tick).
       void healthStore.flush(player.health);
     }
@@ -2739,19 +2749,22 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (health.deadUntil && health.deadUntil<=now) {
         health.deadUntil=0;
         health.hp=player.stats.maxHp;
-        // Hồi sinh ở Tông Môn do máy chủ quyết định: rời map đang đứng ngay lúc này, người khác thấy biến mất,
-        // không phụ thuộc trình duyệt của người đó có đang chạy game hay không.
-        health.respawnTo = {...respawnPoint};
+        // Keep the fighter in this match, including its result screen, never a later match.
+        const rally=health.tideEvent && player.map===tideId && player.caveMotion &&
+          !invasion.expired(now) && health.tideEvent===invasion.summary(now).event;
+        health.tideEvent=undefined;
+        const destination=rally?rallySpawn:respawnPoint;
+        health.respawnTo=rally?null:{...respawnPoint};
         let accountId;
         for (const [socket, connection] of players) {
           if (connection.health!==health) continue;
           accountId ??= connection.accountId;
-          connection.safeUntil=now+protectMs;
-          moveToRespawn(connection, now);
-          sendRespawn(socket, connection, now);
+          connection.safeUntil=now+(rally?tideProtectionMs:protectMs);
+          moveToRespawn(connection, now, destination);
+          sendRespawn(socket, connection, now, destination);
         }
-        // Ghi vị trí mới xuống kho: tải lại game (hoặc tab bị khuất) không đưa họ về nơi vừa gục.
-        if (accountId!=null && persistence?.saveLocation) {
+        // The battlefield is temporary. Preserve the saved overworld return point.
+        if (!rally && accountId!=null && persistence?.saveLocation) {
           void Promise.resolve().then(()=>persistence.saveLocation(accountId,respawnPoint))
             .catch(error=>console.error('Không lưu được vị trí hồi sinh',error));
         }
@@ -2871,6 +2884,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           ...player.cranePending,
           lootSpeed:fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,now) || undefined,
           motion:player.arenaSequence && !player.riftDash && !player.pulls?.length ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
+          rallyIn:player.health.tideEvent ? Math.min(tideRespawnMs,player.health.deadUntil-now) : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));

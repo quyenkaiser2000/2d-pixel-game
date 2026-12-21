@@ -1,4 +1,4 @@
-import {tideId} from './maps/tran-uyen/event.js';
+import {tideId,tideProtectionMs} from './maps/tran-uyen/event.js';
 import {bindTide} from './ui/tran-uyen.js';
 import {bindPetHud} from './ui/pet-hud.js';
 import {canChooseDao} from './skills/sword-dao.js';
@@ -45,7 +45,7 @@ import { playCombatCue, unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
 import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
-import { nearestInArea, respawnPoint, safeMaps } from './net/pvp-rules.js';
+import { nearestInArea, safeMaps } from './net/pvp-rules.js';
 import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
@@ -1008,10 +1008,16 @@ presence.onForge(news => {
   forgeNewsQueue.push(news);
   showNextForgeNews();
 });
-// Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
-presence.onRespawn(() => {
+presence.onRespawn(({m:map,x,y}) => {
+  if(map===tideId){
+    presence.resetPvePrediction();
+    game?.cancelRun?.();
+    game?.clearInputs?.();
+    game?.restorePosition(x,y);
+    showStatus('Hồi sinh tại Tập kết · Bảo hộ '+tideProtectionMs/1000+' giây');
+    return;
+  }
   const fromDungeon=dungeons.has(activeMap);
-  const {map, x, y} = respawnPoint;
   if (activeMap === map && !pendingMap) game?.restorePosition(x, y);
   else { initialPosition = {map, x, y}; showMap(map); }
   // Địa chỉ #bản-đồ quyết định nơi vào lại khi F5: phải đổi theo, nếu không sẽ quay về nơi vừa gục.

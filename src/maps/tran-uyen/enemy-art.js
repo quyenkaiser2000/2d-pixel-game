@@ -74,7 +74,7 @@ export function createEnemyArt(art){
     const frame={image,left:Math.round((sx-cx)*scale),top:Math.round((sy-cy)*scale)};
     cache.set(key,frame);return frame;
   }
-  return function draw(g,m,time,reduced){
+  return function draw(g,m,time,reduced,label=true){
     const {kind,x,y,hp,maxHp,state}=m,spec=roster[kind];
     const t=reduced?0:time+m.id*.31,size=spec.size;
     const {row,col,flip}=animationFrame(m);
@@ -113,7 +113,7 @@ export function createEnemyArt(art){
       g.fillStyle=spec.elite||spec.boss?'#cca467':'#171224';g.fillRect(-w/2-1,top-1,w+2,8);
       g.fillStyle='#2a101c';g.fillRect(-w/2,top,w,6);
       g.fillStyle='#eb5a53';g.fillRect(-w/2+1,top+1,(w-2)*hp/maxHp,4);
-      if(spec.boss||spec.elite||m.selected||state==='cast'){
+      if(label&&(spec.boss||spec.elite||m.selected||state==='cast')){
         const title=state==='cast'?m.skill:spec.name;
         g.textAlign='center';g.font='bold '+(spec.boss?19:15)+'px serif';
         g.lineWidth=4;g.strokeStyle='#130d1d';g.strokeText(title,0,top-6);

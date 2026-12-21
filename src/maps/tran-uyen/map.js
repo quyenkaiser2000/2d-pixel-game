@@ -1,3 +1,4 @@
+import {roster} from './enemies.js';
 import {drawBasic} from './abyss-fx.js';
 import {createEnemyArt,drawThreat} from './enemy-art.js';
 import {makeChains,drawChains} from './gate.js';
@@ -104,11 +105,19 @@ export function createMap(ctx,art){
     if(actor){
       actor.drawDashGhosts(layers);
       actor.drawCrowd?.(layers,b);
-      for(const mob of actor.enemies??[]){
+      const enemies=actor.enemies??[],labels=[];
+      // Reserve room for the locked target first. Keep every warning on the ground.
+      const priority=m=>m.selected?4:m.kind==='ma-quan'?3:m.state==='cast'?2:m.kind==='do-hon'?1:0;
+      for(const mob of enemies.filter(priority).sort((a,b)=>priority(b)-priority(a))){
+        const size=roster[mob.kind].size;
+        const x=mob.x,y=mob.y-size;
+        if(!labels.some(label=>Math.abs(label.x-x)<180&&Math.abs(label.y-y)<44))labels.push({x,y,mob});
+      }
+      for(const mob of enemies){
         if(mob.x<b.x-600||mob.x>b.x+b.width+600||mob.y<b.y-600||mob.y>b.y+b.height+600)continue;
         if(mob.zones?.length)drawThreat(g,mob,reduced);
         if(mob.basic)layers.push({y:Math.max(mob.y,mob.basic.y)+1,draw:()=>drawBasic(g,mob,reduced)});
-        layers.push({y:mob.y,draw:()=>enemyArt(g,mob,time,reduced)});
+        layers.push({y:mob.y,draw:()=>enemyArt(g,mob,time,reduced,labels.some(label=>label.mob===mob))});
       }
       layers.push({y:hero.y,draw(){actor.drawAfterimages();actor.drawHero();}});
     }

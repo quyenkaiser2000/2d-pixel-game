@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEnemy,updateEnemy,createTide,strike} from '../src/maps/tran-uyen/tide.js';
+import {wavePlan,laneLimit,createEnemy,updateEnemy,createTide,strike} from '../src/maps/tran-uyen/tide.js';
 import {createIsland} from '../src/maps/tran-uyen/layout.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
 import {animationFrame} from '../src/maps/tran-uyen/enemy-art.js';
@@ -43,8 +43,9 @@ test('all three lanes reach an undefended altar',()=>{
   const t=createTide(canWalk);
   for(let i=0;i<1500&&t.status==='running';i++)t.tick(.1,[],()=>{});
   assert.equal(t.status,'lost');
-  assert.equal(t.mobs.length,3);
-  assert.ok(t.mobs.every(m=>m.attack>0&&canWalk(m.x,m.y)));
+  assert.equal(t.mobs.length,30);
+  assert.ok(t.mobs.every(m=>canWalk(m.x,m.y)));
+  for(const lane of [0,1,2])assert.ok(t.mobs.some(m=>m.lane===lane&&m.attack>0));
 });
 test('win after single central boss in wave ten',()=>{
   const t=createTide(),bosses=[];
@@ -111,4 +112,38 @@ test('Ma Quân locks its cast, switches on death or range loss, then resumes its
   tick(1);tick(2);assert.equal(m.zones[0].x,b.x);
   a.hp=200;b.y+=500;tick(2);tick(2);assert.equal(m.zones[0].x,a.x);
   a.x+=500;tick(2);tick(1);assert.equal(m.state,'move');
+});
+
+test('850 quân từ 30 người, quân số giảm khi vắng, cổng chờ khi đủ 25',()=>{
+  const totals=n=>Array.from({length:10},(_,i)=>wavePlan(i+1,n).flat().length);
+  assert.deepEqual(totals(30),[30,45,60,75,93,90,105,120,141,91]);
+  assert.deepEqual(totals(50),totals(30));
+  assert.ok(totals(5).every((n,i)=>n<totals(30)[i]));
+  const t=createTide();
+  for(let i=0;i<1000&&t.wave<9;i++){
+    t.tick(.1,[],()=>{});
+    for(const m of t.mobs)strike(m,m.hp);
+  }
+  for(let i=0;i<200;i++)t.tick(.1,[],()=>{});
+  assert.equal(t.waiting,66);
+  for(const lane of [0,1,2])assert.equal(t.mobs.filter(m=>m.lane===lane).length,laneLimit);
+  strike(t.mobs[0],1e6);
+  t.tick(.1,[],()=>{});
+  assert.equal(t.waiting,65);
+  assert.equal(t.mobs.filter(m=>m.hp).length,75);
+});
+
+test('Ba đội hình qua cổng và cầu, không kẹt quân chậm khi tuyến đầy',()=>{
+  const {canWalk}=createIsland(),t=createTide(canWalk);
+  let passed=0;
+  for(let i=0;i<18000&&t.status==='running';i++){
+    t.tick(.066,[],()=>{});
+    for(const m of t.mobs){
+      if(!m.hp)continue;
+      assert.ok(canWalk(m.x,m.y));
+      if(m.y>=5050){passed++;strike(m,m.hp);}
+    }
+  }
+  assert.equal(passed,850);
+  assert.equal(t.status,'won');
 });

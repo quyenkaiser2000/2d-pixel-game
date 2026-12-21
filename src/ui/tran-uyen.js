@@ -26,7 +26,31 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
     find('.ty-enemies').append(item);
   }
   find('.ty-enemies button:last-child').click();
-  const lanes=[...hud.querySelectorAll('button')];
+  const lanes=[...hud.querySelectorAll('nav button')];
+  const rankButton=hud.querySelector('.ty-rank'),board=hud.querySelector('#ty-board');
+  let previous;
+  rankButton.onclick=()=>{
+    board.hidden=!board.hidden;
+    rankButton.setAttribute('aria-expanded',String(!board.hidden));
+    rankButton.blur();
+    update();
+  };
+  function leaderboard(state){
+    rankButton.textContent='⚔ '+state.kills+' hạ  ·  Hạng '+(state.rank??'—')+(board.hidden?'  ▸':'  ◂');
+    if(board.hidden)return;
+    const key=JSON.stringify(state.top);
+    if(previous===key)return;
+    previous=key;
+    board.querySelector('p').hidden=!!state.top.length;
+    board.querySelector('ol').replaceChildren(...state.top.map(({rank,name,kills})=>{
+      const row=document.createElement('li');
+      for(const text of ['#'+rank,name,kills]){
+        const col=document.createElement('span');
+        col.textContent=text;row.append(col);
+      }
+      return row;
+    }));
+  }
   lanes.forEach((b,i)=>b.onclick=()=>{b.blur();go(...rallyPoints[i]);});
   function update(){
     const here=inside(),state=(here?presence.tide():presence.worldBossInfo()?.tide);
@@ -42,6 +66,7 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
     }
     hud.hidden=!here||!state;
     if(hud.hidden)return;
+    leaderboard(state);
     hud.querySelector('strong').textContent=ended?phase[status]:status==='gather'?'Tập kết':'Đợt '+wave+' / 10';
     hud.querySelector('time').textContent=clock(remaining);
     hud.querySelector('i').style.width=state.hp/120+'%';
@@ -49,7 +74,7 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
     lanes.forEach((b,i)=>{b.querySelector('span').textContent=state.lanes[i];});
     hud.querySelector('small').textContent=count+' người · '+state.score.toLocaleString('vi-VN')+' sát thương';
     hud.querySelector('em').textContent=ended?'Hết giờ sẽ về Tông Môn':
-      [state.stun?'Choáng':'',state.bleed?'Chảy máu':'',state.slow?'Làm chậm':'',state.burn?'Thiêu đốt':'',state.mark?'Ma Ấn':''].filter(Boolean).join(' · ')||'Chọn tuyến để dẫn đường';
+      [state.stun?'Choáng':'',state.bleed?'Chảy máu':'',state.slow?'Làm chậm':'',state.burn?'Thiêu đốt':'',state.mark?'Ma Ấn':''].filter(Boolean).join(' · ')||(state.waiting?'Chờ xuất trận · '+state.waiting+' / '+state.total:'Chọn tuyến để dẫn đường');
   }
   join.onclick=async()=>{
     if(busy)return;

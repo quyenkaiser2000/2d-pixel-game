@@ -1190,14 +1190,17 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if(dealt)player.huntHurt={name:tideRoster[kind].name,at:now};
       return dealt;
     },
-    async reward(event,ids,now){
-      if(!persistence?.rewardHuntDefeat)return;
-      try{
-        const gifts=await persistence.rewardHuntDefeat(tideId,event,ids,now);
-        for(const gift of gifts)deliverLoot(gift);
-      }catch(error){console.error('Không lưu được thưởng Thú Triều',error);}
-    }
+    reward:(event,ids,now)=>awardTide(tideId,event,ids,now),
+    bonus:awardTide
   });
+  async function awardTide(source,event,ids,now){
+    if(!persistence?.rewardHuntDefeat)return;
+    try{
+      const gifts=await persistence.rewardHuntDefeat(source,event,ids,now);
+      for(const gift of gifts)deliverLoot(gift);
+    }catch(error){console.error('Không lưu được thưởng Thú Triều',error);}
+  }
+
   const hunts=createRegionalHunts(huntWalkability,huntOptions);
   let wolfPending,wolfWriting=false,wolfRetryAt=0;
   const snowWolf=createSharedWolf({
@@ -2833,13 +2836,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
     for (const [ws, player] of players) {
       if (towerRooms.active(ws) || ws.readyState !== ws.OPEN || !player.map) continue;
+      if(player.map===tideId&&ws.bufferedAmount>128*1024)continue;
       const others = visibleOthers(player, byMap.get(roomKey(player)) ?? []);
       const room=player.dungeonRoom;
       if(room?.trial && !batsByRoom.has(room))batsByRoom.set(room,room.trial.snapshot(now));
       const trial=room?.trial && batsByRoom.get(room);
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
-         tide:player.map===tideId?invasion.snapshot(player,now):undefined,
+         tide:player.map===tideId?invasion.snapshot(player,now,true):undefined,
          trial:trial?.progress,
          hunts:trial && player.state?trial.mobs.filter(m=>Math.hypot(m.x-player.state.x,m.y-player.state.y)<700):hunts.snapshots(player.map,player.state,now),
          iceBoss:room?.boss && {...room.boss.snapshot(now),mode:room.mode,revives:room.revives},

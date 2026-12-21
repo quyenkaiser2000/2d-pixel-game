@@ -110,6 +110,10 @@ export const lootSources=Object.freeze({
   },
   // Mốc Nhật Vụ quên nhận ở ngày cũ, máy chủ chuyển vào Thưởng chờ nhận.
   'daily-quest':{name:'Nhật Vụ Tông Môn'},
+  ...Object.fromEntries(Array.from({length:10},(_,i)=>['tide-wave-'+(i+1),{
+    name:'Thú Triều · Đợt '+(i+1),limit:1,guaranteed:[reward('linh-thach','Linh Thạch',2)]
+  }])),
+  'tide-top':{name:'Thú Triều · Top 10',limit:1,guaranteed:[reward('trieu-ngoc','Triều Ngọc',2)]},
   'tran-uyen-thu-trieu':{
     name:'Trấn Uyên Thú Triều',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',30),reward('trieu-ngoc','Triều Ngọc',3)]

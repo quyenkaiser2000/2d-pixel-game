@@ -26,8 +26,8 @@ test('Thú Triều tập kết chung, tiếp viện, hết giờ và mở lại'
 });
 
 test('Thú Triều tính sát thương PvE qua 10 đợt, chỉ thưởng người góp sức một lần',()=>{
-  const a=player(1),b=player(2),paid=[];
-  const match=createInvasion({hurt:()=>0,reward:(_,ids)=>paid.push(ids),wait:0});
+  const a=player(1),b=player(2),paid=[],bonuses=[];
+  const match=createInvasion({hurt:()=>0,reward:(_,ids)=>paid.push(ids),bonus:(source,event,ids)=>bonuses.push([source,ids]),wait:0});
   let now=0;
   for(;now<100000;now+=100){
     match.tick(.1,now,[a,b]);
@@ -49,6 +49,7 @@ test('Thú Triều tính sát thương PvE qua 10 đợt, chỉ thưởng ngư�
   assert.equal(view.status,'won');
   assert.ok(view.score>0);
   assert.deepEqual(paid,[[1]]);
+  assert.deepEqual(bonuses,[...Array.from({length:10},(_,i)=>['tide-wave-'+(i+1),[1]]),['tide-top',[1]]]);
 });
 
 test('Đánh thường trúng đúng hướng, Ma Khuyển trả đòn và gây chảy máu',()=>{
@@ -67,4 +68,31 @@ test('Đánh thường trúng đúng hướng, Ma Khuyển trả đòn và gây 
   for(let i=60;i<100;i++)match.tick(.05,i*50,[a]);
   assert.ok(hits.some(([kind,type])=>kind==='huyet-nga'&&type==='hit'));
   assert.ok(hits.some(([,type])=>type==='bleed'));
+});
+
+test('Đồng hạng theo đòn hạ, hỗ trợ vẫn có thưởng đợt, không cộng hai lần',()=>{
+  const [a,b,c,idle]=[1,2,3,4].map(player),team=[a,b,c,idle],paid=[];
+  const match=createInvasion({hurt:()=>0,reward:assert.fail,bonus:(source,event,ids)=>paid.push([source,ids.sort()]),wait:0});
+  let index=0;
+  for(let now=0;now<10000;now+=100){
+    match.tick(.1,now,team);
+    const view=match.snapshot(a,now);
+    if(view.wave>1)break;
+    for(const m of view.markers){
+      a.state=b.state=c.state=m;
+      const e=[...match.nearby(m)].find(u=>Math.hypot(u.target().x-m.x,u.target().y-m.y)<2);
+      if(!e)continue;
+      e.hit(c,0,now,{reflected:400});
+      const killer=index++%2?a:b;
+      e.hit(killer,0,now,{reflected:1e4});
+      assert.equal(e.hit(killer,0,now,{reflected:1e4}),false);
+    }
+  }
+  assert.deepEqual(paid,[['tide-wave-1',[1,2,3]]]);
+  const board=match.snapshot(c,10000);
+  assert.equal(board.kills,0);
+  assert.equal(board.rank,undefined);
+  assert.equal(board.top.length,2);
+  assert.equal(board.top[0].kills+board.top[1].kills,index);
+  assert.equal(board.top[1].rank,index%2?2:1);
 });

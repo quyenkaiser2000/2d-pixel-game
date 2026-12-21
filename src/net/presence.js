@@ -1,3 +1,4 @@
+import {roster as tideRoster} from '../maps/tran-uyen/enemies.js';
 import {mergePresenceLook} from './presence-look.js';
 import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
 import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
@@ -252,7 +253,17 @@ function connect() {
     const worldBoss=data.iceBoss ?? data.kunBoss;
     worldBossState=worldBoss && {...worldBoss,receivedAt:now};
     trialState=data.trial;
+    const lastMarkers=tideState?.markers;
     tideState=data.tide;
+    if(tideState){
+      tideState.markers=tideState.markers?.map(([x,y,boss])=>({x,y,kind:boss?'ma-quan':''}))??lastMarkers??[];
+      tideState.mobs=tideState.mobs.map(row=>{
+        if(!Array.isArray(row))return row;
+        const [unit,kind,x,y,hp,maxHp,angle,stride,flash]=row;
+        return {id:'uyen:'+unit,unit,kind,species:kind,x,y,hp,maxHp,angle:angle/100,stride,
+          radius:Math.round(tideRoster[kind].size*.28),flash:flash*.09,state:'move',zones:[],timer:0};
+      });
+    }
     hunts=tideState?.mobs??data.hunts??[];
     iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;

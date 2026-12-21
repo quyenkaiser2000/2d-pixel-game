@@ -2,10 +2,50 @@ import {approaches,core,pedestalContact} from './layout.js';
 import {basics,roster} from './enemies.js';
 
 const hound='huyet-nga',ghost='nhiep-hon',guard='thiet-giap',general='do-hon',lord='ma-quan';
-const waves=[
-  [hound],[hound,ghost],[guard,hound],[hound,ghost,guard],[general,hound],
-  [ghost,hound,ghost],[guard,ghost,guard],[general,ghost,guard],[guard,general,hound,ghost],[lord]
+export const laneLimit=25;
+const quotas=[10,15,20,25,30,30,35,40,45,30];
+const types=[
+  [hound],[hound,ghost],[guard,hound],[hound,ghost,guard],[hound,guard],
+  [ghost,hound,ghost],[guard,ghost,guard],[hound,ghost,guard],[guard,ghost,hound],[hound,guard,ghost]
 ];
+// Lock the roster when the wave starts. Late joiners affect the next wave.
+export function wavePlan(wave,count=30){
+  const scaled=Math.round(quotas[wave-1]*Math.min(1,.5+Math.max(0,count-1)/58));
+  // Nine cannot split into groups of five to eight.
+  const n=scaled===9?10:scaled;
+  const pattern=types[wave-1];
+  const ranks=wave===5?1:wave===9?2:0;
+  return approaches.map((_,lane)=>{
+    const kinds=Array.from({length:n},(_,i)=>pattern[i%pattern.length]);
+    for(let i=0;i<ranks;i++)kinds.splice(Math.floor(n*(i+1)/(ranks+1)),0,general);
+    if(wave===10&&lane===1)kinds.push(lord);
+    const queue=[];
+    // Balanced groups of 5–8 with three staggered files per gate.
+    const groups=Math.ceil(kinds.length/8);
+    for(let g=0;g<groups;g++){
+      const pack=kinds.slice(Math.floor(g*kinds.length/groups),Math.floor((g+1)*kinds.length/groups));
+      pack.forEach((kind,i)=>queue.push({kind,file:kind===lord?0:[0,-1,1][(i+Math.floor(i/3)+g)%3],
+        at:g*2.6+Math.floor(i/3)*.78+(i%3)*.1}));
+    }
+    return queue;
+  });
+}
+
+const tracks=new WeakMap();
+function formation(canWalk){
+  if(!tracks.has(canWalk))tracks.set(canWalk,approaches.map(path=>[-1,0,1].map(file=>
+    path.map(([x,y],i)=>{
+      if(!file)return [x,y];
+      const [a,b]=path[Math.max(0,i-1)], [c,d]=path[Math.min(path.length-1,i+1)];
+      const length=Math.hypot(c-a,d-b)||1;
+      for(let width=i<2?54:82;width>0;width-=10){
+        const u=x+file*width*(d-b)/length,v=y-file*width*(c-a)/length;
+        if(canWalk(u,v))return [u,v];
+      }
+      return [x,y];
+    }))));
+  return tracks.get(canWalk);
+}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function createEnemy(kind,id,lane,position=approaches[lane][0]){
   const spec=roster[kind];
@@ -174,7 +214,27 @@ function resolve(m,players,damage){
   m.state='hit';m.timer=m.recovery=m.kind===lord&&m.phase===3?.24:.44;m.cooldown=spec.delay/m.phase+.16;
 }
 
-// Summons inherit the current waypoint so they never turn back to the gate.
+// Keep moving files apart. An active telegraph, leap or swing stays anchored.
+function separate(mobs,dt,canWalk){
+  for(let i=0;i<mobs.length;i++){
+    const m=mobs[i];
+    if(!m.hp||m.state!=='move')continue;
+    // Never cancel a slow unit's forward progress at a crowded waypoint.
+    let budget=dt*roster[m.kind].speed*.55;
+    for(let j=0;j<mobs.length&&budget>0;j++){
+      const other=mobs[j];
+      if(i===j||!other.hp||Math.abs(m.y-other.y)>86||Math.abs(m.x-other.x)>86)continue;
+      const dx=m.x-other.x,dy=m.y-other.y,d=Math.hypot(dx,dy);
+      const space=Math.min(86,(roster[m.kind].size+roster[other.kind].size)*.31);
+      if(d>=space)continue;
+      const offset=Math.min(budget,space-d);
+      const x=m.x+offset*(d?dx/d:i>j?1:-1),y=m.y+offset*(d?dy/d:0);
+      if(m.step===1&&Math.abs(x-approaches[m.lane][0][0])>70)continue;
+      if(canWalk(x,y)){m.x=x;m.y=y;budget-=offset;}
+    }
+  }
+}
+
 export function stepPack(mobs,dt,players,damage,nextId,hold=false,canWalk=free){
   for(const p of players)if(!p.altar)tickAfflictions(p,dt,damage);
   const pending=[];
@@ -182,6 +242,8 @@ export function stepPack(mobs,dt,players,damage,nextId,hold=false,canWalk=free){
     if(m.master&&!m.master.hp)strike(m,m.hp);
     updateEnemy(m,dt,players,damage,hold,canWalk);
     if(!m.call)continue;
+    // Summons inherit the current waypoint and also count against the lane cap.
+    if(mobs.filter(other=>other.hp&&other.lane===m.lane).length>laneLimit-2)continue;
     for(const side of [-1,1]){
       const add=createEnemy(m.call,nextId(),m.lane,[m.x+side*48,m.y]);
       add.step=m.step;add.master=m;add.cooldown=.6;
@@ -189,6 +251,7 @@ export function stepPack(mobs,dt,players,damage,nextId,hold=false,canWalk=free){
     }
     m.call=null;
   }
+  if(!hold)separate(mobs,dt,canWalk);
   mobs.push(...pending);
 }
 
@@ -265,28 +328,40 @@ export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   else if(target||hold)m.state='idle';
   else{
     m.state='move';
-    advance(m,approaches[m.lane],spec.speed,dt);
+    advance(m,m.track??approaches[m.lane],spec.speed,dt);
   }
 }
 
 // An instance owns its units and clock. Callers supply defenders and damage handling.
-export function createTide(canWalk=free){
+export function createTide(canWalk=free,playersOnline=()=>30){
   const altar={altar:true,x:core[0],y:core[1],hp:12000},mobs=[];
   let wave=0,id=0,queue=[],clock=0,status='running';
+  const paths=formation(canWalk);
+  let total;
   function start(){
-    const pack=waves[wave++];
+    queue=wavePlan(++wave,playersOnline());
+    total=queue.reduce((sum,q)=>sum+q.length,0);
     clock=0;
-    queue=pack.flatMap((kind,i)=>(kind===lord?[1]:[0,1,2]).map(lane=>({kind,lane,at:i*1.7})));
   }
   start();
-  return {mobs,altar,get wave(){return wave;},get status(){return status;},
+  return {mobs,altar,get wave(){return wave;},get status(){return status;},get total(){return total;},
+    get waiting(){return queue.reduce((sum,q)=>sum+q.length,0);},
     tick(dt,players,damage){
       if(status!=='running')return;
       clock+=dt;
-      while(queue.length&&queue[0].at<=clock){
-        const {kind,lane}=queue.shift();
-        mobs.push(createEnemy(kind,++id,lane));
-      }
+      const alive=[0,0,0];
+      for(const m of mobs)if(m.hp)alive[m.lane]++;
+      queue.forEach((q,lane)=>{
+        while(q.length&&q[0].at<=clock&&alive[lane]<laneLimit){
+          const {kind,file,at}=q.shift(),track=paths[lane][file+1];
+          const unit=createEnemy(kind,++id,lane,track[0]);
+          unit.track=track;
+          mobs.push(unit);
+          alive[lane]++;
+          // A blocked gate must resume in formation rather than dump its backlog.
+          if(clock-at>dt+.001)for(const next of q)next.at+=clock-at;
+        }
+      });
       const targets=[...players,altar];
       stepPack(mobs,dt,targets,(p,n,source,type)=>{
         if(p===altar)altar.hp=Math.max(0,altar.hp-n);
@@ -294,8 +369,8 @@ export function createTide(canWalk=free){
       },()=>++id,false,canWalk);
       for(let i=mobs.length-1;i>=0;i--)if(!mobs[i].hp&&!mobs[i].timer)mobs.splice(i,1);
       if(!altar.hp)status='lost';
-      else if(!queue.length&&!mobs.length){
-        if(wave===waves.length)status='won';
+      else if(queue.every(q=>!q.length)&&!mobs.length){
+        if(wave===quotas.length)status='won';
         else start();
       }
     }

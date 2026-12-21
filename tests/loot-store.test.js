@@ -641,3 +641,17 @@ test('Rời sớm mất một lượt, không nhận rương và không trừ ha
   await store.leaveDungeonRun('tomorrow',id,now+31000);
   assert.equal(used(),1);
 });
+
+test('Thú Triều · mỗi mốc độc lập, chống nhận trùng và mở lại qua ngày',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const {id}=await playerAccount('tide-participant');
+  const now=Date.parse('2026-03-02T22:00:00+07:00');
+  for(const source of ['tide-wave-1','tide-wave-2','tran-uyen-thu-trieu','tide-top']){
+    const grant=(event,at=now)=>store.rewardHuntDefeat(source,source+':'+event,[id,id],at);
+    const [{gifts}]=await grant('one');
+    assert.deepEqual(gifts,lootSources[source].guaranteed);
+    assert.deepEqual(await grant('one'),[]);
+    assert.equal((await grant('two'))[0].gifts,null);
+    assert.deepEqual((await grant('three',now+7200000))[0].gifts,gifts);
+  }
+});

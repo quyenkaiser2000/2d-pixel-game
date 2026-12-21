@@ -1,6 +1,6 @@
 import {canvas,ellipse} from '../../engine/pixels.js';
 import {wash} from '../tong-mon/inlay-art.js';
-import {roster} from './enemies.js';
+import {basics,roster} from './enemies.js';
 
 const tau=Math.PI*2,ivory='#fff6da';
 const polar=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r];
@@ -113,7 +113,7 @@ export function drawAbyss(g,m,reduced){
   if(reduced||!m.zones.length)return;
   buffer??=canvas(240,288);
   const b=buffer.getContext('2d'),c=roster[m.kind].color;
-  const hit=m.state==='hit',p=hit?1-m.timer/.44:1-m.timer/m.duration;
+  const hit=m.state==='hit',p=hit?1-m.timer/m.recovery:1-m.timer/m.duration;
   for(const z of m.zones){
     b.clearRect(0,0,240,288);b.save();b.setTransform(.5,0,0,.5,120,168);
     if(hit)impact(b,m,z,p,c);
@@ -137,4 +137,91 @@ export function drawAbyss(g,m,reduced){
     g.save();g.imageSmoothingEnabled=false;
     g.drawImage(buffer,z.x-240,z.y-336,480,576);g.restore();
   }
+}
+
+// Draw after the actors so the strike stays visible over large silhouettes.
+export function drawBasic(g,m,reduced){
+  const a=m.basic,p=a.progress,c=roster[m.kind].color;
+  const dx=a.x-m.x,dy=a.y-m.y-21;
+  const ranged=basics[m.kind].ranged;
+  const t=Math.min(1,Math.max(0,(p-(ranged?.25:.39))/(ranged?.4:.26)));
+  const fade=Math.min(1,(1-p)*3.8);
+  g.save();g.translate(m.x,m.y);
+  if(!reduced){
+    g.save();g.globalAlpha=fade;
+    if(ranged){
+      const boss=m.kind==='ma-quan',sx=m.hand*(boss?62:23),sy=boss?-105:-52;
+      const heading=Math.atan2(dy-sy,dx-sx);
+      const point=u=>[sx+(dx-sx)*u,sy+(dy-sy)*u-Math.sin(u*Math.PI)*(boss?15:40)];
+      if(p<.65){
+        for(let i=12;i>=0;i--){
+          const [x,y]=point(Math.max(0,t-i*.022));
+          g.globalAlpha=(1-i/13)*Math.min(1,p*6);
+          ellipse(g,c,x,y,9-i*.65,8-i*.56);
+        }
+        const [x,y]=point(t);
+        g.translate(x,y);wash(g,0,0,42,42,c+'b8');
+        if(boss){
+          g.rotate(heading);
+          for(const j of [-1,1]){
+            line(g,[[-24,j*15],[10,0],[-17,j*5]],'#9950fb',0,true);
+            line(g,[[-26,j*15],[10,0]],c,2);
+          }
+          line(g,[[-22,0],[-3,-9],[30,0],[-3,9]],c,0,true);
+          line(g,[[-15,0],[0,-4],[25,0],[0,4]],ivory,0,true);
+        }else flame(g,0,0,11,p,c);
+      }
+    }else if(p>.34){
+      g.rotate(m.angle);g.scale(1,m.hand);
+      const r=Math.hypot(dx,dy+21);
+      g.translate(-21*Math.sin(m.angle),-21*Math.cos(m.angle)*m.hand);
+      if(m.kind==='huyet-nga'){
+        for(const offset of [-12,0,12]){
+          const x=r+offset,y=-34+68*t;
+          const pts=[[x-8,-34],[x+4,-34+29*t],[x+9,y],[x-3,y-9],[x-6,y-22]];
+          line(g,pts,'#bc1235',0,true);line(g,pts.slice(0,3),c,7);
+          line(g,pts.slice(0,3),ivory,2);spark(g,x+9,y,5,c);
+        }
+      }else if(m.kind==='do-hon'){
+        const edge=-1.02+1.85*t;
+        for(let i=0;i<20;i++){
+          const f=i/20,angle=-1.08+(edge+1.08)*f;
+          const next=angle+(edge+1.08)/20+.012;
+          const w=2+Math.sin(f*2.6)*18;
+          arc(g,r+7-w*.5,angle,next,'#cd2430',w);
+          arc(g,r+8-w*.25,angle,next,'#ff8127',w*.5);
+          arc(g,r+9,angle,next,ivory,1+f*4);
+          if(i%3===1){
+            const [x,y]=polar(angle,r-w*.6);
+            line(g,[[x,y],polar(angle-.1,r-w*1.45),polar(next,r)],'#f54117',0,true);
+          }
+        }
+        const [x,y]=polar(edge,r+9);spark(g,x,y,13,c);
+        for(let i=0;i<15;i++){
+          const [x,y]=polar(edge-i*.10,r+19+i%4*4);
+          g.fillStyle=i%3?c:ivory;g.fillRect(x,y,4,4);
+        }
+      }else{
+        g.translate(r*t,0);
+        for(let i=-2;i<=2;i++)line(g,[[-54-i*i*6,i*8],[1,i*7]],i?c:ivory,3);
+        wash(g,0,0,40,40,'#ff8106ad');
+        for(let i=0;i<2;i++){
+          g.rotate(Math.PI/8);
+          line(g,Array.from({length:9},(_,k)=>polar(k*tau/8,20-i*7)),i?ivory:c,4);
+        }
+      }
+    }
+    g.restore();
+  }
+  if(a.hit){
+    const k=(p-.65)/.35;
+    g.translate(dx,dy);g.globalAlpha=fade;
+    wash(g,0,0,42,42,c+'cf');
+    spark(g,0,0,Math.max(3,18-16*k),ivory);
+    if(!reduced)for(let i=0;i<12;i++){
+      const [x,y]=polar(i*2.4,12+(i%4+1)*11*k);
+      line(g,[[x*.68,y*.68],[x,y]],i%3?c:ivory,3);
+    }
+  }
+  g.restore();
 }

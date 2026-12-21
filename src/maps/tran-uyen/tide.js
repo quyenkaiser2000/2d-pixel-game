@@ -1,5 +1,5 @@
 import {approaches,core,pedestalContact} from './layout.js';
-import {roster} from './enemies.js';
+import {basics,roster} from './enemies.js';
 
 const hound='huyet-nga',ghost='nhiep-hon',guard='thiet-giap',general='do-hon',lord='ma-quan';
 const waves=[
@@ -16,7 +16,7 @@ export function createEnemy(kind,id,lane,position=approaches[lane][0]){
 export function strike(m,amount){
   if(!m.hp||!Number.isFinite(amount)||amount<=0)return;
   m.hp=Math.max(0,m.hp-amount);m.flash=.09;
-  if(!m.hp){m.state='dead';m.timer=.35;m.zones=[];m.call=null;}
+  if(!m.hp){m.state='dead';m.timer=.35;m.zones=[];m.call=null;m.basic=null;}
 }
 
 // Telegraph and damage use the same locked coordinates, including the cone direction.
@@ -171,7 +171,7 @@ function resolve(m,players,damage){
     m.called=m.phase;
     m.call=m.phase===2?hound:ghost;
   }
-  m.state='hit';m.timer=.44;m.cooldown=spec.delay/m.phase+.16;
+  m.state='hit';m.timer=m.recovery=m.kind===lord&&m.phase===3?.24:.44;m.cooldown=spec.delay/m.phase+.16;
 }
 
 // Summons inherit the current waypoint so they never turn back to the gate.
@@ -192,10 +192,49 @@ export function stepPack(mobs,dt,players,damage,nextId,hold=false,canWalk=free){
   mobs.push(...pending);
 }
 
+// Lock one defender per swing. The clock is bounded by the skill cooldown;
+// consuming a missed or interrupted swing never postpones the next cast.
+const defender=new WeakMap();
+function startBasic(m,p){
+  const spec=basics[m.kind];
+  const aim=p.altar?pedestalContact(m):p;
+  const duration=m.cooldown/Math.max(1,Math.round(m.cooldown/spec.cycle));
+  m.state='basic';m.timer=duration;
+  m.angle=Math.atan2(p.y-m.y,p.x-m.x);
+  m.hand=-(m.hand??1);
+  m.basic={x:aim.x,y:aim.y,duration,progress:0,spent:false,hit:false};
+  defender.set(m.basic,p);
+}
+
+function advanceBasic(m,players,damage,canWalk){
+  const a=m.basic,p=defender.get(a),spec=basics[m.kind];
+  a.progress=Math.min(1,1-m.timer/a.duration);
+  if(!a.spent){
+    const valid=p.hp>0&&players.includes(p)&&distance(m,p)<=spec.range+1e-6;
+    if(!valid&&(!spec.ranged||a.progress<.25))return false;
+    if(a.progress>=.65){
+      a.spent=true;
+      const aim=p.altar?pedestalContact(m):p;
+      const d=distance(m,aim);
+      a.hit=valid&&distance(a,aim)<=spec.radius&&
+        (spec.ranged||openDistance(m,Math.atan2(aim.y-m.y,aim.x-m.x),d,canWalk)>=d);
+      if(a.hit){
+        const power=m.kind===lord&&p.mark>0?1.25:1;
+        damage(p,Math.round(spec.damage*power),m,'basic');
+      }
+    }
+  }
+  return m.timer>1e-6&&m.cooldown>1e-6;
+}
+
 export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   const spec=roster[m.kind];
   m.timer=Math.max(0,m.timer-dt);m.cooldown=Math.max(0,m.cooldown-dt);m.flash=Math.max(0,m.flash-dt);
   if(!m.hp)return;
+  if(m.state==='basic'){
+    if(advanceBasic(m,players,damage,canWalk))return;
+    m.basic=null;
+  }
   if(m.state==='cast'){
     if(m.kind===hound&&m.timer<=m.leap){
       rush(m,players,damage,canWalk);
@@ -221,6 +260,7 @@ export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
     if(d<=range){target=p;range=d;}
   }
   if(target&&!m.cooldown&&range<=spec.range)prepare(m,target,canWalk);
+  else if(target&&m.cooldown>=.32&&range<=basics[m.kind].range)startBasic(m,target);
   else if(target&&hunting&&!hold)pursue(m,target,dt,canWalk);
   else if(target||hold)m.state='idle';
   else{

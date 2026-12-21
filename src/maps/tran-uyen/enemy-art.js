@@ -2,7 +2,7 @@ import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
 import {crispFrame} from '../crisp-frame.js';
 import {wash} from '../tong-mon/inlay-art.js';
-import {roster} from './enemies.js';
+import {basics,roster} from './enemies.js';
 
 // Source rectangles and foot pivots. Attacking weapons extend past the normal cell.
 const poses={
@@ -28,8 +28,17 @@ function gait(m){return (m.stride/cycles[m.kind])%1;}
 export function animationFrame(m){
   const dir=(Math.round(m.angle*4/Math.PI)+8)%8;
   const row=[1,4,0,4,1,3,2,3][dir];
+  if(m.basic&&m.kind==='thiet-giap'&&row!==4){
+    // Alternate the lead fist rather than reusing the two-handed ground slam.
+    const punch=m.basic.progress>=.42&&m.basic.progress<.82;
+    const col=punch?(m.hand>0?1:2):0;
+    const mirror=col===2&&(row===1||row===3);
+    return {row,col,flip:(dir===0||dir===7)!==mirror};
+  }
   const walking=m.state==='move',leaping=m.kind==='huyet-nga'&&m.state==='cast'&&m.timer<=m.leap;
-  const casting=m.state==='cast'&&!leaping,hit=m.state==='hit'||leaping;
+  const p=m.basic?.progress,release=basics[m.kind].ranged?.25:.47;
+  const casting=(m.state==='cast'&&!leaping)||(p>=.08&&p<release);
+  const hit=m.state==='hit'||leaping||(p>=release&&p<.81);
   const beat=Math.floor(gait(m)*4);
   let col=walking?[0,1,0,2][beat]:0;
   let flip=dir===0||dir===1||dir===7;
@@ -81,7 +90,14 @@ export function createEnemyArt(art){
     if(state==='dead')g.globalAlpha=Math.max(0,m.timer/.35);
     ellipse(g,'#0c081c8c',0,1,size*.35,size*.076);
     wash(g,0,-6,size*.57,size*.19,spec.color+(state==='cast'?'80':'37'));
-    g.save();g.scale(flip?-1:1,1);
+    g.save();
+    if(m.basic&&!reduced){
+      const p=m.basic.progress;
+      const lean=hover?0:p<.39?-5*Math.sin(p/.39*Math.PI):
+        Math.min(22,size*.15)*Math.sin((p-.39)/.61*Math.PI);
+      g.translate(Math.round(lean*Math.cos(m.angle)),Math.round(lean*Math.sin(m.angle)));
+    }
+    g.scale(flip?-1:1,1);
     if(moving&&!hover&&!reduced&&row!==4){
       const sway=(row===0||row===2)?2:1;
       g.translate(Math.round(sway*Math.sin(phase)),0);
@@ -145,7 +161,7 @@ export function drawThreat(g,m,reduced){
       if(z.shape==='rush')g.strokeRect(z.r*progress,-34,2,68);
       else{g.beginPath();g.arc(0,0,z.r*progress,0,Math.PI*2);g.stroke();}
       if(impact){
-        const f=1-m.timer/.44;
+        const f=1-m.timer/m.recovery;
         g.globalAlpha=1-f;
         g.fillStyle=spec.color;
         for(let i=0;i<24;i++){

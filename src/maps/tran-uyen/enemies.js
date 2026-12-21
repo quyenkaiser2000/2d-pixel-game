@@ -10,3 +10,12 @@ export const enemyAssets=Object.fromEntries(Object.keys(roster).map(id=>[id,new 
 for(const id of Object.keys(roster)){
   enemyAssets[id+'-dirs']=new URL('../../../assets/maps/tran-uyen/'+id+'-dirs.png',import.meta.url).href;
 }
+
+// Seconds per normal swing. Range and damage are independent of the spell.
+export const basics={
+  'huyet-nga':{name:'Trảo Kích',range:76,damage:34,cycle:.44,radius:36},
+  'nhiep-hon':{name:'Hồn Tiễn',range:340,damage:43,cycle:.62,radius:39,ranged:true},
+  'thiet-giap':{name:'Thiết Quyền',range:122,damage:78,cycle:.84,radius:47},
+  'do-hon':{name:'Hoành Phủ',range:181,damage:92,cycle:.65,radius:57},
+  'ma-quan':{name:'Ma Châm',range:320,damage:108,cycle:.70,radius:44,ranged:true}
+};

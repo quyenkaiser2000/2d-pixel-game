@@ -5,7 +5,7 @@
 <footer><div id="foes"></div><div id="combat"></div><strong></strong> · WASD hoặc phím mũi tên để đi · Giữ Shift để chạy nhanh · Cuộn để thu phóng · <select><option value="0">Không mô phỏng</option><option value="1">120 người chia 3 tuyến</option><option value="2">120 người cùng Trung quan</option></select> <span></span><nav></nav></footer>
 <script type="module">
 import {createMap,assets} from '../src/maps/tran-uyen/map.js';
-import {roster} from '../src/maps/tran-uyen/enemies.js';
+import {basics,roster} from '../src/maps/tran-uyen/enemies.js';
 import {createEnemy,createTide,stepPack,movementRate,strike} from '../src/maps/tran-uyen/tide.js';
 import {sites,rallyPoints,approaches} from '../src/maps/tran-uyen/layout.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
@@ -44,8 +44,14 @@ select.onchange=()=>{
 ctx.canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(1.9,Math.max(.62,zoom-e.deltaY*.001));};
 let mobs=[],tide=null,slash=0,target=null;
 let nextId=1,labels=[],clock=0;
-function popup(p,text,color){
-  labels.push({x:p.x,y:p.y-(p.kind?roster[p.kind].size+45:68),text,color,age:0});
+function popup(p,text,color,offset=0){
+  const x=p.x+offset;
+  let y=p.y-(p.kind?roster[p.kind].size+45:36);
+  for(let i=labels.length-1;i>=0;i--){
+    const a=labels[i];
+    if(Math.abs(a.x-x)<70&&Math.abs(a.y-a.age*48-y)<22)y-=24;
+  }
+  labels.push({x,y,text,color,age:0});
 }
 function print(x,y,text,color,size=18){
   ctx.fillStyle=color;ctx.font='bold '+size+'px serif';ctx.textAlign='center';
@@ -87,17 +93,18 @@ function hud(){
   if(hero.slow)states.push('Chậm 45%');
   if(hero.mark)states.push('Ma Ấn +25%');
   print(172,121,states.join(' · '),'#ffc691');
-  if(!tide&&m.skill){
+  if(!tide&&(m.skill||m.basic)){
     const note=m.state==='cast'?(m.timer<=m.leap?'Lao tới':'Tụ lực'):
       m.state==='hit'?'Xuất chiêu':m.cooldown?'Hồi '+m.cooldown.toFixed(1)+' s':'Sẵn sàng';
     ctx.fillStyle='#0e0c1be6';ctx.fillRect(443,652,394,49);
-    print(640,683,m.hp?m.skill+'  ·  '+note:'Đã hạ '+spec.name,'#ffe8b6',21);
+    const action=m.basic?'Đánh thường · '+basics[m.kind].name:m.skill;
+    print(640,683,m.hp?action+'  ·  '+note:'Đã hạ '+spec.name,'#ffe8b6',21);
     if(m.state==='cast'){ctx.fillStyle=spec.color;ctx.fillRect(443,697,394*(1-m.timer/m.duration),4);}
   }
   ctx.restore();
 }
 const combat=document.querySelector('#combat');
-const render=world.createRenderer({hero},{get focusOffset(){return !tide&&mobs[0]?.kind==='ma-quan'?Math.max(0,Math.min(120,(hero.y-mobs[0].y)*.4)):0;},get enemies(){return mobs;},drawCrowd(layers,b){
+const render=world.createRenderer({hero},{get focusOffset(){return !tide&&mobs[0]&&roster[mobs[0].kind].range>300?Math.max(0,Math.min(120,(hero.y-mobs[0].y)*.4)):0;},get enemies(){return mobs;},drawCrowd(layers,b){
   let count=0;
   for(const p of crowd){
     if(p.x<b.x-45||p.x>b.x+b.width+45||p.y<b.y-12||p.y>b.y+b.height+92)continue;
@@ -143,7 +150,7 @@ function fight(dt){
   if(!hero.hp){combat.textContent='Đã gục · Chọn lại đối thủ để thử lại';return;}
   labels=labels.filter(a=>(a.age+=dt)<.75);
   const damage=(p,n,source,type)=>{
-    popup(p,'−'+n,type==='burn'?'#70ffe9':type==='bleed'?'#ff7d67':'#ffb08c');
+    popup(p,(type==='basic'?'Thường  ':'')+'−'+n,type==='basic'?'#fff3b0':type==='burn'?'#70ffe9':type==='bleed'?'#ff7d67':'#ffb08c',type==='basic'?96:-61);
     p.hp=Math.max(0,p.hp-n);
   };
   if(tide)tide.tick(dt,[hero],damage);

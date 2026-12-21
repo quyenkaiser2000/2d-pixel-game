@@ -80,7 +80,8 @@ export function createMap(ctx,art){
     forest(g,x,y,bounds.width,bounds.height,t,reduced);
     const layers=[];
     for(const p of props){
-      if(p.x<x-260||p.x>x+bounds.width+260||p.y<y-80||p.y>y+bounds.height+280)continue;
+      const reach=Math.max(260,p.w/2||0);
+      if(p.x<x-reach||p.x>x+bounds.width+reach||p.y<y-100||p.y>y+bounds.height+280)continue;
       if(p.type==='tree'&&!p.drawCanopyBody)ellipse(g,'#180e2770',p.x,p.y,p.w*.24,6);
       layers.push({y:world(p.x,p.y)[1],draw(){
         g.save();project(g);

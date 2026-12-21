@@ -1,5 +1,5 @@
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
-import {arc,beveled,diamond,outline,TAU,wash} from '../tong-mon/inlay-art.js';
+import {beveled,outline,wash} from '../tong-mon/inlay-art.js';
 import {wall,stair,pier,gem} from '../tong-mon/tran-uyen-art.js';
 
 export const gateFlight={x:0,top:70,bottom:111,width:108,run:7,painted:true};
@@ -31,64 +31,68 @@ export function gateFooting(g){
   stair(g,gateFlight);
 }
 
-// Cache two interlocking orientations on an arc-length sampled sag curve.
-function iron(g,rx,ry){
-  for(const [w,c,y] of [[5.6,'#100d1b',1],[4.5,'#342534',0],[3,'#755057',0],[1.6,'#bf885e',-.65]]){
-    arc(g,0,y,rx,ry,0,TAU,c,w);
+// Sample at equal distances so the steep ends don't pull the links apart.
+function cable(end){
+  const samples=[];
+  let distance=0;
+  for(let x=73;x<=end;x++){
+    const t=(x-73)/(end-73),slope=(202-308*t)/(end-73);
+    samples.push({x,y:-42+48*t+154*t*(1-t),angle:Math.atan(slope),distance});
+    distance+=Math.hypot(1,slope);
   }
-  arc(g,0,-.8,rx,ry,3.55,5.32,'#ffdfa2',1);
-  arc(g,0,.6,rx,ry,.2,2.35,'#512f37',1);
+  const length=samples.at(-1).distance,count=Math.round(length/8.7);
+  return Array.from({length:count+1},(_,i)=>samples.find(p=>p.distance>=length*(i/count)));
 }
 
-function anchor(g,x,y){
-  g.save();g.translate(x,y);
-  const rim=beveled(0,0,11,12,6);
-  polygon(g,ink,rim);outline(g,rim,'#a67653',1.3);
-  for(const s of [-1,1])diamond(g,0,s*9,2,2,'#ffd49b');
-  iron(g,7,6);
+function link(g,p,index,rng){
+  g.save();g.translate(p.x,p.y);g.rotate(p.angle);
+  const h=index%2?1.05:3.2+rng()*.55;
+  const warm=p.x<139,blue=p.x<98;
+  const glint=blue?'#79c6df':warm?'#cb9878':'#9e99b7';
+  g.beginPath();g.roundRect(-6.3,-h,12.6,2*h,h);
+  g.lineWidth=4.1;g.strokeStyle='#100e20';g.stroke();
+  g.lineWidth=2.5;g.strokeStyle=index%2?'#494158':'#57536e';g.stroke();
+  outline(g,[[-5,-h+1],[-3,-h-.5],[2,-h-.5],[4,-h]],glint,1,false);
+  if(index%2===0){
+    outline(g,[[4,h-1],[2,h],[-2,h]],warm?'#b77350':'#73607b',.9,false);
+    // Thread the previous narrow link through the near face.
+    outline(g,[[-7,0],[-3,0]],'#262138',2.8,false);
+    outline(g,[[-7,-1],[-3,-1]],glint,.85,false);
+  }
   g.restore();
 }
 
 function forge(end){
-  const image=canvas((end+20)*2,240),g=image.getContext('2d');
-  g.scale(2,2);g.translate(0,60);
-  const links=[],start=76;
-  let length=0;
-  for(let x=start;x<=end;x++){
-    const t=(x-start)/(end-start),y=-43+59*t+166*t*(1-t);
-    const angle=Math.atan((225-332*t)/(end-start));
-    links.push({x,y,angle,length});
-    length+=1/Math.cos(angle);
-  }
-  const count=Math.round(length/12);
-  for(let i=0;i<=count;i++){
-    const {x,y,angle}=links.find(p=>p.length>=i*length/count)??links.at(-1);
-    g.save();g.translate(x,y);g.rotate(angle);
-    iron(g,8,i%2?1.5:5);
-    if(i%2)outline(g,[[-7,-1],[5,-1]],'#ffe2a0',1,false);
-    g.restore();
-  }
-  anchor(g,start,-43);anchor(g,end,16);
-  for(const [x,y,a] of [[start+6,-37,.78],[end-7,19,-.4]]){
-    g.save();g.translate(x,y);g.rotate(a);iron(g,8,1.6);g.restore();
-  }
+  const image=canvas(end+12,145),g=image.getContext('2d');
+  g.translate(0,54);g.lineCap='round';g.lineJoin='round';
+  const points=cable(end),rng=randomFrom(1240+end);
+  // Shadows move away from the hanging iron towards the lower ground.
+  const shade=points.map(({x},i)=>{
+    const t=i/(points.length-1);
+    const drop=18*Math.min(1,Math.max(0,(x-165)/20));
+    return [x+2,5+49*t+47*t*(1-t)+drop];
+  });
+  outline(g,shade,'#0d071c29',7,false);
+  outline(g,shade,'#0a071852',3,false);
+  for(const [i,p] of points.entries())link(g,p,i,rng);
   return image;
 }
 
 export function makeChains(portals){
   const cache=new Map();
   return portals.map(p=>{
-    const end=p.anchor-10;
+    // The column and the foreground basalt both cover the buried end links.
+    const end=p.anchor-16;
     if(!cache.has(end))cache.set(end,forge(end));
-    return {type:'chains',x:p.x,y:p.y+77,image:cache.get(end),w:end+20,h:120};
+    return {type:'chains',x:p.x,y:p.y-1,image:cache.get(end),w:2*(end+12),h:145};
   });
 }
 export function drawChains(g,p,viewer){
-  g.save();g.translate(p.x,p.y-77);
+  g.save();g.translate(p.x,p.y+1);
   const dx=Math.abs(viewer.x-p.x);
-  if(dx>65&&dx<p.w&&viewer.y<p.y&&viewer.y>p.y-125)g.globalAlpha=.48;
+  if(dx>65&&dx<p.w/2&&viewer.y<p.y&&viewer.y>p.y-50)g.globalAlpha=.48;
   for(const s of [-1,1]){
-    g.save();g.scale(s,1);g.drawImage(p.image,0,-60,p.w,120);g.restore();
+    g.save();g.scale(s,1);g.drawImage(p.image,0,-54);g.restore();
   }
   g.restore();
 }

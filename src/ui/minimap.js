@@ -254,10 +254,12 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality=showWholeMap&&mapId==='van-moc'?'medium':'low';
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
+    world.drawOverviewOverlay?.(ctx,x,y,scale,showWholeMap);
     world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
-    const player=showWholeMap && mapId==='rung-tuyet'?{x:x+hero.x*scale,y:y+hero.y*scale}:undefined;
+    const player=showWholeMap && (mapId==='rung-tuyet'||mapId==='van-moc')?{x:x+hero.x*scale,y:y+hero.y*scale}:undefined;
     view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap,player);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     const hx=x+hero.x*scale,hy=y+hero.y*scale;

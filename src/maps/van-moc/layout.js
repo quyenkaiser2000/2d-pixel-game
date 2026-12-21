@@ -9,7 +9,13 @@ export const sites=[
   ['Hang Nhện',...den],['Đầm Lầy',6200,2850],['Rừng Độc',4770,1020],
   ['Cổ Thụ Ngàn Năm',...bossSeat]
 ];
-export const markers=sites.map(([name,x,y])=>({name,x,y,kind:'site'}));
+// Keep the lake, the marsh shoals and both approaches to the guardian clear.
+const labels={
+  'Cổ Thụ Ngàn Năm':{left:true},'Hồ Linh Tuyền':{left:true},
+  'Rừng Độc':{left:false},'Đầm Lầy':{left:false},'Hang Nhện':{left:false},
+  'Cửa Rừng':{dy:24}
+};
+export const markers=sites.map(([name,x,y])=>({name,x,y,kind:'site',...labels[name]}));
 export function zoneAt(x,y){
   let min=Infinity,name;
   for(const [title,u,v] of sites){
@@ -222,8 +228,10 @@ export function landscape(){
     if(height<63 || units.some(s=>Math.abs(s.x-u)<62 && s.y<v && v-s.y<height+22) ||
        fixtures.some(s=>Math.abs(s.x-u)<78 && s.y<v && v-s.y<height+42))continue;
     prop(kind,u,v,height);
-    // Leave the sight lines to the seal pillars clear without reseeding the forest.
-    if((Math.abs(u-1580)<242 && v>1400 && v<1610) ||
+    // Keep the path under the crown and the sight lines to the seal pillars
+    // clear. Consume the same variant draw to avoid reseeding the forest.
+    if((Math.abs(u-tx)<320 && v>ty-328 && v<=596) ||
+       (Math.abs(u-1580)<242 && v>1400 && v<1610) ||
        (Math.abs(u-2400)<103 && v>685 && v<1190))props.pop();
   }
   props.sort((a,b)=>a.y-b.y);

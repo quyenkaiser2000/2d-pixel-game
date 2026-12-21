@@ -17,7 +17,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
-  const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk, canSee:world.fog?.isExplored,
+  const renderOptions = {project:world.project,stepLift:world.stepLift};
+  const pvp = createPvp({ctx, atlases, effects, hero, hud, renderOptions, canWalk:world.canWalk, canSee:world.fog?.isExplored,
     walkIntent:()=>character.walkIntent,trainingPosts:world.trainingPosts,canLockTraining:world.canLockTraining,
     wildCranes:world.wildCranes});
   const combat = createCombat(character, world, input, effects, hud, {
@@ -48,7 +49,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     guardianPlayerLocked:pvp.guardianPlayerLocked,
     meditateOnline:pvp.meditate
   });
-  const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
+  const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions));
   const greeter=entrancePerson(mapId,world,atlases.entrancePeople,reducedEffects);
   if (greeter) {
     const drawHero=renderer.drawHero;

@@ -4,6 +4,8 @@ function node(x,y,seed) {
   return ((hash^(hash>>>16))>>>0)/4294967296;
 }
 
+export {node as fieldNode};
+
 export function field(x,y,seed) {
   const ix=Math.floor(x),iy=Math.floor(y);
   let tx=x-ix,ty=y-iy;

@@ -834,15 +834,19 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     ctx.beginPath(); ctx.ellipse(0, 1, 19, 7, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
-  function draw(filter, markedId = null, selectedId = null) {
+  function drawOne(id, actor, markedId, selectedId) {
+    if (id === markedId || id === selectedId) drawLockRing(actor.hero, effects.reducedEffects.matches?0:performance.now()/1000, id !== markedId);
+    ctx.save();
+    if (actor.hero.ko) ctx.globalAlpha *= .35;
+    drawConvergence(ctx,actor.hero,project,performance.now()/1000,effects.reducedEffects.matches);
+    actor.renderer.drawHero(0);
+    ctx.restore();
+  }
+  function draw(filter, markedId = null, selectedId = null, layers) {
     for (const [id, actor] of cache) {
       if (!filter(actor.hero)) continue;
-      if (id === markedId || id === selectedId) drawLockRing(actor.hero, effects.reducedEffects.matches?0:performance.now()/1000, id !== markedId);
-      ctx.save();
-      if (actor.hero.ko) ctx.globalAlpha *= .35;
-      drawConvergence(ctx,actor.hero,project,performance.now()/1000,effects.reducedEffects.matches);
-      actor.renderer.drawHero(0);
-      ctx.restore();
+      if(layers)layers.push({x:actor.hero.x,y:actor.hero.y,draw:()=>drawOne(id,actor,markedId,selectedId)});
+      else drawOne(id,actor,markedId,selectedId);
     }
   }
   return {update, draw, drawDashGhosts(filter) {

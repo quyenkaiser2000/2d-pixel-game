@@ -57,12 +57,34 @@
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
-  <aside id="trial-progress" hidden>
-    <button type="button" aria-expanded="true"><strong></strong><span>−</span></button>
-    <section><em></em><div>Quái thường<b></b></div><div>Tinh anh<b></b></div><div>Boss phụ<b></b></div>
-      <progress></progress><small></small><button type="button" data-find>Tìm quái</button>
+  <aside id="trial-progress" aria-label="Tiến độ bí cảnh" hidden>
+    <button type="button" aria-expanded="true" aria-controls="trial-details">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M12 1 22 12 12 23 2 12Z M1 7V4h4m14 0h4v3M1 17v3h4m14 0h4v-3"/>
+        <path d="M12 5 16 12 12 19 8 12Z" fill="var(--trial-light)"/>
+      </svg>
+      <strong></strong><span aria-hidden="true"></span>
+    </button>
+    <div class="trial-meta"><em title="Độ khó"></em><time title="Thời gian còn lại"></time><span title="Lượt hồi sinh còn lại"></span></div>
+    <div class="trial-goal"><span></span><b></b></div>
+    <section id="trial-details">
+      <ul>
+        <li>Quái thường<b></b></li>
+        <li>Tinh anh<b></b></li>
+        <li>Boss phụ<b></b></li>
+      </ul>
+      <p hidden><strong></strong><span></span></p>
+      <button type="button" data-find>
+        <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="6.5"/><path d="M10 0v5m0 10v5M0 10h5m10 0h5"/><circle cx="10" cy="10" r="1" fill="currentColor"/>
+        </svg>
+        <span></span>
+      </button>
     </section>
   </aside>
+  <div id="trial-notice" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <strong>Kết giới đã mở</strong><span></span>
+  </div>
   <p id="cultivation-rite-notice" role="status"></p>
   <aside id="awakening-notice" aria-label="Kết quả thức tỉnh" hidden>
     <p data-awakening-summary role="status"></p>

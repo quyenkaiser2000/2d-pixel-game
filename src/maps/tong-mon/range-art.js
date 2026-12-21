@@ -69,7 +69,7 @@ const faultProfiles=[];
   }
 }
 
-function sampleClimate(left,top,w,h,stepX,stepY) {
+export function sampleClimate(left,top,w,h,stepX,stepY) {
   const stride=Math.max(5,Math.floor(Math.min(stepX,stepY))), gridX=Math.floor(left/stride), gridY=Math.floor(top/stride);
   const columns=Math.ceil((left+w*stepX)/stride)-gridX+1;
   const rows=Math.ceil((top+h*stepY)/stride)-gridY+1;

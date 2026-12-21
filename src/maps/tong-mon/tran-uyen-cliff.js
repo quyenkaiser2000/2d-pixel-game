@@ -5,18 +5,18 @@ const cache=new WeakMap();
 
 export function sealCliff(land,noise,x,y,w,h) {
   if(x>=east || x+w<=west || y+h<=north) return;
-  if(!cache.has(land)) cache.set(land,build(land,noise));
+  if(!cache.has(land)) cache.set(land,buildSealCliff(land,noise,{west,east,south,base:1300,cx:2875,cy:1375}));
   return cache.get(land);
 }
 
-function build(land,noise) {
+export function buildSealCliff(land,noise,{west,east,south,base,cx,cy}) {
   // First open pixel below each column of the walkable rock. Look up the
   // actual irregular contour, including the narrow horns on either side.
-  const edge=new Uint16Array(east-west);
+  const edge=new Int32Array(east-west);
   for(let x=west;x<east;x++) {
     let y=south;
-    while(y>1300 && land.marginAt(x,y)<=0) y-=8;
-    if(y<=1300 || land.biomeAt(x,y)!==5) continue;
+    while(y>base && land.marginAt(x,y)<=0) y-=8;
+    if(y<=base || land.biomeAt(x,y)!==5) continue;
     while(y<south && land.marginAt(x,y)>0) y++;
     edge[x-west]=y;
   }
@@ -38,7 +38,7 @@ function build(land,noise) {
     const chips=noise(x/7,y/5,62);
     const m=margin+(chips-.5)*2.4+grain*.25;
     const flake=noise(x/29,y/14,73);
-    const a=Math.atan2((y-1375)*1.2,x-2875);
+    const a=Math.atan2((y-cy)*1.2,x-cx);
     const along=(a/Math.PI+1)*69+flake*.76+chips*.15;
     const joint=along-Math.floor(along);
     const fracture=joint<.09 || (chips<.35 && Math.abs(joint-.6)<.045);

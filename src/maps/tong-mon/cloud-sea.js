@@ -29,8 +29,8 @@ export function cloudDeck(seed,w,h) {
 // Cover the camera's full northern reach, with a texel to spare for the
 // soft layer's filtering when the player looks up at the citadel.
 const step=5,north=(Math.ceil(-summitBounds.y/step)+1)*step;
-function valleyMask(land) {
-  const mask=canvas(Math.ceil(mapWidth/step),Math.ceil((mapHeight+north)/step));
+function valleyMask(land,north) {
+  const mask=canvas(Math.ceil((land.cloudRight??mapWidth)/step),Math.ceil((Math.max(mapHeight,land.cloudBottom??0)+north)/step));
   const g=mask.getContext('2d'),tex=g.createImageData(mask.width,mask.height);
   for(let row=0;row<mask.height;row++) for(let col=0;col<mask.width;col++) {
     const margin=land.marginAt((col+.5)*step,(row+.5)*step-north);
@@ -129,14 +129,15 @@ function drawCranes(g,{x,y,width,height},t) {
 }
 
 export function createCloudSea(land) {
-  const {mask,strips}=valleyMask(land);
+  const offset=land.cloudTop==null?north:-land.cloudTop;
+  const {mask,strips}=valleyMask(land,offset);
   const far=cloudDeck(8217,1202,396),near=cloudDeck(6351,808,287);
   const draw=createSoftLayer((g,b,{time,reduced},view)=>{
-    far(g,b,time*6,time*.73,.84);
-    if(!reduced) drawCranes(g,view,time);
-    near(g,b,time*13,time*1.4,.62);
+    far(g,b,time*6,time*.73,land.abyss?.22:.84);
+    if(!reduced && !land.abyss) drawCranes(g,view,time);
+    near(g,b,time*13,time*1.4,land.abyss?.15:.62);
     g.globalCompositeOperation='destination-in';
-    g.drawImage(mask,0,-north,mask.width*step,mask.height*step);
+    g.drawImage(mask,0,-offset,mask.width*step,mask.height*step);
   });
   return (ctx,b,sky)=>{
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;

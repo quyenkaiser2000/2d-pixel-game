@@ -68,10 +68,10 @@ function fernSprite(site) {
   return sprite;
 }
 
-export function sealGroves(land) {
+export function sealGroves(land,sites=sealPlanting) {
   const objects=[];
-  for(const site of sealPlanting) {
-    if(!canGrowWildPlant(land,site.x,site.y,14)) continue;
+  for(const site of sites) {
+    if(sites===sealPlanting && !canGrowWildPlant(land,site.x,site.y,14)) continue;
     const sprite=site.type==='shrub'?fernSprite(site):sealTreeSprite(site);
     objects.push({...site,...sprite,age:site.size<.6?'young':'mature'});
   }

@@ -36,7 +36,7 @@ function giltLine(g,points) {
   line(g,points.slice(0,2),gilt,.8);
 }
 
-function gem(g,x,y,w,h) {
+export function gem(g,x,y,w,h) {
   diamond(g,x,y,w+1.5,h+1.5,ink);
   diamond(g,x,y,w+.6,h+.6,gilt);
   diamond(g,x,y,w,h,'#363459');
@@ -49,7 +49,7 @@ function ring(inset) {
   return beveled(0,0,rx-inset,ry-inset,chamfer-(2-Math.SQRT2)*inset);
 }
 
-function tile(g,p,shade) {
+export function tile(g,p,shade) {
   polygon(g,shade,p);
   outline(g,p,'#342f4699',.95);
   line(g,move(p.slice(0,2),0,1),'#d3c3da55',.9);
@@ -214,7 +214,7 @@ function wall(g,a,b,height,random) {
 }
 
 // A cut stone pier with stepped feet, recessed shaft and a bronze jewel setting.
-function pier(g,x,y,h,span,spire=false) {
+export function pier(g,x,y,h,span,spire=false) {
   g.save();
   g.translate(x,y);
   ellipse(g,'#17132973',2,2,span+3,4);
@@ -336,7 +336,7 @@ function stair(g,flight) {
   }
 }
 
-function gateThreshold(ctx) {
+export function gateThreshold(ctx) {
   ctx.save();
   ctx.translate(sealContact.x,sealContact.y);
   // The canopy casts a shallow shadow across the rear of the landing.
@@ -361,7 +361,7 @@ function gateThreshold(ctx) {
 }
 
 // Draw once into the terrain stamp, using the same geometry as collision.
-export function drawTranUyen(ctx) {
+export function drawTranUyen(ctx,{threshold=true}={}) {
   const random=randomFrom(11703);
   ctx.save();
   ctx.lineJoin='round';
@@ -376,6 +376,6 @@ export function drawTranUyen(ctx) {
   stair(ctx,sealNorthStair);
   stair(ctx,sealTerraceStair);
   for(const [x,y,h,span] of finialPiers) pier(ctx,x,y,h,span,true);
-  gateThreshold(ctx);
+  if(threshold)gateThreshold(ctx);
   ctx.restore();
 }

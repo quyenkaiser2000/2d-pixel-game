@@ -3,7 +3,8 @@ import {createMountainAir} from '../../effects/mountain-air.js';
 import {graphics} from '../../engine/graphics.js';
 import {createCloudSea} from '../tong-mon/cloud-sea.js';
 import {drawStaticSprite} from '../tong-mon/static-sprite.js';
-import {axis,lanes,sides} from './layout.js';
+import {bridgeOffset} from '../tong-mon/bridges.js';
+import {axis,lanes,sides,standards} from './layout.js';
 import {tones} from './relief.js';
 import {wash,arc,TAU,diamond,outline} from '../tong-mon/inlay-art.js';
 import {ellipse,polygon,pixel} from '../../engine/pixels.js';
@@ -91,27 +92,36 @@ export function battlefieldAir(land){
   const shafts=[],banks=[],lights=[],wisps=[];
   for(const {x,side} of lanes){
     const tint=['ice','lilac','peach'][side+1];
-    banks.push([x,-1180,670,86,2,.37],[x,-458,560,81,2,.29],[x,61,680,120,0,.45]);
-    lights.push([x,-1100,185,88,tint,.31],[x,-790,145,90,tint,.18],[x,415,228,131,tint,.19]);
+    banks.push([x,-1180,670,86,2,.17],[x,-458,560,81,2,.12],[x,61,680,120,0,.13]);
+    lights.push([x,-1100,185,88,tint,.31],[x,-790,145,90,tint,.1],[x,415,228,131,tint,.1]);
     shafts.push([x+128,535,147,570,tint,.36,.44],[x-120,-750,129,620,tint,.28,-.38]);
     for(const s of sides){
       wisps.push([x+s*157,-867,106,100,tint,18],[x+s*101,-10,65,148,tint,13]);
       lights.push([x+s*310,445,84,54,'dawn',.23]);
     }
   }
-  banks.push([axis,1060,1090,88,2,.22],[axis,1770,840,76,0,.31]);
+  banks.push([axis,1060,1090,88,2,.10],[axis,1770,840,76,0,.17]);
   lights.push([axis,1374,209,156,'ice',.24],[axis+302,1492,156,85,'peach',.28]);
   shafts.push([axis-144,1580,195,708,'ice',.45,.51]);
   for(const side of sides){
     const tint=side===1?'peach':'ice';
     shafts.push([axis+side*734,917,176,716,tint,.52,.45],[axis+side*1114,321,111,589,tint,.45,.39]);
-    banks.push([axis+side*805,765,703,89,2,.28]);
+    banks.push([axis+side*805,765,703,89,2,.11]);
     lights.push([axis+side*830,819,215,116,tint,.22]);
   }
   for(const {x,y,kind,seed} of land.rifts.vents){
     if(seed%17<1)lights.push([x,y,86,51,['ice','lilac','peach'][kind],.3]);
   }
-  const air=createMountainAir({seed:7381,ambient:.12,shafts,banks,lights,wisps,drawPool:drawStaticSprite});
+  for(const {kind,x,y} of standards){
+    if(kind==='lamp')lights.push([x,y,60,32,'ice',.28]);
+  }
+  for(const [i,b] of land.crossings.entries()){
+    for(const rail of b.rails)for(let j=0;j<=4;j++){
+      const [x,y]=bridgeOffset(b.along(rail.first+(rail.last-rail.first)*j/4),rail.lateral);
+      lights.push([x,y,49,24,['ice','lilac','peach'][i],j%2 ? .21 : .33]);
+    }
+  }
+  const air=createMountainAir({seed:7381,ambient:.085,shafts,banks,lights,wisps,drawPool:drawStaticSprite});
   const sea=createCloudSea(land);
   return {...air,drawGround(g,b,sky){
     air.drawGround(g,b,sky);

@@ -1,20 +1,21 @@
+import {groundTiles} from './surface.js';
 import {paintRifts} from './rift-art.js';
-import {wornVerge,weatherCourt,fractures,groundCover,shoulders,ridges,plateHeight,laneAt,scree} from './relief.js';
+import {weatherCourt,fractures,groundCover,ridges,plateHeight,laneAt,scree} from './relief.js';
 import {bastion,sigil} from './battlefield.js';
 import {gateFooting} from './gate.js';
 import {drawRelic} from './breach.js';
-import {bindBridge,engrave} from './inscriptions.js';
+import {paveCrossing,paveSouth,crossroads} from './paving.js';
 import {canvas,randomFrom,polygon,pixel} from '../../engine/pixels.js';
 import {sampleClimate} from '../tong-mon/range-art.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {buildSealCliff} from '../tong-mon/tran-uyen-cliff.js';
-import {drawIslandBridge,drawBridgeStructure} from '../tong-mon/bridge-art.js';
-import {causeway,footpath,compass,sedge} from '../tong-mon/tran-uyen-ground.js';
+import {drawBridgeStructure} from '../tong-mon/bridge-art.js';
+import {footpath,compass,sedge} from '../tong-mon/tran-uyen-ground.js';
 import {drawTranUyen,drawSealDais,gateThreshold,pier,tile,gem} from '../tong-mon/tran-uyen-art.js';
 import {beveled,outline,path,wash} from '../tong-mon/inlay-art.js';
 import {sealPlaza,sealGate} from '../tong-mon/island-layout.js';
 import {drawOpenPaving,drawSealPaving} from '../tong-mon/seal-array.js';
-import {axis,piers,sides,west,north,scale,mapWidth,mapHeight,trails,planting,snags,ruins,shrines,pyres,lanes,portals,towers} from './layout.js';
+import {axis,piers,sides,west,north,scale,mapWidth,mapHeight,trails,planting,snags,ruins,shrines,pyres,lanes,towers} from './layout.js';
 
 export function project(g){
   g.scale(scale,scale);
@@ -42,7 +43,10 @@ function crags(g,land){
       const ridge=field(x/97,y/59,73);
       const moss=south?Math.max(0,ridge-.37)*29:0;
       const veil=Math.min(1,m/46);
-      const detail=Math.min(11,Math.max(-14,edge*8))+(z-3)*4+grain*1.4;
+      const strata=field((x+y*.37)/12,y/4,612);
+      const chips=field(x/3,y/2,314);
+      const detail=Math.min(17,Math.max(-19,edge*10))+(z-3)*5+
+        (Math.floor(strata*5)-2)*3+(chips-.5)*12+grain*1.55;
       const c=46+ridge*27+fold*10+detail*veil+Math.max(0,14-m);
       const warmth=(south?0:ridge*.8+.2);
       data[i]=c-moss*.48+(south?-2:[-22,6,21][l]*warmth);
@@ -107,18 +111,32 @@ function platform(g,x,y,w,h,cut,south=false){
   for(const [a,b] of ring(10))gem(g,a,b,5,3);
 }
 
-function arena(g){
-  platform(g,axis,-790,324,204,86,true);
-  for(const portal of portals){
+function landing(g,x,top,bottom,width){
+  const count=Math.ceil((bottom-top)/9);
+  for(let j=0;j<count;j++){
+    const y=top+(bottom-top)*j/count,z=top+(bottom-top)*(j+1)/count;
+    for(let i=0;i<4;i++){
+      const a=x-width+i*width/2,b=a+width/2;
+      tile(g,[[a,y],[b,y],[b,z],[a,z]],slate[(i+j)%slate.length]);
+    }
+  }
+}
+
+function arena(g,lane){
+  if(!lane.side)platform(g,axis,-790,324,165,64,true);
+  {
+    const {portal}=lane;
     g.save();g.translate(portal.x-axis,0);
     wash(g,axis,-1022,250,90,'#0a0618ef');
     polygon(g,'#10091fb8',beveled(axis+7,-1046,187,64,36));
     platform(g,axis,-1084,183,64,36,true);
     g.save();g.translate(axis,portal.y);gateFooting(g);g.restore();
     g.save();g.translate(0,portal.y-sealGate.y);gateThreshold(g);g.restore();
+    landing(g,axis,portal.y+111,-962,45);
     g.restore();
   }
-  for(const {x,y,side} of shrines){
+  {
+    const {x,y,side}=shrines[lane.side+1];
     const light=side<0?'#55cfff':side>0?'#fa743b':'#ec87ff';
 
     for(const s of sides)wash(g,x+s*152,y+74,77,40,light+'3d');
@@ -160,64 +178,80 @@ export function buildTerrain(land,atlas,ridge,sites){
   fractures(g,land);
   paintRifts(g,land,west,north);
   scree(g,land,ridge,sites);
-  shoulders(g,land);
-  ridges(g,ridge);
-  for(const route of trails)footpath(g,route,938);
-  causeway(g,[[axis,1130,47],[axis,1170,48],[axis,1210,45]],77);
 
-  for(const {side,upper,lower} of lanes){
-    for(const road of [upper,lower]){
-      causeway(g,road,road[0][0]);
-      engrave(g,road,side);
-    }
-  }
-  wornVerge(g,land);
-  for(const {x:u,side:s} of lanes){
-    platform(g,u,415,235,142,39);
-    bastion(g,u,s);
-    weatherCourt(g,u,415,225,142,s);
-  }
-  for(const [x,y] of piers)pier(g,x,y,18,7,true);
-  for(const p of towers)platform(g,p.x,p.y-18,70,46,19);
-  for(const [index,b] of land.crossings.entries()){
-    // Pave both banks through the first full course under the deck.
-    for(const [a,z] of [[0,b.start+12],[b.end-12,b.length]]){
-      const rows=[];
-      for(let i=0;i<=4;i++){
-        const {x,y}=b.along(a+(z-a)*i/4);
-        rows.push([x,y,b.width/2]);
-      }
-      causeway(g,rows,Math.round(a+z));
-      engrave(g,rows,lanes[index].side);
-    }
-    drawBridgeStructure(g,b,land.marginAt);
-    drawIslandBridge(g,{...b,rails:[]},land.marginAt);
-    bindBridge(g,b,lanes[index].side);
-  }
-  platform(g,axis,1122,149,60,38);
-  wardCompass(g,1122,130);
-  platform(g,axis,1747,111,50,32);
-  wardCompass(g,1747,96);
-  drawTranUyen(g,{threshold:false});
-  drawSealPaving(g);
-  for(let i=0;i<3;i++){
-    const y=1536+i*32;
-    for(const s of sides){
-      const pts=[[axis,y],[axis+s*28,y+11],[axis+s*28,y+17],[axis,y+7]];
-      polygon(g,'#235471',pts);
-      outline(g,pts,'#151126',4);
-      outline(g,pts,'#e3c48a',1.2);
-      wash(g,axis+s*12,y+8,24,13,'#52cfff54');
-    }
-    gem(g,axis,y+4,5,8);
-  }
-
-  arena(g);
-  const shadow=g.createLinearGradient(0,-360,0,300);
-  shadow.addColorStop(0,'#2603200a');shadow.addColorStop(1,'#26032000');
-  g.fillStyle=shadow;g.fillRect(west,north,ground.width,300-north);
   anchors(g,land,rng,atlas);
-  return ground;
+  const patches=[],soil=groundTiles(ground,land);
+  // Keep the soil on its two-world-unit grid like Vạn Mộc. Bake the fine
+  // masonry separately, clipped to each occupied region instead of allocating
+  // an oversized surface spanning empty sky between the three islands.
+  function layer(left,top,w,h,paint,density=scale){
+    const image=canvas(w*density,h*density),ctx=image.getContext('2d');
+    ctx.setTransform(density,0,0,density,-left*density,-top*density);
+    ctx.imageSmoothingEnabled=false;
+    paint(ctx);
+    patches.push({left,top,w,h,image});
+  }
+  for(const [i,b] of land.crossings.entries()){
+    const lane=lanes[i],x=lane.x;
+    layer(x-168,-646,336,915,g=>{
+      drawBridgeStructure(g,b,land.marginAt);
+      paveCrossing(g,b,lane);
+      const mid=b.along((b.start+b.end)/2);
+      sigil(g,mid.x,mid.y,38,lane.side);
+    });
+    layer(x-366,-1400,732,811,g=>{
+      ridges(g,ridge,lane);
+      arena(g,lane);
+    });
+    const left=Math.min(x,axis)-120;
+    layer(left,550,Math.abs(x-axis)+240,644,g=>paveSouth(g,lane));
+    layer(x-409,200,818,420,g=>{
+      platform(g,x,415,235,142,39);
+      bastion(g,x,lane.side);
+      weatherCourt(g,x,415,225,142,lane.side);
+      for(const [u,v] of piers)if(Math.abs(u-x)<235)pier(g,u,v,18,7,true);
+      for(const p of towers)if(Math.abs(p.x-x)<400)platform(g,p.x,p.y-18,70,46,19);
+    });
+  }
+  layer(axis-300,1008,600,826,g=>{
+    for(const route of trails)footpath(g,route,938);
+    crossroads(g);
+    compass(g,axis,1122);
+    platform(g,axis,1747,111,50,32);
+    wardCompass(g,1747,96);
+    landing(g,axis,1690,1712,44);
+    drawTranUyen(g,{threshold:false});
+    drawSealPaving(g);
+    for(let i=0;i<3;i++){
+      const y=1536+i*32;
+      for(const s of sides){
+        const pts=[[axis,y],[axis+s*28,y+11],[axis+s*28,y+17],[axis,y+7]];
+        polygon(g,'#235471',pts);
+        outline(g,pts,'#151126',4);
+        outline(g,pts,'#e3c48a',1.2);
+        wash(g,axis+s*12,y+8,24,13,'#52cfff54');
+      }
+      gem(g,axis,y+4,5,8);
+    }
+  });
+  return {
+    draw(ctx,view,b){
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      soil.draw(ctx,view);
+      project(ctx);
+      for(const {left,top,w,h,image} of patches){
+        if(left+w<b.x||top+h<b.y||left>b.x+b.width||top>b.y+b.height)continue;
+        ctx.drawImage(image,left,top,w,h);
+      }
+      ctx.restore();
+    },
+    dispose(){
+      soil.dispose();
+      for(const p of patches)p.image.width=0;
+      patches.length=0;
+    }
+  };
 }
 
 function anchors(g,land,rng,atlas){

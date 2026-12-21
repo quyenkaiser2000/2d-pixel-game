@@ -1,6 +1,6 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
-import {sealPathRows,flake,sedge} from '../tong-mon/tran-uyen-ground.js';
+import {flake,sedge} from '../tong-mon/tran-uyen-ground.js';
 import {wash,outline,TAU} from '../tong-mon/inlay-art.js';
 import {lanes,sides,planting,snags,ruins,axis,standards,maple} from './layout.js';
 
@@ -55,33 +55,6 @@ export function fractures(g,land){
   }
 }
 
-// Edge blocks step down into the ash. Keep the worn strip, debris and
-// hairline cracks clear of the fighting lane and off the abyss.
-export function shoulders(g,land){
-  const rng=randomFrom(879);
-  for(const {upper,lower,side} of lanes)for(const road of [upper,lower]){
-    const rows=sealPathRows(road,15);
-    for(const s of sides)for(let i=1;i<rows.length;i++){
-      const a=rows[i-1],b=rows[i],north=a()[1]<0;
-      const [x,y]=a(s);
-      if(land.marginAt(x,y)<8)continue;
-      wash(g,x,y+6,51,26,'#100d23ae');
-      const out=1.06+rng()*.09;
-      const face=[a(s*.94),a(s*out),b(s*out),b(s*.94)];
-      polygon(g,'#151122',face.map(([u,v])=>[u,v+5]));
-      polygon(g,i%2?'#534759':'#473e52',face);
-      outline(g,face.slice(1,3),'#c6a89688',1,false);
-      for(let j=0;j<4;j++){
-        const [u,v]=a(s*(1.16+rng()**2*.57),rng()*13);
-        if(land.marginAt(u,v)<10)continue;
-        if(j===0&&rng()>.3)flake(g,u,v,3+rng()*6,rng);
-        else if(j===1&&rng()<.28)sedge(g,u,v,rng,!north);
-        else pixel(g,u,v,2+rng()*3,1,tones[side+1]+'66');
-      }
-    }
-  }
-}
-
 export function groundCover(g,land){
   const rng=randomFrom(1249);
   for(const p of [...planting,...snags,...ruins,...standards,maple,...land.trees.filter(p=>p.type==='tree'),...land.rocks]){
@@ -99,21 +72,19 @@ export function groundCover(g,land){
 
 // Rear rock faces are cut from the same atlas, with their feet embedded
 // in overlapping shelves. The foreground gate is independently depth sorted.
-export function ridges(g,image){
-  for(const {x,side} of lanes){
-    const i=side+1;
-    wash(g,x,-1217,344,150,tones[i]+'52');
-    for(const s of sides){
-      const u=x+s*180;
-      wash(g,u,-1168,182,47,'#0b0819ef');
-      g.save();g.translate(u,-1166);g.scale(-s,1);
-      g.drawImage(image,627,627,627,627,-120,-199,240,240);
-      g.restore();
-    }
-    wash(g,x,-1164,207,44,'#090818ff');
-    g.drawImage(image,i%2*627,i===2?627:0,627,627,x-166,-1433,332,332);
-    wash(g,x,-1156,183,33,'#150e25bd');
+export function ridges(g,image,{x,side}){
+  const i=side+1;
+  wash(g,x,-1217,344,150,tones[i]+'52');
+  for(const s of sides){
+    const u=x+s*180;
+    wash(g,u,-1168,182,47,'#0b0819ef');
+    g.save();g.translate(u,-1166);g.scale(-s,1);
+    g.drawImage(image,627,627,627,627,-120,-199,240,240);
+    g.restore();
   }
+  wash(g,x,-1164,207,44,'#090818ff');
+  g.drawImage(image,i%2*627,i===2?627:0,627,627,x-166,-1433,332,332);
+  wash(g,x,-1156,183,33,'#150e25bd');
 }
 
 // Small pieces of the escarpment and dead brush, painted below the
@@ -134,31 +105,6 @@ export function scree(g,land,ridge,sites){
     for(let j=0;j<16;j++){
       const xx=u+(rng()-.5)*w*1.34,yy=y+(rng()-.4)*w*.25;
       if(land.marginAt(xx,yy)>9)flake(g,xx,yy,2+rng()**2*8,rng);
-    }
-  }
-}
-
-// Collect fallen needles, shale and windblown ash along the actual verge.
-// Leave an open band down the road so combat tells remain readable.
-export function wornVerge(g,land){
-  for(const {upper,lower,side} of lanes)for(const road of [upper,lower]){
-    const rng=randomFrom(4127+road[0][0]),rows=sealPathRows(road,7);
-    for(const s of sides){
-      for(const row of rows){
-        const [x,y]=row(s);
-        if(land.marginAt(x,y)<14)continue;
-        const patches=field(x/75,y/51,992);
-        const leaves=y>500,hot=side===1&&y<240;
-        const colors=leaves?(x<axis?['#7985bc','#6f749c','#a5acde']:['#ed7833','#be3930','#fea955']):
-          hot?['#ff8042','#80444a','#fbac58']:['#aaa1af','#595976','#787489'];
-        if(patches>.38)wash(g,x,y,24,12,leaves?'#28213290':'#120f215a');
-        for(let j=0;j<patches*19;j++){
-          const [u,v]=row(s*(1+(rng()-.46)*.63),rng()*15);
-          const k=1+rng()**4*4;
-          pixel(g,u,v,k+1,2,'#110b20a6');
-          pixel(g,u,v-1,k,1,colors[j%3]+(j%4?'79':'d0'));
-        }
-      }
     }
   }
 }

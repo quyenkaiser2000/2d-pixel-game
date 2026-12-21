@@ -80,7 +80,7 @@ export function createMap(ctx,art){
     g.save();
     if(fx?.flash)g.translate(Math.round(Math.sin(t*51)*fx.flash*3),Math.round(Math.cos(t*41)*fx.flash*2));
     const light=motion.lighting(reduced),sky=air.frame(t,reduced);
-    g.drawImage(terrain,0,0,mapWidth,mapHeight);
+    terrain.draw(g,b,bounds);
     g.save();project(g);
     air.drawGround(g,bounds,sky);
     drawVents(g,bounds,land,t,reduced);
@@ -110,7 +110,7 @@ export function createMap(ctx,art){
           case 'basalt':case 'snag':drawRelic(g,p,art.basalt,viewer);break;
           case 'rail':
             if(viewer.y<p.y&&viewer.y>p.y-66&&Math.abs(viewer.x-p.x)<23)g.globalAlpha=.48;
-            g.drawImage(p.image,p.x-36,p.y-112,p.w,p.h);break;
+            g.drawImage(p.image,p.x-40,p.y-132,p.w,p.h);break;
           case 'pavilion':drawSmallBuilding(g,p,viewer,t,reduced);break;
           case 'chains':chains(g,p,viewer,fx,t);break;
           case 'seal':portal(g,p,fx,t);drawSealGate(g,p,viewer,light,t);break;
@@ -177,7 +177,7 @@ export function createMap(ctx,art){
     return overview;
   }
   return {id,title,mapWidth,mapHeight,spawn,canWalk,slideAlong,stepLift,zoneAt,objects,trainingPosts:[],minimapMarkers:markers,
-    drawLandscape,createRenderer,createOverview,dispose(){terrain.width=0;overview=undefined;},
+    drawLandscape,createRenderer,createOverview,dispose(){terrain.dispose();overview=undefined;},
     leavesFootprint:()=>false,emitsDashDust:canWalk,
     environment:{palette:{cloudLight:['#d7d5ed','#ebd6df'],cloudShadow:'#484463',cloudMid:'#857da0',
       dustShadow:'#514965',dustLight:'#ddbc97'},showsGroundTrace:()=>false,emitsWindDust:canWalk,

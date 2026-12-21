@@ -2,11 +2,11 @@
 <html lang="vi"><meta charset="utf-8"><title>Trấn Uyên Thú Triều · Thử giao tranh</title>
 <link rel="icon" href="data:,"><style>button,select{background:#261d32;color:#ffe0ac;border:1px solid #856345;padding:6px;margin:2px;cursor:pointer}body{background:#120f19;color:#ffcf93;text-align:center;margin:0}canvas{width:min(100vw,133vh)}footer{padding:10px}</style>
 <canvas width="1920" height="1080"></canvas>
-<footer><div id="foes"></div><div id="combat"></div><strong></strong> · WASD hoặc phím mũi tên để đi · Cuộn để thu phóng · <select><option value="0">Không mô phỏng</option><option value="1">120 người chia 3 tuyến</option><option value="2">120 người cùng Trung quan</option></select> <span></span><nav></nav></footer>
+<footer><div id="foes"></div><div id="combat"></div><strong></strong> · WASD hoặc phím mũi tên để đi · Giữ Shift để chạy nhanh · Cuộn để thu phóng · <select><option value="0">Không mô phỏng</option><option value="1">120 người chia 3 tuyến</option><option value="2">120 người cùng Trung quan</option></select> <span></span><nav></nav></footer>
 <script type="module">
 import {createMap,assets} from '../src/maps/tran-uyen/map.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
-import {createEnemy,createTide,updateEnemy,strike} from '../src/maps/tran-uyen/tide.js';
+import {createEnemy,createTide,stepPack,movementRate,strike} from '../src/maps/tran-uyen/tide.js';
 import {sites,rallyPoints,approaches} from '../src/maps/tran-uyen/layout.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {robeSheets,drawRobe} from '../src/characters/robe-poses.js';
@@ -41,10 +41,62 @@ select.onchange=()=>{
     }});
   }
 };
-ctx.canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(1.9,Math.max(.7,zoom-e.deltaY*.001));};
+ctx.canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(1.9,Math.max(.62,zoom-e.deltaY*.001));};
 let mobs=[],tide=null,slash=0,target=null;
+let nextId=1,labels=[],clock=0;
+function popup(p,text,color){
+  labels.push({x:p.x,y:p.y-(p.kind?roster[p.kind].size+45:68),text,color,age:0});
+}
+function print(x,y,text,color,size=18){
+  ctx.fillStyle=color;ctx.font='bold '+size+'px serif';ctx.textAlign='center';
+  ctx.strokeStyle='#100d1b';ctx.lineWidth=4;ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
+}
+function afflictionArt(){
+  for(const a of labels)print(a.x,a.y-a.age*48,a.text,a.color,21);
+  if(hero.stun){
+    for(let i=0;i<3;i++)print(hero.x+Math.cos(clock*8+i*2)*18,hero.y-54+Math.sin(clock*8+i*2)*6,'✦','#ffdf57',15);
+  }
+  for(const [key,color] of [['burn','#55ffed'],['mark','#d685ff'],['bleed','#ff3f41']]){
+    if(!hero[key])continue;
+    for(let i=0;i<16;i++){
+      const t=(clock*1.5+i*.38)%1;
+      ctx.fillStyle=i%4?color:'#fffbd4';
+      ctx.fillRect(hero.x+Math.cos(i*2.4+clock*2)*18,hero.y-42*t,3,4);
+    }
+  }
+}
+function hud(){
+  const m=mobs[0];if(!m)return;
+  ctx.save();ctx.resetTransform();
+  ctx.scale(ctx.canvas.width/1280,ctx.canvas.height/720);
+  const bar=(x,y,title,p,hp,color)=>{
+    ctx.fillStyle='#0c1020ea';ctx.fillRect(x,y,296,70);ctx.strokeStyle='#b8965e';ctx.lineWidth=1;
+    ctx.strokeRect(x,y,296,70);
+    print(x+148,y+26,title,'#ffe5ae',20);
+    ctx.fillStyle='#361c32';ctx.fillRect(x+15,y+37,266,22);
+    ctx.fillStyle=color;ctx.fillRect(x+15,y+37,266*p,22);
+    print(x+148,y+54,hp,'#fff3ce',16);
+  };
+  bar(24,24,'Kiếm tu',hero.hp/2500,hero.hp+' / 2500','#17847c');
+  const spec=roster[m.kind];
+  if(!tide)bar(960,24,spec.name+(spec.boss?' · Pha '+m.phase:''),m.hp/m.maxHp,m.hp+' / '+m.maxHp,'#ab3447');
+  const states=[];
+  if(hero.stun)states.push('Choáng');
+  if(hero.bleed)states.push('Chảy máu');
+  if(hero.burn)states.push('Thiêu đốt');
+  if(hero.slow)states.push('Chậm 45%');
+  if(hero.mark)states.push('Ma Ấn +25%');
+  print(172,121,states.join(' · '),'#ffc691');
+  if(!tide&&m.skill){
+    const note=m.state==='cast'?'Tụ lực':m.state==='hit'?'Xuất chiêu':'Hồi chiêu';
+    ctx.fillStyle='#0e0c1be6';ctx.fillRect(443,652,394,49);
+    print(640,683,m.hp?m.skill+'  ·  '+note:'Đã hạ '+spec.name,'#ffe8b6',21);
+    if(m.state==='cast'){ctx.fillStyle=spec.color;ctx.fillRect(443,697,394*(1-m.timer/m.duration),4);}
+  }
+  ctx.restore();
+}
 const combat=document.querySelector('#combat');
-const render=world.createRenderer({hero},{get enemies(){return mobs;},drawCrowd(layers,b){
+const render=world.createRenderer({hero},{get focusOffset(){return !tide&&mobs[0]?.kind==='ma-quan'?Math.max(0,Math.min(120,(hero.y-mobs[0].y)*.4)):0;},get enemies(){return mobs;},drawCrowd(layers,b){
   let count=0;
   for(const p of crowd){
     if(p.x<b.x-45||p.x>b.x+b.width+45||p.y<b.y-12||p.y>b.y+b.height+92)continue;
@@ -58,7 +110,7 @@ const render=world.createRenderer({hero},{get enemies(){return mobs;},drawCrowd(
   }
   ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(1.25,1.25);
   ctx.fillStyle='#130e1ba8';ctx.beginPath();ctx.ellipse(0,0,15,4,0,0,Math.PI*2);ctx.fill();
-  drawRobe(ctx,robe,hero.direction,'walk',hero.stride?1+Math.floor(hero.stride/7)%8:0);ctx.restore();
+  drawRobe(ctx,robe,hero.direction,'walk',hero.stride?1+Math.floor(hero.stride/7)%8:0);ctx.restore();afflictionArt();
 }},{reducedEffects:matchMedia('(prefers-reduced-motion: reduce)'),drawCombatMotes:noop,drawPowder:noop},()=>zoom);
 function visit(i){
   const [,x,y]=sites[i];Object.assign(hero,{x,y,direction:2,stride:0});render(0,1);
@@ -68,16 +120,19 @@ sites.forEach(([name],i)=>{
   button.onclick=()=>visit(i);document.querySelector('nav').append(button);
 });
 function choose(kind){
-  zoom=kind==='ma-quan'?.76:1;crowd=[];select.value='0';slash=0;target=null;hero.hp=2500;
+  nextId=1;labels=[];
+  for(const k of ['slow','stun','ward','mark','burn','bleed'])delete hero[k];
+  zoom=kind==='ma-quan'?.65:kind==='nhiep-hon'?.93:1.23;crowd=[];select.value='0';slash=0;target=null;hero.hp=2500;
   tide=kind==='wave'?createTide():null;
   if(tide){mobs=tide.mobs;visit(8);return;}
   mobs=[];
   if(!kind){visit(0);return;}
   const lane=['huyet-nga','do-hon'].includes(kind)?0:kind==='nhiep-hon'?2:1;
   const [x]=approaches[lane][0];
-  const m=createEnemy(kind,1,lane,[x,1050]);
+  const ranged=roster[kind].range>300;
+  const m=createEnemy(kind,1,lane,[x,ranged?940:1050]);
   mobs.push(m);m.selected=true;
-  Object.assign(hero,{x:x-Math.min(105,roster[kind].range*.42),y:1200+roster[kind].range});
+  Object.assign(hero,{x:x-Math.min(100,roster[kind].range*.42),y:ranged?1390:1200+roster[kind].range});
 }
 for(const [kind,name] of [...Object.entries(roster).map(([id,p])=>[id,p.name]),['wave','10 đợt'],['','Xem địa hình']]){
   const button=document.createElement('button');button.textContent=name;
@@ -85,17 +140,32 @@ for(const [kind,name] of [...Object.entries(roster).map(([id,p])=>[id,p.name]),[
 }
 function fight(dt){
   if(!hero.hp){combat.textContent='Đã gục · Chọn lại đối thủ để thử lại';return;}
-  const damage=(p,n)=>{p.hp=Math.max(0,p.hp-n);};
+  labels=labels.filter(a=>(a.age+=dt)<.75);
+  const damage=(p,n,source,type)=>{
+    popup(p,'−'+n,type==='burn'?'#70ffe9':type==='bleed'?'#ff7d67':'#ffb08c');
+    p.hp=Math.max(0,p.hp-n);
+  };
   if(tide)tide.tick(dt,[hero],damage);
-  else if(mobs.length)updateEnemy(mobs[0],dt,[hero],damage,false);
+  else if(mobs.length){
+    stepPack(mobs,dt,[hero],damage,()=>++nextId);
+    mobs=mobs.filter((m,i)=>!i||m.hp||m.timer);
+  }
+  for(const m of mobs){
+    if(m.state!=='hit'||m.shown===m.zones)continue;
+    m.shown=m.zones;
+    if(m.drain)popup(m,'+'+m.drain+' Hút máu','#94ffb7');
+    if(m.kind==='ma-quan'&&m.called&&m.report!==m.called){
+      m.report=m.called;popup(m,'Triệu hồi','#e7a4ff');
+    }
+  }
   slash=Math.max(0,slash-dt);
-  if(keys.has('j')&&!slash){
+  if(keys.has('j')&&!slash&&!hero.stun&&hero.hp){
     let range=368;target=null;
     for(const m of mobs){
       const d=Math.hypot(m.x-hero.x,m.y-hero.y);
       if(m.hp&&d<range){range=d;target=m;}
     }
-    if(target){strike(target,360);slash=.37;}
+    if(target){popup(target,'−'+Math.min(360,target.hp),'#fff2b3');strike(target,360);slash=.37;}
   }
   const info=tide?'Đợt '+tide.wave+'/10 · Tế đàn '+tide.altar.hp+' · '+({running:'Đang thủ',won:'Thắng',lost:'Thất thủ'}[tide.status]):
     mobs.length?(mobs[0].hp?'Máu địch '+mobs[0].hp+' · Giai đoạn '+mobs[0].phase:'Đã hạ đối thủ'):'';
@@ -110,7 +180,7 @@ onkeyup=e=>keys.delete(key(e));onblur=()=>keys.clear();
 let last=performance.now();
 function tick(now){
   const dt=Math.min(.08,(now-last)/1000);last=now;
-  move(dt);fight(dt);render(dt,now/1000);
+  clock+=dt;if(hero.hp||!mobs.length)move(dt,movementRate(hero)*(keys.has('Shift')?2.25:1));fight(dt);render(dt,clock);hud();
   document.querySelector('strong').textContent=world.zoneAt(hero.x,hero.y);
   requestAnimationFrame(tick);
 }

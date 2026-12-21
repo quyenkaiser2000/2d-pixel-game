@@ -124,7 +124,7 @@ export function createMap(ctx,art){
       const reduced=effects.reducedEffects.matches,view=canvasViewport(ctx);
       const z=zoom({scene:.82,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/z,height=view.height/z,density=ctx.canvas.width/width;
-      const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*.12},width,height,mapWidth,mapHeight,density);
+      const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*.12-(actor?.focusOffset??0)},width,height,mapWidth,mapHeight,density);
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
       drawLandscape(ctx,{x:cx,y:cy,width,height},time,hero,actor,reduced);

@@ -10,13 +10,13 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function createEnemy(kind,id,lane,position=approaches[lane][0]){
   const spec=roster[kind];
   return {kind,id,lane,x:position[0],y:position[1],step:1,hp:spec.hp,maxHp:spec.hp,
-    state:'move',timer:0,cooldown:0,angle:Math.PI/2,stride:0,flash:0,attack:0,phase:1,zones:[]};
+    state:'move',timer:0,cooldown:0,angle:Math.PI/2,stride:0,flash:0,called:1,attack:0,phase:1,zones:[]};
 }
 
 export function strike(m,amount){
   if(!m.hp||!Number.isFinite(amount)||amount<=0)return;
   m.hp=Math.max(0,m.hp-amount);m.flash=.09;
-  if(!m.hp){m.state='dead';m.timer=.35;m.zones=[];}
+  if(!m.hp){m.state='dead';m.timer=.35;m.zones=[];m.call=null;}
 }
 
 // Telegraph and damage use the same locked coordinates, including the cone direction.
@@ -30,6 +30,7 @@ export function covers(zone,p){
 
 function prepare(m,target){
   const spec=roster[m.kind],angle=Math.atan2(target.y-m.y,target.x-m.x);
+  m.follow=false;
   m.angle=angle;m.state='cast';m.skill=spec.skill;
   m.phase=spec.boss?(m.hp<=m.maxHp*.3?3:m.hp<=m.maxHp*.7?2:1):1;
   m.timer=m.duration=spec.windup-(m.phase-1)*.12;
@@ -68,18 +69,92 @@ function advance(m,path,speed,dt){
   }
 }
 
+// Status clocks belong to the defender, never to each attacker. Reapplication
+// refreshes the remaining ticks without postponing an imminent tick.
+export function tickAfflictions(p,dt,damage){
+  for(const key of ['stun','slow','ward','mark'])p[key]=Math.max(0,(p[key]||0)-dt);
+  for(const key of ['burn','bleed']){
+    const a=p[key];
+    if(!a)continue;
+    a.next-=dt;
+    while(a.next<=0&&a.ticks&&p.hp>0){
+      damage(p,a.damage,a.source,key);
+      a.next+=.6;a.ticks--;
+    }
+    if(!a.ticks||p.hp<=0)delete p[key];
+  }
+}
+
+export function movementRate(p){return p.stun?0:p.slow?.55:1;}
+
+function resolve(m,players,damage){
+  const spec=roster[m.kind];
+  m.drain=0;
+  for(const p of players){
+    if(p.hp<=0||!m.zones.some(zone=>covers(zone,p)))continue;
+    const marked=m.kind===lord&&p.mark>0;
+    const n=Math.round(spec.damage*(1+.2*(m.phase-1))*(marked?1.25:1)*(m.follow?1.35:1));
+    const before=p.hp;
+    damage(p,n,m,'hit');
+    if(p.altar)continue;
+    const dot=(key,amount,ticks)=>{p[key]={next:p[key]?.next??.6,damage:amount,ticks,source:m};};
+    if(m.kind===hound){
+      const heal=Math.min(m.maxHp-m.hp,Math.ceil((before-p.hp)*.45));
+      if(heal>0){m.hp+=heal;m.drain+=heal;}
+      dot('bleed',15,3);
+    }else if(m.kind===ghost){
+      dot('burn',28,4);p.slow=2.4;
+    }else if(m.kind===guard&&!p.ward){
+      p.stun=.65;p.ward=3;
+    }else if(m.kind===general){
+      if(m.follow)dot('bleed',34,3);
+      else p.slow=Math.max(p.slow||0,.8);
+    }else if(m.kind===lord){
+      p.mark=3.8;
+      if(m.phase===3)dot('burn',45,4);
+    }
+  }
+  if(m.kind===lord&&m.phase>1&&m.phase>m.called){
+    m.called=m.phase;
+    m.call=m.phase===2?hound:ghost;
+  }
+  m.state='hit';m.timer=.44;m.cooldown=spec.delay/m.phase+.16;
+}
+
+// Summons inherit the current waypoint so they never turn back to the gate.
+export function stepPack(mobs,dt,players,damage,nextId,hold=false){
+  for(const p of players)if(!p.altar)tickAfflictions(p,dt,damage);
+  const pending=[];
+  for(const m of mobs){
+    if(m.master&&!m.master.hp)strike(m,m.hp);
+    updateEnemy(m,dt,players,damage,hold);
+    if(!m.call)continue;
+    for(const side of [-1,1]){
+      const add=createEnemy(m.call,nextId(),m.lane,[m.x+side*48,m.y]);
+      add.step=m.step;add.master=m;add.cooldown=.6;
+      pending.push(add);
+    }
+    m.call=null;
+  }
+  mobs.push(...pending);
+}
+
 export function updateEnemy(m,dt,players,damage,hold=false){
   const spec=roster[m.kind];
   m.timer=Math.max(0,m.timer-dt);m.cooldown=Math.max(0,m.cooldown-dt);m.flash=Math.max(0,m.flash-dt);
   if(!m.hp)return;
   if(m.state==='cast'){
     if(m.timer)return;
-    for(const p of players){
-      if(p.hp>0&&m.zones.some(zone=>covers(zone,p)))damage(p,Math.round(spec.damage*(1+.2*(m.phase-1))),m);
-    }
-    m.state='hit';m.timer=.32;m.cooldown=spec.delay/m.phase;return;
+    resolve(m,players,damage);return;
   }
-  if(m.state==='hit'&&m.timer)return;
+  if(m.state==='hit'){
+    if(m.timer)return;
+    if(m.kind===general&&!m.follow&&m.cooldown>0){
+      m.follow=true;m.state='cast';m.duration=m.timer=.68;m.skill='Hồi Phong Trảm';
+      m.zones=[{x:m.x,y:m.y,r:185,angle:m.angle,shape:'disk'}];
+      return;
+    }
+  }
   m.zones=[];
   let target,range=spec.range;
   for(const p of players){
@@ -97,7 +172,7 @@ export function updateEnemy(m,dt,players,damage,hold=false){
 
 // An instance owns its units and clock. Callers supply defenders and damage handling.
 export function createTide(){
-  const altar={x:core[0],y:core[1],hp:12000},mobs=[];
+  const altar={altar:true,x:core[0],y:core[1],hp:12000},mobs=[];
   let wave=0,id=0,queue=[],clock=0,status='running';
   function start(){
     const pack=waves[wave++];
@@ -114,10 +189,10 @@ export function createTide(){
         mobs.push(createEnemy(kind,++id,lane));
       }
       const targets=[...players,altar];
-      for(const m of mobs)updateEnemy(m,dt,targets,(p,n,source)=>{
+      stepPack(mobs,dt,targets,(p,n,source,type)=>{
         if(p===altar)altar.hp=Math.max(0,altar.hp-n);
-        else damage(p,n,source);
-      });
+        else damage(p,n,source,type);
+      },()=>++id);
       for(let i=mobs.length-1;i>=0;i--)if(!mobs[i].hp&&!mobs[i].timer)mobs.splice(i,1);
       if(!altar.hp)status='lost';
       else if(!queue.length&&!mobs.length){

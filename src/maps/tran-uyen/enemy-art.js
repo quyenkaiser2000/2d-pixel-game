@@ -1,3 +1,4 @@
+import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
 import {crispFrame} from '../crisp-frame.js';
 import {wash} from '../tong-mon/inlay-art.js';
@@ -67,7 +68,7 @@ export function createEnemyArt(art){
     const lift=hover?9+Math.sin(t*3)*4:state==='move'?Math.abs(Math.sin(m.stride*Math.PI/(size*.4)))*3:0;
     g.save();g.translate(x,y);
     if(!reduced&&state==='hit'&&kind==='huyet-nga'){
-      const dash=80*Math.sin(Math.PI*m.timer/.32);
+      const dash=80*Math.sin(Math.PI*m.timer/.44);
       g.translate(dash*Math.cos(m.angle),dash*Math.sin(m.angle));
     }
     if(state==='dead')g.globalAlpha=Math.max(0,m.timer/.35);
@@ -133,7 +134,7 @@ export function drawThreat(g,m,reduced){
       if(z.shape==='rush')g.strokeRect(z.r*progress,-34,2,68);
       else{g.beginPath();g.arc(0,0,z.r*progress,0,Math.PI*2);g.stroke();}
       if(impact){
-        const f=1-m.timer/.32;
+        const f=1-m.timer/.44;
         g.globalAlpha=1-f;
         g.fillStyle=spec.color;
         for(let i=0;i<24;i++){
@@ -144,4 +145,5 @@ export function drawThreat(g,m,reduced){
     }
     g.restore();
   }
+  drawAbyss(g,m,reduced);
 }

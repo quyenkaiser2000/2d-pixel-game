@@ -9,13 +9,13 @@ export const protectionPillId = 'ho-mach';
 
 // Kho Đan Phòng. Thêm loại mới chỉ cần thêm khóa ở đây: bản lưu cũ thiếu khóa được tính là 0.
 export const alchemyMaterials = {
-  herb: 'Linh thảo', core: 'Yêu đan Tuyết Lang', frost: 'Hàn tinh luyện đan',
+  herb: 'Linh thảo', core: 'Yêu đan Tuyết Lang', frost: 'Hàn Tinh Dược',
   'tuyet-lien': 'Tuyết Liên Tử', 'bang-tam': 'Băng Tàm Dịch', 'tru-dam': 'Trư Vương Đởm'
 };
 export const alchemyMaterialSources = {
   herb: 'Linh Dược Các · Tông Môn',
   core: 'Tuyết Lang · Rừng Tuyết',
-  frost: 'Tuyết Lang, Tuyết Đinh Tinh Anh · Động Băng Mạch',
+  frost: 'Băng Tàm, Tuyết Đinh Tinh Anh · Động Băng Mạch',
   'tuyet-lien': 'Bạch Vĩ Thử · Hang Thử Sương, Rừng Tuyết',
   'bang-tam': 'Băng Tàm · Bãi Kén Băng, Rừng Tuyết',
   'tru-dam': 'Hàn Sơn Trư Vương · Hang Trư Vương, Rừng Tuyết'

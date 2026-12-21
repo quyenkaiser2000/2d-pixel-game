@@ -1,3 +1,4 @@
+import {gradeMaterial} from './material-grade.js';
 import {alchemyMaterials, pillRecipes} from '../characters/alchemy.js';
 import {equipmentMaterials, getEquipmentItem} from '../characters/equipment.js';
 import {forgeBoosters} from '../characters/equipment-crafting.js';
@@ -12,12 +13,11 @@ const alchemyLabels = Object.fromEntries([
   ...pillRecipes.map(({id,name}) => [`alchemy-${id}`, name]),
   ['manh-linh-can','Mảnh Linh Căn']
 ]);
-const materialIcons = new Set(equipmentMaterials.map(({id}) => id));
 const craneRecords = new Set(Object.values(craneProgress));
 // Nguyên liệu và đan luyện đan dùng biểu tượng riêng trong Đan Phòng (Hàn tinh dùng chung biểu tượng của Chế tạo).
 const alchemyIcons = new Map([...['herb','core','tuyet-lien','bang-tam','tru-dam','nhap-mon','so-ky','trung-ky','hau-ky','ho-mach','truc-co'].map(id =>
   [`alchemy-${id}`, new URL(`../../assets/ui/alchemy/${id}.png`, import.meta.url).href]),
-  ['alchemy-frost', new URL('../../assets/ui/forge/frost.png', import.meta.url).href]]);
+  ['alchemy-frost', new URL('../../assets/ui/alchemy/frost.png', import.meta.url).href]]);
 const visibleMs = 4000;
 const entryDelay = 150;
 
@@ -49,7 +49,7 @@ export function bindRewardToasts(region, shell) {
   function showNext() {
     nextEntry = undefined;
     if (!queue.length) return;
-    const {label, amount, icon, item, tone} = queue.shift();
+    const {id,label, amount, icon, item, tone} = queue.shift();
     const row = document.createElement('li');
     const image = document.createElement('img');
     const copy = document.createElement('span');
@@ -61,6 +61,8 @@ export function bindRewardToasts(region, shell) {
     else if (icon) image.src = icon;
     quantity.textContent = '+' + formatNumber(amount);
     copy.textContent = label;
+    gradeMaterial(image,id,'icon');
+    gradeMaterial(copy,id);
     row.append(image, quantity, copy);
 
     const previous = [...stack.children].map(node => [node, node.getBoundingClientRect().top]);
@@ -119,9 +121,9 @@ export function bindRewardToasts(region, shell) {
       if (gained <= 0) continue;
       const currency = id === 'linh-thach';
       const label = currency ? 'Linh Thạch' : id === 'truc-co-dan' ? 'Trúc Cơ Đan' : materials.get(id) ?? alchemyLabels[id] ?? id;
-      const icon = currency || materialIcons.has(id)
-        ? materialIconUrl(id) : alchemyIcons.get(id);
-      rewards.push({label, amount:gained, icon, tone:currency ? 'currency' : 'material'});
+      const icon = currency || materials.has(id) || id==='manh-linh-can'
+        ? materialIconUrl(id==='manh-linh-can'?'root-fragment':id) : alchemyIcons.get(id);
+      rewards.push({id,label, amount:gained, icon, tone:currency ? 'currency' : 'material'});
     }
     for (const id of inventory) {
       if (previousInventory.has(id) || held.includes(id)) continue;

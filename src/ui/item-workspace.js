@@ -1,13 +1,16 @@
+import {gradeMaterial} from './material-grade.js';
 import {cultivationTiers} from '../characters/cultivation-tiers.js';
 import {alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
 import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js';
 import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
-import {previewDecompose} from '../characters/equipment-crafting.js';
+import {previewDecompose,forgeBoosters} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
 import {lootExchanges, lootSources} from '../characters/loot-catalog.js';
 import {huntCamps} from '../maps/regional-hunts.js';
 import {maps} from '../maps/index.js';
-import {closeItemDetail, describeItem, itemName, lootEligibility, openItemDetail} from './item-detail.js';
+import {materialGradeName} from '../characters/material-grades.js';
+import {renderGuide,sourcePicture} from './material-guide.js';
+import {itemDetailButton,closeItemDetail, describeItem, itemName, dropQuantity, lootEligibility, openItemDetail} from './item-detail.js';
 import {formatEquipmentBonuses, showItemImage} from './equipment-panel.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
 import {materialIconUrl} from './loot-icons.js';
@@ -32,14 +35,14 @@ function node(tag, text, className) {
   return element;
 }
 
-function art(id, override) {
+function art(id) {
   const gear = getEquipmentItem(id);
   const pill = pillRecipes.find(recipe => recipe.id === id);
   const image = node('img');
   image.alt = '';
-  if (gear && !override) showItemImage(image,gear);
-  else image.src = override ?? (pill ? new URL(`../../assets/ui/alchemy/${id}.png`,import.meta.url).href : materialIconUrl(id));
-  return image;
+  if (gear) showItemImage(image,gear);
+  else image.src = (pill ? new URL(`../../assets/ui/alchemy/${id}.png`,import.meta.url).href : materialIconUrl(id));
+  return gradeMaterial(image,id,'icon');
 }
 
 function itemList(title, lines) {
@@ -155,7 +158,9 @@ export function bindItemWorkspace(dialog, actions) {
     const excluded = new Set([...relicIds,...studyPlans.map(({id})=>id),...fieldSupplies.map(({id})=>id)]);
     const ingredients = Object.entries(player.cultivation.initiation.alchemy.materials).map(([id,count]) =>
       stockRow(id==='herb'?id:`alchemy:${id}`,alchemyMaterials[id],count,'materials'));
-    const materialRows = equipmentMaterials.filter(({id})=>!excluded.has(id) && !huntLookById.has(id))
+    ingredients.push(stockRow('root-fragment','Mảnh Linh Căn',player.cultivation.initiation.rootFragments,'materials'));
+    const allMaterials=new Map([...equipmentMaterials,...forgeBoosters].map(item=>[item.id,item]));
+    const materialRows = [...allMaterials.values()].filter(({id})=>!excluded.has(id) && !huntLookById.has(id))
       .map(({id,label})=>stockRow(id,label,materials[id],'materials'));
     return [...gear,...materialRows,...ingredients,...supplies,...plans,...relics].filter(row=>
       (row.gear || row.count>0) && (tab==='all' || tab===row.category));
@@ -176,7 +181,8 @@ export function bindItemWorkspace(dialog, actions) {
         control.addEventListener('click',()=>openBagItem(row));
       } else {
         control.className = 'enhancement-stock-cell bag-stock-button';
-        const label = `${row.name} · ${row.subtitle}`;
+        gradeMaterial(control,row.id,'tile');
+        const label = [row.name,materialGradeName(row.id),row.subtitle].filter(Boolean).join(' · ');
         control.title = label;
         control.setAttribute('aria-label',label);
         control.append(art(row.id),node('strong',row.count.toLocaleString('vi-VN'),'enhancement-tile-level'));
@@ -213,11 +219,8 @@ export function bindItemWorkspace(dialog, actions) {
     if (page === 'rewards') return (receipts ?? []).filter(({source}) => tab==='all' || (groups[source]??'hunt')===tab)
       .map(receipt=>entry(receipt.id,lootSources[receipt.source].name,`${receipt.gifts.length} loại vật phẩm`,{receipt,icon:receipt.gifts[0]?.id}));
     if (page === 'hunts') return camps.get(tab).map(camp => {
-      const sheet = camp.tint ? camp.art : camp.id;
-      const file = ['han-nha-thu','tuyet-dinh-trung','suong-bi-tru'].includes(sheet)?'snow-camps':'regional-hunts';
-      const sprite = new URL(`../../assets/npcs/${file}/${sheet}.png`,import.meta.url).href;
       return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
-        {camp,icon:lootSources[camp.id].guaranteed?.[0]?.id??lootSources[camp.id].separate?.[0]?.gift.id, sprite:camp.id==='tuyet-lang'?undefined:sprite});
+        {camp});
     });
     return lootExchanges.filter(({cost,counter}) => {
       const type = counter==='tide'?'tide':cost.id==='bang-mach-tinh-hach'?'ice':'other';
@@ -266,6 +269,7 @@ export function bindItemWorkspace(dialog, actions) {
       return;
     }
     if (row.pill) {
+      if(pane!==detail)renderGuide(pane,info,actions.player());
       const formula=pillRecipes.find(r=>r.id===row.id && r.price);
       if (formula) {
         pane.append(node("p",formula.description),button("Mở Dược vụ",()=>actions.openFeature("orders")));
@@ -274,10 +278,12 @@ export function bindItemWorkspace(dialog, actions) {
       pane.append(node('p','Dùng khi tiến tầng trong bảng Tu vi.'),button('Mở Tu vi',()=>actions.openFeature('cultivation')));
       return;
     }
-    const source = info.sources.length ? info.sources : ['Chưa ghi nhận nguồn kiếm.'];
-    pane.append(itemList('Nguồn kiếm',source));
-    if (info.uses.length) pane.append(itemList('Công dụng',info.uses));
-    if (info.exchanges.length) pane.append(itemList('Nơi đổi',info.exchanges));
+    if (pane===detail || !renderGuide(pane,info,actions.player())) {
+      const source = info.sources.length ? info.sources : ['Chưa ghi nhận nguồn kiếm.'];
+      pane.append(itemList('Nguồn kiếm',source));
+      if (info.uses.length) pane.append(itemList('Công dụng',info.uses));
+      if (info.exchanges.length) pane.append(itemList('Nơi đổi',info.exchanges));
+    }
     if (fieldSupplyById.has(row.id)) {
       const feedback = node('p');
       feedback.setAttribute('role','status');
@@ -313,7 +319,7 @@ export function bindItemWorkspace(dialog, actions) {
     const gifts = node('ul',null,'item-workspace-gifts');
     for (const gift of receipt.gifts) {
       const row = node('li');
-      row.append(art(gift.id),node('span',`${gift.name} ×${gift.count}`));
+      row.append(art(gift.id),gradeMaterial(node('span',`${gift.name} ×${gift.count}`),gift.id));
       row.append(button('Chi tiết',()=>openItemDetail(gift.id,actions.player())));
       gifts.append(row);
     }
@@ -322,15 +328,29 @@ export function bindItemWorkspace(dialog, actions) {
 
   function showHunt({camp}) {
     const source = lootSources[camp.id];
-    const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(({name,count})=>`${name} ×${count}`);
-    const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>`${gift.name} ×${gift.count} · ${odds.toLocaleString('vi-VN')}%`);
+    const drop=(gift,odds)=>{
+      const line=node('li');
+      const title=gift.name+' '+dropQuantity(camp.id,gift).replace(' theo cấp sói','');
+      line.append(itemDetailButton(gift.id,actions.player,title));
+      if(odds!==undefined)line.append(node('b',odds.toLocaleString('vi-VN')+'%'));
+      return line;
+    };
+    const showDrops=(title,rows)=>{
+      if(!rows.length)return;
+      const list=node('ul',null,'item-workspace-gifts mg-drops');
+      list.append(...rows);
+      detail.append(node('h4',title),list);
+    };
+    const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(gift=>drop(gift));
+    const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>drop(gift,odds));
     const eligibility=lootEligibility(source);
     if (eligibility) detail.append(node('p',eligibility));
     const suggested=cultivationTiers.find(tier=>tier.id===camp.suggestedTier);
     if (suggested) detail.append(node('p',`Cảnh giới gợi ý · ${suggested.label}`));
     if (camp.attacks) detail.append(itemList('Chiêu của quái',camp.attacks.map(({name})=>name)));
-    if (guaranteed.length) detail.append(itemList('Rơi bảo đảm',guaranteed));
-    if (chances.length) detail.append(itemList('Có thể rơi',chances));
+    if(camp.id==='tuyet-lang')detail.append(node('small','Số lượng theo cấp sói I / II / III / IV'));
+    showDrops('Rơi bảo đảm',guaranteed);
+    showDrops('Có thể rơi · Từng món quay riêng',chances);
     if (camp.sites) {
       for (const site of camp.sites) detail.append(button('Chỉ đường đến '+site.name,
         ()=>actions.goToHunt(tab,{...camp,points:site.spawns})));
@@ -395,8 +415,8 @@ export function bindItemWorkspace(dialog, actions) {
       control.className = 'item-workspace-row';
       control.setAttribute('aria-pressed',String(row===active));
       const labels = node('span');
-      labels.append(node('strong',row.name),node('small',row.subtitle));
-      control.append(art(row.icon??row.id,row.sprite),labels);
+      labels.append(gradeMaterial(node('strong',row.name),row.camp?undefined:row.icon??row.id),node('small',row.subtitle));
+      control.append(row.camp?sourcePicture(null,row.id):art(row.icon??row.id),labels);
       return control;
     }));
     detail.replaceChildren();
@@ -406,7 +426,7 @@ export function bindItemWorkspace(dialog, actions) {
       detail.append(node('p',empty,'item-workspace-empty'));
     } else {
       const header = node('header',null,'item-workspace-preview');
-      header.append(art(active.icon??active.id,active.sprite),node('h3',active.name),node('p',active.subtitle));
+      header.append(active.camp?sourcePicture(null,active.id):art(active.icon??active.id),gradeMaterial(node('h3',active.name),active.camp?undefined:active.icon??active.id),node('p',active.subtitle));
       detail.append(header);
       if (page==='rewards') showReceipt(active);
       else if (page==='hunts') showHunt(active);

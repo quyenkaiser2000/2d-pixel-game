@@ -123,7 +123,7 @@ const reachLevel = level => guideStep(`cultivate-${level}`, `Tu luyện lên Luy
 
 const materialSources = {herb:'hái ở luống thuốc Linh Dược Các, mỗi phút một lần, hoặc nhận từ Nhật Vụ và Điểm danh',
   core:'kết liễu Tuyết Lang ở Rừng Tuyết, thưởng và cửa hàng Thông Thiên Tháp, hoặc Nhật Vụ và Điểm danh',
-  frost:'kết liễu Tuyết Lang hoặc Tuyết Đinh Tinh Anh ở Rừng Tuyết, hạ dơi và Hàn Băng Huyền Thú trong Động Băng Mạch, hoặc Nhật Vụ',
+  frost:'kết liễu Băng Tàm hoặc Tuyết Đinh Tinh Anh ở Rừng Tuyết, hạ dơi và Hàn Băng Huyền Thú trong Động Băng Mạch, hoặc Nhật Vụ',
   'tuyet-lien':'săn Bạch Vĩ Thử ở Hang Thử Sương, phía tây nam Rừng Tuyết',
   'bang-tam':'săn Băng Tàm ở Bãi Kén Băng, phía nam đường tuần sơn Rừng Tuyết',
   'tru-dam':'hạ Hàn Sơn Trư Vương ở Hang Trư Vương trên Vọng Tuyết Lĩnh, phía đông bắc Rừng Tuyết'};

@@ -1,3 +1,4 @@
+import {gradeMaterial} from './material-grade.js';
 // Bảng Hằng ngày: Điểm danh tháng, timeline mốc Cống hiến và 7 việc Nhật Vụ.
 // Mọi số liệu do máy chủ trả về; bảng chỉ vẽ và gửi thao tác.
 import {materialIconUrl as iconFor} from './loot-icons.js';
@@ -28,7 +29,7 @@ function giftChip({id, name, count}) {
   const image = new Image(22, 22);
   image.alt = name;
   image.src = iconFor(id);
-  chip.append(image, element('b', '', '×' + count));
+  chip.append(gradeMaterial(image,id,'icon'), element('b', '', '×' + count));
   return chip;
 }
 
@@ -109,7 +110,7 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
           const extra = new Image(24, 24);
           extra.src = iconFor(gift.id);
           extra.alt = gift.name;
-          bonus.append(extra);
+          bonus.append(gradeMaterial(extra,gift.id,'icon'));
         }
         button.append(bonus);
       }

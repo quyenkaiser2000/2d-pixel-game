@@ -655,3 +655,14 @@ test('Thú Triều · mỗi mốc độc lập, chống nhận trùng và mở l
     assert.deepEqual((await grant('three',now+7200000))[0].gifts,gifts);
   }
 });
+
+test('Sổ nguyên liệu hiển thị đúng lượt thưởng săn còn lại của từng người',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('test-guide');
+  const view=()=>store.loot(who.hash,who.tab);
+  assert.deepEqual((await view()).remaining['han-son-tru'],{limit:6,left:6});
+  await store.rewardHuntDefeat('han-son-tru','hunt:guide',[who.id],Date.now());
+  assert.equal((await view()).remaining['han-son-tru'].left,5);
+  const other=await playerAccount('other-guide');
+  assert.equal((await store.loot(other.hash,other.tab)).remaining['han-son-tru'].left,6);
+});

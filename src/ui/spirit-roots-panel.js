@@ -1,3 +1,4 @@
+import {gradeMaterial} from './material-grade.js';
 import {bindFiveElementsPanel,fiveElementsMarkup} from './five-elements-panel.js';
 import { getSpiritRoot, spiritRoots, spiritRootUnlockCost } from '../characters/spirit-roots.js';
 import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
@@ -160,7 +161,8 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     primaryHint.hidden = primary.hidden || canChoosePrimary;
     setText(primaryHint, 'Đến cạnh Đá Thử Linh ở Tông Môn để đổi chủ căn.');
     requirement.hidden = !showUnlock;
-    setText(requirement, showUnlock ? `Mảnh Linh Căn · ${fragments}/${spiritRootUnlockCost} · Săn Tuyết Lang tại Rừng Tuyết.` : '');
+    gradeMaterial(requirement,'root-fragment');
+    setText(requirement, showUnlock ? `Mảnh Linh Căn · ${fragments}/${spiritRootUnlockCost} · Săn thủ lĩnh vùng, vượt bí cảnh hoặc điểm danh.` : '');
   }
 
   section.closest('dialog')?.addEventListener('close', () => { choosing = madeChoice = false; });

@@ -1,10 +1,12 @@
+import {gradeMaterial} from './material-grade.js';
+import {inspect,pinButton} from './material-guide.js';
 import {cultivationTiers} from '../characters/cultivation-tiers.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
 import {
   enhancementMetalId, enhancementProtectionId, refinementMaterialId, equipmentLadder, equipmentMaterials,
   bagCapacity, equipmentSlots, forgeRecipes, getEnhancedItemStats, getEnhancementLevel, getForgeRecipe
 } from '../characters/equipment.js';
-import { forgeBoosters, forgeSalePrice, previewForge } from '../characters/equipment-crafting.js';
+import { furBonus, forgeBoosters, forgeSalePrice, previewForge } from '../characters/equipment-crafting.js';
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
 import { formatNumber, setText } from './hud.js';
 import { playForgeStriking } from './forge-striking.js';
@@ -14,6 +16,8 @@ const recipeMaterials=new Set(forgeRecipes.flatMap(({recipe})=>Object.keys(recip
 const craftMaterials = equipmentMaterials.filter(({id}) =>
   id!==enhancementMetalId && id!==enhancementProtectionId && (recipeMaterials.has(id) || id===refinementMaterialId));
 const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
+materialNames.set('tuyet-vi-mao','Tuyết Vĩ Mao');
+materialNames.set('bang-tam-ti','Băng Tàm Ti');
 const formatChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 const tierNames = new Map(cultivationTiers.map(({id, label}) => [id, label]));
 const slotNames = new Map(equipmentSlots.map(({id, label}) => [id, label]));
@@ -137,7 +141,19 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
                   <small id="forge-booster-summary"><span data-forge-booster-bonus></span> · Có <strong data-forge-booster-count></strong></small>
                 </span>
               </label>
-              <details class="forge-origin forge-booster-origin"><summary>Nguồn trợ rèn</summary><p>Kiếm từ hướng dẫn, săn thủ lĩnh và bí cảnh. Xem bảng đồ rơi trong mục Thưởng săn quái.</p></details>
+              <div data-snow-aids>
+                <label class="forge-booster">
+                  <input type="checkbox" data-forge-fur>
+                  <span><strong data-aid="tuyet-vi-mao">Tuyết Vĩ Mao</strong> · Có <b data-fur-count></b>
+                    <small>+${furBonus} điểm % · Tốn 1 mỗi lần chế</small></span>
+                </label>
+                <label class="forge-booster">
+                  <input type="checkbox" data-forge-silk>
+                  <span><strong data-aid="bang-tam-ti">Băng Tàm Ti</strong> · Có <b data-silk-count></b>
+                    <small>Giữ nguyên liệu gốc · Chỉ tốn 1 khi hỏng</small></span>
+                </label>
+              </div>
+              <details class="forge-origin forge-booster-origin"><summary>Nguồn trợ rèn</summary><p>Tuyết Vĩ Mao từ Bạch Vĩ Thử, Băng Tàm Ti từ Băng Tàm ở Rừng Tuyết. Vật phẩm trợ rèn theo phẩm kiếm từ hướng dẫn, săn thủ lĩnh và bí cảnh. Xem bảng đồ rơi trong mục Thưởng săn quái.</p></details>
               <div class="forge-risk" data-forge-risk>
                 <p><strong>Mất nếu hỏng</strong> <span data-forge-failure-costs></span></p>
                 <p data-forge-protected-row hidden><strong>Giữ lại</strong> <span data-forge-protected></span></p>
@@ -216,6 +232,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   const itemImage = hearthPreview.querySelector('[data-forge-item-image]');
   const name = hearthPreview.querySelector('[data-forge-item-name]');
   const quality = hearthPreview.querySelector('[data-forge-item-quality]');
+  for(const cell of panel.querySelectorAll('[data-equipment-material]'))gradeMaterial(cell.previousElementSibling,cell.dataset.equipmentMaterial,'row');
   const required = detail.querySelector('[data-forge-required]');
   const source = detail.querySelector('[data-forge-source]');
   const sourceItem = source.querySelector('[data-forge-source-item]');
@@ -230,6 +247,14 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   const meter = detail.querySelector('[data-forge-meter]');
   const baseChance = detail.querySelector('[data-forge-base-chance]');
   const booster = detail.querySelector('[data-forge-booster]');
+  const snow = detail.querySelector('[data-snow-aids]');
+  const fur = snow.querySelector('[data-forge-fur]');
+  const silk = snow.querySelector('[data-forge-silk]');
+  for (const label of snow.querySelectorAll('[data-aid]')) {
+    gradeMaterial(label,label.dataset.aid);
+    label.insertAdjacentHTML('afterbegin',materialIconMarkup(label.dataset.aid));
+  }
+  const forgeOptions = () => ({mode, useBooster:booster.checked, useFur:fur.checked, useSilk:silk.checked});
   const boosterName = detail.querySelector('[data-forge-booster-name]');
   const boosterCount = detail.querySelector('[data-forge-booster-count]');
   const boosterBonus = detail.querySelector('[data-forge-booster-bonus]');
@@ -335,11 +360,20 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     booster.checked = odds.usingBooster;
     booster.dataset.applied = String(odds.usingBooster);
     booster.disabled = !odds.canUseBooster;
+    gradeMaterial(boosterName,odds.booster.id);
     setText(boosterName, odds.booster.label);
     setText(boosterCount, formatNumber(odds.boosterCount));
     setText(boosterBonus, `+${odds.usingBooster ? odds.boosterBonus : odds.booster.bonus} điểm %`);
+    snow.hidden = mode === 'refine';
+    fur.checked = odds.usingFur;
+    silk.checked = odds.usingSilk;
+    fur.disabled = !odds.canUseFur;
+    silk.disabled = !odds.canUseSilk;
+    setText(snow.querySelector('[data-fur-count]'),formatNumber(odds.furCount));
+    setText(snow.querySelector('[data-silk-count]'),formatNumber(odds.silkCount));
     risk.hidden = odds.chance === 100;
     const losses = {...odds.failureCosts};
+    if (odds.usingFur) losses['tuyet-vi-mao'] = 1;
     if (odds.usingBooster) losses[odds.booster.id] = 1;
     setText(failureCosts, formatMaterials(losses));
     const kept = formatMaterials(odds.protectedCosts);
@@ -390,7 +424,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     const {equipment} = player;
     const {materials} = equipment;
     const refining = mode === 'refine';
-    const odds = previewForge(player, selectedItem, {mode, useBooster:booster.checked});
+    const odds = previewForge(player, selectedItem, forgeOptions());
     const target = refining ? selectedItem.refinedItem : selectedItem;
     if (target.gradeId) hearthPreview.dataset.grade = target.gradeId;
     else delete hearthPreview.dataset.grade;
@@ -416,9 +450,12 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
       row.insertAdjacentHTML('afterbegin', materialIconMarkup(material.id) + materialSourceMarkup(material));
       setText(count, `${formatNumber(stock)} / ${formatNumber(amount)}`);
       count.setAttribute('aria-label', `Có ${stock}, cần ${amount}`);
+      inspect(row,material.id);
       row.append(count);
       return row;
     });
+    pinButton(required.previousElementSibling,{page:'craft',id:selectedItem.id,mode,
+      name:(mode==='refine'?'Tinh luyện · ':'')+selectedItem.name,costs:odds.recipe});
     required.replaceChildren(...ingredients);
     renderOdds(odds);
     renderOutcomes(odds, transferLevel);
@@ -484,7 +521,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
 
   function selectItem(item) {
     if (selectedItem !== item) {
-      booster.checked = false;
+      booster.checked = fur.checked = silk.checked = false;
       batchCount = 1;
     }
     selectedItem = item;
@@ -498,7 +535,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     }
     if (locked) {
       forge.disabled = true;
-      booster.disabled = true;
+      booster.disabled = fur.disabled = silk.disabled = true;
       setText(state, mode === 'refine' ? 'Đang tinh luyện…' : 'Đang chế tạo…');
     }
   }
@@ -552,7 +589,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     stopStriking?.();
     stopStriking = undefined;
     attempt = undefined;
-    booster.checked = false;
+    booster.checked = fur.checked = silk.checked = false;
     batchCount = 1;
     lockDuringAttempt(false);
     const isBatch = result?.status === 'batch';
@@ -615,7 +652,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     const button = event.target.closest('[data-forge-mode]');
     if (!button || mode === button.dataset.forgeMode) return;
     mode = button.dataset.forgeMode;
-    booster.checked = false;
+    booster.checked = fur.checked = silk.checked = false;
     batchCount = 1;
     updateFilters();
   });
@@ -641,13 +678,13 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     renderDetail();
     if (stackedLayout.matches) showSection(detail);   // điện thoại: phần nguyên liệu nằm dưới danh sách
   });
-  booster.addEventListener('change', () => renderDetail());
+  for (const input of [booster,fur,silk]) input.addEventListener('change', () => renderDetail());
   forge.addEventListener('click', () => {
     const item = selectedItem;
     if (!item || attempt || holding() || forge.disabled) return;
     feedback.hidden = true;
     batch.hidden = true;
-    const options = {mode, useBooster:booster.checked};
+    const options = forgeOptions();
     if (batchCount > 1 && !quantity.hidden) options.count = batchCount;
     attempt = {item, options};
     lockDuringAttempt(true);
@@ -768,14 +805,20 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
 
   renderRankFilters();
 
-  return hero => {
+  return (hero,focus) => {
     if (player !== hero.player) {
       feedback.hidden = true;
       awaitingResult = undefined;
       awaitingBatch = undefined;
     }
     player = hero.player;
-    booster.checked = false;
+    if(focus&&!attempt){
+      selectedRank=equipmentLadder[0];selectedSet='all';slotFilter.value='all';search.value='';onlyReady=false;
+      mode=focus.mode??'forge';batchCount=1;
+      selectedItem=forgeRecipes.find(r=>r.id===focus.id);
+      renderRankFilters();
+    }
+    booster.checked = fur.checked = silk.checked = false;
     render();
     if (attempt) lockDuringAttempt(true);
     if (attempt || holding()) queueMicrotask(() => {

@@ -215,7 +215,7 @@ test('Thưởng Tuyết Lang được máy chủ ghi, và bản lưu của trìn
   const read = async () => (await (await fetch(base + 'account', {headers})).json()).account;
   const rewarded = await read();
   assert.equal(rewarded.progress.currency.linhThach, 5 + receipt.stones);
-  assert.equal(rewarded.progress.journeys['tu-luyen'].rootFragments, 1);
+  assert.equal(restorePlayer(rewarded.progress).player.cultivation.initiation.rootFragments, 0);
   // Trình duyệt áp biên nhận rồi lưu: không bị cắt, số liệu giữ nguyên.
   const player = restorePlayer(start).player;
   applyWolfReward(player, receipt);

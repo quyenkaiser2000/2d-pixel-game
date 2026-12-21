@@ -1,3 +1,4 @@
+import {inspect,pinButton} from './material-guide.js';
 import {
   enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEnhancementLevel, getEquipmentItem
 } from '../characters/equipment.js';
@@ -294,6 +295,7 @@ export function bindEnhancementPanel(panel, {enhanceEquipment}) {
     stats.replaceChildren(...rows);
     for (const row of materialRows) {
       const id = row.dataset.enhancementMaterial;
+      inspect(row,id);
       const stock = id === currencyId ? stoneBalance : (equipment.materials[id] ?? 0);
       const cost = id === currencyId ? plan?.stoneCost : plan?.costs[id];
       setText(row.querySelector('[data-enhancement-stock]'), formatNumber(stock));
@@ -301,6 +303,8 @@ export function bindEnhancementPanel(panel, {enhanceEquipment}) {
       if (cost !== undefined) setText(row.querySelector('[data-enhancement-cost]'), formatNumber(cost));
       row.dataset.enough = String(cost === undefined || stock >= cost);
     }
+    pinButton(panel.querySelector(".enhancement-materials h3"),plan&&{page:'enhancement',id:selectedId,name:plan.item.name+' +'+plan.nextLevel,
+      costs:{...plan.costs,'linh-thach':plan.stoneCost},useProtection:plan.usingProtection,useFrost:plan.usingFrost});
     setText(chance, plan ? percent.format(plan.chance / 100) : '—');
     base.hidden = !(plan?.usingProtection || plan?.usingFrost);
     setText(baseChance, plan ? percent.format(plan.baseChance / 100) : '—');
@@ -392,15 +396,15 @@ export function bindEnhancementPanel(panel, {enhanceEquipment}) {
     effects.play(result);
   });
 
-  return hero => {
+  return (hero,focus) => {
     clearTimeout(attemptTimer);
     attemptTimer = undefined;
     effects.cancel();
     player = hero.player;
-    selectedId = undefined;
+    selectedId = player.equipment.inventory.includes(focus?.id)?focus.id:undefined;
     filter = 'all';
-    protection.checked = false;
-    frost.checked = false;
+    protection.checked = !!focus?.useProtection;
+    frost.checked = !!focus?.useFrost;
     showFeedback('');
     renderGallery();
     renderPlan();

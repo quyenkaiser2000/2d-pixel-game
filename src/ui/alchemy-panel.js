@@ -1,3 +1,5 @@
+import {inspect,pinButton} from './material-guide.js';
+import {ingredient} from './material-catalog.js';
 import {startBrew,hues} from './alchemy-fire.js';
 import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
@@ -13,7 +15,7 @@ const pillColors = ['#b9ecc5','#b4e6fa','#e3bef8','#ffbe99','#ffe19a'];
 const materialImages = {
   herb: new URL('../../assets/ui/alchemy/herb.png',import.meta.url).href,
   core: new URL('../../assets/ui/alchemy/core.png',import.meta.url).href,
-  frost: new URL('../../assets/ui/forge/frost.png',import.meta.url).href,
+  frost: new URL('../../assets/ui/alchemy/frost.png',import.meta.url).href,
   'tuyet-lien': new URL('../../assets/ui/alchemy/tuyet-lien.png',import.meta.url).href,
   'bang-tam': new URL('../../assets/ui/alchemy/bang-tam.png',import.meta.url).href,
   'tru-dam': new URL('../../assets/ui/alchemy/tru-dam.png',import.meta.url).href
@@ -180,6 +182,8 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     setText(title,selected.name);
     setText(owned,`Đang có · ${selected.field ? player.equipment.materials[selected.id]??0 : pillCount(player,selected.id)}`);
     setText(panel.querySelector('[data-alchemy-description]'),selected.description??'');
+    pinButton(ingredients.previousElementSibling,{page:'alchemy',id:selected.id,name:selected.name,
+      costs:Object.fromEntries(Object.entries(selected.costs).map(([k,n])=>[ingredient(k,!selected.field),n]))});
     ingredients.replaceChildren(...Object.entries(selected.costs).map(([material,required]) => {
       const row = document.createElement('li');
       row.dataset.enough = String(count(selected,material) >= required);
@@ -193,6 +197,8 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
       info.append(selected.field && material!=='herb' ? itemName(material) : alchemyMaterials[material],source);
       const amount = document.createElement('strong');
       amount.textContent = `${count(selected,material)} / ${required}`;
+      inspect(row,ingredient(material,!selected.field));
+      source.textContent=count(selected,material)<required?'Thiếu '+(required-count(selected,material))+' · Tìm nguồn ›':'Đủ · Xem nguồn ›';
       row.append(icon,info,amount);
       return row;
     }));
@@ -234,11 +240,11 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     });
   }
 
-  return current => {
+  return (current,focus) => {
     player = current;
     if (busy) return;
     clearResult();
-    selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.find(r=>r.id==='truc-co');
+    selected = recipes.find(r=>r.recipe.id===focus)?.recipe ?? practiceAdvancePlan(player)?.pill ?? pillRecipes.find(r=>r.id==='truc-co');
     if (!busy) setText(status,player.cultivation.initiation.learned ? '' : 'Học Pháp quyết vận công để mở luyện đan.');
     render();
     requestAnimationFrame(() => {

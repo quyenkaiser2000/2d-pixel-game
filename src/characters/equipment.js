@@ -80,7 +80,7 @@ export const equipmentMaterials = Object.freeze([
   {id:'scale', label:'Vảy Hàn Tinh', source:'Điểm thu bên hang dơi · Động Băng Mạch', available:true},
   {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu · Liên Vụ Đàm', available:true},
   {id:refinementMaterialId, label:'Cực Linh Tủy', source:`Tuyết Lang · ${formatDropChance.format(refinementDropChance)}`, available:true},
-  {id:enhancementMetalId, label:'Linh Thiết', source:'Tuyết Lang', available:true},
+  {id:enhancementMetalId, label:'Linh Thiết', source:materialSources.get('linh-thiet'), available:true},
   {id:enhancementProtectionId, label:'Phù Hộ Rèn', source:`Tuyết Lang · ${formatDropChance.format(enhancementProtectionDropChance)}`, available:true}
 ].map(Object.freeze));
 

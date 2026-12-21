@@ -7,5 +7,5 @@ export const smithSupplies=[
   // Trợ chế đồ Hạ phẩm: ngoài 2 viên ở bài nhập môn, tự ngưng từ lõi tùng Tông Môn và sương Linh Trì.
   {id:'tung-moc-chi-tuy',name:'Tùng Mộc Chi Tủy',source:'Ngưng Tùng Mộc Tâm với Linh Lộ',costs:{'tung-moc-tam':2,'linh-lo':1}},
   // Tàn trang kiếm phổ từ Thông Thiên Tháp: chép kiếm quyết lên giấy trúc thành phù giữ cấp rèn.
-  {id:'phu-ho-ren',name:'Phù Hộ Rèn',source:'Chép Tàn Trang Kiếm Phổ lên Trúc Bì',costs:{'tan-trang-kiem-pho':3,'truc-bi':2}}
+  {id:'phu-ho-ren',name:'Phù Hộ Rèn',source:'Chép Tàn Trang Kiếm Phổ lên Trúc Bì và bọc Da Trư Vương',costs:{'tan-trang-kiem-pho':3,'truc-bi':2,'han-tru-bi':1}}
 ];

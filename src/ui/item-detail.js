@@ -1,6 +1,12 @@
+import {gradeMaterial} from './material-grade.js';
 // Bảng chi tiết dùng chung cho nguyên liệu, đan dược, phù, bản vẽ, di vật và ngoại hình.
 // Mọi thông tin lấy từ các bảng dữ liệu của game, nên đổi tỷ lệ hay công thức ở đó là bảng này tự đúng.
-import {lootExchanges,lootSources} from '../characters/loot-catalog.js';
+import {materialGradeName} from '../characters/material-grades.js';
+import {renderGuide} from './material-guide.js';
+import {canonical,recipesFor,stock as quantity} from './material-catalog.js';
+import {lootExchanges,lootSources,wolfQuantity} from '../characters/loot-catalog.js';
+import {craneSites,craneFeather,craneFood} from '../characters/crane.js';
+import {groundBranches} from '../characters/mount-stable.js';
 import {harvestSites,tideExchange} from '../maps/harvest-sites.js';
 import {fieldSupplies,fieldSupplyById,supplyEffectBase} from '../characters/field-supplies.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
@@ -10,7 +16,7 @@ import {alchemyMaterials,herbHarvestCooldown,herbCapacity,pillRecipes} from '../
 import {checkinReward,dailyMilestones,milestoneRewards} from '../quests/daily-quests.js';
 import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
-import {forgeBoosters} from '../characters/equipment-crafting.js';
+import {furBonus,forgeBoosters} from '../characters/equipment-crafting.js';
 import {maps} from '../maps/index.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {materialIcon} from './loot-icons.js';
@@ -18,11 +24,12 @@ import {materialIcon} from './loot-icons.js';
 const percent=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const labels=new Map([
   ...Object.entries(alchemyMaterials),
+  ...pillRecipes.map(({id,name})=>[id,name]),
   ...equipmentMaterials.map(({id,label})=>[id,label]),
   ...forgeBoosters.map(({id,label,name})=>[id,label??name??id]),
   ['linh-thach','Linh Thạch'],['alchemy:core','Yêu Đan Tuyết Lang'],['root-fragment','Mảnh linh căn']
 ]);
-// Phần thưởng ghi 'alchemy:frost' là Hàn tinh luyện đan, nằm chung kho với nguyên liệu Đan Phòng.
+// Phần thưởng ghi 'alchemy:frost' là Hàn Tinh Dược, nằm chung kho với nguyên liệu Đan Phòng.
 export const itemName=id=>id?.startsWith?.('alchemy:') && id.slice(8) in alchemyMaterials ? alchemyMaterials[id.slice(8)] : labels.get(id)??id;
 const alchemyStockKey=id=>id.startsWith('alchemy:') ? id.slice(8) : id!=='frost' && id in alchemyMaterials ? id : undefined;
 const mapName=id=>maps.get(id)?.name??id;
@@ -42,7 +49,7 @@ function kindOf(id) {
 }
 
 // Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
-const sourceMaps={'tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
+const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
 // Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
 const sameItem=(giftId,id)=>giftId===id || id!=='frost' && id in alchemyMaterials && giftId==='alchemy:'+id;
 const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');
@@ -61,6 +68,11 @@ function activitySources(id) {
   return lines;
 }
 
+export function dropQuantity(sourceId,gift){
+  if(sourceId!=='tuyet-lang')return '×'+gift.count;
+  const amounts=[0,1,2,3].map(rank=>wolfQuantity(gift.id,rank));
+  return '×'+(amounts[0]===amounts[3]?amounts[0]:amounts.join('/')+' theo cấp sói');
+}
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
@@ -73,23 +85,32 @@ export function lootEligibility(source) {
 
 // Gom mô tả của một vật phẩm. Hàm thuần: không đụng DOM, dùng được trong test.
 export function describeItem(id,player) {
-  const sources=[], uses=[], exchanges=[];
+  const sources=[], uses=[], exchanges=[],routes=[];
+  const record=(label,target)=>{sources.push(label);routes.push({label,...target});};
   for (const site of harvestSites) for (const gift of site.gifts) if (gift.id===id) {
     const again=Number.isFinite(site.cooldown) ? `mọc lại sau ${Math.round(site.cooldown/1000)} giây` : 'nhặt một lần';
-    sources.push(`Thu thập ${site.name} · ${mapName(site.map)} · ×${gift.count} · ${again}`);
+    record(`Thu thập ${site.name} · ${mapName(site.map)} · ×${gift.count} · ${again}`,{site:site.id});
   }
-  if (id==='herb') sources.push(`Hái ở luống thuốc Linh Dược Các · ${mapName('tong-mon')} · mỗi ${Math.round(herbHarvestCooldown/1000)} giây một cây · từ LK1 tích tối đa ${herbCapacity} cây`);
+  if (canonical(id)==='alchemy:herb') record(`Hái ở luống thuốc Linh Dược Các · ${mapName('tong-mon')} · mỗi ${Math.round(herbHarvestCooldown/1000)} giây một cây · từ LK1 tích tối đa ${herbCapacity} cây`,{site:"herb"});
+  function forage(site,label,count){
+    if(site)record(site.name+' · '+mapName(site.map)+' · ×'+count+' · Cần có '+label,{site:site.id});
+  }
+  if(id===craneFeather||id===craneFood)forage(craneSites.find(s=>s.id==='hac-bai-lau'),'Dã Hạc',id===craneFood?1:2);
+  for(const branch of groundBranches){
+    if(id===branch.food||id===branch.fiber)
+      forage(branch.sites.find(s=>s.id===branch.journey+'-hai-thao'),branch.label,id===branch.food?3:4);
+  }
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
-    for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ×${gift.count}`);
-    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}%`);
+    for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
+    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}% · ${dropQuantity(key,gift)}`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area ?? sourceMaps[key];
     const location=area?` · ${mapName(area)}`:'';
-    sources.push(`${source.name}${location} · ${notes.join(', ')}${extra?' · '+extra:''}`);
+    record(`${source.name}${location} · ${notes.join(', ')}${extra?' · '+extra:''}`,{key});
   }
-  sources.push(...activitySources(id));
+  for(const label of activitySources(id))record(label,{key:label.startsWith('Nhật')?'daily':label.startsWith('Điểm danh')?'checkin':'tower'});
   const brewed=fieldSupplyById.get(id);
   if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}`);
   const smithed=smithSupplies.find(item=>item.id===id);
@@ -115,6 +136,13 @@ export function describeItem(id,player) {
   if (id===refinementMaterialId) uses.push('Tinh luyện trang bị Thượng phẩm lên Cực phẩm.');
   const booster=forgeBoosters.find(item=>item.id===id);
   if (booster) uses.push(`Trợ chế: +${booster.bonus}% tỷ lệ thành công khi rèn đồ cùng phẩm.`);
+  if(id==='tuyet-vi-mao') uses.push('Chế tạo trang bị · Dùng 1 mỗi lần để cộng '+furBonus+' điểm % thành công, tối đa 100%.');
+  if(id==='bang-tam-ti') uses.push('Chế tạo trang bị · Khi thất bại, mất 1 sợi để giữ nguyên liệu công thức. Không giữ vật phẩm trợ chế.');
+  const notes=[...uses];
+  if(id==='root-fragment')notes.push('Mở thêm linh căn trước Trúc Cơ · 3 mảnh');
+  if(id==='frost')notes.push('Hàn Tinh dùng để rèn. Đan Phòng dùng Hàn Tinh Dược.');
+  if(id==='alchemy:frost')notes.push('Hàn Tinh Dược thuộc kho Đan Phòng. Hàn Tinh thường thuộc kho rèn.');
+
   const alchemyKey=alchemyStockKey(id);
   for (const recipe of pillRecipes) if (alchemyKey && recipe.costs[alchemyKey]) uses.push(`Luyện ${recipe.name} · cần ${recipe.costs[alchemyKey]}`);
   const supplyKey=alchemyKey==='frost'?'alchemy:frost':alchemyKey??id;
@@ -129,10 +157,12 @@ export function describeItem(id,player) {
     if (exchange.cost.id===id) uses.push(`Đổi ${exchange.gift.name} · cần ${exchange.cost.count}`);
   }
 
-  const stock=!player ? undefined : alchemyKey
-    ? player.cultivation?.initiation?.alchemy?.materials?.[alchemyKey]
-    : player.equipment?.materials?.[id];
-  return {id,name:itemName(id),kind:kindOf(id),stock:stock??0,sources,uses,exchanges};
+  const recipes=recipesFor(player);
+  for(const row of recipes){
+    if(row.costs[canonical(id)] && !['alchemy','craft','smith'].includes(row.page))uses.push(row.action+' '+row.name);
+  }
+  for(const text of uses)if(text.startsWith('Đổi '))notes.push(text);
+  return {id,name:itemName(id),kind:kindOf(id),stock:quantity(player,id),sources,uses,exchanges,routes,notes,recipes};
 }
 
 let dialog;
@@ -176,6 +206,13 @@ export function openItemDetail(id,player,options={}) {
   const copy=document.createElement('div');
   const name=Object.assign(document.createElement('h3'),{id:'item-detail-name',textContent:info.name});
   const kind=Object.assign(document.createElement('p'),{textContent:info.subtitle ?? `${info.kind} · Đang có ${info.stock}`});
+  const grade=materialGradeName(id);
+  if(grade){
+    gradeMaterial(icon,id,'icon');
+    gradeMaterial(name,id);
+    const badge=Object.assign(document.createElement('span'),{className:'mg-grade',textContent:grade});
+    kind.prepend(gradeMaterial(badge,id));
+  }
   copy.append(name,kind);
   const close=Object.assign(document.createElement('button'),{type:'button',textContent:'Đóng'});
   close.addEventListener('click',()=>box.close());
@@ -189,11 +226,12 @@ export function openItemDetail(id,player,options={}) {
   }
   const body = document.createElement('div');
   if (options.content) options.content(body);
-  else body.append(
+  else if(!renderGuide(body,info,player)) body.append(
     section('Nguồn kiếm',info.sources,'Chưa có nguồn kiếm trong bản này.'),
     section('Công dụng',info.uses,'Chưa có công dụng.'),
     ...(info.exchanges.length ? [section('Nơi đổi',info.exchanges,'')] : []));
-  box.replaceChildren(header,body);
+  box.classList.toggle('mg-detail',!!body.querySelector('.mg-grid'));
+  box.replaceChildren(header,body);box.scrollTop=0;
   if (!box.open) box.showModal();
   close.focus();
 }
@@ -204,6 +242,7 @@ export function itemDetailButton(id,getPlayer,...content) {
   button.type='button';
   button.className='item-detail-trigger';
   button.title='Xem chi tiết '+itemName(id);
+  gradeMaterial(button,id);
   button.append(materialIcon(id),...content);
   button.addEventListener('click',()=>openItemDetail(id,getPlayer()));
   return button;

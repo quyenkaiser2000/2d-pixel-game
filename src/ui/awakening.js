@@ -186,6 +186,12 @@ export function bindQuietSeat(dialog, openDialog, {
     meter.value = progress;
     setText(field('percent'),formatCultivationPercent(progress));
     setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${misses?' · Tích lũy +'+misses*5+'% sau '+misses+' lần thất bại':''}${atMax ? ' · Tốn 1 viên mỗi lần · Lên Trúc Cơ sẽ không thể mở thêm Linh căn' : ''}` : '');
+    const guide=field('recipe');
+    guide.hidden=!pill||!initiation.learned;
+    if(pill){
+      guide.dataset.pill=pill.id;
+      guide.textContent='Xem công thức · '+pill.name;
+    }
     setText(field('stones'),`· Có ${balance}`);
     count.max = balance;
     const amount = count.valueAsNumber;

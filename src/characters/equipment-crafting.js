@@ -1,6 +1,6 @@
 import {realmAllows} from './realm.js';
 import { cultivationBaseStats } from './spirit-root-stats.js';
-import {lootSources,rollLoot} from './loot-catalog.js';
+import {rollWolf} from './loot-catalog.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import {
@@ -12,7 +12,7 @@ import {
 const gradeWeights = [65, 30, 5];
 export const maxBatchSize = 99;
 const salePrices = {ha:5, trung:10, thuong:20, cuc:40};
-const refinementCosts = Object.freeze({frost:3, [refinementMaterialId]:1});
+export const refinementCosts = Object.freeze({frost:3, [refinementMaterialId]:1});
 const hoangForgeRules = [
   {gradeId:'ha', baseChance:90, id:'tung-moc-chi-tuy', label:'Tùng Mộc Chi Tủy', bonus:10},
   {gradeId:'trung', baseChance:75, id:'thanh-phong-linh-phan', label:'Thanh Phong Linh Phấn', bonus:15},
@@ -37,7 +37,7 @@ export function rollEquipmentDrops(monsterId, roll = Math.random) {
   const materials = equipmentMaterialDrops[monsterId] ?? {};
   if (monsterId !== 'tuyet-lang') return materials;
 
-  return Object.fromEntries(rollLoot(lootSources[monsterId],roll).map(({id,count})=>[id,count]));
+  return rollWolf(0,roll).materials;
 }
 
 // Tinh luyện lấy Thượng phẩm đúng công thức, ưu tiên bản chưa mặc và cường hóa thấp nhất.
@@ -52,7 +52,8 @@ function findRefineSource(equipment, blueprint) {
   return candidates.length ? getEquipmentItem(candidates[0]) : null;
 }
 
-export function previewForge(player, blueprint, {mode = 'forge', useBooster = false} = {}) {
+export const furBonus = 5;
+export function previewForge(player, blueprint, {mode = 'forge', useBooster = false, useFur = false, useSilk = false} = {}) {
   const rule = blueprint && forgeRules.get(`${blueprint.rankId}-${blueprint.nativeGradeId}`);
   if (!rule || blueprint.dropOnly || (mode !== 'forge' && mode !== 'refine')) return null;
 
@@ -75,32 +76,40 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   const boosterBonus = usingBooster ? Math.min(booster.bonus, 100 - baseChance) : 0;
   const recipe = refining ? refinementCosts : blueprint.recipe;
   const protectedId = refining ? refinementMaterialId : blueprint.rareMaterial;
+  const furCount = materials['tuyet-vi-mao'] ?? 0;
+  const silkCount = materials['bang-tam-ti'] ?? 0;
+  const canUseFur = !refining && furCount > 0 && baseChance + boosterBonus < 100;
+  const usingFur = useFur && canUseFur;
+  const chance = Math.min(100, baseChance + boosterBonus + (usingFur ? furBonus : 0));
+  const canUseSilk = !refining && silkCount > 0 && chance < 100;
+  const usingSilk = useSilk && canUseSilk;
   const failureCosts = {};
   const protectedCosts = {};
   for (const [id, amount] of Object.entries(recipe)) {
-    if (id === protectedId) protectedCosts[id] = amount;
+    if (usingSilk || id === protectedId) protectedCosts[id] = amount;
     else failureCosts[id] = Math.ceil(amount / 2);
   }
   const tierReady=canUseEquipment(player.tier,blueprint) && (!refining || realmAllows(player,'refine'));
   const canCraft = tierReady && !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
-  const chance = baseChance + boosterBonus;
+  if (usingSilk) failureCosts['bang-tam-ti'] = 1;
   // Số lần tối đa theo nguyên liệu (tính như lần nào cũng thành công, tức mức tiêu hao nhiều nhất) và ô trống trong túi.
   const maxBatch = !canCraft ? 0 : Math.min(maxBatchSize, refining ? 1 : bagFreeSlots(player.equipment),
-    usingBooster ? boosterCount : Infinity,
+    usingBooster ? boosterCount : Infinity, usingFur ? furCount : Infinity,
     ...Object.entries(recipe).map(([id, amount]) => Math.floor((materials[id] ?? 0) / amount)));
   return {
     chance, maxBatch, baseChance,
+    furCount, silkCount, canUseFur, canUseSilk, usingFur, usingSilk,
     booster, boosterCount, boosterBonus, usingBooster, canUseBooster,
     canCraft, tierReady, bagFull, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
   };
 }
 
 export function craftEquipment(player, recipeId, {
-  mode = 'forge', useBooster = false, roll = Math.random, qualityRoll = Math.random
+  mode = 'forge', useBooster = false, useFur = false, useSilk = false, roll = Math.random, qualityRoll = Math.random
 } = {}) {
   const blueprint = getForgeRecipe(recipeId);
-  const preview = previewForge(player, blueprint, {mode, useBooster});
-  if (!preview?.canCraft || (useBooster && !preview.usingBooster && preview.chance < 100)) return null;
+  const preview = previewForge(player, blueprint, {mode, useBooster, useFur, useSilk});
+  if (!preview?.canCraft || (useFur && !preview.usingFur) || (useSilk && !preview.usingSilk) || (useBooster && !preview.usingBooster && preview.chance < 100)) return null;
 
   const {equipment} = player;
   const {chance, booster, usingBooster, recipe, sourceItem, outcomes, failureCosts, baseChance} = preview;
@@ -116,6 +125,7 @@ export function craftEquipment(player, recipeId, {
   }
 
   const consumed = {...(item ? recipe : failureCosts)};
+  if (preview.usingFur) consumed['tuyet-vi-mao'] = 1;
   if (usingBooster) consumed[booster.id] = 1;
   for (const [id, amount] of Object.entries(consumed)) equipment.materials[id] -= amount;
 
@@ -166,8 +176,10 @@ export function craftEquipmentBatch(player, recipeId, {count = 1, ...options} = 
   }
   if (!attempts) return null;
   const blueprint = getForgeRecipe(recipeId);
-  const next = previewForge(player, blueprint, {mode:options.mode, useBooster:options.useBooster});
-  const stopped = attempts === limit ? 'done' : next?.bagFull ? 'bag' : options.useBooster && !next?.usingBooster && next?.canCraft ? 'booster' : 'materials';
+  const next = previewForge(player, blueprint, options);
+  const missingAid = (options.useBooster && !next?.usingBooster) ||
+    (options.useFur && !next?.usingFur) || (options.useSilk && !next?.usingSilk);
+  const stopped = attempts === limit ? 'done' : next?.bagFull ? 'bag' : missingAid && next?.canCraft ? 'booster' : 'materials';
   return {
     status:'batch', requested:limit, attempts, items, succeeded:items.length, failed,
     consumed, replacedEquipped, stopped, nextChance:last.nextChance

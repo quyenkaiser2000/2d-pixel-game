@@ -6,6 +6,7 @@ export const townRoles=['ferry','fruit','fish','lotus','apprentice','accountant'
 
 // Position relative to the arrival point. Keep the central path and travel trigger open.
 export const arrivals={
+  'tran-uyen-thu-trieu':{tile:7,dx:-78,dy:-10,role:'Hộ pháp Trấn Uyên'},
   'van-moc':    {tile:0,dx:-68,dy:-12,role:'Hộ pháp Vạn Mộc'},
   'xich-diem':  {tile:5,dx:-68,dy:-12,role:'Hộ pháp Xích Diễm'},
   'thien-loi':  {tile:7,dx:-68,dy:-12,role:'Hộ pháp Thiên Lôi'},

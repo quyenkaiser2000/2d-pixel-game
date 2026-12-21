@@ -148,7 +148,7 @@ function resolve(m,players,damage){
     const marked=m.kind===lord&&p.mark>0;
     const n=Math.round(spec.damage*(1+.2*(m.phase-1))*(marked?1.25:1)*(m.follow?1.35:1));
     const before=p.hp;
-    damage(p,n,m,'hit');
+    if(damage(p,n,m,'hit')===0)continue;
     if(p.altar)continue;
     const dot=(key,amount,ticks)=>{p[key]={next:p[key]?.next??.6,damage:amount,ticks,source:m};};
     if(m.kind===hound){
@@ -290,7 +290,7 @@ export function createTide(canWalk=free){
       const targets=[...players,altar];
       stepPack(mobs,dt,targets,(p,n,source,type)=>{
         if(p===altar)altar.hp=Math.max(0,altar.hp-n);
-        else damage(p,n,source,type);
+        else return damage(p,n,source,type);
       },()=>++id,false,canWalk);
       for(let i=mobs.length-1;i>=0;i--)if(!mobs[i].hp&&!mobs[i].timer)mobs.splice(i,1);
       if(!altar.hp)status='lost';

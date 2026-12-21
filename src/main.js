@@ -1,3 +1,5 @@
+import {tideId} from './maps/tran-uyen/event.js';
+import {bindTide} from './ui/tran-uyen.js';
 import {bindPetHud} from './ui/pet-hud.js';
 import {canChooseDao} from './skills/sword-dao.js';
 import {bindDaoMeter} from './ui/dao-meter.js';
@@ -539,6 +541,7 @@ function foundationScanMarkers() {
 }
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview, () => {
   const scanned = foundationScanMarkers();
+  if(activeMap===tideId)for(const m of presence.tide()?.markers??[])scanned.push({x:m.x,y:m.y,kind:m.kind==='ma-quan'?'trialBoss':'trial'});
   const trial=presence.trial();
   if(trial && trial.id===activeMap)for(const [x,y,rank] of trial.dots)
     scanned.push({x,y,rank,kind:rank===3?'trialBoss':trial.dots.length<5?'last':'trial'});
@@ -976,7 +979,7 @@ const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -2374,7 +2377,7 @@ async function walkToDeparture(id) {
 async function travelToMap(id, route) {
   if (activeMap===id) return true;
   if (sharedPveMaps.has(activeMap)) {
-    const message='Hãy rời bí cảnh hoặc Biển Bắc Minh trước khi đi nơi khác.';
+    const message='Hãy rời hoạt động hiện tại trước khi đi nơi khác.';
     showStatus(message);
     return false;
   }
@@ -2427,7 +2430,7 @@ async function prepareDeparture(id) {
 }
 
 for (const [id, info] of maps) {
-  if (dungeons.has(id) || id===seaMapId) continue;
+  if (sharedPveMaps.has(id)) continue;
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.map = id;
@@ -2448,6 +2451,11 @@ hud.travelToMap = async id => {
 };
 
 function mapEntryIssue(id) {
+  if(id===tideId){
+    if(!onlineAccount)return 'Đăng nhập để tham chiến.';
+    if(!featureUnlocked(player,'dungeons'))return 'Thú Triều mở từ Luyện Khí 5.';
+    if(activeMap!==id&&sharedPveMaps.has(activeMap))return 'Hãy rời hoạt động hiện tại trước.';
+  }
   const map = maps.get(id);
   if (id===seaMapId && !featureUnlocked(player,'world-boss')) return 'Boss thế giới mở từ Luyện Khí 7.';
   if (dungeons.has(id) && !featureUnlocked(player,'dungeons')) return 'Bí cảnh mở từ Luyện Khí 5.';
@@ -3444,10 +3452,10 @@ const dungeonPanel=bindDungeons(dungeonDialog,{
 });
 // Nút "Rời bí cảnh" luôn hiện trên HUD và trong bản đồ khi đang ở trong bí cảnh.
 function syncDungeonLeave() {
-  const inside=dungeons.has(activeMap) || activeMap===seaMapId;
+  const inside=sharedPveMaps.has(activeMap);
   for (const button of document.querySelectorAll('.dungeon-leave')) {
     button.hidden=!inside;
-    button.textContent=activeMap===seaMapId ? 'Rời Bắc Minh' : 'Rời bí cảnh';
+    button.textContent=activeMap===tideId?'Rời Thú Triều':activeMap===seaMapId ? 'Rời Bắc Minh' : 'Rời bí cảnh';
   }
 }
 for (const button of document.querySelectorAll('.dungeon-leave')) {
@@ -3458,7 +3466,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
       if (mapDialog.open) mapDialog.close();
       if (dungeons.has(activeMap)) return await leaveIceDungeon();
       // Rời biển: về bản đồ lúc vào (máy chủ cũng chỉ cho về đó); tải lại trang thì về Vọng Triều.
-      const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? 'vong-trieu';
+      const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? (activeMap===tideId?defaultMap:'vong-trieu');
       if (await showMap(destination)) {
         dungeonReturnMap=undefined;
         rememberMapInUrl(destination);
@@ -3466,6 +3474,22 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
     } finally { button.disabled=false; syncDungeonLeave(); }
   });
 }
+const openTide=bindTide({
+  presence,openDialog,inside:()=>activeMap===tideId&&!pendingMap,
+  issue:()=>mapEntryIssue(tideId),
+  async enter(){
+    if(pendingMap||!liveHero||liveHero.hp<=0)return;
+    if(activeMap===tideId){document.querySelector('#dungeon-leave-button').click();return;}
+    const previous=activeMap;
+    if(await showMap(tideId)){dungeonReturnMap=previous;rememberMapInUrl(tideId);}
+  },
+  async go(x,y){
+    if(activeMap!==tideId||pendingMap||!liveHero?.hp)return;
+    stopAutoForManualMove();
+    if(!await game.goTo(x,y,{nearest:true,arrivalRadius:28}))showStatus('Chưa tìm được lối đến tuyến phòng thủ.');
+  }
+});
+document.querySelector('#tide-button').onclick=()=>{if(liveHero&&!pendingMap&&!isDialogOpen())openTide();};
 const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),{
   rankingHud:document.querySelector('#boss-ranking-hud'),
   openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('../assets/ui/world-boss/kun.webp',import.meta.url).href},
@@ -3481,7 +3505,7 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
     else worldBossEntry=false;
   },
   async leave() {
-    const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? 'vong-trieu';
+    const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? (activeMap===tideId?defaultMap:'vong-trieu');
     if (await showMap(destination)) {
       dungeonReturnMap=undefined;
       rememberMapInUrl(destination);
@@ -3617,7 +3641,7 @@ presence.onDungeonDenied(async id=>{
   worldBossEntry=false;
   if (await showMap(defaultMap)) {
     rememberMapInUrl(defaultMap,true);
-    showStatus(id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
+    showStatus(id===tideId?'Thú Triều đã khép lại. Bạn đã về Tông Môn.':id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
       : 'Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
   }
 });

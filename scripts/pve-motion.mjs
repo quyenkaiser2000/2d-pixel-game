@@ -116,7 +116,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
         hero.deerBoost=mountBoost(player,'deer',time);
         hero.tigerBoost=mountBoost(player,'tiger',time);
         hero.craneRate=mountBoost(player,'crane',time);
-        character.move(dt,swordRate(time));
+        character.move(dt,swordRate(time)*(player.tideSlowUntil>time?.55:1));
       }
       if (jump) {
         jump.age+=dt;

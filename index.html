@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="./src/ui/hud-layout.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
   <link rel="stylesheet" href="./src/ui/alchemist.css">
+  <link rel="stylesheet" href="./src/ui/tran-uyen.css">
 </head>
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
@@ -242,6 +243,7 @@
           aria-haspopup="dialog" aria-controls="world-boss-dialog"><span>Boss</span></button>
         <button id="dungeons-button" type="button" aria-label="Bí cảnh" title="Bí cảnh"
           aria-haspopup="dialog" aria-controls="dungeons-dialog"><span>Bí cảnh</span></button>
+        <button id="tide-button" type="button" title="Trấn Uyên Thú Triều" aria-haspopup="dialog" aria-controls="tide-dialog"><span>Thú Triều</span></button>
         <button id="tower-button" type="button" aria-label="Thông Thiên Tháp" title="Thông Thiên Tháp"
           aria-haspopup="dialog" aria-controls="tower-dialog">
           <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
@@ -583,6 +585,28 @@
       <ol class="daily-calendar" data-daily-calendar></ol>
     </section>
     <p class="daily-status" role="status" data-daily-status></p>
+  </dialog>
+  <aside id="tide-hud" hidden>
+    <div><strong></strong><time></time></div>
+    <div class="ty-life"><i></i><b></b></div>
+    <nav><button>Tây <span></span></button><button>Trung <span></span></button><button>Đông <span></span></button></nav>
+    <small></small><em></em>
+  </aside>
+  <dialog id="tide-dialog" class="hud-dialog" aria-labelledby="ty-title">
+    <header class="hud-dialog-heading"><h2 id="ty-title">Trấn Uyên Thú Triều</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng" autofocus>×</button></header>
+    <div class="ty-layout">
+      <div class="ty-art"><div><small>THỦ LĨNH ĐỢT 10</small><strong>Trấn Uyên Ma Quân</strong></div></div>
+      <section>
+        <div class="ty-state"></div>
+        <h3>Thủ hộ tế đàn</h3>
+        <p>Chặn 10 đợt quái từ ba Ma Môn. Hạ Ma Quân trước khi tế đàn bị phá hoặc hết 20 phút.</p>
+        <div class="ty-enemies" role="group" aria-label="Xem cách đối phó"></div>
+        <div class="ty-tip"><b></b><span></span></div>
+        <div class="ty-gifts"><b>Thưởng thắng · 1 lần/ngày</b><span>30 Linh Thạch &nbsp;·&nbsp; 3 Triều Ngọc</span><small>Cần gây sát thương trong trận.</small></div>
+      </section>
+    </div>
+    <footer><span class="ty-note"></span><button class="ty-join"></button></footer>
   </dialog>
   <dialog id="world-boss-dialog" class="hud-dialog" aria-labelledby="world-boss-heading" data-phase="closed">
     <header class="hud-dialog-heading">

@@ -110,6 +110,10 @@ export const lootSources=Object.freeze({
   },
   // Mốc Nhật Vụ quên nhận ở ngày cũ, máy chủ chuyển vào Thưởng chờ nhận.
   'daily-quest':{name:'Nhật Vụ Tông Môn'},
+  'tran-uyen-thu-trieu':{
+    name:'Trấn Uyên Thú Triều',limit:1,
+    guaranteed:[reward('linh-thach','Linh Thạch',30),reward('trieu-ngoc','Triều Ngọc',3)]
+  },
   'kun-boss':{
     name:'Côn Tổ Bắc Minh',limit:2,minDamage:160,
     guaranteed:[reward('vay-con-to','Vảy Côn Tổ'),reward(kunFinMarks,'Ấn Săn Côn')],

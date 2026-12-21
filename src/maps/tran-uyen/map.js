@@ -1,6 +1,5 @@
 import {drawBasic} from './abyss-fx.js';
 import {createEnemyArt,drawThreat} from './enemy-art.js';
-import {enemyAssets} from './enemies.js';
 import {makeChains,drawChains} from './gate.js';
 import {canvas,canvasViewport,ellipse} from '../../engine/pixels.js';
 import {centeredView} from '../../engine/player-camera.js';
@@ -23,10 +22,7 @@ import {drawBreach,drawRelic} from './breach.js';
 import {pyres,shrines,snags,ruins,standards,planting,portals,towers,id,title,scale,world,local,mapWidth,mapHeight,spawn,markers,zoneAt,maple,createIsland} from './layout.js';
 import {buildTerrain,project} from './terrain.js';
 
-export const assets={
-  ...enemyAssets,
-  basalt:new URL('../../../assets/maps/tran-uyen/basalt.png',import.meta.url).href,
-  huyetPhong:new URL('../../../assets/maps/tong-mon/huyet-phong-tran-mach.webp',import.meta.url).href};
+export {assets} from './assets.js';
 
 function foliage(g,p,hero,t,reduced){
   const {x,y,w,h,anchor}=p;

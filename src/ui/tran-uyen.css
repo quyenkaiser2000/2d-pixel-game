@@ -1,0 +1,54 @@
+#tide-button {
+  position:relative;width:clamp(35px,3.7vw,48px);aspect-ratio:1;cursor:pointer;pointer-events:auto;
+  background:url(../../assets/maps/tran-uyen/ma-quan.webp) center 10% / 118% auto no-repeat,radial-gradient(#a04f99,#150e24);
+  border:1px solid #d3a76c;border-radius:8px;box-shadow:inset 0 0 0 2px #382347,0 3px 5px #0009;
+}
+#tide-button>span{position:absolute;top:calc(100% + 3px);left:50%;translate:-50%;white-space:nowrap;font:700 11px/1.2 var(--ui-font);color:#ffe6ae;text-shadow:0 1px 3px #060b12}
+#tide-button[data-live]::after{content:'';position:absolute;right:-3px;top:-3px;width:10px;height:10px;background:#62ebb6;border:1px solid #27382d;border-radius:50%}
+#tide-dialog{width:min(850px,96vw);font:15px/1.45 var(--ui-font);color:#c7dbd5}
+.ty-layout{display:grid;grid-template-columns:45% 1fr;gap:22px}
+.ty-art{display:grid;align-items:end;position:relative;isolation:isolate;border:1px solid #a58a5e;background:linear-gradient(transparent 50%,#100e20 100%),url(../../assets/maps/tran-uyen/court.webp) center/cover}
+.ty-art::before{content:'';position:absolute;z-index:-1;inset:8% 1% 21%;background:url(../../assets/maps/tran-uyen/ma-quan.webp) center/contain no-repeat;filter:drop-shadow(0 9px 6px #110626)}
+.ty-art div{text-align:center;padding:16px;color:#ffe4ad;background:linear-gradient(transparent,#130f21b0)}
+.ty-art small{color:#dfc2fd;letter-spacing:2px;font-size:11px}
+.ty-art strong{display:block;font-size:clamp(17px,2vw,25px)}
+.ty-state{color:#85e9cf;font-weight:bold}
+.ty-layout h3{font-size:23px;color:#ffe6ad;margin:5px 0}
+.ty-layout p{margin:0 0 14px}
+.ty-enemies{display:flex;gap:7px}
+.ty-enemies button{background:#11202b center/contain no-repeat;flex:1;aspect-ratio:1;border:1px solid #506e70;border-radius:4px;cursor:pointer}
+.ty-enemies [aria-pressed=true],.ty-enemies button:hover{background-color:#49324d;border-color:#ffcf70;box-shadow:inset 0 0 12px #e7ac5236}
+.ty-tip{margin:10px 0;min-height:78px}
+.ty-tip b,.ty-gifts b{display:block;color:#ffe1a1}
+.ty-gifts{border-top:1px solid #746643;padding-top:10px}
+.ty-gifts small{display:block;color:#9dbab7}
+#tide-dialog footer{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #786b4a;margin-top:15px;padding-top:13px;gap:12px}
+.ty-join,#tide-hud button{font:700 16px var(--ui-font);white-space:nowrap;color:#ffebb2;cursor:pointer;padding:10px 24px;background:linear-gradient(#805728,#493322);border:1px solid #efc574;box-shadow:inset 0 0 0 2px #39271b;border-radius:4px}
+.ty-join:disabled{filter:grayscale(.8);cursor:default}
+.ty-join:enabled:hover,#tide-hud button:hover,#tide-button:hover{filter:brightness(1.23)}
+#tide-hud{position:absolute;top:31%;left:1%;width:clamp(206px,17vw,250px);z-index:6;padding:12px;background:linear-gradient(145deg,#143438f5,#0c1826f5);color:#f8dfa2;border:1px solid #dab270;box-shadow:inset 0 0 0 3px #16292b,inset 0 0 0 4px #756949;font:700 15px/1.5 var(--ui-font)}
+#tide-hud div,#tide-hud nav{display:flex;justify-content:space-between;gap:4px}
+#tide-hud button{font-size:12px;padding:6px 1px;flex:1;background:#1f4146;border-color:#837655;box-shadow:none;pointer-events:auto}
+#tide-hud button span,#tide-hud time{color:#97f3da}
+#tide-hud small,#tide-hud em{display:block;text-align:center;font-size:12px;margin-top:5px}
+#tide-hud em{color:#becec2;font-style:normal;font-weight:400}
+.ty-life{position:relative;background:#401b28;border:1px solid #998251;margin:7px 0}
+.ty-life i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#328984,#145453)}
+.ty-life b{width:100%;position:relative;text-align:center;font-size:13px;color:#fff4d2;text-shadow:1px 1px 2px black}
+@media(max-height:560px){
+ #tide-dialog{padding:10px 16px;font-size:12px;width:min(710px,96vw)}
+ #tide-dialog .hud-dialog-heading,#tide-dialog footer,.ty-layout p,.ty-tip{margin:0 0 5px;padding-block:3px}
+ .ty-layout{grid-template-columns:38% 1fr;gap:14px}.ty-enemies button{max-width:44px}
+ .ty-layout h3{font-size:17px;margin:0}.ty-tip{min-height:42px}.ty-gifts{padding-top:3px}.ty-gifts small{display:inline;margin-left:6px}
+ .ty-join{padding:6px 16px;font-size:14px}#tide-hud{top:34%;transform:scale(.74);transform-origin:top left}
+}
+@media(max-width:610px) and (orientation:portrait){
+ .ty-layout{grid-template-columns:1fr;gap:10px}.ty-art{height:170px}.ty-art div{text-align:left;padding:10px}.ty-art::before{inset:2% -32% 3% 0}
+ #tide-dialog{font-size:13px}.ty-tip{min-height:0}#tide-hud{transform:scale(.76);transform-origin:top left}
+}
+@media(max-height:540px) and (orientation:landscape){
+ body:has(#tide-hud:not([hidden])) #dungeon-leave-button{
+  border:1px solid #bb965b;border-radius:4px;background:linear-gradient(#55362c,#322522);
+  color:#ffdfa4;font:700 11px/1.2 var(--ui-font);padding:3px 2px;max-width:54px
+ }
+}

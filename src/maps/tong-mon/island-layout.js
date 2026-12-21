@@ -241,14 +241,14 @@ export function sealPlazaEdge(x,y) {
   const {x:cx,y:cy,rx,ry,chamfer}=sealPlaza, a=rx-Math.abs(x-cx), b=ry-Math.abs(y-cy);
   return Math.min(a,b,(a+b-chamfer)/Math.SQRT2);
 }
-export function sealSolidAt(x,y) {
+export function sealSolidAt(x,y,hasAltar=true) {
   const {x:cx,y:cy,terrace,north,pedestal,braziers}=sealPlaza;
   const e=sealPlazaEdge(x,y);
   // Leave both stair mouths open but keep their side walls solid.
   if(e>-4 && e<4 && Math.abs(x-cx)>=north.w/2) return true;
   if(y>=sealNorthStair.top && y<=sealNorthStair.bottom && Math.abs(Math.abs(x-cx)-north.w/2-3)<5) return true;
   const dx=Math.abs(x-cx),dy=Math.abs(y-cy);
-  if(dx<=pedestal.rx && dy<=pedestal.ry && dx+dy<=pedestal.rx+pedestal.ry-pedestal.cut) return true;
+  if(hasAltar && dx<=pedestal.rx && dy<=pedestal.ry && dx+dy<=pedestal.rx+pedestal.ry-pedestal.cut) return true;
   if(braziers.some(([bx,by])=>((x-bx)/15)**2+((y-by)/8)**2<1)) return true;
   const base=sealStairBrazierBase;
   if(sealStairBraziers.some(brazier=>((x-brazier.x)/base.rx)**2+((y-brazier.y)/base.ry)**2<=1)) return true;

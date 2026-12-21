@@ -1,3 +1,4 @@
+import {makeChains,drawChains} from './gate.js';
 import {canvas,canvasViewport,ellipse} from '../../engine/pixels.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
@@ -44,11 +45,11 @@ export function createMap(ctx,art){
   const fires=[...pyres,...sealPlaza.braziers.map(([x,y],i)=>({x,y,type:'seal-brazier',phase:i*22})),...sealStairBraziers];
   const plants=[...sealGroves(land,planting),{...maple,...huyetPhongSprite(art.huyetPhong),type:'tree'}];
   const runes=runeLocations.map(([x,y],runeIndex)=>({x,y,runeIndex,h:runeHeight,type:'rune',recoil:0}));
-  const seals=shrines.flatMap(({x,y,side})=>{
-    const place=p=>({...p,x:p.x+x-sealPlaza.x,y:p.y+y-sealPlaza.y,side});
-    return [place(sealAltar),...runes.map(place),...fires.filter(p=>p.type==='seal-brazier').map(place)];
-  });
-  const props=[...ruins,...seals,...snags,...plants,...fires,...sealWardObjects(standards),...towers.map(p=>({...p,...smallBuildingSprite(p)})),...runes,sealAltar,...portals.map(p=>({...p,...sealGateSprite(p)}))];
+  const cornerFires=fires.filter(p=>p.type==='seal-brazier');
+  const enemyFires=shrines.flatMap(({x,y})=>cornerFires.map(p=>({
+    ...p,x:p.x+x-sealPlaza.x,y:p.y+y-sealPlaza.y
+  })));
+  const props=[...makeChains(portals),...ruins,...enemyFires,...snags,...plants,...fires,...sealWardObjects(standards),...towers.map(p=>({...p,...smallBuildingSprite(p)})),...runes,sealAltar,...portals.map(p=>({...p,...sealGateSprite(p)}))];
   const motion=createSealMotion(),lit=new Set(runes.map(r=>r.runeIndex));
   const forest=createForestEffects(land,plants),air=createSectAtmosphere(land,props);
   const objects=props.map(p=>{
@@ -71,8 +72,7 @@ export function createMap(ctx,art){
       const dx=shrine.x-sealPlaza.x,dy=shrine.y-sealPlaza.y;
       if(!sealArrayVisible({...bounds,x:x-dx,y:y-dy}))continue;
       g.save();g.translate(dx,dy);
-      drawSealLight(g,light,t);
-      for(const fire of fires)if(fire.type==='seal-brazier')drawBrazierGround(g,fire,t,reduced);
+      for(const fire of cornerFires)drawBrazierGround(g,fire,t,reduced);
       g.restore();
     }
     for(const portal of portals){g.save();g.translate(portal.x-sealGate.x,portal.y-sealGate.y);drawThresholdLight(g,light);g.restore();}
@@ -87,13 +87,9 @@ export function createMap(ctx,art){
         switch(p.type){
           case 'basalt':case 'snag':drawRelic(g,p,art.basalt,viewer);break;
           case 'pavilion':drawSmallBuilding(g,p,viewer,t,reduced);break;
+          case 'chains':drawChains(g,p,viewer);break;
           case 'seal':drawBreach(g,p,t);drawSealGate(g,p,viewer,light,t);break;
-          case 'seal-altar':{
-            const dx=p.x-sealPlaza.x,dy=p.y-sealPlaza.y;
-            g.translate(dx,dy);
-            drawSealAltar(g,{x:hx-dx,y:hy-dy},light,t);
-            break;
-          }
+          case 'seal-altar':drawSealAltar(g,viewer,light,t);break;
           case 'seal-ward':drawSealWard(g,p,viewer,light,t);break;
           case 'rune':drawSealRune(g,p,viewer,motion,t,reduced);break;
           case 'tree':case 'shrub':foliage(g,p,viewer,t,reduced);break;

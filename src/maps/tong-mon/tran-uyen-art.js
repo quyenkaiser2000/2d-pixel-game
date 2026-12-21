@@ -137,7 +137,7 @@ function weather(g,random) {
 
 // Wall tops have thickness in the ground plane. Vertical faces drop straight
 // down from the front edge; sloping returns keep their masonry courses level.
-function wall(g,a,b,height,random) {
+export function wall(g,a,b,height,random) {
   const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
   const blocks=Math.max(1,Math.round(length/28));
   const x=-dy/length*4,y=dx/length*3;
@@ -282,7 +282,7 @@ function battlements(g,random,compact=false) {
   }
 }
 
-function stair(g,flight) {
+export function stair(g,flight) {
   const {x,top,bottom,width,reverse}=flight;
   const half=width/2,pitch=stairPitch(flight),count=Math.round((bottom-top)/pitch);
   const random=randomFrom(top*37);

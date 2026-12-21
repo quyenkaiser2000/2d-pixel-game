@@ -83,16 +83,30 @@ test('Ba tuyến tách biệt ở phía bắc, trụ và cây bám trên đất'
   }
 });
 
-test('Tế đàn có chân bệ và trụ chắn, hai lối qua hai bên đều thông',()=>{
+test('Sân quái thông giữa hai cầu thang, chỉ còn bốn lò lửa ở góc',()=>{
   for(const lane of approaches){
     const [x]=lane[0],y=world(0,-790)[1];
-    assert.equal(canWalk(x,y),false);
-    for(const [rx,ry] of [...runeLocations,...sealPlaza.braziers]){
+    clear([[x,y-340],[x,y+340]],55);
+    for(const [rx,ry] of runeLocations){
+      assert.equal(canWalk(x+(rx-sealPlaza.x)*2,y+(ry-sealPlaza.y)*2),true);
+    }
+    for(const [rx,ry] of sealPlaza.braziers){
       assert.equal(canWalk(x+(rx-sealPlaza.x)*2,y+(ry-sealPlaza.y)*2),false);
     }
     for(const s of [-1,1]){
       clear([[0,-164],[0,-127],[s*68,-65],[s*68,15],[s*32,98],[0,124],[0,171]]
         .map(([a,b])=>[x+2*a,y+2*b]),12);
+    }
+  }
+});
+
+test('Ma Môn · cầu thang thông, không đi xuyên hai mặt bệ',()=>{
+  for(const lane of approaches){
+    const [x,y]=lane[0];
+    clear([[x,y],[x,y+230]],55);
+    for(const s of [-1,1]){
+      assert.ok(!canWalk(x+s*174,y+164));
+      assert.ok(!canWalk(x+s*196,y+116));
     }
   }
 });

@@ -1,3 +1,4 @@
+import {gateFooting} from './gate.js';
 import {drawRelic} from './breach.js';
 import {bindBridge,engrave} from './inscriptions.js';
 import {canvas,randomFrom,polygon,pixel,ellipse} from '../../engine/pixels.js';
@@ -7,9 +8,9 @@ import {buildSealCliff} from '../tong-mon/tran-uyen-cliff.js';
 import {drawIslandBridge,drawBridgeStructure} from '../tong-mon/bridge-art.js';
 import {causeway,footpath,compass,sedge} from '../tong-mon/tran-uyen-ground.js';
 import {drawTranUyen,drawSealDais,gateThreshold,pier,tile,gem} from '../tong-mon/tran-uyen-art.js';
-import {beveled,outline,path,diamond,wash,arc,TAU} from '../tong-mon/inlay-art.js';
+import {beveled,outline,path,diamond,wash,TAU} from '../tong-mon/inlay-art.js';
 import {sealPlaza,sealGate} from '../tong-mon/island-layout.js';
-import {drawSealPaving} from '../tong-mon/seal-array.js';
+import {drawOpenPaving,drawSealPaving} from '../tong-mon/seal-array.js';
 import {axis,piers,sides,west,north,scale,mapWidth,mapHeight,trails,planting,snags,ruins,shrines,pyres,lanes,portals,towers} from './layout.js';
 
 export function project(g){
@@ -74,7 +75,10 @@ function arena(g){
   platform(g,axis,-790,324,204,86,true);
   for(const portal of portals){
     g.save();g.translate(portal.x-axis,0);
-    platform(g,axis,-1064,183,81,36,true);
+    wash(g,axis,-1022,250,90,'#0a0618ef');
+    polygon(g,'#10091fb8',beveled(axis+7,-1046,187,64,36));
+    platform(g,axis,-1084,183,64,36,true);
+    g.save();g.translate(axis,portal.y);gateFooting(g);g.restore();
     g.save();g.translate(0,portal.y-sealGate.y);gateThreshold(g);g.restore();
     g.restore();
   }
@@ -84,7 +88,7 @@ function arena(g){
     for(const s of sides)wash(g,x+s*152,y+74,77,40,light+'3d');
     g.save();g.translate(x-sealPlaza.x,y-sealPlaza.y);
     drawSealDais(g);
-    drawSealPaving(g);
+    drawOpenPaving(g);
     g.restore();
   }
 }
@@ -229,18 +233,7 @@ function anchors(g,land,rng,atlas){
     }
     if(!p.w)wash(g,p.x,p.y-4,60,32,'#ff772b61');
   }
-  for(const {x,side} of lanes){
-    for(const s of sides){
-      const a=x+s*92,b=x+s*(side?304:332);
-      for(let j=0;j<24;j++){
-        if(j===12||j===13)continue;
-        const t=j/23,u=a+(b-a)*t,v=-1141+76*t+Math.sin(t*Math.PI)*80;
-        g.save();g.translate(u,v);g.rotate(s*Math.atan((76+251*Math.cos(t*Math.PI))/218));
-        for(const [w,c] of [[8,'#170e21'],[4,'#9d635a'],[1,'#e7996e']])arc(g,0,0,8,j%2?2:5,0,TAU,c,w);
-        g.restore();
-      }
-    }
-  }
+
 }
 
 function rubble(g,x,y,r,rng){

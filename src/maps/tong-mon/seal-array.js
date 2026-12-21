@@ -262,7 +262,15 @@ function bake(paint) {
   return image;
 }
 
-let floor,light;
+let floor,light,openFloor;
+export function drawOpenPaving(ctx) {
+  openFloor??=bake(g=>{
+    stone(g);
+    carvings(g,false);
+  });
+  ctx.drawImage(openFloor,cx-halfW,cy-halfH,halfW*2,halfH*2);
+}
+
 export function drawSealPaving(ctx) {
   floor??=bake(paving);
   ctx.drawImage(floor,cx-halfW,cy-halfH,halfW*2,halfH*2);

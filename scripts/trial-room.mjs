@@ -1,6 +1,6 @@
 import {createHunt} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
-import {trialModes,trialSpawns,geography,trialGroups} from '../src/maps/trials.js';
+import {trialModes,trialSpawns,geography,trialGroups,sealAnnouncement} from '../src/maps/trials.js';
 
 // One instance per admitted run. The boss does not exist in the target registry until the last kill.
 export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
@@ -32,7 +32,7 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
         if(!alive.size){
           open=true;openedAt=now;
           spawn(boss,roster.length);
-          announce('Kết giới đã mở · '+plan.boss+' xuất hiện ở '+(plan.id==='van-moc'?'Cổ Thụ Ngàn Năm':plan.id==='xich-diem'?'Ma Viên Điện':plan.id==='thien-loi'?'Cửu Thiên Lôi Điện':'phía bắc')+'!');
+          announce(sealAnnouncement(plan));
         }
       }
     }

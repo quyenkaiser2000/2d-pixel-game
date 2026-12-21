@@ -7,12 +7,12 @@ import { drawSwordWake } from './sword-wake.js';
 export {drawSwordWake};
 
 export function createSwordEffects(ctx, world, hero, reducedEffects) {
-  const {mapWidth, mapHeight, ground, objects, terrainNoise=()=>0, environment} = world;
+  const {mapWidth, mapHeight, ground, objects, terrainNoise=()=>0, environment, surfaceHeightAt} = world;
   const {palette, exposeSurface, showsGroundTrace, rippleOrigin, emitsWindDust, showsWindTrace, showsRipple,
     groundTraceOpacity=1} = environment;
 
   const fxRandom = randomFrom(34822);
-  const {burst,accent,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom,reducedEffects);
+  const {burst,accent,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt);
 
   let windStamp=0;
 
@@ -284,17 +284,19 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
       if (cloud.age>=cloud.life) continue;
       const t=cloud.age/cloud.life;
       const axis=directions[cloud.direction], drift=8*t+23*t*t;
-      const x=cloud.x+axis.x*drift;
+      const x=cloud.x+axis.x*drift,groundY=cloud.y+axis.y*drift;
+      const y=groundY-(surfaceHeightAt?.(x,groundY) ?? 0);
       const h=(cloud.style===1?59:cloud.style===2?44:25)*Math.sin(t*Math.PI)*cloud.force;
       const w=(23+44*t)*cloud.force, size=(11+17*t)*cloud.force;
       ctx.globalAlpha=.55*Math.sin(Math.PI*t)**.65;
-      ctx.drawImage(cloudSprites[cloud.style],Math.round(x-w*.5),Math.round(cloud.y+axis.y*drift-cloud.z-h-size*.72),
+      ctx.drawImage(cloudSprites[cloud.style],Math.round(x-w*.5),Math.round(y-cloud.z-h-size*.72),
         Math.round(w),Math.round(size));
     }
     for (const flake of powder) {
       if (flake.age>=flake.life) continue;
       const t=flake.age;
-      const x=flake.x+flake.vx*t/(1+t),y=flake.y+flake.vy*t;
+      const x=flake.x+flake.vx*t/(1+t),groundY=flake.y+flake.vy*t;
+      const y=groundY-(surfaceHeightAt?.(x,groundY) ?? 0);
       const z=Math.max(0,flake.z+flake.vz*t-225*t*t);
       const alpha=1-t/flake.life;
       if (z>0 && flake.size>2 && !flake.water) {

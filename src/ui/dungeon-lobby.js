@@ -1,4 +1,5 @@
 import {dungeons,difficultyModes} from '../maps/dungeons.js';
+import {trialById,sealAnnouncement} from '../maps/trials.js';
 import {pointsLabel} from '../skills/skill-grades.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 
@@ -337,7 +338,11 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     }
     if(data.lobbyNotice){
       if(visible()){note(data.lobbyNotice);send('view');}
-      else showStatus?.(data.lobbyNotice);
+      else {
+        // In a trial the map already announces the transition from its snapshot.
+        const plan=trialById.get(presence.trial?.()?.id);
+        if(!plan || data.lobbyNotice!==sealAnnouncement(plan))showStatus?.(data.lobbyNotice);
+      }
     }
     if(!data.lobby)return;
     const next=data.lobby;

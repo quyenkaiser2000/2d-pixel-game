@@ -1,6 +1,7 @@
 import {ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {drawStoneChip} from '../tong-mon/rock-art.js';
 import {wash,TAU} from '../tong-mon/inlay-art.js';
+import {lotus} from './banks.js';
 import {silk} from '../snow-hunt-ground.js';
 import {camps,den,GRASS,WATER} from './layout.js';
 
@@ -41,10 +42,7 @@ export function drawHabitats(g,left,top,span,at){
     for(let i=0;i<120;i++){
       const u=x+rand()*490-245,v=y+rand()*380-190;
       if(at(u,v)!==WATER||at(u+12,v)!==WATER||at(u-12,v)!==WATER)continue;
-      ellipse(g,'#113a42',u,v+2,11,5);
-      ellipse(g,'#528970',u,v,10,4);
-      ellipse(g,'#83ac70',u-2,v-1,7,2);
-      if(i%4===0)for(let j=-2;j<=2;j++)polygon(g,j%2?'#eb94ad':'#ffd8de',[[u,v],[u+j*4-2,v-9+Math.abs(j)*2],[u+j*4+2,v-6]]);
+      lotus(g,u,v,6+rand()*5,i%5===0,x<3600);
     }
   }
 }

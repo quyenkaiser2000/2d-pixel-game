@@ -54,6 +54,7 @@ const companionScale=.65;
 
 export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
   project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)],
+  stepLift,
   drawShadow,
   spriteScale=playerScale,
   drawSpirit=true,
@@ -391,6 +392,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       hero.jumpProgress===undefined && fight.index<0 ? combat.spiritCasterPose?.() : undefined;
     const hover=onLotus || onMirror ? 23+Math.sin(t*2)*1.25 : 10+Math.sin(t*4);
     const height=flying ? hover : bodyPose?.lift ?? casting?.height ?? hero.jumpHeight ?? 0;
+    if(stepLift && !height && !dash.active && fight.index<0 && !reducedEffects.matches)
+      walkLift=stepLift(hero);
     if (flying) hero.flightLift=height;
     if (height>0) {
       ctx.save();

@@ -4,6 +4,7 @@ import {trialArt} from './trials.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
+import {traceSkillArea} from '../skills/ground-aim.js';
 
 // Quái thường Rừng Tuyết dùng lại sprite sheet của trại cũ: 6 khung × 4 hàng (đứng, đi, đánh, gục), mỗi khung 64×48.
 const sheet={cellWidth:64,cellHeight:48,frames:6,rows:{idle:0,walk:1,attack:2,down:3}};
@@ -17,6 +18,28 @@ function sheetFrame(hunt,now) {
 function progress(hunt) {
   const attack=huntSpecies.get(hunt.species).attacks[hunt.attack?.index];
   return attack ? Math.max(0,Math.min(1,1-hunt.attack.remaining/(hunt.attack.duration??attack.windup))) : 0;
+}
+
+// Sample the server's footprint on the ground, including the long edges
+// of a charge that can start on the shelf and end partway down a slope.
+function traceSlopeAttack(ctx,project,hunt,attack) {
+  const {x,y}=hunt.attack;
+  if(attack.shape==='circle'){
+    traceSkillArea(ctx,project,hunt.attack,{shape:'circle',radius:attack.reach});
+    return;
+  }
+  const angle=Math.atan2(hunt.dy,hunt.dx),dx=Math.cos(angle),dy=Math.sin(angle);
+  const point=(u,v)=>project(x+dx*u-dy*v,y+dy*u+dx*v);
+  const w=attack.width,r=attack.reach;
+  ctx.beginPath();
+  ctx.moveTo(...point(0,-w));
+  function edge(a,b,c,d){
+    const n=Math.ceil(Math.hypot(c-a,d-b)/12);
+    for(let i=1;i<=n;i++)ctx.lineTo(...point(a+(c-a)*i/n,b+(d-b)*i/n));
+  }
+  edge(0,-w,r,-w);edge(r,-w,r,w);
+  edge(r,w,0,w);edge(0,w,0,-w);
+  ctx.closePath();
 }
 // Native atlas rectangles, with the baseline at the bottom of each frame.
 // Share the decoded sheet across enemy types and all three attack poses.
@@ -103,15 +126,23 @@ export function createHuntRenderer(ctx,hero) {
       if(swim)wake(ctx,now,size,false);
       const attack=species.attacks[hunt.attack?.index];
       if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
-        const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
-        ctx.translate(tx-x,ty-y);
+        const slope=species.area==='van-moc';
+        if(slope)ctx.translate(-Math.round(x),-Math.round(y));
+        else {
+          const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
+          ctx.translate(tx-x,ty-y);
+        }
         ctx.globalAlpha=.45+charged*.55;
         ctx.fillStyle=thunder?(hunt.phase==='recovery'?'#7945ff99':'#be63ff55'):hunt.phase==='recovery' && attack.linger?'#f0683a77':'#e47c5d49';
         ctx.lineWidth=1.6;
         ctx.strokeStyle=charged>.72?'#fff1ac':thunder?'#c8a6ff':'#972833';
-        if (attack.shape==='circle') {
+        if (slope) {
+          traceSlopeAttack(ctx,project,hunt,attack);
+          ctx.fill();
+          ctx.stroke();
+        } else if (attack.shape==='circle') {
           ctx.beginPath();
           ctx.arc(0,0,attack.reach,0,Math.PI*2);
           ctx.fill();

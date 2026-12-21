@@ -422,14 +422,22 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       () => !safe() && Boolean(presence.me()), combat.remoteCasterPose);
     const visible=other=>canSee(other.x,other.y);
     const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
+    let layered=false;
     // Each map paints this layer before hunts, remote actors and the local hero.
     return {...localRenderer, drawDashGhosts(depthLayers) {
       combat.drawSwordGround(ctx,project);
       const hunts=presence.hunts().filter(visible),now=performance.now();
+      // Party members can stand at different heights on opposite banks.
+      // Sort their feet with the scenery and leave labels above all bodies.
+      layered=Boolean(depthLayers && renderOptions.project);
+      if(layered){
+        others.draw(visible,lockedId,socialScene.selected,depthLayers);
+        depthLayers.push({y:Infinity,draw:()=>drawLabels(now)});
+      }
       if(depthLayers) {
         // In the forest a creature can cross in front of a tree or behind a gate.
         for(const hunt of hunts) {
-          depthLayers.push({y:hunt.y,draw:()=>drawHunts([hunt],project,lockedId,now)});
+          depthLayers.push({x:hunt.x,y:hunt.y,draw:()=>drawHunts([hunt],project,lockedId,now)});
         }
       } else drawHunts(hunts,project,lockedId,now);
       if (presence.me()) {
@@ -467,11 +475,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       });
       bossLock.active=isBossLock(lockedId) && Boolean(presence.worldBoss()?.hp);
       bossLock.targetId=isBatLock(lockedId) ? lockedId : null;
-      others.draw(other => other.y <= hero.y && visible(other), lockedId, socialScene.selected);
+      if(!layered)others.draw(other => other.y <= hero.y && visible(other), lockedId, socialScene.selected);
       if (fadeLocal && presence.me()?.ko) {
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();
       } else localRenderer.drawHero(...args);
+      if(layered)return;
       others.draw(other => other.y > hero.y && visible(other), lockedId, socialScene.selected);
+      drawLabels(drawAt);
+    }};
+    function drawLabels(drawAt){
       artifactEffects.draw(ctx,project,drawAt,effects.reducedEffects.matches,id=>others.actor(id));
       const now = performance.now() / 1000;
       const reducedEffects = effects.reducedEffects.matches;
@@ -496,7 +508,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         drawNameplate(ctx,peer,otherX,otherY,{showHealth:showHealth || ally,reducedEffects,now});
       }
       if (!hero.cultivationRite) drawNameplate(ctx,self,x,y,{local:true,showHealth:true,reducedEffects,now});
-    }};
+    }
   }
 
   // Dấu chân đích khi chạy tới chỗ bấm chuột phải (hoặc chọn trên bản đồ).
@@ -549,7 +561,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         return true;
       }
     }
-    const bat=nearbyBats(batLockRange).concat(nearbyHunts()).find(bat=>Math.hypot(bat.x-x,bat.y-(bat.lift ?? 0)-y)<=Math.max(30,bat.radius));
+    // Mouse picks are in projected space. Only ground navigation reverses the lift.
+    const projectHunt=presence.map()==='van-moc' && renderOptions.project;
+    const bat=nearbyBats(batLockRange).concat(nearbyHunts()).find(bat=>{
+      const [px,py]=projectHunt && bat.huntTarget ? projectHunt(bat.x,bat.y) : [bat.x,bat.y];
+      return Math.hypot(px-x,py-(bat.lift ?? 0)-y)<=Math.max(30,bat.radius);
+    });
     if (bat) {
       setLock(bat.id);
       showLock();

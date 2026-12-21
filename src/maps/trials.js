@@ -7,22 +7,23 @@ export const trialSpawn=[1440,1760];
 export const trialArt=(id,pose)=>new URL('../../assets/maps/trials/'+id+(pose==null?'':'-'+pose)+'.webp',import.meta.url).href;
 export const trials=[
   {id:'van-moc',name:'Vạn Mộc Bí Cảnh',level:7,minutes:12,boss:'Vạn Niên Thụ Yêu',color:'#88f9c1',
-    counts:[40,6,1],hp:5600,attack:38,defense:18,theme:'poison',
+    bossArea:'Cổ Thụ Ngàn Năm',counts:[40,6,1],hp:5600,attack:38,defense:18,theme:'poison',
     types:['nguyet-anh-chu','thuy-tuc-oa','vu-lan-ngu'],names:['Mộc Độc Chu','Linh Oa','Đằng Ngư','Thụ Vệ','Độc Đằng Vương'],
     moves:['Địa Đằng','Vạn Diệp','Độc Vụ'],hint:'Né độc vụ. Thụ Yêu hút sinh lực khi đánh trúng.',
     gifts:[['lien-tam-chau','Liên Tâm Châu'],['thanh-lien-tu','Thanh Liên Tử']]},
   {id:'xich-diem',name:'Xích Diễm Địa Cung',level:9,minutes:15,boss:'Xích Diễm Ma Viên',color:'#ffb471',
-    counts:[50,8,2],hp:8200,attack:52,defense:26,theme:'heat',
+    bossArea:'Ma Viên Điện',counts:[50,8,2],hp:8200,attack:52,defense:26,theme:'heat',
     types:['hoa-nham-tich','xich-giap-trung','sa-giap-hat','phong-nha-tru'],names:['Nham Tích','Hỏa Giáp Trùng','Xích Hạt','Nham Nha Trư','Hỏa Vệ','Địa Hỏa Hộ Pháp'],
     moves:['Liệt Hỏa Quyền','Địa Chấn','Nham Thạch Bạo'],hint:'Ma Viên có giáp dày. Rời vùng nham thạch sau cú đập.',
     gifts:[['dung-hoa-tam','Dung Hỏa Tâm'],['hoa-tinh','Hỏa Tinh']]},
   {id:'thien-loi',name:'Thiên Lôi Cổ Điện',level:11,minutes:20,boss:'Cửu Thiên Lôi Long',color:'#c8b4ff',
-    counts:[60,10,2],hp:12300,attack:68,defense:32,theme:'storm',
+    bossArea:'Cửu Thiên Lôi Điện',counts:[60,10,2],hp:12300,attack:68,defense:32,theme:'storm',
     types:['vu-lan-ngu','nguyet-anh-chu','hai-giap-trung','sa-giap-hat'],names:['Lôi Ngư','Tử Điện Chu','Vân Giáp Trùng','Lôi Hạt','Lôi Vệ','Thiên Lôi Sứ'],
     moves:['Lôi Long Đột Kích','Lôi Ngục','Thiên Lôi'],hint:'Lôi Long tăng sát thương khi mất máu. Né sét và đòn áp sát.',
     gifts:[['hai-linh-chau','Hải Linh Châu'],['trieu-ngoc','Triều Ngọc']]}
 ];
 export const trialById=new Map(trials.map(t=>[t.id,t]));
+export const sealAnnouncement=plan=>'Kết giới đã mở · '+plan.boss+' xuất hiện ở '+plan.bossArea+'!';
 export const trialModes=[
   {hp:1,damage:1,armor:1,speed:1,revives:5,rare:1},
   {hp:1.8,damage:1.3,armor:1.2,speed:1.15,revives:3,rare:1.5},

@@ -40,7 +40,7 @@ export function createDungeonTiles(id,span,paint,maxTiles,courts=[]){
       };
     }catch{stop();}
   }
-  function draw(g,x,y,width,height){
+  function draw(g,x,y,width,height,place){
     const left=Math.floor(x/span)*span,top=Math.floor(y/span)*span;
     const right=Math.ceil((x+width)/span)*span,bottom=Math.ceil((y+height)/span)*span;
     const count=((right-left)/span+2)*((bottom-top)/span+2);
@@ -80,7 +80,8 @@ export function createDungeonTiles(id,span,paint,maxTiles,courts=[]){
     for(let v=top;v<bottom;v+=span)for(let u=left;u<right;u+=span){
       const k=key(u,v),image=cache.get(k)??paint(u,v);
       remember(k,image);
-      g.drawImage(image,u,v,span,span);
+      if(place)place(g,image,u,v,span);
+      else g.drawImage(image,u,v,span,span);
     }
   }
   draw.court=(x,y,w,h,paintCourt)=>{

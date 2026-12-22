@@ -91,3 +91,18 @@ test('Ma Viên · báo trước đủ ba chiêu và để lại vùng lửa gây
   assert.deepEqual([...moves],plan.moves);
   assert.deepEqual(hits,[[1,1],[1,1],[1,1],[2,.55]]);
 });
+test('Xích Diễm · chặn lan can và góc trụ, giữ lối giữa thông cả hai đầu',()=>{
+  for(const [x,y,w,h] of bridges){
+    for(const side of [-1,1]){
+      const v=y+side*h/2;
+      for(let u=x-w/2;u<=x+w/2;u++)assert.equal(canWalk(u,v),false);
+      for(const dir of [-1,1]){
+        const post=x+dir*(w/2-10);
+        for(let d=-8;d<=8;d++)
+          assert.equal(canWalk(post+dir*d,v-side*d),false);
+      }
+    }
+    for(let u=x-w/2-16;u<=x+w/2+16;u+=4)
+      for(const v of [y-24,y,y+24])assert.ok(canWalk(u,v),u+','+v);
+  }
+});

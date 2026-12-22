@@ -29,7 +29,7 @@ export const paths=[
   [[3900,4632],[4440,4544],[4800,4384],[5432,4384],[5792,4584],[6616,4512],[7032,4104],[7096,3496],[6856,3240],[6496,3240],[6216,3240]],
   [[5432,4384],[5176,4048],[5440,3624],[5432,3240],[5632,3240],[6216,3240]],
   [[7096,3496],[7280,2920],[6984,2312],[6568,2064],[6280,1920],[6280,1624]],
-  [[5432,3240],[5520,2904],[5312,2528],[5848,2048],[6280,1920]],
+  [[5432,3240],[5432,3144],[5520,2904],[5312,2528],[5848,2048],[6280,1920]],
   [[2504,3576],[2856,3464],[3352,3464],[3488,3352],[4288,3352],[4680,3160],[4776,2904],[5520,2904]],
   [[1536,1656],[1952,1600],[2240,1864],[2792,1864],[3192,2064],[3576,1800],[3900,1752],[3900,1432],throne],
   [[6280,1624],[5840,1504],[5520,1752],[4856,1752],[4440,1944],[3900,1752]],
@@ -48,6 +48,29 @@ export const bridges=[[3104,3464,368,120],[5240,2904,392,112],[2616,4800,392,120
 export const falls=[[6208,2656,220,96],[6416,2720,164,46],[3376,536,206,64],[4424,536,206,64]];
 export const RIDGE=0,ASH=1,ROAD=2,LAVA=3,DECK=4;
 const key=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
+export function bridgeFrame(w,h){
+  const end=w/2-10,r=h/2,count=w>=420?6:4;
+  const posts=Array.from({length:count+1},(_,i)=>Math.round(end*(2*i/count-1)));
+  return {end,r,posts};
+}
+
+function blockBridgeRails(solid){
+  for(const [x,y,w,h] of bridges){
+    const {end,r,posts}=bridgeFrame(w,h);
+    for(const side of [-1,1]){
+      const railY=y+side*r;
+      // Sample in world space, including the part of each foot on the bank.
+      for(let v=Math.ceil((railY-16)/cell)*cell;v<=railY+16;v+=cell){
+        for(let u=Math.ceil((x-end-18)/cell)*cell;u<=x+end+18;u+=cell){
+          const dx=u-x,dy=Math.abs(v-railY);
+          if((Math.abs(dx)<=end && dy<=12) ||
+             posts.some(p=>Math.abs(dx-p)<=18 && Math.abs(dx-p)+dy<=28))
+            solid[key(u,v)]=1;
+        }
+      }
+    }
+  }
+}
 let cache;
 // Exclude isolated pockets between the banks, walls and rock. In particular,
 // a dash or a target search must never land in a cell with no route back.
@@ -208,6 +231,7 @@ export function landscape(){
   // The stone spouts project out over the strip between ridge and magma.
   // Keep the rock solid on both the client and the authority.
   for(const [x,y,h,w] of falls)oval(x,y+h*.41,w*.55+106,h*.56,1,0,solid);
+  blockBridgeRails(solid);
   retainPaths(grid,solid);
   props.sort((a,b)=>a.y-b.y);
   return cache={grid,solid,at,props,dry};

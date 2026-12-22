@@ -3,7 +3,7 @@ import {graphics} from '../../engine/graphics.js';
 import {arc,beveled,contour,diamond,outline,path,TAU,wash} from '../tong-mon/inlay-art.js';
 import {stoneCourse,mirrored,jewel} from '../tong-mon/seal-stone-art.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
-import {bridges,courts,landscape,LAVA} from './layout.js';
+import {bridges,bridgeFrame,courts,landscape,LAVA} from './layout.js';
 import {heatPulse} from './lava-flow.js';
 import {paintChannels} from './court-inlay.js';
 import {terraces,plinth,steps,frontRun,backRun,sideRun,sealPitch,sealOffset,sealSpokes} from './court-plan.js';
@@ -761,8 +761,7 @@ function deck(g,posts,r,rand,x,y){
 }
 
 const spans=bridges.map(([x,y,w,h])=>{
-  const end=w/2-10,r=h/2,count=w>=420?6:4;
-  const posts=Array.from({length:count+1},(_,i)=>Math.round(end*(2*i/count-1)));
+  const {end,r,posts}=bridgeFrame(w,h);
   const reach=y===courts.at(-1)[1]?100:50;
   const body=smallSprite(w+2*reach,r+78,r+54,g=>{
     const rand=randomFrom(137*x+y);

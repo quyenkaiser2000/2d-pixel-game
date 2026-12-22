@@ -30,7 +30,10 @@ const profiles={
 
 export function huntAttackContains(attack,origin,axis,point) {
   const dx=point.x-origin.x,dy=point.y-origin.y;
-  if (attack.shape==='circle') return Math.hypot(dx,dy)<=attack.reach;
+  if (attack.shape==='circle') {
+    const radius=Math.hypot(dx,dy);
+    return radius<=attack.reach && radius>=(attack.inner??0);
+  }
   const forward=dx*axis.dx+dy*axis.dy;
   return forward>=0 && forward<=attack.reach && Math.abs(dx*axis.dy-dy*axis.dx)<=attack.width;
 }
@@ -112,8 +115,9 @@ for(const trial of trials){
       elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:fire?({
         normal:['nham-tich','hoa-giap-trung','xich-hat','nham-nha-tru'][type],
         elite:'hoa-ve',mini:'dia-hoa-ho-phap',boss:'ma-vien'})[rank]:undefined;
+    const stats=rank==='boss'?trial:trial.packStats??trial;
     huntSpecies.set(id,{id,art,skin,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
-      attacks,attack:trial.attack,defense:trial.defense,points:[],color:trial.color,
+      attacks,attack:stats.attack,defense:stats.defense,points:[],color:trial.color,
       tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
   };
   trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
@@ -122,9 +126,16 @@ for(const trial of trials){
     trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
   register('mini',0,trial.types[0],trial.names.at(-1),storm?thunderMoves.mini:fire?fireMoves.mini:
     trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
-  register('boss',0,trial.id,trial.boss,[
-    line(trial.moves[0],storm?258:175,44,storm?520:720,930,storm?{charge:96}:{}),
+  register('boss',0,trial.id,trial.boss,storm?[
+    line(trial.moves[0],338,49,690,720,{charge:142,cooldown:10000}),
+    circle(trial.moves[1],191,1060,860,{cooldown:12000}),
+    circle(trial.moves[2],86,930,1210,{aim:410,linger:830,party:true,cooldown:8000}),
+    line(trial.rageMoves[0],390,32,1120,680,{rays:6,power:1.22,cooldown:14000}),
+    circle(trial.rageMoves[1],325,1320,1040,{inner:104,power:1.32,cooldown:16000}),
+    line('Quét vuốt',145,37,340,780,{basic:true,power:.65})
+  ]:[
+    line(trial.moves[0],175,44,720,930),
     circle(trial.moves[1],164,980,1200),
     circle(trial.moves[2],88,850,1760,{aim:305,linger:trial.theme==='heat'?1500:850})
-  ],trial.id==='van-moc'?2.12:2.65);
+  ],storm?5.5:trial.id==='van-moc'?2.12:2.65);
 }

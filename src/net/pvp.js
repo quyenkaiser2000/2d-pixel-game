@@ -418,7 +418,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offMeditation=presence.onMeditation((active,sequence,wait) => combat?.acknowledgeMeditation(active,sequence,wait));
 
   // Người chơi khác vẽ cùng lúc với nhân vật mình: ai đứng trên (y nhỏ hơn) thì vẽ trước.
-  const drawHunts=createHuntRenderer(ctx,hero);
+  const drawHunts=createHuntRenderer(ctx,hero,effects?.reducedEffects);
   function attach(nextCombat, localRenderer) {
     combat = nextCombat;
     others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions,

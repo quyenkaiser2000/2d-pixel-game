@@ -1,3 +1,4 @@
+import {dragonSpell,drawDragon,dragonTitle} from './thien-loi/dragon.js';
 import {lightningImpact} from './thien-loi/impact.js';
 import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
@@ -86,7 +87,7 @@ function forestSprite(image,frame,w,h){
   return sprite;
 }
 
-export function createHuntRenderer(ctx,hero) {
+export function createHuntRenderer(ctx,hero,reducedEffects) {
   const images=new Map(),forestSprites=new Map();
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
@@ -97,6 +98,8 @@ export function createHuntRenderer(ctx,hero) {
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
       const palace=species.area==='xich-diem';
       const thunder=species.area==='thien-loi';
+      const dragon=species.skin==='loi-long';
+      const reduced=!!reducedEffects?.matches;
       const frame=thunder?thunderFrames[species.skin]:palace?(boss?apeFrames[pose]:palaceFrames[species.skin]):
         species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
       const atlas=frame?(thunder?'thien-loi/yeu-thu':boss?'van-moc/thu-yeu':palace?'xich-diem/yeu-thu':
@@ -108,6 +111,11 @@ export function createHuntRenderer(ctx,hero) {
         image.src=atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
           boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
+      }
+      if(dragon && !images.has('loi-long')){
+        const sheet=new Image();
+        sheet.src=new URL('../../assets/maps/thien-loi/loi-long.webp',import.meta.url).href;
+        images.set('loi-long',sheet);
       }
       const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
@@ -125,7 +133,12 @@ export function createHuntRenderer(ctx,hero) {
       ctx.fill();
       if(swim)wake(ctx,now,size,false);
       const attack=species.attacks[hunt.attack?.index];
-      if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
+      if(dragon && attack){
+        ctx.save();
+        ctx.translate(-Math.round(x),-Math.round(y));
+        dragonSpell(ctx,hunt,attack,project,reduced);
+        ctx.restore();
+      } else if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
         const slope=palace || thunder || species.area==='van-moc';
@@ -155,13 +168,20 @@ export function createHuntRenderer(ctx,hero) {
         if(thunder&&hunt.phase==='recovery')lightningImpact(ctx,attack,hunt,project);
         ctx.restore();
       }
-      if (image.complete && image.naturalWidth) {
+      if ((dragon && images.get('loi-long')?.naturalWidth) || (image.complete && image.naturalWidth)) {
         ctx.save();
-        ctx.filter=hunt.flash?'brightness(1.65)':[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':''].filter(Boolean).join(' ')||'none';
+        ctx.filter=hunt.flash?(dragon?'brightness(1.16)':'brightness(1.65)'):[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':''].filter(Boolean).join(' ')||'none';
         ctx.imageSmoothingEnabled=false;
         if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
-        if (existing) {
+        if(dragon){
+          let overlap;
+          if(hero && hero.y<hunt.y){
+            const [hx,hy]=project(hero.x,hero.y);
+            if(Math.abs(hx-x)<285 && hy-y>-430)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
+          }
+          drawDragon(ctx,hunt,image,size,now,hunt.phase==='windup'?progress(hunt):0,reduced,images.get('loi-long'),overlap);
+        } else if (existing) {
           // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
           const [row,frame]=sheetFrame(hunt,now);
           const height=Math.round(size*sheet.cellHeight/sheet.cellWidth);
@@ -199,6 +219,11 @@ export function createHuntRenderer(ctx,hero) {
       if(swim)wake(ctx,now,size,true);
       if(attack && (species.skin==='dang-ngu'||species.skin==='loi-ngu') && hunt.phase==='recovery')spray(ctx,hunt,attack);
       if (!hunt.hp) { ctx.restore(); continue; }
+      if(dragon){
+        dragonTitle(ctx,hunt,attack,size,species.name);
+        ctx.restore();
+        continue;
+      }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
       let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
       if(frame)top=-Math.round(size*(boss ? .92 : .90))-4+dip;

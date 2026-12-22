@@ -243,3 +243,22 @@ test('Kho nhiệm vụ lưu và đọc lại cả hai loại tích lũy',async()
   assert.equal(practice.foundationFailures,1);
   assert.deepEqual(practice.rootFailures,{kim:2});
 });
+
+test('Lên tầng bất kỳ Linh căn nào cũng không làm tụt chỉ số nào', () => {
+  const ids = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
+  const keys = ['maxHp', 'maxQi', 'maxStamina', 'attack', 'defense'];
+  for (const raised of ids) {
+    for (let level = 1; level < 9; level++) {
+      // Căn được nâng vượt qua các căn khác cùng tầng hoặc cao hơn một tầng.
+      const roots = Object.fromEntries(ids.map(id => [id, [id === raised ? level : Math.min(9, level + (id < raised ? 1 : 0)), 1]]));
+      const before = cultivationBaseStats(cultivator(roots).player);
+      roots[raised] = [level + 1, 0];
+      const after = cultivationBaseStats(cultivator(roots).player);
+      for (const key of keys) assert.ok(after[key] >= before[key], `${raised} ${level}→${level + 1} ${key}`);
+    }
+  }
+  // Tu vi trong tầng không đổi chỉ số, nên vận công không làm chỉ số nhảy lên xuống.
+  const a = cultivationBaseStats(cultivator({kim:[5, .2], tho:[5, .9]}).player);
+  const b = cultivationBaseStats(cultivator({kim:[5, .95], tho:[5, .1]}).player);
+  assert.deepEqual(a, b);
+});

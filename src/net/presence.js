@@ -107,11 +107,17 @@ function connect() {
     if (data.t==='sword-practice') { for (const listener of swordPracticeListeners) listener(data); return; }
     if (data.t==='travel-result') {
       if (pendingTravel && data.request===pendingTravel.packet.request) {
-        const {resolve,reject,timer}=pendingTravel;
+        const {resolve,reject,timer,packet}=pendingTravel;
         pendingTravel=undefined;
         clearTimeout(timer);
-        if (data.message) reject(new Error(data.message));
-        else resolve(data.position);
+        // An older local server treats a boss preview as a regular ticket.
+        if (packet.preview==='boss' && data.message==='Lượt vào bí cảnh không còn hiệu lực.')
+          reject(new Error('Máy chủ local chưa hỗ trợ thử boss. Hãy khởi động lại máy chủ admin.'));
+        else if (data.message) reject(new Error(data.message));
+        else {
+          if(data.trial)trialState=data.trial;
+          resolve(data.position);
+        }
       } else if (data.m===mapId && data.position) positionCorrection=data.position;
       return;
     }
@@ -429,6 +435,7 @@ export const presence = {
     });
   },
   setMap(id,{preview=false}={}) {
+    const entryTrial=preview==='boss' && trialState?.id===id ? trialState : undefined;
     if (mapId !== id) {
       trialState=tideState=undefined;
       resetArena();
@@ -440,7 +447,8 @@ export const presence = {
     mapId = id;
     mapPreview=preview;
     remotes.clear();
-    trialState=tideState=undefined;
+    tideState=undefined;
+    trialState=entryTrial;
     hunts=[];
     if (!socket) connect();
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));

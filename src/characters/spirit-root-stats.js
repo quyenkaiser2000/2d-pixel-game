@@ -1,5 +1,4 @@
 import { foundationTier, mortalTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
-import { spiritRoots } from './spirit-roots.js';
 
 export const rootStatKeys = Object.freeze(['maxHp', 'maxQi', 'maxStamina', 'attack', 'defense']);
 
@@ -12,13 +11,16 @@ export const rootStatWeights = Object.freeze({
   tho: Object.freeze({maxHp:1.1, maxQi:.8, maxStamina:.8, attack:.7, defense:1.5})
 });
 
-// Linh căn cao tầng nhất góp trọn phần của nó, các căn sau góp ít dần.
-// Linh căn mới mở ở tầng 1 chưa góp gì nên mở thêm không bao giờ làm tụt chỉ số.
-export const rootRankShares = Object.freeze([1, .25, .2, .15, .1]);
-export const primaryRootBonus = .1;
+// Chỉ số gốc = thân Phàm Nhân + phần Cảnh giới + phần riêng của từng Linh căn.
+// Cảnh giới (tầng cao nhất trong các căn) góp 80% bảng chỉ số của tầng đó, chia đều mọi chỉ số.
+// Mỗi Linh căn góp thêm 20% bảng chỉ số của chính tầng nó, nghiêng theo hệ.
+// Không phần nào phụ thuộc thứ tự hay Tu vi của căn khác, nên lên tầng một căn
+// hay mở thêm căn chỉ có thể làm chỉ số tăng hoặc giữ nguyên, không bao giờ tụt.
+export const realmStatShare = .8;
+export const rootStatShare = .2;
 export const convergenceFoundationBonus = .1;
 
-const statsOf = (tier) => tier.stats;
+const statsOf = tier => tier.stats;
 
 export function rootLayer(player, id) {
   if (player.tier === mortalTier) return 0;
@@ -27,43 +29,37 @@ export function rootLayer(player, id) {
   return Number.isInteger(stored) ? Math.max(1, Math.min(qiRefiningMaxLevel, stored)) : Math.max(1, Math.min(qiRefiningMaxLevel, player.tier.level));
 }
 
-function rootProgress(player, id) {
-  return player.cultivation?.initiation?.rootProgress?.[id] ?? 0;
-}
+const foundation = player => player.tier.realmId === 'truc-co';
 
-// Thứ tự góp chỉ số: tầng cao trước, rồi Tu vi nhiều hơn, rồi chủ căn, rồi thứ tự Ngũ hành.
-export function rankedRoots(player) {
-  const profile = player.spiritRoots;
-  if (!profile?.awakened) return [];
-  const order = id => spiritRoots.findIndex(root => root.id === id);
-  return [...profile.rootIds].sort((a, b) =>
-    rootLayer(player, b) - rootLayer(player, a) ||
-    rootProgress(player, b) - rootProgress(player, a) ||
-    (b === profile.primaryId) - (a === profile.primaryId) ||
-    order(a) - order(b));
-}
-
-function rootTable(player, layer) {
-  if (player.tier.realmId === 'truc-co') return statsOf(foundationTier);
+function layerTable(player, layer) {
+  if (foundation(player)) return statsOf(foundationTier);
   return layer > 0 ? statsOf(qiRefiningTier(layer)) : statsOf(mortalTier);
 }
 
-// Phần chỉ số mỗi Linh căn góp thêm so với thân Phàm Nhân.
+// Phần tăng thêm so với Phàm Nhân của một bảng chỉ số.
+const gain = (table, key) => Math.max(0, table[key] - statsOf(mortalTier)[key]);
+
+// Phần Cảnh giới: theo tầng cao nhất mà nhân vật đã đạt (hoặc Trúc Cơ).
+export function realmStatContribution(player) {
+  const ids = player.spiritRoots?.awakened ? player.spiritRoots.rootIds : [];
+  const layer = ids.length ? Math.max(...ids.map(id => rootLayer(player, id))) : 0;
+  const table = layerTable(player, layer);
+  const stats = Object.fromEntries(rootStatKeys.map(key => [key, Math.round(realmStatShare * gain(table, key))]));
+  return {layer, share:realmStatShare, stats};
+}
+
+// Phần riêng mỗi Linh căn góp, chỉ theo tầng của chính căn đó.
 export function rootStatContributions(player) {
-  const ranked = rankedRoots(player);
   const profile = player.spiritRoots;
-  const multiple = ranked.length > 1;
-  const foundation = player.tier.realmId === 'truc-co';
-  const converged = foundation && profile?.convergenceAwakened === true;
-  const base = statsOf(mortalTier);
-  return ranked.map((id, rank) => {
+  if (!profile?.awakened) return [];
+  const converged = foundation(player) && profile.convergenceAwakened === true;
+  const share = rootStatShare * (converged ? 1 + convergenceFoundationBonus : 1);
+  return profile.rootIds.map(id => {
     const layer = rootLayer(player, id);
-    const table = rootTable(player, layer);
-    const primary = multiple && id === profile.primaryId;
-    const share = rootRankShares[rank] * (primary ? 1 + primaryRootBonus : 1) * (converged ? 1 + convergenceFoundationBonus : 1);
+    const table = layerTable(player, layer);
     const stats = Object.fromEntries(rootStatKeys.map(key =>
-      [key, Math.round(share * rootStatWeights[id][key] * Math.max(0, table[key] - base[key]))]));
-    return {id, layer, rank, share, primary, stats};
+      [key, Math.round(share * rootStatWeights[id][key] * gain(table, key))]));
+    return {id, layer, share, primary:id === profile.primaryId, stats};
   });
 }
 
@@ -72,7 +68,7 @@ export function cultivationBaseStats(player) {
   const tier = player.tier;
   if (tier === mortalTier || !player.spiritRoots?.awakened) return {...tier.stats};
   const stats = {...statsOf(mortalTier)};
-  for (const {stats:extra} of rootStatContributions(player)) {
+  for (const {stats:extra} of [realmStatContribution(player), ...rootStatContributions(player)]) {
     for (const key of rootStatKeys) stats[key] += extra[key];
   }
   return stats;

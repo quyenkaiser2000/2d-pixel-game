@@ -151,7 +151,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     const contribution = owned ? contributions.get(id) : undefined;
     growth.hidden = !contribution;
     if (contribution) {
-      setText(growthTitle, contribution.rank === 0 ? 'Căn góp chính' : `Căn góp thứ ${contribution.rank + 1}`);
+      setText(growthTitle, `Chỉ số riêng hệ ${root.name}`);
       setText(growthStats, rootContributionText(contribution, foundation));
     }
     const reference = owned ? previousProfile : {awakened:true,rootIds:[id],primaryId:id,rootLayers:{[id]:spiritRootTalentFullLayer}};

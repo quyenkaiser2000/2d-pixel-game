@@ -520,6 +520,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         (dungeons.has(location?.map) && guide && !featureUnlocked(guide,'dungeons')) ||
         (dungeons.has(location?.map) && !await store.dungeonRun(account.id,location.map))) location=undefined;
     return {accountId:account.id, username:account.username, name, appearance, skin, achievement, location,
+      localAdmin:!!store.trialId && account.id===store.trialId,
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };

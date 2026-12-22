@@ -102,12 +102,16 @@ export function* enterDungeonRun(runId,accountId,now=Date.now()) {
 }
 
 // Serialize simultaneous deaths against the shared pool and boss settlement.
-export function* eliminateDungeonRun(runId,accountId,now=Date.now()) {
+export function* eliminateDungeonRun(runId,accountId,now=Date.now(),localAdminId) {
   const [open]=yield query('select id from @dungeon_runs where id=? and completed_at is null @lock',runId);
   if (!open) return;
   const [member]=yield query('select entered_at from @dungeon_run_members where run_id=? and account_id=? and eliminated_at is null',runId,accountId);
   if (member?.entered_at==null) return;
   const [rules]=yield query('select revives from @dungeon_rules where run_id=?',runId);
+  if(localAdminId && accountId===localAdminId){
+    yield query('update @dungeon_run_members set x=null,y=null where run_id=? and account_id=?',runId,accountId);
+    return rules?.revives;
+  }
   if (rules?.revives>0) {
     yield query('update @dungeon_rules set revives=revives-1 where run_id=?',runId);
     yield query('update @dungeon_run_members set x=null,y=null where run_id=? and account_id=?',runId,accountId);
@@ -118,7 +122,7 @@ export function* eliminateDungeonRun(runId,accountId,now=Date.now()) {
 
 // The party lock precedes the run lock, as in reservation and party changes.
 // A disconnect never calls this path. A settled boss has already paid out.
-export function* leaveDungeonRun(runId,accountId,now=Date.now()){
+export function* leaveDungeonRun(runId,accountId,now=Date.now(),localAdminId){
   const [party]=yield query(`select p.id,p.leader_id from @parties p
     where p.id=(select party_id from @dungeon_runs where id=?)
     and p.id=(select party_id from @party_members where account_id=?) @lock`,runId,accountId);
@@ -131,7 +135,7 @@ export function* leaveDungeonRun(runId,accountId,now=Date.now()){
   if(run.completed_at==null){
     closed=yield* releaseSeat(runId,accountId,now);
     const used=yield* usedChests(accountId,now);
-    if(used<dailyChests)yield* consumeChest(accountId,now,used);
+    if(accountId!==localAdminId && used<dailyChests)yield* consumeChest(accountId,now,used);
   }
   if(!party)return closed;
   // Do not detach a member who has already joined a newer run.

@@ -56,6 +56,7 @@
   <link rel="stylesheet" href="./src/ui/material-guide.css">
   <link rel="stylesheet" href="./src/ui/material-grade.css">
   <link rel="stylesheet" href="./src/ui/jade-hud.css">
+  <link rel="stylesheet" href="./src/ui/character-sheet.css">
 </head>
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
@@ -914,21 +915,48 @@
       <button type="button" class="hud-dialog-close" aria-label="Đóng bảng thông tin" autofocus>×</button>
     </header>
     <section data-hud-panel="character" hidden>
-      <div class="character-sheet-heading">
-        <p class="hud-sheet-intro"><strong data-value="name"></strong> · <span data-value="path"></span></p>
-        <button type="button" class="character-appearance-link" data-item-open="relics">Sưu tầm</button>
-        <button type="button" class="character-appearance-link" data-open-appearance>Ngoại trang</button>
+      <div class="ink-sheet">
+        <aside>
+          <div class="sun"></div>
+          <svg viewBox="0 0 500 200" aria-hidden="true">
+            <path id="ink-crane" d="M42 154q16 -2 24 9q8 -9 22 -5q-13 -1 -22 9q-12 -11 -24 -13" fill="currentColor"/>
+            <use href="#ink-crane" transform="translate(37 13) scale(.75)"/>
+            <use href="#ink-crane" transform="translate(364 68) scale(.65)"/>
+          </svg>
+          <h1 data-value="name"></h1>
+          <span class="seal" data-value="path"></span>　<span data-value="realm"></span>
+          <canvas class="hero" width="864" height="800" aria-hidden="true"></canvas>
+          <nav>
+            <button type="button" data-open-appearance><img src="./assets/ui/equipment/hoang-bac-minh-armor.png" alt="">Ngoại trang</button>
+            <button type="button" data-item-open="relics"><img src="./assets/ui/menu/daily.png" alt="">Sưu tầm</button>
+          </nav>
+        </aside>
+        <section>
+          <header>Nhân vật</header>
+          <div class="power">
+            <strong>Chiến lực</strong><span class="power-score"><em data-value="power"></em></span>
+            <div>Nhân vật<b data-value="personal"></b><br>Linh thú<b data-value="pet"></b></div>
+          </div>
+          <dl class="ink-paths">
+            <div><dt>Kiếm đạo</dt><dd data-value="dao"></dd></div>
+            <div><dt>Đan sư</dt><dd data-value="alchemy"></dd></div>
+            <div><dt>Linh căn</dt><dd data-value="roots"></dd></div>
+            <div><dt>Linh thú chủ</dt><dd data-value="companion"></dd></div>
+          </dl>
+          <h3>Trạng thái</h3>
+          <div class="ink-meters">
+          <p style="--h:#af4330"><span>Máu</span><i></i><b data-value="health"></b></p>
+          <p style="--h:#29678d"><span>Chân khí</span><i></i><b data-value="qi"></b></p>
+          <p style="--h:#29816a"><span>Thể lực</span><i></i><b data-value="stamina"></b></p>
+          <p style="--h:#78508e"><span>Kiếm ý</span><i></i><b data-value="intent"></b></p>
+          </div>
+          <h3>Chiến đấu</h3>
+          <div class="line"><span>Tấn công <b data-value="attack"></b></span><span>Phòng ngự <b data-value="defense"></b></span><span>Giảm sát thương <b data-value="damageReduction"></b></span></div>
+          <div class="line">Sát thương combo <small>Mục tiêu có 0 Phòng ngự</small><b data-value="comboDamage"></b></div>
+          <div class="hits"></div>
+          <div class="line">Lướt tối đa <small data-value="cost"></small><b data-value="dashes"></b></div>
+        </section>
       </div>
-      <dl class="hud-sheet-stats">
-        <div><dt>Cảnh giới</dt><dd data-value="realm"></dd></div>
-        <div><dt>Chiến lực</dt><dd data-value="power"></dd></div>
-        <div><dt>Máu</dt><dd data-value="health"></dd></div>
-        <div><dt>Chân khí</dt><dd data-value="qi"></dd></div>
-        <div><dt>Thể lực</dt><dd data-value="stamina"></dd></div>
-        <div><dt>Tấn công</dt><dd data-value="attack"></dd></div>
-        <div><dt>Phòng ngự</dt><dd><span data-value="defense"></span> <small class="hud-stat-detail" data-value="damageReduction"></small></dd></div>
-        <div><dt>Sát thương combo <small class="hud-stat-detail">Mục tiêu 0 Phòng ngự</small></dt><dd data-value="comboDamage"></dd></div>
-      </dl>
       <div class="cultivation-footer" data-defense-lesson hidden>
         <p data-defense-comparison></p>
         <button type="button" data-confirm-defense>Xác nhận Phòng ngự</button>

@@ -1,10 +1,15 @@
 import {plantGardens} from './gardens.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {buildBridge,bridgeOffset,fitBridgeToBanks} from '../tong-mon/bridges.js';
+import {pathPoint} from './road-plan.js';
+import {bridgeIndex,onRail,walkDeck} from './bridge-contact.js';
+export {railOffset} from './bridge-contact.js';
 
 export const mapWidth=8400,mapHeight=6400,cell=8,cols=mapWidth/cell,rows=mapHeight/cell;
 export const VOID=0,LAND=1,ROAD=2,POOL=3,DECK=4;
 export const spawn=[4200,5864],sealY=1576;
+// Half extents on the ground. The two receding sides are foreshortened by half.
+export const guardianBase={width:55,depth:36,cut:18};
 // Anchor of each island, then principal radii. Two halls share a progression step.
 export const sites=[
   ['Thiên Môn Khẩu',...spawn,604,367],
@@ -28,7 +33,7 @@ export function zoneAt(x,y){
   }
   return label;
 }
-export const courts=[[4200,5864,263,143],[4200,4736,350,182],[6560,4584,346,191],
+export const courts=[[4200,5864,263,208],[4200,4736,350,182],[6560,4584,346,191],
   [4200,3168,471,284],[2096,1480,366,209],[6296,1480,365,210],[4200,1688,288,190],[4200,672,515,301]];
 const routes=[
   [0,1,0],[1,2,-270],[1,3,182],[2,4,-250],[3,5,218],
@@ -36,6 +41,38 @@ const routes=[
   [2,6,165],[3,6,-153],[4,6,148],[5,6,-120],[1,6,0],[6,9,0]
 ];
 const index=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
+export function railPosts({start,end}){
+  const n=Math.max(2,Math.ceil((end-start)/94));
+  return Array.from({length:n+1},(_,i)=>start+(end-start)*i/n);
+}
+// No dash destination may end up in a disconnected sliver of rock.
+function retainPaths(grid,solid,margin){
+  const queue=new Uint32Array(grid.length);
+  let end=0;
+  function visit(i){
+    if(!solid[i]&&(grid[i]===LAND||grid[i]===ROAD||grid[i]===DECK)){
+      solid[i]=2;
+      queue[end++]=i;
+    }
+  }
+  visit(index(...spawn));
+  for(let n=0;n<end;n++){
+    const i=queue[n];
+    if(i%cols)visit(i-1);
+    if(i%cols!==cols-1)visit(i+1);
+    if(i>=cols)visit(i-cols);
+    if(i<grid.length-cols)visit(i+cols);
+  }
+  for(let i=0;i<solid.length;i++){
+    // A detached fleck of soil would seed an entire hanging wall. Keep
+    // planted and built ground (solid=1), only discard unreachable soil.
+    if(solid[i]===0&&grid[i]===LAND){
+      margin[i]=-1;
+      grid[i]=VOID;
+    }
+    solid[i]=solid[i]===2?0:1;
+  }
+}
 let cache;
 export function landscape(){
   if(cache)return cache;
@@ -71,20 +108,24 @@ export function landscape(){
     grid[k]=margin[k]>=0?LAND:VOID;
   }
   // The pool has an outlet over the southern lip and a dry bank to the west.
-  for(const [x,y,w,h] of [[7304,3032,337,303],[7376,3264,154,198],[7384,3464,65,300],[6072,1304,118,78],[6520,1304,118,78]]){
+  // The paired sockets of the eastern court are recessed within its rim.
+  for(const [x,y,w,h] of [[7304,3032,337,303],[7376,3264,154,198],[7384,3464,65,300],[6072,1320,70,26],[6520,1320,70,26]]){
     oval(x,y,w,h,(k,d,u,v)=>{if(grid[k]&&d<.94+.06*Math.sin(u/27+v/18))grid[k]=POOL;});
   }
   const bridges=[],paths=[];
   for(const [from,to,bow] of routes){
     const [,x,y]=from===3&&to===5?['',6880,4584]:sites[from],[,a,b]=sites[to],dx=a-x,dy=b-y,len=Math.hypot(dx,dy);
     const bend=[.33,.67].map(f=>[x+dx*f-bow*dy/len,y+dy*f+bow*dx/len]);
-    const bridge=fitBridgeToBanks(buildBridge({points:[[x,y],[a,b]],bend,width:bow?110:136,id:'west',entries:['sword','sword']}),bank);
+    // Compress the transverse axis of an east-west deck toward the road
+    // pitch, retaining enough room for two feet beside the balusters.
+    const width=bow?Math.round(110-20*(dx/len)**2):136;
+    const bridge=fitBridgeToBanks(buildBridge({points:[[x,y],[a,b]],bend,width,id:'west',entries:['sword','sword']}),bank);
     bridge.chained=from===2||to===2;
     bridges.push(bridge);
-    paths.push(bridge.stations.map(p=>[p.x,p.y]));
+    paths.push(bridge.stations.map(pathPoint));
     for(let i=0;i<=bridge.length;i+=4){
-      const p=bridge.along(i);
-      oval(p.x,p.y,62,56,k=>{if(grid[k]===LAND)grid[k]=ROAD;});
+      const [u,v]=pathPoint(bridge.along(i));
+      oval(u,v,62,56,k=>{if(grid[k]===LAND)grid[k]=ROAD;});
     }
     for(let i=bridge.start-6;i<bridge.end+6;i+=3)
       for(let j=7-bridge.width/2;j<=bridge.width/2-7;j+=3)grid[index(...bridgeOffset(bridge.along(i),j))]=DECK;
@@ -98,7 +139,16 @@ export function landscape(){
     add(kind,x,y,w);
     for(const s of [-1,1]){
       oval(x+s*w*.29,y-9,w*.13,22,k=>solid[k]=1);
-      add('lion',x+s*w*.63,y+28,101,41,s<0);
+      // Seat the entire plinth inside the chamfered court, clear of the
+      // gate columns. Only the masonry at foot level obstructs a walker.
+      const inner=kind==='seal',u=x+s*(inner?224:192),v=y+(inner?48:64);
+      const {width,depth,cut}=guardianBase;
+      props.push({kind:'qilin',x:u,y:v,w:width*2,flip:s>0,inner});
+      for(let dy=-Math.floor(depth/(2*cell))*cell;dy<=depth/2;dy+=cell){
+        const reach=width-Math.max(0,Math.abs(dy)*2-depth+cut);
+        const n=Math.round(reach/cell),middle=index(u,v+dy);
+        solid.fill(1,middle-n,middle+n+1);
+      }
     }
   }
   add('hall',6560,4488,317,145);
@@ -111,6 +161,7 @@ export function landscape(){
     add('pillar',Math.round(4200+420*Math.cos(a)),Math.round(3168+253*Math.sin(a)),80,30);
   }
   for(const s of [-1,1]){
+    oval(4200+s*260,428,121,31,k=>solid[k]=1);
     add('ruin',4200+s*205,4624,256,118,s>0);
     add('hammer',2096+s*233,1440,144,58,s>0);
     add('spear',6296+s*233,1440,149,55,s>0);
@@ -119,24 +170,22 @@ export function landscape(){
     for(const [x,y,w,h] of courts)if(x!==4200||y!==3168)add('lamp',x+s*w*.59,y+h*.75,48,12);
   }
   plantGardens(add);
-  for(const [x,y,text] of [[4056,5592,'Cổ Điện ↑'],[3976,4992,'← Đoạn Vân Nhai'],[4424,4992,'Phù Không Các →'],
+  for(const [x,y,text] of [[3864,5616,'Cổ Điện ↑'],[3976,4992,'← Đoạn Vân Nhai'],[4424,4992,'Phù Không Các →'],
     [1904,4632,'Thạch Lâm ↑'],[6744,4832,'Linh Trì ↑'],[4064,1944,'Lôi Long ↑']])add('sign',x,y,116,9,false,text);
-  for(const b of bridges){
-    for(const d of [b.start-25,b.end+25]){
-      const p=b.along(d);
-      for(const s of [-1,1]){
-        const [x,y]=bridgeOffset(p,s*(b.width/2-9));
-        if(bank(x,y)>2)add('lamp',Math.round(x),Math.round(y),48,9);
-      }
-    }
-  }
+  retainPaths(grid,solid,margin);
   props.sort((a,b)=>a.y-b.y);
-  return cache={at,bank,grid,solid,props,paths,bridges};
+  return cache={at,bank,grid,solid,props,paths,bridges,bridgeAt:bridgeIndex(bridges)};
 }
 export function canWalk(x,y,open=true){
   if(!open&&y<sealY&&Math.abs(x-4200)<1050)return false;
-  const {at,solid}=landscape(),k=at(x,y);
-  return (k===ROAD||k===LAND||k===DECK)&&!solid[index(x,y)];
+  const {at,solid,bridgeAt}=landscape(),k=at(x,y);
+  if((k!==ROAD&&k!==LAND&&k!==DECK)||solid[index(x,y)])return false;
+  const b=bridgeAt(x,y);
+  return !b||!onRail(b,x,y);
+}
+export function resolveStep(x,y,dx,dy,walk){
+  const b=landscape().bridgeAt(x,y);
+  if(b)return walkDeck(b,x,y,dx,dy,walk);
 }
 
 // Fixed flanks at the forks and courtyards, then four pairs on the lake.

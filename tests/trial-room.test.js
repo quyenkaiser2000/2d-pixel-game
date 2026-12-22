@@ -4,6 +4,15 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trials,trialSpawns,sealY,geography} from '../src/maps/trials.js';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
 
+for(const plan of trials)test(plan.name+' · phòng thử chỉ có boss và mở lối vào',()=>{
+  const trial=createTrialRoom(plan,{preview:true,mode:0},1,()=>true,()=>1,()=>{});
+  const boss=trialSpawns(plan).at(-1);
+  const {progress,mobs}=trial.snapshot(Date.now());
+  assert.equal(progress.open,true);
+  assert.deepEqual(mobs.map(m=>m.species),[boss.species]);
+  assert.ok(trial.canWalk(boss.x,boss.y+170));
+});
+
 for(const plan of trials)for(const mode of [0,1,2]){
   test(plan.name+' · mức '+mode+': dọn đủ quái, không hồi sinh, đội khác độc lập',()=>{
     const room={mode,expiresAt:900000},news=[];

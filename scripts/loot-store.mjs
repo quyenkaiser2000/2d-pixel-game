@@ -185,7 +185,7 @@ export function* rewardBatDefeat(runId,encounter,ids,now) {
   return yield* rewardEach(eligible,'ice-bat',`bat:${runId}:${encounter}`,now,runId);
 }
 
-export function* settleIceDungeon(runId,ids,now) {
+export function* settleIceDungeon(runId,ids,now,localAdminId) {
   const [run]=yield query('select dungeon_id from @dungeon_runs where id=? and completed_at is null @lock',runId);
   if (!run) return [];
   const [rules]=yield query('select mode from @dungeon_rules where run_id=?',runId);
@@ -195,7 +195,7 @@ export function* settleIceDungeon(runId,ids,now) {
   for (const accountId of yield* dungeonRecipients(runId,ids)) {
     const used=yield* usedChests(accountId,now);
     let gifts=null;
-    if (used<dailyChests) {
+    if (accountId===localAdminId || used<dailyChests) {
       const [prior]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',accountId,run.dungeon_id,mode);
       const table={...base,
         guaranteed:base.guaranteed.map(g=>!prior && g.id==='linh-thach'?{...g,count:g.count+config.first}:g),
@@ -203,7 +203,7 @@ export function* settleIceDungeon(runId,ids,now) {
       gifts=yield* putLoot(accountId,event,source,now,runId,{table});
       if (!gifts) continue;
       if (!prior) yield query('insert into @dungeon_clears (account_id,dungeon_id,mode) values (?,?,?)',accountId,run.dungeon_id,mode);
-      yield* consumeChest(accountId,now,used);
+      if(accountId!==localAdminId)yield* consumeChest(accountId,now,used);
     }
     results.push({accountId,source,event,gifts});
   }

@@ -7,8 +7,11 @@ const walkSpeedX = 136.5, walkSpeedY = 102;
 // 245.7 map units in 2.5 seconds on level ground.
 const groundWalkRate = .72;
 
-export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
+export function createSwordsman([x, y], terrain, leavesFootprint, input, isSlippery,
   player = createPlayer(), movementSpeedAt, autoRun, slideAlong, smoothMovement = () => false, arenaMovement = () => false) {
+  // Simple maps need only a walk predicate. Curved rails can resolve a
+  // full step before the usual per-axis fallback on both client and server.
+  const {canWalk,resolveStep}=typeof terrain==='function'?{canWalk:terrain}:terrain;
   const {maxHp, maxQi, maxStamina} = player.stats;
   const hero = {
     player,
@@ -99,11 +102,16 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     if(!waypoint) {
       if (!vx && !vy) { hero.stride = 0; return; }
       const nx=x+vx*dt, ny=y+vy*dt;
-      if (canWalk(nx,y)) hero.x = nx;
-      else vx=0;
-      if (canWalk(hero.x,ny)) hero.y = ny;
-      else vy=0;
-      if(hero.x===x && hero.y===y && slideAlong){
+      const step=resolveStep?.(x,y,nx-x,ny-y,canWalk);
+      if(step){
+        [hero.x,hero.y]=step;
+      }else{
+        if (canWalk(nx,y)) hero.x = nx;
+        else vx=0;
+        if (canWalk(hero.x,ny)) hero.y = ny;
+        else vy=0;
+      }
+      if(!step && hero.x===x && hero.y===y && slideAlong){
         const step=slideAlong(x,y,nx-x,ny-y);
         if(step && canWalk(...step) && canWalk((x+step[0])/2,(y+step[1])/2)) [hero.x,hero.y]=step;
       }

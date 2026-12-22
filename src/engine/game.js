@@ -12,7 +12,7 @@ import { createSwordControls } from '../skills/sword-action-buffer.js';
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player, manualZoom, mapId) {
   if (['sa-mac','lien-vu'].includes(mapId)) world=playerTerrain(world,player);
   const autoRun=createAutoRun(world);
-  const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
+  const character = createSwordsman(world.spawn, world, world.leavesFootprint, input,
     undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active(), () => pvp.arena());
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;

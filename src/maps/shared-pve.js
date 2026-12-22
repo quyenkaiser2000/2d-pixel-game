@@ -8,6 +8,7 @@ import {trials,geography} from './trials.js';
 export const sharedPveMaps = new Map([
   [tideId,battlefield],
   ...trials.map(t=>[t.id,{boss:{name:t.boss,id:t.id+'-boss'},arena:()=>false,
+    resolveStep:geography(t.id).resolveStep,
     canWalk:(x,y)=>geography(t.id).canWalk(x,y,true),spawn:geography(t.id).spawn,mapWidth:geography(t.id).mapWidth,mapHeight:geography(t.id).mapHeight}]),
   [iceVeinMapId,{boss:iceBoss,arena:isBossRoom,canWalk:iceWalk,spawn:iceSpawn,mapWidth:iceWidth,mapHeight:iceHeight}],
   [seaMapId,{boss:kunBoss,arena:inKunWaters,canWalk:seaWalk,spawn:seaSpawn,mapWidth:seaWidth,mapHeight:seaHeight}]

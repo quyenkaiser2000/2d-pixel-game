@@ -11,19 +11,19 @@ export function plantGardens(add){
   for(const side of [-1,1]){
     function pair(kind,x,y,w){group(kind,[[4200+side*x,y,-side*w]]);}
     pair('pine',434,5756,144);
-    pair('pine',354,5820,201);
+    pair('pine',392,5820,201);
     pair('pine',362,5952,125);
     pair('pine',492,4480,196);
     pair('pine',612,4550,168);
-    pair('dead',440,4616,125);
+    pair('dead',458,4616,125);
     pair('pine',510,5008,164);
     pair('pine',376,5072,210);
     pair('pine',418,1576,154);
-    pair('pine',350,1612,129);
+    pair('pine',391,1648,129);
     pair('pine',365,1904,160);
     // Exposed quartz ridges frame the arena while leaving its six exits open.
     for(const [dx,y,w] of [[508,2752,195],[632,2844,161],[479,2828,111],[696,2942,92],
-      [246,368,151],[419,398,202],[568,484,136],[670,784,181],[568,860,116]]){
+      [246,284,151],[419,302,202],[646,484,136],[670,784,181],[644,860,116]]){
       pair('peak',dx,y,w);
       pair('gem',dx-48,y+18,51);
     }
@@ -45,7 +45,7 @@ export function plantGardens(add){
   // Temple gardens share the same axis as the hall they belong to.
   for(const side of [-1,1]){
     for(const [x,y,kind] of [[2096,1480,'pine'],[6296,1480,'maple']]){
-      for(const [dx,dy,w] of [[524,-228,161],[444,-152,211],[554,-76,187],[438,-5,133]])
+      for(const [dx,dy,w] of [[524,-228,161],[488,-152,211],[554,-76,187],[470,-5,133]])
         group(kind,[[x+side*dx,y+dy,-side*w]]);
     }
   }

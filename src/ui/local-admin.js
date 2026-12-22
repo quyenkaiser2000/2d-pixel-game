@@ -1,8 +1,9 @@
+import {dungeons} from '../maps/dungeons.js';
 import {equipmentItems,equipmentMaterials} from '../characters/equipment.js';
 import {artifacts} from '../characters/artifact-catalog.js';
 import {cultivationTiers,mortalTier} from '../characters/cultivation-tiers.js';
 
-export function bindLocalAdmin(settings,openDialog,accounts,getHero) {
+export function bindLocalAdmin(settings,openDialog,accounts,getHero,previewBoss) {
   const entry=document.createElement('button');
   entry.type='button';
   entry.className='trial-entry';
@@ -17,6 +18,13 @@ export function bindLocalAdmin(settings,openDialog,accounts,getHero) {
       <button type="button" class="hud-dialog-close" aria-label="Đóng">×</button>
     </header>
     <p data-profile></p>
+    <div class="trial-grid">
+      <section><h3>Thử boss bí cảnh</h3>
+        <div><select name="dungeon" aria-label="Chọn bí cảnh"></select>
+          <button data-action="boss">Vào thẳng khu boss</button></div>
+        <small>Phòng riêng đã mở kết giới. Không trừ lượt, không nhận thưởng.</small>
+      </section>
+    </div>
     <div class="trial-grid">
       <section><h3>Tu vi</h3><select aria-label="Chọn cảnh giới" name="tier"></select>
         <button data-action="tier">Đặt tầng · 100% tu vi</button>
@@ -49,6 +57,8 @@ export function bindLocalAdmin(settings,openDialog,accounts,getHero) {
   const find=s=>dialog.querySelector(s);
   const field=k=>find('[name="'+k+'"]');
   const options=(key,rows)=>rows.forEach(([label,id])=>field(key).add(new Option(label,id)));
+  options('dungeon',Array.from(dungeons,([id,d])=>[d.name,id]));
+  field('dungeon').value='van-moc';
   options('tier',[mortalTier,...cultivationTiers].map(t=>[t.label,t.id]));
   options('artifacts',[['Cả 6 pháp bảo',''],...artifacts.map(a=>[a.name,a.id])]);
   options('level',[5,4,3,2,1].map(n=>['Tầng '+n,n]));
@@ -71,6 +81,11 @@ export function bindLocalAdmin(settings,openDialog,accounts,getHero) {
   dialog.addEventListener('click',async e=>{
     const action=e.target.dataset.action;
     if (!action || busy) return;
+    if(action==='boss'){
+      dialog.close();
+      await previewBoss(field('dungeon').value);
+      return;
+    }
     if (['all','mounts','reset'].includes(action) && confirm!==action) {
       confirm=action;
       status.textContent=action==='reset'?'Bấm lần nữa để bỏ thay đổi của bản thử.':'Bấm lần nữa để xác nhận thay chuồng linh thú trên bản thử.';

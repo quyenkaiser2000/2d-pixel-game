@@ -39,7 +39,10 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
     const unit=createHunt(foe,{x,y},{index,slot:index%5},canWalk,defeat,hitPlayer,()=>true,packs.get(pack),multiplier);
     alive.set(unit.key,{unit,i});
   }
-  roster.forEach(spawn);
+  if(room.preview){
+    open=true;
+    spawn(boss,roster.length);
+  }else roster.forEach(spawn);
   function* nearby(point){
     for(const {unit} of alive.values()){
       const p=unit.target();

@@ -1,11 +1,11 @@
 import {bindArtifactPanel} from './artifact-panel.js';
 import {bindAlchemyPanel} from './alchemy-panel.js';
 import {bindMountPanel} from './mount-panel.js';
-import { calculateDamageReduction, calculateSwordComboDamage } from '../skills/combat-stats.js';
+import { bindCharacterSheet } from './character-sheet.js';
 import { bindEquipmentPanel } from './equipment-panel.js';
 import { bindEnhancementPanel } from './enhancement-panel.js';
 import { bindForgePanel } from './forge-panel.js';
-import { displayedStamina, formatMeterValue, formatNumber, setText } from './hud.js';
+import { formatNumber, setText } from './hud.js';
 import { bindSkillsPanel } from './skills-panel.js';
 import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
 import { bindAppearancePanel } from './appearance-panel.js';
@@ -22,7 +22,7 @@ const pageNames = {
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
   quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Linh thú'
 };
-const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:3});
+
 
 export function bindFeatureDialog(dialog, actions) {
   const title = dialog.querySelector('#feature-heading');
@@ -57,6 +57,9 @@ export function bindFeatureDialog(dialog, actions) {
       return changed;
     }
   });
+  const renderCharacter = bindCharacterSheet(dialog.querySelector('[data-hud-panel="character"]'));
+  let refreshSheet;
+  dialog.addEventListener('close', () => clearInterval(refreshSheet));
   const defenseLesson = dialog.querySelector('[data-defense-lesson]');
   const defenseComparison = defenseLesson.querySelector('[data-defense-comparison]');
   const confirmDefense = defenseLesson.querySelector('[data-confirm-defense]');
@@ -102,18 +105,10 @@ export function bindFeatureDialog(dialog, actions) {
   function showFeature(page, hero, combatPower, highlight) {
     viewedHero = hero;
     viewedCombatPower = combatPower;
-    const {hp, qi, stamina, player} = hero;
-    const {name, tier, stats} = player;
+    const {player} = hero;
     const instruction=actions.trainingInstruction?.(page);
-    const {maxHp, maxQi, maxStamina, attack, defense} = stats;
-    const values = {
-      name, realm:tier.label, path:player.cultivationPath, power:formatNumber(combatPower),
-      health:formatMeterValue(hp, maxHp), qi:formatMeterValue(qi, maxQi),
-      stamina:formatMeterValue(displayedStamina(stamina, maxStamina), maxStamina),
-      attack:formatNumber(attack), defense:formatNumber(defense), comboDamage:formatNumber(calculateSwordComboDamage(stats)),
-      damageReduction:`Giảm ${percent.format(calculateDamageReduction(defense))}`
-    };
-
+    clearInterval(refreshSheet);
+    dialog.classList.toggle('ink-profile', page === 'character');
     setText(title, pageNames[page]);
     icon.dataset.hudPage = page;
     dialog.dataset.appearance = String(page === 'appearance' || page === 'achievements' || page === 'mounts');
@@ -130,11 +125,15 @@ export function bindFeatureDialog(dialog, actions) {
         tip.hidden=!instruction;
         if (instruction) setText(tip,instruction);
       }
-      for (const field of view.querySelectorAll('[data-value]')) {
-        setText(field, values[field.dataset.value]);
-      }
+
     }
     if (page === 'character') {
+      const update = () => renderCharacter(hero, actions.practicePath());
+      update();
+      refreshSheet = setInterval(() => {
+        if (dialog.open) update();
+        else clearInterval(refreshSheet);
+      }, 250);
       defenseLesson.hidden = actions.trainingLesson(player) !== 'lesson-armor-defense';
       if (!defenseLesson.hidden) {
         const comparison = actions.trainingArmorDefense(player);

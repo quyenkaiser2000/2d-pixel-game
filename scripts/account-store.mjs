@@ -618,7 +618,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
       readCranePending: (id,birdId) => runSqlite(db,readCranePending(id,birdId)),
       recordCraneLanding: (...args) => transaction(()=>runSqlite(db,recordCraneLanding(...args))),
       rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),
-      settleIceDungeon: (...args) => transaction(()=>runSqlite(db,settleIceDungeon(...args))),
+      settleIceDungeon: (runId,ids,now) => transaction(()=>runSqlite(db,settleIceDungeon(runId,ids,now,trialId))),
       persistBossLoot: (...args) => transaction(()=>runSqlite(db,persistBossLoot(...args))),
       loot(hash,tab,command) {
         try { return transaction(()=>{
@@ -682,8 +682,8 @@ export async function openAccountStore(file, legacyFile, trialName) {
       addWorldBossDamage: (id,lifeId,entries) => transaction(() => runSqlite(db,addWorldBossDamage(id,lifeId,entries))),
       loadWorldBossResult: id => runSqlite(db,loadWorldBossResult(id)),
       worldBossContributions: (id,lifeId,options) => runSqlite(db,worldBossContributions(id,lifeId,options)),
-      leaveDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,leaveDungeonRun(runId,accountId,now))),
-      eliminateDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,eliminateDungeonRun(runId,accountId,now))),
+      leaveDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,leaveDungeonRun(runId,accountId,now,trialId))),
+      eliminateDungeonRun: (runId,accountId,now) => transaction(()=>runSqlite(db,eliminateDungeonRun(runId,accountId,now,trialId))),
       finishDungeonRun: (id,now) => runSqlite(db,finishDungeonRun(id,now)),
       saveDungeonPosition: (id,accountId,position) => runSqlite(db,saveDungeonPosition(id,accountId,position)),
       partyDungeons(hash,tab,command) {
@@ -692,7 +692,11 @@ export async function openAccountStore(file, legacyFile, trialName) {
           if (!account) return {status:401};
           if (!allowed(account.id,hash,tab)) return {status:423};
           if (!appearanceFor.get(account.id) && !revisionFor.get(account.id)) return {status:409};
-          return runSqlite(db,managePartyDungeons(account.id,command));
+          const view=runSqlite(db,managePartyDungeons(account.id,command));
+          if(trialId && account.id===trialId && view.items){
+            for(const item of view.items)item.unlimited=true;
+          }
+          return view;
         });
       },
       achievements(hash, tab, id) {

@@ -4,6 +4,7 @@ import {directions} from '../src/characters/directions.js';
 import {mountBoost} from './mount-combat.mjs';
 import {isMounted} from '../src/characters/mounts.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
+import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {dashDistance,dashDodgeSeconds,dashProgress} from '../src/net/pvp-rules.js';
 import {dashStaminaCost} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect} from '../src/skills/pha-phong-kiem.js';
@@ -26,7 +27,8 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     },
     cancel(){waypoint=undefined;}
   };
-  const character=createSwordsman([origin.x,origin.y],canWalk,()=>false,{axes:()=>axes},
+  const terrain={canWalk,resolveStep:sharedPveMaps.get(player.map)?.resolveStep};
+  const character=createSwordsman([origin.x,origin.y],terrain,()=>false,{axes:()=>axes},
     undefined,player,undefined,autoRun);
   const {hero}=character;
   const practice = player.swordPractice ??= {};

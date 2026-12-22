@@ -26,6 +26,23 @@ test('Admin local chỉ sửa bản sao và từ chối phiên ngoài quyền',a
   const claim=async()=>assert.equal((await trial.play(hash,tab,'claim')).status,200);
   await claim();
   assert.equal(act('stones',{amount:-1}).status,400);
+  const dungeon=action=>trial.partyDungeons(hash,tab,{action,id:'dong-bang-mach',mode:0});
+  for(let i=0;i<5;i++){
+    dungeon('create');
+    dungeon('ready');
+    const view=dungeon('enter');
+    assert.ok(view.items.every(item=>item.unlimited && item.used===0));
+    const run=trial.dungeonRun(account.id,'dong-bang-mach'),now=Date.now();
+    assert.ok(trial.enterDungeonRun(run.id,account.id,now));
+    assert.equal(trial.eliminateDungeonRun(run.id,account.id,now),run.revives);
+    if(i>0){
+      const [reward]=trial.settleIceDungeon(run.id,[account.id],now);
+      assert.ok(reward.gifts.length);
+      assert.deepEqual(trial.settleIceDungeon(run.id,[account.id],now),[]);
+    }
+    trial.leaveDungeonRun(run.id,account.id,now);
+  }
+  assert.ok(dungeon().items.every(item=>item.used===0));
   assert.equal(act('all',{revision:0}).status,409);
   const result=act('all');
   assert.equal(result.status,200);

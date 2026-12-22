@@ -128,7 +128,7 @@ export function createHuntRenderer(ctx,hero) {
       if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
-        const slope=palace || species.area==='van-moc';
+        const slope=palace || thunder || species.area==='van-moc';
         if(slope)ctx.translate(-Math.round(x),-Math.round(y));
         else {
           const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
@@ -152,7 +152,7 @@ export function createHuntRenderer(ctx,hero) {
           ctx.fillRect(0,-attack.width,attack.reach,attack.width*2);
           ctx.strokeRect(0,-attack.width,attack.reach,attack.width*2);
         }
-        if(thunder&&hunt.phase==='recovery')lightningImpact(ctx,attack,hunt.attack);
+        if(thunder&&hunt.phase==='recovery')lightningImpact(ctx,attack,hunt,project);
         ctx.restore();
       }
       if (image.complete && image.naturalWidth) {

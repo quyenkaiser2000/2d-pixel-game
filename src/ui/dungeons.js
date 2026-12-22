@@ -113,7 +113,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     }
     const visit=visits.get(selected.id);
     const inside=activeMap()===selected.id;
-    const exhausted=visit && visit.used>=visit.limit;
+    const exhausted=visit && !visit.unlimited && visit.used>=visit.limit;
     const cleared=visit?.cleared??[];
     const low=points()<(selected.level??5);
     const config={...difficultyModes[mode],...(selected.level?trialModes[mode]:{})},locked=low || mode>0 && !cleared.includes(mode-1);
@@ -121,14 +121,14 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     const preview=visit && (mode!==visit.mode || party && party.destination!==selected.id);
     const members=party?.members ?? [];
     const canStart=party?.leader && members.length>=1 && members.length<=3 && members.every(member=>member.ready);
-    count.textContent=`${visit?visit.limit-visit.used:'—'} / ${visit?.limit??selected.dailyLimit}`;
+    count.textContent=visit?.unlimited?'Không giới hạn':`${visit?visit.limit-visit.used:'—'} / ${visit?.limit??selected.dailyLimit}`;
     modes.forEach((button,index)=>{
       button.setAttribute('aria-pressed',String(index===mode));
       button.disabled=busy || Boolean(visit?.active || party && !party.leader);
       button.lastChild.textContent=!visit?'—':cleared.includes(index)?'Đã vượt':index && !cleared.includes(index-1)?'Chưa mở':'Có thể vào';
     });
     const metrics=[['Máu thủ lĩnh',Math.round((selected.level?config.hp*(1+.35*Math.max(0,members.length-1)):bossHpScale(mode,members.length||1))*100)+'%'],
-      ['Sát thương',Math.round(config.damage*100)+'%'],['Hồi sinh chung',visit?.revives??config.revives],
+      ['Sát thương',Math.round(config.damage*100)+'%'],['Hồi sinh chung',visit?.unlimited?'∞':visit?.revives??config.revives],
       ['Đồ hiếm','×'+config.rare.toLocaleString('vi-VN')]];
     find('[data-stats]').replaceChildren(...metrics.map(([label,value])=>{
       const node=element('span',label);
@@ -170,6 +170,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       say(inside?'Rời bí cảnh sẽ tự rời đội và không thể vào lại phòng này.':
         low?'Cần '+pointsLabel(selected.level??5)+' để vào.':locked?'Cần vượt mức '+difficultyModes[mode-1].name+' để mở.' :
         exhausted?'Đã hết lượt thưởng. Bạn vẫn có thể hỗ trợ đội.' :
+        visit?.unlimited?'Admin local · Không giới hạn lượt thưởng và hồi sinh.':
         visit?.active?'Đội còn '+visit.revives+' lượt hồi sinh chung. Gục sẽ trở về Tông Môn.':
         party && !canStart ? (self?.ready?'Đang chờ đội mở phòng.':'Xác nhận sẵn sàng trong 90 giây.'):'');
 

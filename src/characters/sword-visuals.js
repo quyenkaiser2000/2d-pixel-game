@@ -39,6 +39,7 @@ const woodenBlade=['#523824','#ba8146','#ebc181'];
 
 // Cosmetic only: no changes to hitboxes or combat range.
 const gradeScale={ha:.87,trung:.92,thuong:.96,cuc:1};
+export const swordGradeScale = grade => gradeScale[grade] ?? 1;
 export function createHeldSwordArt(images, getGrade=()=>undefined) {
   const readySwords=Object.fromEntries(Object.entries({...swordVisuals,...costumeSwordVisuals}).map(([id,visual])=>{
     const image=images[id];
@@ -55,7 +56,7 @@ export function createHeldSwordArt(images, getGrade=()=>undefined) {
       ctx.imageSmoothingEnabled=false;
       ctx.translate(x,y);
       ctx.rotate(Math.atan2(dy,dx)-sword.angle);
-      const factor=sword.bladeLength ? gradeScale[getGrade()]??1 : 1;
+      const factor=sword.bladeLength ? swordGradeScale(getGrade()) : 1;
       const scale=sword.scale*factor;
       ctx.scale(scale,scale);
       // Equipment grips use a 64px canvas. Costume sprites have their own native pivots.

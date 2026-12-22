@@ -20,7 +20,7 @@ import {kheDrillMap} from '../src/maps/khe-truc-drill.js';
 import {fieldPeaceMs,fieldSpeedActive,supplyEffectBase,supplyRestoreShare} from '../src/characters/field-supplies.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {createTrialRoom} from './trial-room.mjs';
-import {trialById} from '../src/maps/trials.js';
+import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {createRegionalHunts} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, tickElements} from './five-elements.mjs';
@@ -641,7 +641,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           return;
         }
         const travelRequest=input.t==='map' && Number.isSafeInteger(input.request);
-        const reportTravel=(position,message)=>send(ws,{t:'travel-result',m:input.m,request:input.request,position,message});
+        const bossPreview=profile?.localAdmin===true && req.socket.remoteAddress==='127.0.0.1' &&
+          input.preview==='boss' && dungeons.has(input.m);
+        const reportTravel=(position,message)=>send(ws,{t:'travel-result',m:input.m,request:input.request,position,message,
+          trial:bossPreview && position ? player.dungeonRoom?.trial?.snapshot(now).progress : undefined});
         if (player.craneFlight) {
           if (travelRequest) reportTravel(undefined,'Hãy đợi Linh Hạc đáp xuống.');
           return;
@@ -697,12 +700,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             return;
           }
           if ((input.m===seaMapId && player.realmAccess?.boss===false) ||
-              (dungeons.has(input.m) && player.realmAccess?.dungeon===false)) {
+              (!bossPreview && dungeons.has(input.m) && player.realmAccess?.dungeon===false)) {
             if (travelRequest) reportTravel(undefined,input.m===seaMapId?'Boss thế giới mở từ Luyện Khí 7.':'Bí cảnh mở từ Luyện Khí 5.');
             else send(ws,{t:'dungeon-denied',m:input.m});
             return;
           }
-          if (trialById.has(input.m) && player.points<trialById.get(input.m).level) {
+          if (!bossPreview && trialById.has(input.m) && player.points<trialById.get(input.m).level) {
             if(travelRequest)reportTravel(undefined,'Cảnh giới chưa đủ để vào bí cảnh.');
             else send(ws,{t:'dungeon-denied',m:input.m});
             return;
@@ -723,7 +726,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             let run;
             try {
               if (player.accountId!=null && player.play && !health.deadUntil) {
-                if (localDungeonPreview && req.socket.remoteAddress==='127.0.0.1' &&
+                if (bossPreview) {
+                  const plan=trialById.get(input.m);
+                  const {x,y}=plan?trialSpawns(plan).at(-1):iceBoss.home;
+                  run={id:'local-boss:'+input.m+':'+player.accountId,preview:true,mode:0,revives:5,
+                    position:{x,y:y+170},enteredAt:now,expiresAt:now+2*60*60*1000};
+                } else if (localDungeonPreview && req.socket.remoteAddress==='127.0.0.1' &&
                     input.preview===true && input.m===iceVeinMapId) {
                   const id='local-preview:'+player.accountId;
                   run={id,preview:true,enteredAt:now,expiresAt:now+2*60*60*1000};
@@ -742,7 +750,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             player.mapChanging=false;
             if (players.get(ws)!==player || player.mapRequest!==mapRequest) return;
             if (!run || !charged || run.expiresAt<=Date.now() || health.deadUntil) {
-              if (travelRequest) reportTravel(undefined,'Lượt vào bí cảnh không còn hiệu lực.');
+              if (travelRequest) reportTravel(undefined,bossPreview
+                ? (health.deadUntil?'Hãy chờ hồi sinh trước khi thử boss.':'Không mở được phòng thử. Hãy đăng nhập lại tài khoản admin local.')
+                : 'Lượt vào bí cảnh không còn hiệu lực.');
               else send(ws,{t:'dungeon-denied',m:input.m});
               return;
             }
@@ -2605,7 +2615,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [id,room] of dungeonRooms) {
       if (room.expiresAt<=now) {
         dungeonRooms.delete(id);
-        if (room.batRewards.length || room.defeatedAt && !room.completed) {
+        if (!room.preview && (room.batRewards.length || room.defeatedAt && !room.completed)) {
           room.positions.clear();
           delete room.boss;
           delete room.bats;

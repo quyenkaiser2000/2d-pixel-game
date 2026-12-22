@@ -667,12 +667,18 @@
     background:radial-gradient(circle at 50% 26%,#ffdf97 3px,transparent 3.6px),
       radial-gradient(ellipse 6px 5px at 50% 94%,#ffdf97 90%,transparent);
   }
-  .game-shell #hud-shortcuts > [data-item-open=bag] {display:none}
+  .game-shell #hud-shortcuts > button:is([data-item-open=bag],[data-hud-page=cultivation]):not([hidden]) {display:none}
+  .game-shell #hud-shortcuts > button:not([hidden]) {
+    padding:1px 0;gap:1px;font-size:clamp(11px,.86vw,13px);
+  }
+  .game-shell #hud-shortcuts > button .hud-shortcut-icon {
+    width:clamp(28px,min(2.35vw,4.6dvh),37px);
+  }
   .game-shell:not([data-tower-battle]):has(#mobile-feature-toggle[aria-expanded=true]) #hud-shortcuts:not([hidden]) {
-    width:clamp(300px,24vw,392px);
+    width:clamp(280px,20vw,336px);
     inset:auto var(--inset) clamp(78px,6vw,100px) auto;
-    gap:6px 0;
-    padding:6px 0;
+    gap:4px 0;
+    padding:4px 0;
   }
   #jade-dock > button > span {width:clamp(26px,2.55vw,46px);height:clamp(26px,2.55vw,46px)}
   #jade-dock .jade-diamond {transform:rotate(45deg) scale(.48)}

@@ -721,6 +721,7 @@ async function decomposeItem(itemId) {
 }
 
 const showFeature = bindFeatureDialog(featureDialog, {
+  practicePath: () => practicePath,
   submitLoot,
   openLootExchange(exchange) {
     featureDialog.close();
@@ -2509,7 +2510,7 @@ function mapEntryIssue(id) {
   }
   const map = maps.get(id);
   if (id===seaMapId && !featureUnlocked(player,'world-boss')) return 'Boss thế giới mở từ Luyện Khí 7.';
-  if (dungeons.has(id) && !featureUnlocked(player,'dungeons')) return 'Bí cảnh mở từ Luyện Khí 5.';
+  if (dungeons.has(id) && localDungeonEntry!=='boss' && !featureUnlocked(player,'dungeons')) return 'Bí cảnh mở từ Luyện Khí 5.';
   if (id===seaMapId && (!onlineAccount || !worldBossEntry)) return 'Mở Boss thế giới cạnh Bí cảnh để vào Biển Bắc Minh.';
   if (dungeons.has(id) && (!onlineAccount || dungeonAdmission!==id)) return 'Mở Bí cảnh cạnh Thành tựu để vào phòng đội.';
   if (map?.canEnter && !map.canEnter(player)) return map.lockedMessage;
@@ -2619,7 +2620,7 @@ async function showMap(id, route) {
         // Máy chủ còn tính giao tranh (vd. vừa bị quái đánh): chờ thêm rồi xin lại, không bỏ chuyến đi giữa màn hình chờ.
         for (let attempt=0;;attempt++) {
           try {
-            authorizedPosition=await presence.requestMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
+            authorizedPosition=await presence.requestMap(id,{preview:dungeonAdmission===id && localDungeonEntry});
             break;
           } catch (error) {
             if (attempt>=6 || !/giao tranh/.test(error.message) || token!==request) throw error;
@@ -2678,7 +2679,7 @@ async function showMap(id, route) {
     if (id === retreatMapId && recordInitiationLesson(player,'lesson-retreat-entrance')) persistProgress();
     refreshQuestTracker();
     initialPosition = undefined;
-    presence.setMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
+    presence.setMap(id,{preview:dungeonAdmission===id && localDungeonEntry});
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes && (!map.renderResolution || map.renderResolution.pixelated)));
     mapName.textContent = map.name;
@@ -2951,7 +2952,7 @@ function frame(now) {
     }
   }
   updateTrainingPointer();
-  updateTrial(activeMap,presence.trial());
+  updateTrial(activeMap,presence.trial(),onlineAccount?.localAdmin);
   worldBossPanel.updateHud(!pendingMap && game ? sharedPveMaps.get(activeMap)?.boss : undefined);
   requestAnimationFrame(frame);
 }
@@ -3727,6 +3728,21 @@ setInterval(()=>{
   checkinButton.toggleAttribute('data-pending',checkinPanel.pending());
 },1000);
 const iceVeinShortcut=document.querySelector('#settings-ice-vein');
+async function previewBoss(id){
+  if(!onlineAccount?.localAdmin || !dungeons.has(id) || pendingMap)return;
+  if(dungeons.has(activeMap)||activeMap===seaMapId){
+    showStatus('Hãy rời khu chiến đấu hiện tại trước khi thử boss.');
+    return;
+  }
+  localDungeonEntry='boss';
+  dungeonAdmission=id;
+  dungeonReturnMap=activeMap;
+  if(await showMap(id))rememberMapInUrl(id);
+  else {
+    localDungeonEntry=false;
+    dungeonAdmission=dungeonReturnMap=undefined;
+  }
+}
 const localDungeonPreview=Boolean(document.querySelector('meta[name="luyen-kiem-dungeon-preview"]'));
 if (localDungeonPreview) iceVeinShortcut.firstChild.textContent='Vào thẳng Động Băng Mạch ';
 iceVeinShortcut.addEventListener('click',async()=>{
@@ -3852,7 +3868,7 @@ accounts.init().then(async ({account, offline}) => {
     onlineAccount = account;
     if (account.localAdmin) {
       const {bindLocalAdmin}=await import('./ui/local-admin.js');
-      bindLocalAdmin(settingsDialog,openDialog,accounts,()=>!pendingMap && liveHero);
+      bindLocalAdmin(settingsDialog,openDialog,accounts,()=>!pendingMap && liveHero,previewBoss);
     }
     playBlocked=false;
     presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.playRefused);

@@ -7,7 +7,7 @@ import {createSwordsman} from '../src/characters/swordsman.js';
 import {createPlayer} from '../src/characters/player.js';
 import {createCombat} from '../src/skills/combat.js';
 import {
-  applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainCasterPose, swordDomainEffect,
+  applySwordDomainStatus, elementBurstContains, swordDomainContains, createStatus, createSwordDomainCast, swordDomainCasterPose, swordDomainEffect,
   swordDomainFlight, swordDomainTiming
 } from '../src/skills/sword-domain.js';
 
@@ -37,9 +37,9 @@ test('Người thi triển nâng kiếm rồi trở xuống, kiếm giữ tâm v
   }
 });
 
-test('Kiếm khí chém 10 nhịp trong bán kính 248, mỗi mục tiêu chỉ "lần đầu" một lần, rồi nổ', () => {
-  assert.equal(swordDomainEffect.radius, 248);
-  const inside = {key:'wolf', x:348, y:100}, outside = {key:'far', x:349, y:100};
+test('Kiếm khí chém 10 nhịp trong vòng trận, mỗi mục tiêu chỉ "lần đầu" một lần, rồi nổ', () => {
+  const {radius} = swordDomainEffect;
+  const inside = {key:'wolf', x:100+radius, y:100}, outside = {key:'far', x:101+radius, y:100};
   const pulses = [], blasts = [];
   const cast = createSwordDomainCast({x:100, y:100});
   const targets = [inside, outside];
@@ -56,6 +56,18 @@ test('Kiếm khí chém 10 nhịp trong bán kính 248, mỗi mục tiêu chỉ 
   assert.ok(pulses.slice(1).every(([key, , first]) => key === 'wolf' && first === false));
   assert.deepEqual(blasts, [['wolf']]);
   assert.equal(cast.busy(), false);
+});
+
+test('Vùng Kiếm Vực dẹt theo mặt sàn, vụ nổ Ngũ Hành vẫn tròn như cũ', () => {
+  const {radius,tilt} = swordDomainEffect;
+  for (const scale of [1,1.15]) for (const angle of [0,.7,Math.PI/2,2.5,4]) {
+    const centre = {x:500,y:500,scale};
+    const at = r => ({x:500+Math.cos(angle)*r*scale,y:500+Math.sin(angle)*r*scale*tilt});
+    assert.equal(swordDomainContains(centre,at(radius-1)),true);
+    assert.equal(swordDomainContains(centre,at(radius+1)),false);
+  }
+  for (const [x,y] of [[247,0],[0,247]]) assert.equal(elementBurstContains({x:0,y:0},{x,y}),true);
+  for (const [x,y] of [[249,0],[0,249]]) assert.equal(elementBurstContains({x:0,y:0},{x,y}),false);
 });
 
 test('Choáng 2 giây rồi chậm 2 giây, bị chém tiếp không choáng lại', () => {

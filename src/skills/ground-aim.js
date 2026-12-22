@@ -8,16 +8,16 @@ export function groundPoint(world, {x, y}) {
   return world.groundPointAt?.(x, y) ?? {x, y};
 }
 
-export function areaVertices(center, {shape, radius}) {
+export function areaVertices(center, {shape, radius, tilt = 1}) {
   const count = shape === 'triangle' ? 3 : 64;
   return Array.from({length:count}, (_, index) => {
     const angle = -Math.PI / 2 + index * 2 * Math.PI / count;
-    return {x:center.x + Math.cos(angle) * radius, y:center.y + Math.sin(angle) * radius};
+    return {x:center.x + Math.cos(angle) * radius, y:center.y + Math.sin(angle) * radius * tilt};
   });
 }
 
 export function inSkillArea(center, area, point) {
-  if (area.shape === 'circle') return Math.hypot(point.x - center.x, point.y - center.y) <= area.radius;
+  if (area.shape === 'circle') return Math.hypot(point.x - center.x, (point.y - center.y) / (area.tilt ?? 1)) <= area.radius;
   const vertices = areaVertices(center, area);
   return vertices.every(({x, y}, index) => {
     const next = vertices[(index + 1) % vertices.length];

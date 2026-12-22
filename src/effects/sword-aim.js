@@ -32,8 +32,8 @@ function outline(ctx,colors,fill=false,edge=colors.edge) {
   ctx.stroke();
 }
 
-function circle(ctx,project,origin,radius) {
-  traceSkillArea(ctx,project,origin,{shape:'circle',radius});
+function circle(ctx,project,origin,radius,tilt=1) {
+  traceSkillArea(ctx,project,origin,{shape:'circle',radius,tilt});
 }
 
 function glint(ctx,[x,y],colors) {
@@ -201,14 +201,14 @@ export function drawSwordAim(ctx,project,hero,aim,atlas) {
     const focus=kind==='target' && target && (target.radius ?? 0)<=64 ? target : center;
     const point=project(focus.x,focus.y);
     const radius=kind==='target' ? Math.max(flyingSwordEffect.hitRadius,focus.radius ?? 0) : profile.radius;
-    circle(ctx,project,focus,radius);
+    circle(ctx,project,focus,radius,profile.tilt);
     outline(ctx,colors,true);
     if (profile.innerRadius) {
-      circle(ctx,project,focus,profile.innerRadius);
+      circle(ctx,project,focus,profile.innerRadius,profile.tilt);
       outline(ctx,colors,true);
     }
     if (kind==='ground') {
-      circle(ctx,project,focus,radius-5);
+      circle(ctx,project,focus,radius-5,profile.tilt);
       const quarter=Math.PI*(radius-5)/2;
       ctx.setLineDash([quarter*.18,quarter*.64,quarter*.18,0]);
       outline(ctx,colors,false,colors.accent);

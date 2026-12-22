@@ -46,9 +46,9 @@ function stamp(width,height,paint) {
   return image;
 }
 
-function ring(ctx,x,y,radius,alpha,warning=true,scale=1) {
+function ring(ctx,x,y,radius,alpha,warning=true,scale=1,tilt=1) {
   if (alpha<=0 || scale<=0) return;
-  const key=warning ? radius : -radius;
+  const key=(warning ? radius : -radius)+tilt;
   let image=circles.get(key);
   const center=radius+2;
   if (!image) {
@@ -71,7 +71,8 @@ function ring(ctx,x,y,radius,alpha,warning=true,scale=1) {
   }
   const r=Math.round(center*scale);
   ctx.globalAlpha=alpha;
-  ctx.drawImage(image,Math.round(x)-r,Math.round(y)-r,r*2,r*2);
+  const h=Math.round(r*tilt);
+  ctx.drawImage(image,Math.round(x)-r,Math.round(y)-h,r*2,h*2);
 }
 
 function blade(ctx,x,y,angle,scale,alpha) {
@@ -141,15 +142,15 @@ function flying(ctx,project,cast,front,x,y) {
 
 function domain(ctx,project,cast,front,x,y) {
   const {firstPulse,explosion}=swordDomainTiming;
-  const {radius,pulse}=swordDomainEffect;
+  const {pulse,tilt}=swordDomainEffect, radius=Math.round(swordDomainEffect.radius*(cast.point.scale ?? 1));
   const t=cast.t;
   const fade=1-seg(t,explosion,explosion+.36);
   if (!front) {
     const charging=t>=explosion-pulse && t<explosion;
-    ring(ctx,x,y,radius,charging?1:fade*.8,t<firstPulse || charging);
+    ring(ctx,x,y,radius,charging?1:fade*.8,t<firstPulse || charging,1,tilt);
     if (t>=firstPulse && t<explosion) {
       const phase=(t-firstPulse)%pulse/pulse;
-      ring(ctx,x,y,radius,(1-phase)*.44,false,.88+phase*.12);
+      ring(ctx,x,y,radius,(1-phase)*.44,false,.88+phase*.12,tilt);
     }
   } else {
     const flight=swordDomainFlight(cast,t);
@@ -158,14 +159,14 @@ function domain(ctx,project,cast,front,x,y) {
 }
 
 function heaven(ctx,project,cast,front,x,y) {
-  const {fallAt,impactAt,shockAt,height,radius,innerRadius}=cast.profile;
+  const {fallAt,impactAt,shockAt,height,radius,innerRadius,tilt=1}=cast.profile;
   const t=cast.age;
   if (!front) {
-    if (t<impactAt) ring(ctx,x,y,innerRadius,.95);
-    if (t<shockAt) ring(ctx,x,y,radius,.8);
+    if (t<impactAt) ring(ctx,x,y,innerRadius,.95,true,1,tilt);
+    if (t<shockAt) ring(ctx,x,y,radius,.8,true,1,tilt);
     if (t>=impactAt) {
       const progress=seg(t,impactAt,shockAt+.19);
-      ring(ctx,x,y,radius,1-progress,false,.5+.8*progress);
+      ring(ctx,x,y,radius,1-progress,false,.5+.8*progress,tilt);
     }
   } else if (t>=fallAt) {
     const z=height*(1-seg(t,fallAt,impactAt)**1.88);

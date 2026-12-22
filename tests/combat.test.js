@@ -609,7 +609,7 @@ test('Lưỡng Nghi Hồi Kiếm tính phòng ngự của Tuyết Lang trên m�
 });
 
 test('Thiên Kiếm chốt điểm rơi lúc xuất chiêu và đánh tâm trước vành ngoài', () => {
-  const posts = [202,234,257,269].map(x => ({x,y:102,recoil:0}));
+  const posts = [202,234,257,288].map(x => ({x,y:102,recoil:0}));
   const {combat, hero, axes, advanceFrames} = prepareCombat(undefined,undefined,undefined,
     {trainingPosts:posts},{rollTrainingCritical:()=>1});
   const id = 'thien-kiem-liet-dia';
@@ -646,6 +646,18 @@ test('Profile của lần thi triển quyết định cả vùng trúng và hệ
   targets[0].x=60;
   assert.equal(advanceHeavenSword(cast,profile.shockAt,() => targets,hit),true);
   assert.deepEqual(hits,[['core',4],['edge',2.3]]);
+});
+
+test('Vùng trúng của Thiên Kiếm Liệt Địa dẹt theo mặt sàn, đúng bằng vòng báo', () => {
+  const {innerRadius,radius,tilt} = getHeavenSwordProfile();
+  const at = (key,r,angle) => ({key,x:300+Math.cos(angle)*r,y:200+Math.sin(angle)*r*tilt});
+  for (const angle of [0,.7,Math.PI/2,2.4,4]) {
+    const targets = [at('tâm',innerRadius-1,angle),at('vành',radius-1,angle),at('ngoài',radius+1,angle)];
+    const hits = [];
+    const cast = {x:300,y:200,profile:getHeavenSwordProfile()};
+    advanceHeavenSword(cast,2,() => targets,({key},{isShock}) => hits.push([key,isShock]));
+    assert.deepEqual(hits,[['tâm',false],['vành',true]]);
+  }
 });
 
 test('Linh Kiếm Hộ Thân theo người đang chạy và đánh trúng Tuyết Lang khi nó đổi chỗ', () => {

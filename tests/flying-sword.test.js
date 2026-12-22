@@ -249,7 +249,7 @@ test('Thiên Kiếm Liệt Địa đồng bộ điểm rơi, chém tâm và qué
   stand(inner,253,100); // cùng một mục tiêu không ăn thêm vành ngoài
   assert.equal((await nextHit(outer,'inner')).dmg,direct.dmg);
   const shock = await nextHit(outer,'outer');
-  assert.deepEqual([direct.dmg,shock.dmg],[128,66]);
+  assert.deepEqual([direct.dmg,shock.dmg],[208,104]);
   await new Promise(resolve => setTimeout(resolve,150));
   assert.equal(outer.inbox.some(e => e.t === 'heaven-sword' || e.t === 'hit'),false);
 });

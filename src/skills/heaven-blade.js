@@ -1,6 +1,6 @@
 /* Thiên Kiếm Trảm: 46 thanh kiếm từ bốn phía bay về hội tụ trên đầu người thi triển thành một cự kiếm,
    cự kiếm ngả ra sau lấy đà rồi bổ xuống một dải thẳng phía trước, dải đất nổ nối tiếp từ gần ra xa.
-   Ai đứng trong dải lúc kiếm chém trúng: 280% Tấn công, nửa gần người thi triển thêm 20%.
+   Ai đứng trong dải lúc kiếm chém trúng: 390% Tấn công, nửa gần người thi triển thêm 30%.
    File này chỉ có luật và thời gian, dùng chung cho người chơi, người khác trong map và máy chủ. */
 
 export const heavenBladeSkillId = 'thien-kiem-tram';
@@ -10,8 +10,8 @@ export const heavenBladeEffect = Object.freeze({
   swords:46,
   length:170,             // dải chém dài
   halfWidth:15,           // dải chém rộng 30
-  multiplier:2.8,
-  nearBonus:.2,           // nửa gần thêm 20%
+  multiplier:3.9,
+  nearBonus:.3,           // nửa gần thêm 30%
   gather:.55,             // kiếm bay về hội tụ
   raise:.28,              // cự kiếm thành hình, ngả ra sau lấy đà
   swing:.14               // bổ xuống

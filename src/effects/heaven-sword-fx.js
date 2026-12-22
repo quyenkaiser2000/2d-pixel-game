@@ -1,15 +1,20 @@
 import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, hex, seg, clearFrame, resizeFrame} from './pixel-fx/painter.js';
-import {DUST, GOLD, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
+import {GOLD, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
+import {flame} from './pixel-fx/flame.js';
 import {drawFallenStarSword} from './fallen-star-sword-art.js';
 
 const flatProjection = (x,y,z=0) => [x,y-z];
-const EARTH = ['#211a24','#45303a','#725248','#bd8a62'].map(hex);
-const STRIKE_COLORS = [GOLD[3], GOLD[4], GOLD[6], WHITE];
-const ASH = hex('#52646a'), SILVER = hex('#d5ddd6'), EMBER = hex('#cb7950');
+// Đá núi lửa sẫm và dung nham: từ nguội tới nóng trắng.
+const ROCK = ['#120f18','#282430','#454050','#777084'].map(hex);
+const LAVA = ['#3a0d0c','#8c2212','#dd4a1a','#ff8f2e','#ffd56a','#fff6d2'].map(hex);
+const STORM = ['#15131f','#262335','#3d3850','#5c5470'].map(hex);
+const swordSize = 1.16, cloudLift = .76, stormTail = .26;
+const ASH = hex('#52646a'), EMBER = hex('#cb7950');
 const SPIRIT = [hex('#548c89'), hex('#9ad9cc'), hex('#e0fff1')];
 
 function point(cast, project, x=0, y=0, z=0) {
-  return project(cast.x+x,cast.y+y,z);
+  // Mọi khoảng cách trên mặt đất dẹt theo góc nhìn của sàn, khớp vùng trúng đòn.
+  return project(cast.x+x,cast.y+y*(cast.profile.tilt ?? 1),z);
 }
 
 function circlePoint(cast, project, angle, radius, z=0) {
@@ -23,10 +28,10 @@ function makeTerrain(cast) {
   for (let i=0;i<fractures;i++) {
     const heading = i*TAU/fractures+rng.range(-.21,.21);
     const reach = radius*rng.range(.77,1.17);
-    const segments = 5+Math.floor(rng.range(0,3));
+    const segments = 7+Math.floor(rng.range(0,3));
     const points = [[0,0]];
     for (let j=1;j<=segments;j++) {
-      const r = j/segments*reach, a = heading+rng.range(-.23,.23);
+      const r = j/segments*reach, a = heading+rng.range(-.2,.2)*(1.25-.6*r/reach);
       points.push([Math.cos(a)*r,Math.sin(a)*r]);
     }
     cracks.push({points, reach, width:scale*rng.range(2.8,5.5)});
@@ -46,22 +51,23 @@ function makeTerrain(cast) {
   const spikes = spikesFor(rng,12,20,45);
   const rim = Array.from({length:14},(_,i)=>{
     const a = i*TAU/14+rng.range(-.09,.09), r = radius*rng.range(.24,.38);
-    return [Math.cos(a)*r,Math.sin(a)*r*.79];
+    return [Math.cos(a)*r,Math.sin(a)*r];
   });
-  const plates = [];
-  for (let i=0;i<7;i++) {
-    const angle = i*TAU/7+rng.range(-.18,.18), spread = rng.range(.24,.45);
-    const inner = radius*rng.range(.16,.23), outer = radius*rng.range(.42,.63);
-    const contours = [[-spread*.83,inner,.24],[-spread,outer*.75,.68],[-spread*.56,outer,1],
-      [spread*.43,outer*.93,.98],[spread,outer*.71,.57],[spread*.49,inner*.89,.2]];
-    const corners = contours.map(([offset,distance,lift])=>{
-      const heading = angle+offset;
-      return [Math.cos(heading)*distance,Math.sin(heading)*distance,lift];
-    });
-    plates.push({corners, height:scale*rng.range(13,24), depth:scale*rng.range(4.1,8.2), delay:rng.range(0,.045)});
-  }
-  plates.sort((a,b)=>a.corners[2][1]-b.corners[2][1]);
-  return {cracks,stones,spikes,rim,plates};
+  // Vách đá nhọn trồi quanh hố, nghiêng ra ngoài; hàng sau vẽ trước, hàng trước che chân kiếm.
+  const spires = Array.from({length:9},(_,i)=>({
+    angle:i*TAU/9+rng.range(-.2,.2), radius:radius*rng.range(.40,.74), height:scale*rng.range(13,40),
+    width:scale*rng.range(5.5,10), delay:rng.range(0,.07), lean:scale*rng.range(6,15)
+  })).sort((a,b)=>Math.sin(a.angle)*a.radius-Math.sin(b.angle)*b.radius);
+  // Cột lửa phun lên khi sóng chấn động quét tới vành ngoài.
+  const geysers = Array.from({length:14},(_,i)=>({
+    angle:i*TAU/14+rng.range(-.14,.14), radius:radius*(i%3===1 ? rng.range(.45,.6) : rng.range(.82,.97)),
+    height:scale*rng.range(26,52), width:scale*rng.range(4,7.5), delay:rng.range(0,.09), life:rng.range(.34,.52), phase:rng.range(0,TAU)
+  }));
+  const embers = Array.from({length:Math.round(34*intensity)},()=>({
+    angle:rng.range(0,TAU), radius:radius*Math.sqrt(rng.next())*.95, rise:scale*rng.range(34,96),
+    sway:rng.range(2,7), delay:rng.range(.04,.62), life:rng.range(.45,.9), phase:rng.range(0,TAU)
+  }));
+  return {cracks,stones,spikes,rim,spires,geysers,embers};
 }
 
 function drawWarning(p, cast, project, reduced) {
@@ -94,27 +100,56 @@ function drawWarning(p, cast, project, reduced) {
   p.glow(x,y,innerRadius*.78,WARN[2],.42*fade*pulse*urgency);
 }
 
-function drawSkySeal(p, cast, project, reduced) {
-  const {fallAt,impactAt,height,scale,intensity} = cast.profile;
-  const fade = seg(cast.age,fallAt*.46,fallAt)*(1-seg(cast.age,fallAt+.08,impactAt));
+function skyFade({age,profile}) {
+  return seg(age,.03,.30)*(1-seg(age,profile.impactAt+.02,profile.impactAt+stormTail));
+}
+
+// Mây giông xoáy mở ra trên đầu mục tiêu, lòng mây rực lửa rồi thả kiếm xuống.
+function drawStorm(p, cast, project, reduced) {
+  const {age,seed,profile} = cast, {impactAt,height,scale,intensity} = profile;
+  const fade = skyFade(cast);
   if (fade<=0) return;
-  const [x,y] = point(cast,project,0,0,height*.63);
-  const r = (12+22*ease.outCubic(seg(cast.age,fallAt*.46,fallAt+.15)))*scale;
-  p.ellipseRing(x,y,r,r*.29,1.9*scale,ASH,fade);
-  p.ellipseRing(x,y,r*.67,r*.20,1.4*scale,GOLD[3],fade*.83);
-  for (let i=0;i<8;i++) {
-    const a = i*TAU/8+cast.age*1.9, dx = Math.cos(a), dy = Math.sin(a)*.29;
-    p.line(x+dx*r*.83,y+dy*r*.83,x+dx*r*1.08,y+dy*r*1.08,i%2 ? SILVER : GOLD[5],fade*.82);
+  const [x,y] = point(cast,project,0,0,height*cloudLift);
+  const [,groundY] = point(cast,project);
+  const open = ease.outCubic(seg(age,.03,.42)), rx = (20+47*open)*scale, ry = rx*.29;
+  const burst = Math.exp(-Math.max(0,age-impactAt)/.12)*seg(age,impactAt-.12,impactAt);
+  // Vành mây cuộn: cụm xa tối, cụm gần có bụng ửng lửa.
+  for (let i=0;i<15;i++) {
+    const a = i*TAU/15+age*.8, wide = .9+.16*Math.sin(i*2.7), near = Math.sin(a);
+    const cx = x+Math.cos(a)*rx*wide, cy = y+near*ry*wide, puff = (8+3*(i%3))*scale*open;
+    p.ellipse(cx,cy,puff*1.35,puff*.78,(d,angle)=>near>-.2 && angle>.4 && angle<2.7 && d>.6 ? LAVA[1]
+      : STORM[angle<-.5 && angle>-2.6 && d>.45 ? 3 : i%2 ? 1 : 2],fade);
   }
-  if (!reduced) {
-    p.glow(x,y,r,GOLD[4],.27*fade*intensity);
-    p.glowLine(x,y-12*scale,x,y+21*scale,8*scale,GOLD[6],.28*fade);
+  // Lòng xoáy tối, chỉ các cánh xoáy rực lửa.
+  p.ellipse(x,y,rx*.9,ry*.9,(d,angle)=>{
+    const arm = Math.sin(3*angle+d*9-age*9);
+    if (d<.2) return STORM[0];
+    if (arm>.78 && d<.8) return LAVA[d<.45 ? 4 : 3];
+    if (arm>.45) return LAVA[d<.7 ? 2 : 1];
+    return STORM[arm<-.5 ? 0 : 1];
+  },fade);
+  if (reduced) return;
+  p.glow(x,y+3*scale,rx*.6,LAVA[2],.5*fade*intensity);
+  // Cột sáng báo chỗ kiếm sắp rơi, sáng dần tới lúc chạm đất.
+  const beam = seg(age,.16,impactAt)*(1-seg(age,impactAt,impactAt+.16));
+  p.glowLine(x,y,x,groundY,(7+9*beam)*scale,LAVA[3],(.13+.36*beam)*fade+burst*.35);
+  // Chớp giật dưới bụng mây, mỗi nhịp một đường khác.
+  const beat = Math.floor(age/.085), rng = new Rng(seed+beat*977);
+  if (age<impactAt+.1 && rng.next()<.62) {
+    const side = beat%2 ? 1 : -1;
+    let px = x+side*rng.range(.35,.85)*rx, py = y+ry*.5;
+    for (let i=0;i<5;i++) {
+      const nx = px+rng.range(-11,11)*scale, ny = py+rng.range(9,17)*scale;
+      p.line(px,py,nx,ny,i<3 ? WHITE : LAVA[4],fade);
+      p.glowLine(px,py,nx,ny,5*scale,LAVA[4],.45*fade);
+      px = nx; py = ny;
+    }
   }
 }
 
 function altitude(age, profile) {
   const fall = seg(age,profile.fallAt,profile.impactAt);
-  return profile.height*(1-fall**1.88);
+  return profile.height*cloudLift*(1-fall**1.88);
 }
 
 // Lấy vị trí lưỡi tại lúc hạt tách ra để hạt còn lơ lửng khi kiếm tiếp tục rơi.
@@ -162,67 +197,47 @@ function drawSwordMotes(p, cast, project, reduced) {
   }
 }
 
-// Vệt bụi tro và tàn lửa kéo ngược dọc đường rơi, tách khỏi mặt thép.
-const wakeCurve = [[0,0],[.06,4],[.16,9],[.31,12.5],[.54,14],[.78,12],[1,7]];
-const wakeFadeTime = .09;
-
-function drawMeteorWake(p, x, y, scale, speed, alpha, reduced, settle=0) {
-  const length = (88+101*speed)*scale*(1-.57*settle);
-  const width = (2+1.6*speed)*scale;
-  for (const side of reduced ? [-1] : [-1,1]) {
-    const stretch = side<0 ? 1 : .79;
-    const strength = alpha*(side<0 ? 1 : .56);
-    for (let i=1;i<wakeCurve.length;i++) {
-      const [u,offset] = wakeCurve[i-1], [v,nextOffset] = wakeCurve[i];
-      const fromX = x+side*offset*scale, fromY = y-u*length*stretch;
-      const toX = x+side*nextOffset*scale, toY = y-v*length*stretch;
-      const opacity = t=>strength*(1-u-(v-u)*t)**1.65;
-      if (!reduced) p.beam(fromX,fromY,toX,toY,(9-6*u)*scale*stretch,ASH,t=>.25*opacity(t));
-      p.beam(fromX,fromY,toX,toY,width*(1-.8*u)*stretch,
-        (t,edge)=>edge<.38 && u<.16 ? GOLD[6] : u<.54 ? EMBER : ASH,opacity);
-      if (!reduced && u<.54) p.glowLine(fromX,fromY,toX,toY,4.8*scale,GOLD[4],opacity(.5)*.30);
-    }
-  }
+// Kiếm lao xuống trong một vệt lửa sao băng, càng gần đất lửa càng dài.
+function drawFireTrail(p, x, y, scale, speed, time, seed, alpha, reduced, room) {
+  const length = Math.min(room,(70+135*speed)*scale), width = (9+13*speed)*scale;
+  flame(p,LAVA,x,y-4*scale,length,width,time,seed%7,alpha,true);
+  if (reduced) return;
+  for (const side of [-1,1]) flame(p,LAVA,x+side*11*scale,y-22*scale,length*.72,width*.52,time*1.13,side*2+seed%5,alpha*.92,true);
+  p.glowLine(x,y,x,y-length*.8,(15+9*speed)*scale,LAVA[2],.5*alpha);
 }
 
 function drawFalling(p, cast, project, reduced) {
-  const {fallAt,impactAt,scale,intensity} = cast.profile;
+  const {fallAt,impactAt,scale} = cast.profile;
   if (cast.age<fallAt) return;
   const t = seg(cast.age,fallAt,impactAt);
   const [x,y] = point(cast,project,0,0,altitude(cast.age,cast.profile));
-  const fade = seg(t,0,.17);
-  const speed = t**.88;
-  const bright = fade*Math.min(1,.31+.69*speed*intensity);
-  drawMeteorWake(p,x,y,scale,speed,bright,reduced);
-  if (!reduced) {
-    const rng = new Rng(cast.seed+55);
-    for (let i=0;i<14;i++) {
-      const side = rng.range(13,27)*scale*(i%2 ? -1 : 1);
-      const phase = (rng.next()+speed*2.3)%1;
-      const sy = y-(21+phase*(92+44*speed))*scale;
-      const len = (5+16*speed)*(1-phase)*scale;
-      p.line(x+side,sy,x+side*.89,sy-len,i%3 ? EMBER : SILVER,bright*(1-phase)*.72);
-    }
-  }
-  drawFallenStarSword(p,x,y,scale,fade,.18+.82*speed,reduced);
+  const fade = seg(t,0,.17), speed = t**.88;
+  // Kiếm chui ra từ lòng mây: phần còn ở trên mây chưa hiện.
+  const [,cloudY] = point(cast,project,0,0,cast.profile.height*cloudLift);
+  drawFireTrail(p,x,y,scale,speed,cast.age,cast.seed,fade,reduced,y-cloudY);
+  drawFallenStarSword(p,x,y,scale*swordSize,fade,.5+.5*speed,reduced,0,cloudY-2*scale);
+}
+
+// Khe nứt đá sẫm, lòng là dung nham: trắng vàng lúc vỡ rồi nguội dần thành đỏ.
+function lavaColor(cool) {
+  return LAVA[cool<.12 ? 5 : cool<.34 ? 4 : cool<.60 ? 3 : cool<.86 ? 2 : 1];
 }
 
 function drawCracks(p, cast, project, terrain, elapsed, fade, reduced) {
-  const {scale,impactAt,shockAt,intensity} = cast.profile;
-  const heat = (1-seg(elapsed,0,.60))*fade;
+  const {scale,impactAt,shockAt,life,intensity} = cast.profile;
+  const cool = seg(elapsed,0,(life-impactAt)*.92);
   for (const {points,width,born=0} of terrain.cracks) {
     if (reduced && born>0) continue;
     const draw = ease.outCubic(seg(elapsed,born*.23,(shockAt-impactAt)*1.45+born*.28))*(points.length-1);
     for (let j=0;j<Math.ceil(draw);j++) {
-      const [ax,ay] = points[j], [bx,by] = points[j+1];
-      const u = Math.min(1,draw-j), thickness = Math.max(1,width*(1-j/points.length*.65)*(j===0 && born===0 ? 1.5 : 1));
+      const [ax,ay] = points[j], [bx,by] = points[j+1], along = j/points.length;
+      const u = Math.min(1,draw-j), thickness = Math.max(1,width*1.15*(1-along)**1.15);
       const a = point(cast,project,ax,ay), b = point(cast,project,ax+(bx-ax)*u,ay+(by-ay)*u);
-      p.beam(...a,...b,thickness+3.5*scale,EARTH[2],fade*.85);
-      p.beam(...a,...b,thickness+1.5*scale,EARTH[1],fade*.97);
-      p.beam(...a,...b,thickness,EARTH[0],fade);
-      p.line(a[0],a[1]-1,b[0],b[1]-1,GOLD[3],heat*.73);
-      if (heat>.38) p.line(...a,...b,GOLD[5],heat*.63);
-      if (!reduced && heat>.15) p.glowLine(...a,...b,3.6*scale,GOLD[4],heat*.44*intensity);
+      p.beam(...a,...b,thickness+1.8*scale,ROCK[0],fade);
+      const flow = .10*Math.sin(elapsed*11-j*1.7), hot = lavaColor(Math.max(0,cool+along*.24+flow));
+      p.beam(...a,...b,thickness,(t,edge)=>edge>.7 && thickness>2 ? LAVA[1] : hot,fade);
+      if (thickness>2.4) p.line(...a,...b,lavaColor(Math.max(0,cool+along*.2-.2+flow)),fade);
+      if (!reduced && born===0 && cool<.7) p.glowLine(...a,...b,6*scale,LAVA[2],(1-cool)*.6*fade*intensity);
     }
   }
 }
@@ -236,70 +251,108 @@ function drawGroundShock(p, cast, project, elapsed, reduced) {
   const fade = (1-settle)**1.5;
   if (fade<=0) return;
   const count = reduced ? 32 : 54;
-  const width = Math.max(1,4.2*scale*fade);
+  const width = Math.max(1,5.6*scale*fade);
   for (let i=0;i<count;i++) {
     if (settle>.38 && i%7===5) continue;
     const a = i*TAU/count, b = a+TAU/count*(.99-.37*settle);
     const [x,y] = circlePoint(cast,project,a,r), [nx,ny] = circlePoint(cast,project,b,r);
-    p.beam(x,y,nx,ny,width,(u,v)=>v<.41 && settle<.33 ? GOLD[6] : GOLD[4],fade);
+    p.beam(x,y,nx,ny,width,(u,v)=>v<.41 && settle<.5 ? LAVA[5] : v<.75 ? LAVA[4] : LAVA[3],fade);
     if (i%3===0) p.line(...circlePoint(cast,project,a,r+2.8*scale),
-      ...circlePoint(cast,project,b,r+2.8*scale),EMBER,fade*.7);
-    if (!reduced && i%2===0) p.glowLine(x,y,nx,ny,4.8*scale,GOLD[5],fade*.49*intensity);
+      ...circlePoint(cast,project,b,r+2.8*scale),LAVA[2],fade*.8);
+    if (!reduced && i%2===0) p.glowLine(x,y,nx,ny,7*scale,LAVA[3],fade*.55*intensity);
   }
+}
+
+// Đất cháy sém loang ra dưới các khe nứt, để vết nứt nằm trong nền chứ không nổi như que.
+function drawScorch(p, cast, project, elapsed, fade) {
+  const {radius,impactAt,shockAt} = cast.profile;
+  const [x,y] = point(cast,project), r = radius*(.3+.72*ease.outCubic(seg(elapsed,0,(shockAt-impactAt)*1.3)));
+  const wave = cast.seed%6;
+  const tilt = cast.profile.tilt ?? 1;
+  p.shade(x-r,y-r*tilt,x+r,y+r*tilt,(px,py,o)=>{
+    const dx = px-x, dy = (py-y)/tilt, d = Math.sqrt(dx*dx+dy*dy)/r;
+    const edge = 1-d+.09*Math.sin(dx*.21+wave)+.09*Math.sin(dy*.24-wave);
+    if (edge<=0) return;
+    o.c = edge>.5 ? ROCK[0] : ROCK[1];
+    o.a = fade*Math.min(.86,edge*1.7);
+  });
 }
 
 function drawCrater(p, cast, project, rim, elapsed, fade) {
-  const {scale} = cast.profile;
-  const grow = .35+.65*ease.outCubic(seg(elapsed,0,.13));
+  const {scale,impactAt,life} = cast.profile;
+  const grow = .35+.65*ease.outCubic(seg(elapsed,0,.13)), cool = seg(elapsed,0,(life-impactAt)*.95);
   const outline = (size, z) => rim.map(([x,y])=>point(cast,project,x*grow*size,y*grow*size,z));
-  p.poly(outline(1.16,-2*scale),EARTH[2],fade*.87);
-  p.poly(outline(1,-1*scale),EARTH[1],fade*.96);
-  p.poly(outline(.82,-2.4*scale),EARTH[0],fade);
-  const rimPoints = outline(1.10,-2.5*scale);
-  const [,groundY] = point(cast,project);
-  for (let i=0;i<rimPoints.length;i+=2) {
-    const a = rimPoints[i], b = rimPoints[i+1];
-    if (a[1]>groundY) p.line(...a,...b,EARTH[3],fade*.77);
+  p.poly(outline(1.22,-2*scale),ROCK[0],fade);
+  p.poly(outline(1.08,-1*scale),ROCK[2],fade);
+  p.poly(outline(.93,-2*scale),LAVA[1],fade);
+  p.poly(outline(.78,-2.4*scale),lavaColor(cool+.30),fade);
+  p.poly(outline(.46,-2.4*scale),lavaColor(cool*.8),fade);
+}
+
+// front chọn nửa trước hay nửa sau của trận, để vách đá và cột lửa che đúng thân kiếm.
+function drawSpires(p, cast, project, spires, elapsed, front) {
+  const {life,impactAt,scale} = cast.profile;
+  const sink = ease.inCubic(seg(elapsed,(life-impactAt)*.52,(life-impactAt)*.92)), heat = 1-seg(elapsed,.1,.8);
+  if (sink>=1) return;
+  for (const {angle,radius,height,width,delay,lean} of spires) {
+    if ((Math.sin(angle)>0)!==front) continue;
+    const up = ease.outBack(seg(elapsed,delay,delay+.17))*(1-sink);
+    if (up<=.04) continue;
+    const [x,y] = circlePoint(cast,project,angle,radius), h = height*up, out = Math.cos(angle)*lean*up;
+    const tip = [x+out,y-h], left = [x-width,y+1], right = [x+width,y], foot = [x-width*.1,y+3*scale];
+    p.poly([[tip[0]-1,tip[1]-1],[left[0]-1.4,left[1]],[foot[0],foot[1]+1.4],[right[0]+1.4,right[1]]],ROCK[0]);
+    p.poly([tip,left,foot],ROCK[3]);
+    p.poly([tip,foot,right],ROCK[1]);
+    p.poly([[tip[0]-width*.12,tip[1]+h*.22],[left[0]+width*.32,left[1]-1],[foot[0],foot[1]-1]],ROCK[2]);
+    if (heat>0) {
+      p.line(...left,...foot,LAVA[4],heat);
+      p.line(...foot,...right,LAVA[3],heat);
+      p.line(foot[0],foot[1]-1,x+out*.4,y-h*.45,LAVA[3],heat*.9);
+      p.glow(x,y,width*1.7,LAVA[2],heat*.45);
+    }
   }
 }
 
-function drawGroundPlates(p, cast, project, plates, elapsed, fade, reduced) {
-  const ageFade = 1-seg(elapsed,.44,1.14);
-  if (ageFade<=0) return;
-  for (const {corners,height,depth,delay} of plates) {
-    const age = elapsed-delay;
-    if (age<=0) continue;
-    const opened = ease.outCubic(seg(age,0,.13));
-    const lift = height*opened*(1-.89*ease.inCubic(seg(age,.13,.47)));
-    const fill = fade*ageFade*seg(age,0,.075);
-    const top = corners.map(([x,y,tilt])=>point(cast,project,x,y,lift*tilt));
-    const lower = top.map(([x,y])=>[x,y+depth*opened]);
-    p.poly(corners.map(([x,y])=>point(cast,project,x+2+lift*.29,y+3+lift*.22)),EARTH[0],
-      fill*(reduced ? .28 : .59));
-    for (let i=0;i<top.length;i++) {
-      const j = (i+1)%top.length;
-      if (top[j][0]>top[i][0]) continue;
-      p.poly([top[i],top[j],lower[j],lower[i]],i%2 ? EARTH[0] : EARTH[1],fill);
-      p.line(...lower[i],...lower[j],EARTH[2],fill*.64);
-    }
-    p.poly(top,EARTH[2],fill*.97);
-    p.poly([top[0],top[1],top[2],top[3],top[5]],EARTH[3],fill*.76);
-    const [a,b,c] = [top[1],top[2],top[3]];
-    p.line(...a,...b,EARTH[3],fill*.90);
-    p.line(...b,...c,GOLD[5],fill*.79*(1-seg(elapsed,.09,.33)));
+function drawGeysers(p, cast, project, geysers, elapsed, front, reduced) {
+  const {impactAt,shockAt} = cast.profile;
+  const since = elapsed-(shockAt-impactAt)*.8;
+  if (since<0 || since>.66) return;
+  for (let i=0;i<geysers.length;i+=reduced ? 2 : 1) {
+    const {angle,radius,height,width,delay,life,phase} = geysers[i];
+    if ((Math.sin(angle)>0)!==front) continue;
+    const t = (since-delay)/life;
+    if (t<=0 || t>=1) continue;
+    const [x,y] = circlePoint(cast,project,angle,radius), rise = ease.outCubic(seg(t,0,.32));
+    flame(p,LAVA,x,y+2,height*rise*(1-.35*t),width*(1-.45*t),elapsed,phase,1-seg(t,.5,1));
+    if (!reduced) p.glow(x,y-height*rise*.3,width*2.6,LAVA[2],(1-t)*.5);
   }
 }
 
 function drawTerrain(p, cast, project, terrain, reduced) {
   const {impactAt,life,radius,intensity} = cast.profile;
   const elapsed = cast.age-impactAt;
-  const fade = 1-seg(elapsed,(life-impactAt)*.39,life-impactAt);
+  const fade = 1-seg(elapsed,(life-impactAt)*.62,life-impactAt);
   const [x,y] = point(cast,project);
-  p.glow(x,y,radius*.64,GOLD[4],Math.exp(-elapsed/.18)*.31*intensity);
-  drawCrater(p,cast,project,terrain.rim,elapsed,fade);
+  const heat = Math.exp(-elapsed/.24);
+  if (heat>.03) p.glow(x,y,radius,LAVA[2],heat*.7*intensity);
+  drawScorch(p,cast,project,elapsed,fade);
   drawCracks(p,cast,project,terrain,elapsed,fade,reduced);
-  drawGroundPlates(p,cast,project,terrain.plates,elapsed,fade,reduced);
+  drawCrater(p,cast,project,terrain.rim,elapsed,fade);
   drawGroundShock(p,cast,project,elapsed,reduced);
+  drawSpires(p,cast,project,terrain.spires,elapsed,false);
+  drawGeysers(p,cast,project,terrain.geysers,elapsed,false,reduced);
+}
+
+function drawEmbers(p, cast, project, embers, elapsed, reduced) {
+  for (let i=0;i<embers.length;i+=reduced ? 3 : 1) {
+    const {angle,radius,rise,sway,delay,life,phase} = embers[i], t = (elapsed-delay)/life;
+    if (t<=0 || t>=1) continue;
+    const [x,y] = circlePoint(cast,project,angle,radius,rise*t), px = x+Math.sin(t*7+phase)*sway;
+    const color = t<.3 ? LAVA[5] : t<.6 ? LAVA[4] : LAVA[3], alpha = 1-t*t;
+    p.dot(px,y,color,alpha);
+    if (i%2===0) p.dot(px,y+1,LAVA[2],alpha);
+    if (!reduced) p.light(px,y,LAVA[3],alpha*.6);
+  }
 }
 
 function drawThrownStones(p, cast, project, terrain, elapsed, reduced) {
@@ -313,14 +366,14 @@ function drawThrownStones(p, cast, project, terrain, elapsed, reduced) {
     const k = rock.size*(1-u*.42), fade = 1-seg(u,.59,1);
     p.place(x,y,false,rock.angle+rock.spin*age);
     p.poly([[-k,-k*.5],[k*.27,-k*.72],[k,-k*.22],[k*.6,k*.58],[-k*.45,k*.5]],
-      rock.shade%2 ? EARTH[1] : DUST[0],fade);
+      ROCK[rock.shade%2],fade);
     p.poly([[-k,-k*.5],[k*.27,-k*.72],[k,-k*.22],[-k*.03,k*.05]],
-      rock.shade%2 ? EARTH[3] : DUST[2],fade);
-    if (u<.42) p.line(-k,-k*.48,k*.27,-k*.68,GOLD[5],fade*(1-u/.42));
+      ROCK[rock.shade%2 ? 3 : 2],fade);
+    if (u<.42) p.line(-k,-k*.48,k*.27,-k*.68,LAVA[4],fade*(1-u/.42));
     p.place(0,0);
     if (!reduced) {
       const [sx,sy] = circlePoint(cast,project,rock.angle,travel);
-      p.ellipseRing(sx,sy,k*1.13,k*.43,k,EARTH[0],fade*.28);
+      p.ellipseRing(sx,sy,k*1.13,k*.43,k,ROCK[0],fade*.28);
     }
   }
 }
@@ -328,38 +381,43 @@ function drawThrownStones(p, cast, project, terrain, elapsed, reduced) {
 function drawImpact(p, cast, project, terrain, reduced) {
   const {scale,impactAt,life,radius,intensity} = cast.profile;
   const elapsed = cast.age-impactAt, length = life-impactAt;
-  const pop = Math.exp(-elapsed/.067);
-  const swordFade = 1-seg(elapsed,length*.39,length*.88);
+  const pop = Math.exp(-elapsed/.08);
+  const swordFade = 1-seg(elapsed,length*.56,length*.93);
   const [x,y] = point(cast,project);
   const sink = 9*scale*ease.outCubic(seg(elapsed,0,.09));
-  const settle = seg(elapsed,0,wakeFadeTime);
-  const wakeAlpha = (1-settle)**2.4;
-  if (wakeAlpha>0) drawMeteorWake(p,x,y,scale,1,wakeAlpha,reduced,settle);
+  // Lửa bật ngược lên trời dọc thân kiếm rồi hạ nhanh.
+  const blast = 1-seg(elapsed,.06,.46);
+  if (blast>0) {
+    const rise = ease.outCubic(seg(elapsed,0,.07));
+    flame(p,LAVA,x,y+3*scale,(190*rise*(.35+.65*blast))*scale,(12+15*blast)*scale,cast.age,1.3,blast);
+    if (!reduced) p.glowLine(x,y,x,y-125*scale*rise,(12+10*blast)*scale,LAVA[3],.7*blast*intensity);
+  }
   if (swordFade>0) {
     const wobble = Math.sin(elapsed*71)*.044*(1-seg(elapsed,0,.19));
-    drawFallenStarSword(p,x,y+sink,scale,swordFade,.16+.84*pop,reduced,wobble);
+    drawFallenStarSword(p,x,y+sink,scale*swordSize,swordFade,.35+.65*Math.exp(-elapsed/.42),reduced,wobble);
   }
-
+  drawSpires(p,cast,project,terrain.spires,elapsed,true);
+  drawGeysers(p,cast,project,terrain.geysers,elapsed,true,reduced);
   drawThrownStones(p,cast,project,terrain,elapsed,reduced);
-  if (elapsed<.125) {
-    const settle = seg(elapsed,.025,.125);
+  drawEmbers(p,cast,project,terrain.embers,elapsed,reduced);
+  if (elapsed<.15) {
+    const settle = seg(elapsed,.03,.15);
     p.fade = (1-settle)**1.4;
-    star(p,x,y-3*scale,terrain.spikes,scale*(.63+.22*ease.outCubic(settle)),STRIKE_COLORS,.52);
-    if (!reduced) {
-      const span = radius*.65*pop;
-      p.line(x-span,y-2*scale,x+span,y-2*scale,GOLD[5],u=>Math.sin(Math.PI*u)*pop);
-    }
+    star(p,x,y-3*scale,terrain.spikes,scale*(1.05+.35*ease.outCubic(settle)),[LAVA[2],LAVA[3],LAVA[5],WHITE],.52);
     p.fade = 1;
   }
   if (elapsed<.72) {
-    sparks(p,cast.seed+15,reduced ? 11 : Math.round(33*intensity),x,y-4*scale,elapsed,{
-      speed:[125*scale,360*scale],life:[.15,.55],gravity:316*scale,colors:GOLD
+    sparks(p,cast.seed+15,reduced ? 11 : Math.round(40*intensity),x,y-4*scale,elapsed,{
+      speed:[125*scale,390*scale],life:[.18,.62],gravity:316*scale,colors:LAVA
     });
-    if (!reduced) dust(p,cast.seed+37,8,x,y,elapsed,radius*.6,.63);
+    if (!reduced) dust(p,cast.seed+37,10,x,y,elapsed,radius*.8,.7);
   }
-  p.glow(x,y-4*scale,radius*.58,GOLD[4],pop*.38*intensity);
-  p.glow(x,y-4*scale,10*scale,GOLD[6],pop*.61);
+  if (pop>.02) p.glow(x,y-4*scale,radius*.95,LAVA[3],pop*.75*intensity);
+  p.glow(x,y-4*scale,14*scale,LAVA[5],pop*.8);
 }
+
+// Sau mốc này khe nứt, vách đá và cột lửa trên nền đã yên.
+const coolingAfter = .72;
 
 // Keep the raster local to the strike. The tall buffer is only needed while descending.
 export function createHeavenSwordFx(reducedEffects={}) {
@@ -372,12 +430,12 @@ export function createHeavenSwordFx(reducedEffects={}) {
     const back = layer==='back';
     for (const cast of casts) {
       const {profile,age} = cast;
-      if (age>=profile.life || (!back && age<profile.fallAt*.46)) continue;
+      if (age>=profile.life || (!back && age<.03)) continue;
       const falling = age<profile.impactAt;
       const [x,y] = point(cast,project);
       const pad = Math.ceil(profile.radius*1.56+28*profile.scale);
-      const tracksFall = age < profile.impactAt+fallingMoteLife;
-      const overhead = back ? pad : Math.ceil((tracksFall ? profile.height : 0)+200*profile.scale);
+      const tracksFall = age < profile.impactAt+stormTail;
+      const overhead = back ? pad : Math.ceil((tracksFall ? profile.height : 0)+215*profile.scale);
       if (outsideViewport(view,x,y,pad,overhead)) continue;
       const kind = back ? 'ground' : tracksFall ? 'sky' : 'impact';
       const w = 2*pad+1, h = pad+overhead+1;
@@ -388,14 +446,24 @@ export function createHeavenSwordFx(reducedEffects={}) {
         buffers.set(kind,buffer);
       } else resizeFrame(buffer.frame,w,h);
       const {frame,painter,blit} = buffer;
-      frame.ox = Math.floor(x)-pad;
-      frame.oy = Math.floor(y)-overhead;
+      const ox = Math.floor(x)-pad, oy = Math.floor(y)-overhead;
+      // Sau khi kiếm chạm đất, hình pixel không cần đổi theo từng khung của màn 144 Hz: các khung ở giữa dùng lại hình cũ.
+      const rate = !back ? 40 : age>profile.impactAt+coolingAfter ? 15 : 30;
+      const step = falling ? undefined : Math.floor((age-profile.impactAt)*rate);
+      if (step!==undefined && buffer.cast===cast && buffer.step===step && frame.ox===ox && frame.oy===oy) {
+        blit(ctx,frame,reduced ? .52 : 1);
+        continue;
+      }
+      buffer.cast = cast;
+      buffer.step = step;
+      frame.ox = ox;
+      frame.oy = oy;
       clearFrame(frame);
       const p = painter.reset();
       if (falling) {
         if (back) drawWarning(p,cast,project,reduced);
         else {
-          drawSkySeal(p,cast,project,reduced);
+          drawStorm(p,cast,project,reduced);
           drawFalling(p,cast,project,reduced);
         }
       } else {
@@ -405,7 +473,10 @@ export function createHeavenSwordFx(reducedEffects={}) {
           terrainByCast.set(cast,terrain);
         }
         if (back) drawTerrain(p,cast,project,terrain,reduced);
-        else drawImpact(p,cast,project,terrain,reduced);
+        else {
+          if (tracksFall) drawStorm(p,cast,project,reduced);
+          drawImpact(p,cast,project,terrain,reduced);
+        }
       }
       if (!back) drawSwordMotes(p,cast,project,reduced);
       blit(ctx,frame,reduced ? .52 : 1);

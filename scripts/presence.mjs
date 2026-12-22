@@ -53,7 +53,7 @@ import {heavenSwordSkill, getHeavenSwordProfile, advanceHeavenSword, heavenSword
 import {guardianSwordSkill, getGuardianSwordProfileForTier, createGuardianSwordCast, advanceGuardianSword} from '../src/skills/guardian-sword.js';
 import {phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits} from '../src/skills/pha-phong-kiem.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
-import {swordDomainContains, swordDomainEffect, swordDomainPvpControl, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
+import {elementBurstContains, swordDomainContains, swordDomainEffect, swordDomainPvpControl, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
 import {heavenBladeEffect, heavenBladeLockEnd, heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../src/skills/heaven-blade.js';
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -1379,14 +1379,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function explodeElements(player,center,now) {
     for (const {key,encounter} of pveEncounters(player,center)) {
       const target=encounter.target(center);
-      if (!target || !areaSamples(center,target,target.radius).some(point=>swordDomainContains(center,point))) continue;
+      if (!target || !areaSamples(center,target,target.radius).some(point=>elementBurstContains(center,point))) continue;
       if (encounter.hit(player,convergence.damage,now,{direct:false,from:center})) {
         if (iceBatIds.includes(key)) encounter.stun(now,convergence.stunMs);
         markCombat(player,now);
       }
     }
     const wolf=player.wolfBattle?.target();
-    if (wolf && swordDomainContains(center,wolf)) {
+    if (wolf && elementBurstContains(center,wolf)) {
       wolf.hit(convergence.damage);
       player.wolfBattle.stun(convergence.stunMs/1000);
     }

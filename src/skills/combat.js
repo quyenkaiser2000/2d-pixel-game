@@ -1717,7 +1717,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       swordFx.draw(ctx, project, layer, rich.flying);
       const stunned = layer==='front' ? remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []) : [];
       domainFx.draw(ctx, project, layer, rich.domain, stunned, now);
-      bladeFx.draw(ctx, project, layer, rich.cleave);
+      bladeFx.draw(ctx, project, layer, rich.cleave, swordArtAtlas);
       guardFx.draw(ctx, project, layer, rich.guard, now);
       moonFx.draw(ctx, project, layer, rich.moon);
       heavenFx.draw(ctx, project, layer, rich.heaven);

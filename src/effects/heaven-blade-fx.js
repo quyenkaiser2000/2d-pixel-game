@@ -7,11 +7,11 @@
    chạm đất: sao nổ trắng, sàn nóng chảy, sóng xung kích, đá và sạn văng, bụi lăn hai phía;
    dải đất nổ nối tiếp từ gần ra xa (cột sáng, tia lửa, rãnh nứt cháy rồi nguội);
    cuối cùng cự kiếm tách lại thành 46 thanh, vút lên rồi lượn về xoáy quanh người thi triển và tan thành hạt sáng. */
-import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, clamp, createCompositor, createFrame, ease, hex, seg, smooth, clearFrame, resizeFrame} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, clamp, createCompositor, createFrame, ease, hex, mix, rand, seg, smooth, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
-import {bake, place} from './pixel-fx/bake.js';
+import {bake} from './pixel-fx/bake.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
 
@@ -22,6 +22,7 @@ export const heavenBladeSwordScales = [smallScale, .35, .3, .25];
 const thetaEnd = Math.acos(-pivotZ / giantLength);
 const maxSide = 720;
 const ST = {dark:hex('#25222b')};
+const QI = JADE.slice(0, 7);
 const flyBack = {start:.1, travel:.62, orbit:.22};
 
 // Gốc màn hình của lần thi triển đang vẽ: kiếm (sprite) cần toạ độ màn hình tuyệt đối.
@@ -77,10 +78,10 @@ function createState(cast) {
   const R = new Rng(cast.id * 7919 + 17);
   const contact = giantLength * Math.sin(thetaEnd) - 30;
   const [cx, cy] = groundAt(aim, contact);
-  const impacts = [new GroundImpact({seed:R.int(1, 1e9), at:strike, x:cx, y:cy, size:1, pillars:0, hot:GOLD})];
+  const impacts = [new GroundImpact({seed:R.int(1, 1e9), at:strike, x:cx, y:cy, size:.7, pillars:0, hot:QI})];
   for (let k = 0; k < 7; k++) {
     const s = 18 + k * 24, [x, y] = groundAt(aim, s, R.range(-halfWidth * .5, halfWidth * .5));
-    impacts.push(new GroundImpact({seed:R.int(1, 1e9), at:strike + (s / length) * ripple, x, y, size:.4, pillars:0, hot:GOLD}));
+    impacts.push(new GroundImpact({seed:R.int(1, 1e9), at:strike + (s / length) * ripple, x, y, size:.3, pillars:0, hot:QI}));
   }
   // Rãnh nứt: một đường chính lượn dọc dải, vài nhánh tẽ ra hai bên.
   const crack = [];
@@ -156,11 +157,11 @@ function drawCrack(p, cast, state) {
       const A = pts[i - 1], Bp = pts[i];
       if (A.s > limit) break;
       const [x0, y0] = groundAt(aim, A.s, A.w), [x1, y1] = groundAt(aim, Bp.s, Bp.w);
-      const h = heat * (1 - (A.s / length) * .45) - cool, col = h > .72 ? WHITE : h > .08 ? GOLD[clamp(Math.round(h * 6.5), 1, 6)] : ST.dark;
+      const h = heat * (1 - (A.s / length) * .45) - cool, col = h > .72 ? WHITE : h > .08 ? JADE[clamp(Math.round(h * 6.5), 1, 6)] : ST.dark;
       const wide = cool ? 1.4 : 4.6 * (1 - A.s / length * .5);
       p.beam(x0, y0, x1, y1, wide + 2.4, ST.dark, fade);
       p.beam(x0, y0, x1, y1, wide, col, fade);
-      if (h > .15 && i % 4 === 0) p.glow(x1, y1, 9, GOLD[3], .5 * h * fade);
+      if (h > .15 && i % 4 === 0) p.glow(x1, y1, 9, JADE[4], .5 * h * fade);
     }
   };
   path(state.crack, reach);
@@ -200,42 +201,6 @@ function drawGather(p, cast, state) {
     // tụ lực: ánh sáng dồn về lưỡi, sao lấp lánh ở mũi
     const tip = F.at(L, 0);
     sparkle(p, tip[0], tip[1], 2 + 6 * charge * (1 + .15 * Math.sin(t * 60)), JADE[6], JADE[4], .25 + .3 * charge);
-  }
-}
-
-// Vệt lưỡi liềm của nhát bổ (công thức vệt chém của pixelfx): các dải giữa những vị trí lưỡi vừa qua,
-// mép ngoài trắng, vào trong và về sau nguội dần sang ngọc tối; đuôi đuổi theo đầu rồi tắt.
-function drawSmear(p, cast) {
-  const {raised, strike} = heavenBladeTiming, t = cast.t, L = giantLength;
-  if (t < raised || t > strike + .40) return;
-  const gone = smooth(strike + .05, strike + .36, t), W0 = 58 * (1 - .6 * gone);
-  const head = Math.min(t, strike), tail = raised + (head - raised) * Math.max(gone, t < strike ? 0 : 0);
-  if (head - tail < .005) return;
-  const steps = 20, bands = 7;
-  let prev;
-  for (let i = 0; i <= steps; i++) {
-    const v = i / steps, F = bladeFrame(cast.aim, thetaAt(tail + (head - tail) * v));
-    const w = W0 * Math.pow(Math.sin(Math.PI * Math.pow(v, 2.2)), .6);
-    if (prev && prev.w + w > .8) {
-      const age = (1 - v) * .5 + Math.max(0, t - strike) * 3.5;
-      for (let b = 0; b < bands; b++) {
-        const q0 = b / bands, q1 = (b + 1) / bands;
-        const ci = b === 0 && age < .3 ? 0 : Math.round(q0 * (n - 1) * .62 + age * 4 - v * .8 + 1.2);
-        p.poly([prev.F.at(L - prev.w * q0), F.at(L - w * q0), F.at(L - w * q1), prev.F.at(L - prev.w * q1)],
-          b === 1 && age < .42 ? GOLD[5] : JADE[n - 1 - clamp(ci, 0, n - 1)], Math.min(1, v / .3) * (1.15 - gone) * (1 - q0 * .78));
-      }
-    }
-    prev = {F, w};
-  }
-  // chấm vết nơi mũi kiếm vừa quét qua, và quầng sáng đi theo mép
-  const th = .8 * (1 - clamp((t - strike) / .4));
-  if (th > 0) for (let time = raised; time <= head; time += .004) {
-    const tip = bladeFrame(cast.aim, thetaAt(time)).at(L - .5);
-    p.dot(tip[0], tip[1], JADE[3], th * (.4 + .6 * seg(time, raised, strike)));
-  }
-  if (t < strike + .05) {
-    const edge = bladeFrame(cast.aim, thetaAt(head)).at(L - 6);
-    p.glow(edge[0], edge[1], 26, JADE[5], .6);
   }
 }
 
@@ -287,7 +252,7 @@ function drawReturn(p, cast, state) {
   }
 }
 
-// ---------- hình vẽ sẵn: cự kiếm, cột lửa vàng và vòng sóng
+// ---------- hình vẽ sẵn: cự kiếm
 
 // Cự kiếm nằm dọc +x, gốc ở tay cầm như bladeFrame. Cùng kiểu với kiếm nhỏ: lưỡi ngọc, chắn vàng, tua đỏ.
 function paintGiant(p) {
@@ -334,37 +299,52 @@ function paintGiant(p) {
   p.beam(-12, 1, -18, 9, 1.6, hex('#8c2030'));
 }
 
+// Nhiễu mượt cho các sợi khí chạy theo nhát chém.
+function grain(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = rand(xi, yi), b = rand(xi + 1, yi), c = rand(xi, yi + 1), d = rand(xi + 1, yi + 1);
+  return a + (b - a) * sx + (c + (d - c) * sx - a - (b - a) * sx) * sy;
+}
+// Trắng gắt ở mép cắt rồi ngả ngọc dần, không chia bậc.
+function qiColor(d) {
+  return d < .16 ? mix(WHITE, JADE[6], d / .16) : d < .45 ? mix(JADE[6], JADE[5], (d - .16) / .29) : mix(JADE[5], JADE[4], Math.min(1, (d - .45) / .55));
+}
+
+/* Vệt chém và lưỡi khí vẽ trong mặt phẳng của nhát bổ (u về phía trước, v lên trời) bằng độ trong suốt thật,
+   rồi nghiêng theo hướng chém lúc dán. Vệt có sẵn sáu độ dài để đuôi luôn thuôn. */
+const smearSpans = [.35, .7, 1.05, 1.4, 1.75, 2.11], smearRadius = giantLength + 3;
+function paintSmear(p, span) {
+  const R = smearRadius;
+  for (let y = -R - 2; y <= R; y++) for (let x = -R - 2; x <= 4; x++) {
+    const r = Math.hypot(x + .5, y + .5);
+    if (r > R + 1 || r < R - 66) continue;
+    const v = 1 + Math.atan2(x + .5, -y - .5) / span;
+    if (v <= 0 || v > 1.004) continue;
+    const width = 4 + 58 * Math.pow(Math.sin(Math.PI * Math.pow(v, 1.7)), .8) * Math.min(1, span / 1.2), d = Math.max(0, R - r) / width;
+    if (d >= 1) continue;
+    const strand = grain(r * .42, v * span * 1.6), body = Math.pow(1 - d, 1.5) * (.58 + .72 * strand);
+    const a = Math.min(1, Math.pow(v, .85) * Math.max(body, d < .10 ? 1 - d * 5 : 0)) * Math.min(1, R + 1 - r);
+    p.blendPx(x, y, qiColor(d * (1.25 - .45 * strand)), a);
+  }
+}
+function paintCrescent(p) {
+  for (let y = -84; y <= 2; y++) for (let x = -96; x <= 26; x++) {
+    const d1 = 45 - Math.hypot(x + 21, y + 38), d2 = Math.hypot(x + 43, y + 38) - 50, tall = Math.sin(Math.PI * clamp(-y / 80));
+    let a = 0, d = 0;
+    if (d1 > 0 && d2 > 0) { d = d1 / (d1 + d2); a = Math.pow(1 - d, .9) * Math.min(1, d1); }
+    if (d1 > 0 || x < -21) {
+      // Khí kéo dài phía sau lưỡi, thành sợi nằm ngang.
+      const trail = Math.exp(Math.min(0, d2) / 26) * tall * Math.max(0, grain(y * .30, x * .035 + 9) - .30) * 1.1;
+      if (trail > a && x < 20) { a = trail; d = .55; }
+    }
+    if (a > .02) p.blendPx(x, y, qiColor(d), a);
+  }
+}
+
 const builders = {
   giant:() => bake(210, 70, 30, 35, paintGiant),
-  // Lưỡi kiếm khí đâm từ đất lên: lõi trắng, mặt vàng, rìa ngọc, gốc nằm ở mặt đất.
-  spikes:() => [[84, 7], [70, 6], [58, 5]].map(([height, width], i) => bake(40, 100, 20, 92, p => {
-    const lean = (i - 1) * 2, belly = height * .34;
-    p.glowLine(0, 0, lean, -height * .8, 15, GOLD[3], .5);
-    p.poly([[-width * .62, 2], [-width - 1.4, -belly], [lean, -height - 3], [width + 1.4, -belly], [width * .62, 2]], JADE[1]);
-    p.poly([[-width * .5, 1], [-width, -belly], [lean, -height], [0, -belly * .8]], JADE[5]);
-    p.poly([[width * .5, 1], [width, -belly], [lean, -height], [0, -belly * .8]], GOLD[3]);
-    p.poly([[-width * .42, 0], [-width * .55, -belly], [lean, -height + 4], [width * .55, -belly], [width * .42, 0]], GOLD[5]);
-    p.beam(0, 0, lean, -height + 6, 1.8, WHITE);
-    p.line(-width, -belly, lean, -height, WHITE);
-    p.line(width, -belly, lean, -height, GOLD[4]);
-  })),
-  burst:() => bake(60, 34, 30, 20, p => {
-    p.ellipse(0, 0, 17, 7, GOLD[1], .85);
-    p.ellipse(0, 0, 12, 4.6, GOLD[4]);
-    p.ellipse(0, 0, 6, 2.4, WHITE);
-    for (let i = 0; i < 11; i++) {
-      const a = i * TAU / 11, r = 19 + (i * 5 % 4) * 2;
-      p.line(Math.cos(a) * 11, Math.sin(a) * 5, Math.cos(a) * r, Math.sin(a) * r * .5 - 2, i % 2 ? GOLD[5] : WHITE);
-    }
-    p.glow(0, -2, 24, GOLD[4], .7);
-  }),
-  wave:() => bake(170, 114, 85, 57, p => {
-    for (let i = 0; i < 130; i++) {
-      const a = i * TAU / 130, b = (i + 1) * TAU / 130, r = 80;
-      p.beam(Math.cos(a) * r, Math.sin(a) * r * .64, Math.cos(b) * r, Math.sin(b) * r * .64, 4, (u, v) => v < .4 ? WHITE : v < .7 ? GOLD[5] : JADE[4]);
-    }
-    p.glowEllipse(0, 0, 80, 51, 4, GOLD[4], .5);
-  })
+  smear:() => smearSpans.map(span => bake(smearRadius + 8, 2 * smearRadius + 4, smearRadius + 3, smearRadius + 3, p => paintSmear(p, span))),
+  crescent:() => bake(126, 90, 98, 86, paintCrescent)
 };
 const art = {};
 const build = name => (art[name] ??= builders[name]());
@@ -404,53 +384,73 @@ function drawGiant(ctx, x, y, cast, reduced) {
   const {gather, raised, strike} = heavenBladeTiming, t = cast.t;
   const formed = seg(t, gather - .10, gather + .06), broken = seg(t, strike + flyBack.start, strike + flyBack.start + .16);
   if (formed <= 0 || broken >= 1) return;
-  // Bóng kiếm kéo sau nhát bổ.
-  if (!reduced && t > raised && t < strike + .05) for (const [lag, alpha] of [[.055, .22], [.028, .42]]) {
-    if (t - lag > raised) stampGiant(ctx, x, y, cast, Math.min(t - lag, strike), alpha, alpha);
-  }
   const charge = seg(t, gather, raised), hit = t > strike ? Math.exp(-(t - strike) / .12) : 0;
   stampGiant(ctx, x, y, cast, Math.min(t, strike), formed * (1 - broken), reduced ? 0 : formed * (1 - broken) * (.45 + .4 * charge + .5 * hit));
 }
 
-function stampSpike(ctx, sprite, x, y, tilt, size, grow, alpha, light) {
-  if (alpha <= 0 || grow <= .02) return;
+// Dán hình nằm trong mặt phẳng của nhát bổ. Chém dọc thì mặt phẳng gần như trùng hướng nhìn, giữ bề ngang tối thiểu.
+function inPlane(ctx, sprite, x, y, aim, spin, scale, alpha, least = 0) {
+  if (!sprite || alpha <= 0) return;
+  const across = Math.max(least, Math.abs(aim.x)) * (aim.x < 0 ? -1 : 1);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(tilt);
-  ctx.scale(size, size * grow);
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(sprite.color, -sprite.ox, -sprite.oy);
-  if (sprite.light && light > 0) {
-    ctx.globalAlpha = Math.min(1, light);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(sprite.light, -sprite.ox, -sprite.oy);
+  ctx.transform(across, aim.y, 0, 1, x, y);
+  ctx.rotate(spin);
+  ctx.scale(scale, scale);
+  for (const [mode, a] of [['source-over', alpha], ['lighter', alpha * .45]]) {
+    ctx.globalCompositeOperation = mode;
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.drawImage(sprite.color, -sprite.ox, -sprite.oy);
   }
   ctx.restore();
 }
 
-// Kiếm khí đâm lên từng chùm ba lưỡi nối tiếp dọc dải chém, từ gần ra xa, so le hai bên.
-const eruptions = Array.from({length:9}, (_, i) => ({s:16 + i * 18.5, w:(i % 2 ? 1 : -1) * (3 + i * 5 % 7), size:.62 + (i * 7 % 5) * .1}));
-function drawEruptions(ctx, x, y, cast, reduced) {
-  const {strike, ripple} = heavenBladeTiming, {length} = heavenBladeEffect, q = cast.t - strike;
-  if (q < 0 || q > .85) return;
-  const light = reduced ? 0 : 1, contact = groundAt(cast.aim, giantLength - 32);
-  for (const lag of [0, .08]) {
-    const u = seg(q, lag, lag + .34);
-    if (u > 0 && u < 1) place(ctx, art.wave, x + contact[0], y + contact[1], {alpha:1 - u * u, glow:light * (1 - u * u), scale:.08 + (lag ? .32 : .48) * ease.outCubic(u)});
+function drawSmear(ctx, x, y, cast) {
+  const {raised, strike} = heavenBladeTiming, t = cast.t;
+  if (t <= raised || t > strike + .24) return;
+  const head = thetaAt(Math.min(t, strike)), gone = seg(t, strike, strike + .24);
+  // Sau khi chạm đất, đuôi vệt đuổi kịp mũi kiếm nên vệt ngắn lại rồi tắt.
+  const swept = (head + .32) * (1 - .75 * ease.inQuad(gone));
+  let index = smearSpans.findIndex(span => span >= swept);
+  if (index < 0) index = smearSpans.length - 1;
+  const F = bladeFrame(cast.aim, head);
+  inPlane(ctx, art.smear[index], x + F.P[0], y + F.P[1], cast.aim, head, 1, (1 - gone * gone) * Math.min(1, swept / .2));
+}
+
+// Hình vẽ tay trong tuyet-ky.webp: vệt cắt, đất vỡ pha lê kèm tia sét, và chớp sáng.
+const cutArt = [1, 950, 414, 148], crackArt = [418, 878, 418, 284], flareArt = [838, 831, 413, 391];
+function stamp(ctx, atlas, [sx, sy, sw, sh], x, y, w, h, angle, alpha, light = false) {
+  if (!atlas || alpha <= 0 || w < 1 || h < 1) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = Math.min(1, alpha);
+  if (light) ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.drawImage(atlas, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+/* Kiếm khí xé đất: vệt cắt chạy hết dải, đất vỡ ba nhịp nối nhau từ gần ra xa, một lưỡi khí cong lao đi trước. */
+function drawRend(ctx, x, y, cast, atlas, reduced) {
+  const {strike, ripple} = heavenBladeTiming, {length} = heavenBladeEffect, {aim} = cast, q = cast.t - strike;
+  if (q < 0 || q > .8) return;
+  const angle = Math.atan2(aim.y, aim.x), front = length * ease.outQuad(seg(q, 0, ripple));
+  const at = s => { const [gx, gy] = groundAt(aim, s); return [x + gx, y + gy]; };
+  const beam = 1 - smooth(ripple * .7, ripple + .26, q);
+  stamp(ctx, atlas, cutArt, ...at(front / 2 + 2), front * 1.12 + 14, 34 + 16 * Math.sin(Math.PI * seg(q, 0, ripple + .2)), angle, beam);
+  if (!reduced) stamp(ctx, atlas, cutArt, ...at(front / 2 + 2), front * 1.12 + 14, 46, angle, beam * .6, true);
+  for (const [s, size, flip] of [[34, .80, 0], [88, .95, Math.PI], [138, 1.08, 0]]) {
+    const local = q - s / length * ripple * .86;
+    if (local < 0) continue;
+    const open = ease.outCubic(seg(local, 0, .13)), alpha = 1 - smooth(.15, .46, local), grow = size * (.5 + .5 * open + local * .35);
+    stamp(ctx, atlas, crackArt, ...at(s), 112 * grow, 62 * grow * (.35 + .65 * open), angle + flip, alpha);
+    if (!reduced) stamp(ctx, atlas, crackArt, ...at(s), 112 * grow, 62 * grow * open, angle + flip, alpha * .5 * (1 - seg(local, 0, .2)), true);
   }
-  const list = eruptions.map(e => ({...e, at:groundAt(cast.aim, e.s, e.w)})).sort((a, b) => a.at[1] - b.at[1]);
-  for (const {s, size, at} of list) {
-    const local = q - s / length * ripple, u = local / .5;
-    if (u <= 0 || u >= 1) continue;
-    // Vọt lên trong chớp mắt, đứng một nhịp rồi thụt xuống và tan.
-    const grow = ease.outBack(seg(u, 0, .16)) * (1 - ease.inCubic(seg(u, .55, 1))), alpha = 1 - smooth(.62, 1, u);
-    const px = x + at[0], py = y + at[1] + 2, pop = 1 - seg(u, 0, .42);
-    place(ctx, art.burst, px, py, {alpha:pop, glow:light * pop, scale:.7 + size * .6});
-    for (const [k, tilt, offset, tall] of [[1, -.42, -6, .74], [2, .40, 6, .66], [0, .05 * Math.sin(s), 0, 1]]) {
-      stampSpike(ctx, art.spikes[k], px + offset, py + (k ? 1 : 2), tilt, size * tall * 1.12, grow, alpha, light * alpha * (.55 + pop));
-    }
-  }
+  const [tx, ty] = at(giantLength - 14), pop = 1 - seg(q, 0, .20);
+  if (pop > 0) stamp(ctx, atlas, flareArt, tx, ty - 6, 60 + 70 * seg(q, 0, .1), 56 + 64 * seg(q, 0, .1), 0, pop, true);
+  const lead = 1 - smooth(ripple * .75, ripple + .10, q);
+  if (lead > 0) inPlane(ctx, art.crescent, ...at(front), aim, 0, .62 + .34 * seg(q, 0, .12), lead * Math.min(1, q / .03), .42);
 }
 
 // ---------- mô phỏng
@@ -509,7 +509,7 @@ export function createHeavenBladeFx(reducedEffects = {}) {
     return {x0, y0, w:Math.min(maxSide, Math.ceil(x1) - x0), h:Math.min(maxSide, Math.ceil(y1) - y0)};
   }
 
-  function draw(ctx, project, layer, casts) {
+  function draw(ctx, project, layer, casts, atlas) {
     if (!casts.length) return;
     const view=canvasViewport(ctx);
     // A distant cast must not drag the 720px buffer away from the viewer.
@@ -535,7 +535,6 @@ export function createHeavenBladeFx(reducedEffects = {}) {
         continue;
       }
       p.place(ox, oy);
-      drawSmear(p, cast);
       for (const impact of state.impacts) { p.place(ox + impact.x, oy + impact.y); impact.drawFront(p); }
       p.place(ox, oy);
       drawGather(p, cast, state);
@@ -548,8 +547,9 @@ export function createHeavenBladeFx(reducedEffects = {}) {
     for (const name in builders) build(name);
     for (const cast of casts) {
       const [x, y] = project(cast.x, cast.y);
+      drawSmear(ctx, x, y, cast);
       drawGiant(ctx, x, y, cast, reduced);
-      drawEruptions(ctx, x, y, cast, reduced);
+      drawRend(ctx, x, y, cast, atlas, reduced);
     }
   }
 

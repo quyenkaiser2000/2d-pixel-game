@@ -150,7 +150,7 @@ export function sourcePicture(row,key,site){
     url='npcs/regional-hunts/'+sheet+'.png';
   }else if(key==='tuyet-lang')return frame('npcs/tuyet-lang/tuyet-lang.png','200% 200%');
   else if(key==='kun-boss')url='ui/world-boss/kun.webp';
-  else if(dungeons.has(dungeonBySource[key]??key))url='ui/dungeons/'+(dungeonBySource[key]??key)+'.webp';
+  else if(dungeons.has(dungeonBySource[key]??key))url=dungeons.get(dungeonBySource[key]??key).banner;
   else if(key==='tower')url='ui/loot/tan-trang-kiem-pho.png';
   else if(key==='checkin'||key==='daily')url='ui/daily/'+key+'.png';
   else if(key==='market')url='ui/forge/linh-thach.png';
@@ -165,7 +165,7 @@ export function sourcePicture(row,key,site){
   if(!url)return;
   const img=new Image(38,38);
   img.alt='';
-  img.src=new URL('../../assets/'+url,import.meta.url).href;
+  img.src=new URL(url,new URL('../../assets/',import.meta.url)).href;
   return img;
 }
 export function renderGuide(body,info,player){

@@ -1,8 +1,8 @@
-import {trials,trialArt} from './trials.js';
+import {trials,trialArt,trialArtVersion} from './trials.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {iceBoss} from './dong-bang-mach/boss-rules.js';
 
-const art = name => new URL('../../assets/ui/dungeons/'+name+'.webp',import.meta.url).href;
+const art = name => new URL('../../assets/ui/dungeons/'+name+'.webp'+trialArtVersion(name),import.meta.url).href;
 
 
 export const dailyChests=3;

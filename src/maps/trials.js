@@ -4,7 +4,9 @@ import * as forest from './van-moc/layout.js';
 // Coordinates are world pixels. The upper court is sealed across its entire width.
 export const trialWidth=2880, trialHeight=2160, sealY=586;
 export const trialSpawn=[1440,1760];
-export const trialArt=(id,pose)=>new URL('../../assets/maps/trials/'+id+(pose==null?'':'-'+pose)+'.webp',import.meta.url).href;
+// Images stay fresh in the browser for 24 hours. Bump when replacing trial artwork.
+export const trialArtVersion=id=>id==='thien-loi'?'?v=61613ae':'';
+export const trialArt=(id,pose)=>new URL('../../assets/maps/trials/'+id+(pose==null?'':'-'+pose)+'.webp'+trialArtVersion(id),import.meta.url).href;
 export const trials=[
   {id:'van-moc',name:'Vạn Mộc Bí Cảnh',level:7,minutes:12,boss:'Vạn Niên Thụ Yêu',color:'#88f9c1',
     bossArea:'Cổ Thụ Ngàn Năm',counts:[40,6,1],hp:5600,attack:38,defense:18,theme:'poison',

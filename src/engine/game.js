@@ -43,8 +43,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     swordImpactAtlas:atlases.swordImpactAtlas,
     daoAtlases:{pixel:atlases.khiPixel,khi:atlases.daoKhi,anh:atlases.daoAnh,cuong:atlases.daoCuong},
     beginRiftCharge:pvp.beginRiftCharge, cancelRiftCharge:pvp.cancelRiftCharge,
-    announceGoldenWolf:pvp.announceGoldenWolf, goldenWolfArt:atlases.goldenWolfArt,
-    goldenWolfSeal:atlases.goldenWolfSeal, goldenWolfImpact:atlases.goldenWolfImpact,
+    announceSwordSweep:pvp.announceSwordSweep,
     announceGuardianSword:pvp.announceGuardianSword,
     guardianPlayerLocked:pvp.guardianPlayerLocked,
     meditateOnline:pvp.meditate

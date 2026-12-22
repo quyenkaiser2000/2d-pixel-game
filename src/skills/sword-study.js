@@ -88,7 +88,7 @@ const manuals = {
   'kiem-anh':manual(p('hoang', 3, 3, 6, 8, ['kim']), 'Tàng Vân Các', 'Nối đòn đánh thường sau nhát linh kiếm.', train('linh-kiem-ho-than', 10)),
   'ngu-kiem-phi-hong':manual(p('huyen', 1, 4, 6, 8, ['kim']), 'Bài luyện ngự kiếm', 'Kéo vòng kiếm đón hướng di chuyển của đối thủ.', train('tang-phong-bo', 10)),
   'nhat-kiem-cach-the':manual(p('huyen', 2, 5, 7, 9, ['kim']), 'Kiếm quyết Cách Thế', 'Giữ để tụ lực, thả để lướt xuyên mục tiêu. Vết chém nổ sau khi dừng.', train('tang-phong-bo', 15)),
-  'kim-lang-phe':manual(p('hoang', 3, 5, 8, 8, ['kim']), 'Bí kíp Tuyết Lang', 'Đặt vòng đón trước khi Kim Lang khép hàm.', lesson('wolf', 'Hạ Tuyết Lang', 60)),
+  'kim-lang-phe':manual(p('hoang', 3, 5, 8, 8, ['kim']), 'Bí kíp Tuyết Lang', 'Áp sát rồi quét khi nhiều mục tiêu đứng trong hình quạt.', lesson('wolf', 'Hạ Tuyết Lang', 60)),
   'kiem-vuc':manual(p('huyen', 2, 6, 8, 9, ['tho']), 'Thử luyện kiếm trận', 'Mở trận giữa cụm mục tiêu để luyện kiếm vực.', train('luong-nghi-hoi-kiem', 15)),
   'kiem-tam':manual(p('huyen', 1, 6, 8, 9, ['hoa']), 'Bia Thiên Kiếm', 'Giữ mục tiêu gần khi bổ kiếm.', train('thien-kiem-tram', 10)),
   'thien-kiem-tram':manual(p('huyen', 3, 7, 9, 10, ['hoa']), 'Bia Thiên Kiếm', 'Chém trúng nửa gần của dải kiếm được thêm 1 điểm.', train('ngu-kiem-phi-hong', 15)),

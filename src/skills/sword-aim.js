@@ -2,7 +2,7 @@ import {daoAim} from './dao-combat.js';
 import {traceWalk} from '../engine/walk-collision.js';
 import {validGroundAim} from './ground-aim.js';
 import {flyingSwordEffect} from './flying-sword.js';
-import {goldenWolfEffect} from './golden-wolf.js';
+import {swordSweepEffect} from './sword-sweep.js';
 import {heavenBladeEffect} from './heaven-blade.js';
 import {getHeavenSwordProfile} from './heaven-sword.js';
 import {phaPhongKiemEffect} from './pha-phong-kiem.js';
@@ -15,7 +15,7 @@ const profiles={
   'sword-lunge':{kind:'direction',range:phaPhongKiemEffect.distance},
   'heaven-blade':{kind:'direction',range:heavenBladeEffect.length},
   'heaven-sword':{kind:'ground',range:getHeavenSwordProfile().range},
-  'golden-wolf':{kind:'ground',range:goldenWolfEffect.range},
+  'sword-sweep':{kind:'direction',range:swordSweepEffect.radius},
   'flying-sword':{kind:'target',range:flyingSwordEffect.range}
 };
 

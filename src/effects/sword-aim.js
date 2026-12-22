@@ -1,7 +1,7 @@
 import {pixel,detailLine} from '../engine/pixels.js';
 import {traceSkillArea} from '../skills/ground-aim.js';
 import {flyingSwordEffect} from '../skills/flying-sword.js';
-import {goldenWolfEffect} from '../skills/golden-wolf.js';
+import {traceFan} from './sword-sweep-fx.js';
 import {getHeavenSwordProfile} from '../skills/heaven-sword.js';
 import {heavenBladeEffect} from '../skills/heaven-blade.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
@@ -13,6 +13,7 @@ const jade={edge:'#67ffda',ink:'#052933dd',wash:'#13dbc134',accent:'#ffe6a0'};
 const artColors={
   'myriad-swords':{edge:'#ffe491',ink:'#41252ade',wash:'#ffaa2334',accent:'#fff8ce'},
   'rift-slash':{edge:'#97fcff',ink:'#062c46ed',wash:'#43dfff35',accent:'#fff'},
+  'sword-sweep':{edge:'#ffe491',ink:'#41252ade',wash:'#ffaa2334',accent:'#fff8ce'},
   'star-vortex':{edge:'#cdb4ff',ink:'#201752ed',wash:'#7652e836',accent:'#fff6de'}
 };
 const red={edge:'#ff8065',ink:'#481526dd',wash:'#f53e342d',accent:'#ffe2d0'};
@@ -53,12 +54,7 @@ function miss(ctx,[x,y]) {
   for (const sign of [-1,1]) detailLine(ctx,x-4,y-4*sign,x+4,y+4*sign,red.edge);
 }
 
-// Mirror half of each seal in the pixel grid. The point of the falling
-// sword and the middle of the wolf's face are the respective drop points.
-const wolf=[
-  'o        ','oggo     ','ogjgoo  o','ogojjoggj','ogojjgggj',' oggjjgjj','oojoojjjo',
-  ' ogwwojjo','  oggjjjg',' ogjojjgg','  oojogww','    oggoo','     oggo','       oo'
-];
+// Mirror half of the seal in the pixel grid. The point of the falling sword is the drop point.
 const fallingSword=[
   '    oo','   ogg','    oj','    oj','   oog','  ogwj','oogggw','ogooog','o  ojw',
   '   ojw','   ojw','   ojw','   ojw','   ojw','   ojw','    ow','    ow','     o'
@@ -66,7 +62,7 @@ const fallingSword=[
 function seal(ctx,[x,y],rows,colors=jade) {
   const tones={o:colors.ink,g:colors.accent,j:colors===jade ? '#138f7c' : colors.edge,w:'#fff'};
   const half=rows[0].length-1;
-  const top=y-(rows===wolf ? 7 : rows.length-1);
+  const top=y-rows.length+1;
   for (const [row,pattern] of rows.entries()) {
     for (let i=0;i<pattern.length;i++) {
       const color=tones[pattern[i]];
@@ -101,7 +97,7 @@ function groundSeal(ctx,project,focus,action,colors) {
   if (action==='myriad-swords') {
     for (const offset of [-10,10]) seal(ctx,[x+offset,y-5],fallingSword,colors);
   }
-  seal(ctx,[x,y],action==='golden-wolf' ? wolf : fallingSword,colors);
+  seal(ctx,[x,y],fallingSword,colors);
 }
 
 function drawLane(ctx,project,hero,{axis,end,action},colors) {
@@ -182,12 +178,15 @@ export function drawSwordAim(ctx,project,hero,aim,atlas) {
   ctx.imageSmoothingEnabled=false;
   ctx.lineJoin='round';
   if (kind==='direction') {
-    if (axis && end) drawLane(ctx,project,hero,aim,colors);
+    if (axis && end && action==='sword-sweep') {
+      traceFan(ctx,project,hero,axis);
+      outline(ctx,colors,true);
+    } else if (axis && end) drawLane(ctx,project,hero,aim,colors);
     if (valid && action==='rift-slash' && atlas) drawRiftCharge(ctx,project,hero,aim,atlas);
     if (!valid && center) miss(ctx,project(center.x,center.y));
   } else {
     const profile=!center ? aim : kind==='target' ? daoAim(action) ?? flyingSwordEffect
-      : action==='heaven-sword' ? getHeavenSwordProfile() : swordArts[action]?.effect ?? goldenWolfEffect;
+      : action==='heaven-sword' ? getHeavenSwordProfile() : swordArts[action]?.effect ;
     circle(ctx,project,hero,profile.range);
     ctx.setLineDash([4,6]);
     outline(ctx,rangeGuide);

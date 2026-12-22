@@ -14,7 +14,7 @@ import {createHuntRenderer} from '../maps/render-regional-hunts.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
 import {drawConvergence,syncPlayerElements} from '../effects/five-elements-fx.js';
 import {convergence} from '../skills/five-elements.js';
-import {goldenWolfSkill} from '../skills/golden-wolf.js';
+import {swordSweepSkill} from '../skills/sword-sweep.js';
 import {swordArts} from '../skills/sword-arts.js';
 import {hasFoundation} from '../skills/foundation-skills.js';
 import {mountNameplateHeight} from '../characters/con-swim.js';
@@ -197,7 +197,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offMoonSword = presence.onMoonSword(({x,y}) => combat?.addRemoteMoonSword(x,y));
   const artifactEffects=createArtifactEffects(hero,canSee);
   const offArtifact=presence.onArtifactSkill(event=>artifactEffects.add(event,event.a===presence.me()?.id));
-  const offGoldenWolf = presence.onGoldenWolf(event => combat?.syncGoldenWolf(event,event.a === presence.me()?.id));
+  const offSwordSweep = presence.onSwordSweep(event => combat?.syncSwordSweep(event,event.a === presence.me()?.id));
   const offDao = presence.onDao(event => combat?.syncDao(event,event.a === presence.me()?.id));
   const offSwordArt = presence.onSwordArt(event => combat?.syncSwordArt(event,event.a === presence.me()?.id));
   const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
@@ -352,13 +352,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const actor = ownHit ? hero : victim;
     const at = Number.isFinite(event.x) && Number.isFinite(event.y) ? event : actor;
     const technique = techniques[event.i];
-    const wolfBite = event.s === 'golden-wolf';
+    const swept = event.s === 'sword-sweep';
     const art = swordArts[event.s];
-    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || wolfBite || art;
-    const heavy = Boolean(art && event.b==='x' || wolfBite || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
+    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || swept || art;
+    const heavy = Boolean(art && event.b==='x' || swept || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
     const pulse = (art || event.s === 'fs' || event.s === 'kv') && !heavy;
-    if ((ownHit || event.a === me?.id) && !pulse && !wolfBite) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
+    if ((ownHit || event.a === me?.id) && !pulse && !swept) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
     const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;
@@ -393,7 +393,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       hero.hp = event.hp;
       if (event.down) combat.applyKnockdown(event.down / 1000);
       if (event.ko) announced = true;
-      const verb = art ? `${art.name} của` : wolfBite ? `${goldenWolfSkill.name} của` : event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
+      const verb = art ? `${art.name} của` : swept ? `${swordSweepSkill.name} của` : event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
         : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
@@ -406,7 +406,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     else if (event.a===me?.id && event.artifactAbsorbed) hud.showStatus(artifactShieldHit(event));
     else if (event.a===me?.id && event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
     else if (arena() && event.a === me?.id && contact) {
-      hud.showStatus(`${technique?.name ?? art?.name ?? (wolfBite ? goldenWolfSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
+      hud.showStatus(`${technique?.name ?? art?.name ?? (swept ? swordSweepSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
     }
   });
 
@@ -878,9 +878,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     // Avoid predicting a lunge or channel there and spending qi on a rejected cast.
     inSwordCastZone:()=>!presence.serverMotion() || worldEncounter().arena(hero.x,hero.y) ||
       (presence.map()===iceVeinMapId && inIceBatCamp(hero.x,hero.y)) || presence.hunts().length>0,
-    announceGoldenWolf(cast) {
+    announceSwordSweep(cast) {
       publishAction();
-      return presence.sendGoldenWolf(cast);
+      return presence.sendSwordSweep(cast);
     },
     beginRiftCharge() {
       publishAction();
@@ -932,5 +932,5 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     active:() => Boolean(presence.me() && !safe()),
     arena, arenaNow:presence.arenaNow,
     dispose() { setLock(null); bossLock.targetId=null; offHit(); offMeleeResult(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
-      offMoonSword(); offArtifact(); offGoldenWolf(); offDao(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
+      offMoonSword(); offArtifact(); offSwordSweep(); offDao(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
 }

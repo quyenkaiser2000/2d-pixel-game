@@ -2,7 +2,8 @@
 // still use the live simulation for every sword, target, boundary and cue.
 import {Painter, TAU, canvasViewport, createFrame, outsideViewport, seg} from './pixel-fx/painter.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
-import {drawGoldenWolf} from './golden-wolf-fx.js';
+import {drawFanWarning, sweepBladeAngle} from './sword-sweep-fx.js';
+import {swordSweepEffect} from '../skills/sword-sweep.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {flyingSwordEffect, flyingSwordTiming, ringHeight, ringRadius} from '../skills/flying-sword.js';
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
@@ -255,9 +256,18 @@ function arts(ctx,project,cast,front,x,y) {
   }
 }
 
-const renderers={flying,domain,heaven,cleave,moon,guardian,guard,arts,wolves:drawGoldenWolf};
+function sweep(ctx,project,cast,front,x,y) {
+  const {strikeAt,swingEnd,radius,tilt}=swordSweepEffect, t=cast.age;
+  if (!front) drawFanWarning(ctx,project,cast);
+  else if (t<swingEnd+.12) {
+    const {angle}=sweepBladeAngle(cast,t), dx=Math.cos(angle),dy=Math.sin(angle)*tilt;
+    blade(ctx,x+dx*radius*.5,y+dy*radius*.5-14,Math.atan2(dy,dx),2.3*Math.min(1,t/.2),.86*(1-seg(t,strikeAt+.04,swingEnd+.12)));
+  }
+}
+
+const renderers={flying,domain,heaven,cleave,moon,guardian,guard,arts,sweeps:sweep};
 const names=Object.keys(renderers);
-const padding={flying:365,domain:300,heaven:140,cleave:310,moon:160,guardian:245,guard:58,wolves:70,arts:315};
+const padding={flying:365,domain:300,heaven:140,cleave:310,moon:160,guardian:245,guard:58,sweeps:160,arts:315};
 
 // Select detail from *visible* work, counting large fields more heavily.
 // Once simplified, a remote cast finishes at that level to avoid replaying
@@ -281,7 +291,7 @@ export function createSwordCrowdFx() {
     target.imageSmoothingEnabled=false;
     return target;
   }
-  return function draw(ctx,project,layer,groups,reduced,wolfSprites) {
+  return function draw(ctx,project,layer,groups,reduced) {
     // The rich compositor skips drawing without OffscreenCanvas. Keep cues
     // visible on older mobile browsers by using ordinary canvas stamps.
     const fallback=typeof OffscreenCanvas==='undefined';
@@ -316,12 +326,7 @@ export function createSwordCrowdFx() {
             (name==='cleave' && cast.t>=heavenBladeTiming.strike+.09))) return false;
         const anchor=name==='guardian'?cast.owner:cast;
         target ??= (view && surface(layer,view)) ?? ctx;
-        if (name==='wolves') {
-          target.globalAlpha=layer==='front' ? .68 : 1;
-          drawGoldenWolf(target,project,layer,[cast],wolfSprites,true);
-        } else {
-          renderers[name](target,project,cast,layer==='front',...project(anchor.x,anchor.y));
-        }
+        renderers[name](target,project,cast,layer==='front',...project(anchor.x,anchor.y));
         return false;
       });
     }

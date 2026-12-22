@@ -30,7 +30,7 @@ import {daoSkills} from '../src/skills/dao-catalog.js';
 import {swordForm} from '../src/skills/sword-forms.js';
 import {swordIntentGain,swordIntentMax} from '../src/skills/sword-intent.js';
 import {convergence} from '../src/skills/five-elements.js';
-import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
+import {swordSweepContains, swordSweepEffect, swordSweepSkill} from '../src/skills/sword-sweep.js';
 import {advanceSwordArt,artContains,pullPoint,riftContains,swordArts} from '../src/skills/sword-arts.js';
 import {advanceRift,pullPlayer,reconcilePull,resolveSwordArt} from './sword-arts.mjs';
 import {isCrane,isDeer,isTiger,isMounted,craneMounts} from '../src/characters/mounts.js';
@@ -122,8 +122,8 @@ const arenaSampleTime = (reported, now) => finite(reported, 0, now + arenaImpact
 const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk],
   [lavaMapId,lavaCanWalk], ...[...sharedPveMaps].map(([map,{canWalk}])=>[map,canWalk])]);
 const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc',
-  'moon-sword','heaven-sword','sword-lunge','golden-wolf','sword-art','dao']);
-const swordActions = new Set(['fsc','sdc','tkc','moon-sword','heaven-sword','sword-lunge','golden-wolf','sword-art','dao']);
+  'moon-sword','heaven-sword','sword-lunge','sword-sweep','sword-art','dao']);
+const swordActions = new Set(['fsc','sdc','tkc','moon-sword','heaven-sword','sword-lunge','sword-sweep','sword-art','dao']);
 
 // Derive the pose from a skill accepted by the server, never from a client
 // snapshot. Instant shields may overlap a channel but must not replace it.
@@ -581,7 +581,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const wolfSwing = input.t === 'hit' && input.v === 'wolf' ? player.technique : undefined;
         const lungeOrigin = input.t === 'sword-lunge' ? player.state : undefined;
         const bladeOrigin = input.t === 'tkc' ? player.state : undefined;
-        const wolfOrigin = input.t === 'golden-wolf' && player.state ? {...player.state} : undefined;
+        const sweepOrigin = input.t === 'sword-sweep' && player.state ? {...player.state} : undefined;
         const skillSample=(input.t==='sword-art' || input.t==='dao') && {state:{...player.state},at:Date.now(),map:player.map,room:player.dungeonRoom};
         // Phiên vận công đã được xác minh lúc kết nối và tự gia hạn: đòn đánh, chiêu không phải chờ cơ sở dữ liệu.
         // Chỉ khi lần xác minh gần nhất đã quá cũ (ví dụ cơ sở dữ liệu lỗi kéo dài) mới chờ như trước.
@@ -1033,7 +1033,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
         if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
-        if (input.t === 'golden-wolf' && input.m === player.map) castGoldenWolf(ws,player,input,wolfOrigin,now);
+        if (input.t === 'sword-sweep' && input.m === player.map) castSwordSweep(ws,player,input,sweepOrigin,now);
         if (input.t==='dao') dao.start(player,input,skillSample,now);
         if (artSample) castSwordArt(player,input,artSample,riftStart,now);
         if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, lungeOrigin, now);
@@ -1080,7 +1080,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   // store their deadlines on shared PvE health, others on a connection.
   function resetWorldSkills(player) {
     for(const key of ['flyingSwordReadyAt','swordDomainReadyAt','heavenBladeReadyAt',
-      'goldenWolfReadyAt','guardReadyAt','moonSwordReadyAt']) {
+      'swordSweepReadyAt','guardReadyAt','moonSwordReadyAt']) {
       delete player[key];
       delete player.health[key];
     }
@@ -1098,7 +1098,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.moonSword=player.heavenSword=player.swordLunge=undefined;
     player.swordArts=player.swordPose=player.bladeLock=undefined;
     player.riftStart=player.riftDash=player.groundDash=player.technique=undefined;
-    for(const casts of [domains,heavenBlades,goldenWolves]) {
+    for(const casts of [domains,heavenBlades,swordSweeps]) {
       for(let i=casts.length-1;i>=0;i--) if(casts[i].player===player) casts.splice(i,1);
     }
   }
@@ -1361,7 +1361,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         return false;
       }
-      yield {...target,key,pull:encounter.pull,generation:encounter.generation?.(),
+      yield {...target,key,pull:encounter.pull,stun:encounter.stun && (ms=>encounter.stun(now,ms)),generation:encounter.generation?.(),
         hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
     }
   }
@@ -1882,52 +1882,56 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (done) player.moonSword = null;
   }
 
-  const goldenWolves = [];
+  const swordSweeps = [];
 
-  function castGoldenWolf(ws, player, {c,x,y}, origin, now) {
-    if (!origin || player.health.deadUntil || !player.learnedSkills.includes(goldenWolfSkill.id) ||
-        !Number.isSafeInteger(c) || c <= 0 || !finite(x,0,20000) || !finite(y,0,20000)) return;
-    if (Math.hypot(x-origin.x,y-origin.y) > goldenWolfEffect.range+2) return;
-    const map = sharedPveMaps.get(player.map);
-    if (map && (!inWorldBossFight(player,origin) || x >= map.mapWidth || y >= map.mapHeight)) return;
-    if (!startSkillCooldown(player,'goldenWolfReadyAt',goldenWolfSkill.cooldown*1000,now)) return;
+  /* Hoành Tảo Thiên Quân. Khách báo hướng quét; gốc quạt là chỗ người thi triển lúc ra chiêu.
+     Trúng thì choáng, trừ boss. */
+  function castSwordSweep(ws, player, {c,ax,ay}, origin, now) {
+    if (!origin || player.health.deadUntil || !player.learnedSkills.includes(swordSweepSkill.id) ||
+        !Number.isSafeInteger(c) || c <= 0 || !finite(ax,-1000,1000) || !finite(ay,-1000,1000)) return;
+    const length = Math.hypot(ax,ay);
+    if (length < 500 || sharedPveMaps.has(player.map) && !inWorldBossFight(player,origin)) return;
+    if (!startSkillCooldown(player,'swordSweepReadyAt',swordSweepSkill.cooldown*1000,now)) return;
     markCombat(player,now);
+    const {x,y} = origin, axis = {x:ax/length,y:ay/length};
     const arena = player.map === arenaMap && Boolean(player.arenaSequence);
     const at = now+(arena ? arenaCastLeadMs : 0);
-    const d = directionFromVector(x-origin.x,y-origin.y) || origin.d || 2;
-    startSwordPose(player,'golden-wolf',at,d);
-    goldenWolves.push({swordId:goldenWolfSkill.id,ws,player,map:player.map,room:player.dungeonRoom,c,x,y,d,at,arena});
+    const d = directionFromVector(axis.x,axis.y) || origin.d || 2;
+    startSwordPose(player,'sword-sweep',at,d);
+    swordSweeps.push({swordId:swordSweepSkill.id,ws,player,map:player.map,room:player.dungeonRoom,c,x,y,axis,d,at,arena});
     for (const [peer] of inPlayerRoom(player)) {
       if (peer === ws && !arena) continue;
-      send(peer,{t:'golden-wolf',m:player.map,a:player.id,c,x,y,d,at:arena ? at : undefined});
+      send(peer,{t:'sword-sweep',m:player.map,a:player.id,c,x,y,ax,ay,d,at:arena ? at : undefined});
     }
   }
 
-  function tickGoldenWolves(now) {
-    const {biteAt,damageMultiplier,knockdownMs} = goldenWolfEffect;
-    for (let index=goldenWolves.length-1;index>=0;index--) {
-      const cast=goldenWolves[index], {player}=cast;
+  function tickSwordSweeps(now) {
+    const {strikeAt,damageMultiplier,stunMs} = swordSweepEffect;
+    for (let index=swordSweeps.length-1;index>=0;index--) {
+      const cast=swordSweeps[index], {player,axis}=cast;
       if (!players.has(cast.ws) || player.map !== cast.map || player.dungeonRoom !== cast.room || player.health.deadUntil) {
-        goldenWolves.splice(index,1);
+        swordSweeps.splice(index,1);
         continue;
       }
-      const impactAt=cast.at + biteAt*1000;
+      const impactAt=cast.at + strikeAt*1000;
       if (cast.arena ? !arenaImpactReady(player,impactAt,now) : now < impactAt) continue;
-      goldenWolves.splice(index,1);
-      for (const boss of worldBossTargets(player,now,cast)) {
-        if (goldenWolfContains(cast,boss,boss.radius)) boss.hitDirect(damageMultiplier);
+      swordSweeps.splice(index,1);
+      for (const mob of worldBossTargets(player,now,cast)) {
+        if (swordSweepContains(cast,axis,mob,mob.radius) && mob.hitDirect(damageMultiplier)) mob.stun?.(stunMs);
       }
       if (safeMaps.has(cast.map)) continue;
       const wolf=wolfElementTarget(player,player.wolfBattle?.target(),cast,now);
-      if (wolf && goldenWolfContains(cast,wolf)) wolf.hitDirect(damageMultiplier);
+      if (wolf && swordSweepContains(cast,axis,wolf,12) && wolf.hitDirect(damageMultiplier) !== false && !player.wolfBattle.boss()) {
+        player.wolfBattle.stun(stunMs/1000);
+      }
       for (const [,victim] of inPlayerRoom(player)) {
         if (allied(player,victim) || victim.health === player.health || !victim.state || victim.health.deadUntil ||
             victim.safeUntil > (cast.arena ? impactAt : now)) continue;
         const point=cast.arena ? arenaTargetAt(victim.trail,impactAt,lakeCanWalk)?.point : victim.state;
-        if (!point || !goldenWolfContains(cast,point)) continue;
-        if (guarded(player,victim,`gw:${player.id}:${cast.at}`,cast.arena ? impactAt : now)) continue;
+        if (!point || !swordSweepContains(cast,axis,point)) continue;
+        if (guarded(player,victim,`hq:${player.id}:${cast.at}`,cast.arena ? impactAt : now)) continue;
         const d=directionFromVector(point.x-cast.x,point.y-cast.y) || cast.d;
-        dealDamage(player,victim,damageMultiplier,{cast,i:-1,s:'golden-wolf',d,down:knockdownMs,direct:true},now,
+        dealDamage(player,victim,damageMultiplier,{cast,i:-1,s:'sword-sweep',d,down:stunMs,direct:true},now,
           {point,at:cast.arena ? impactAt : undefined});
       }
     }
@@ -2728,7 +2732,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     tickSwordDomains(now);
     tickHeavenBlades(now);
-    tickGoldenWolves(now);
+    tickSwordSweeps(now);
     for (const [key,time] of swordArtLocks) if (time<=now) swordArtLocks.delete(key);
     for (const [id,{until}] of reconnectIntent) if (until<=now) reconnectIntent.delete(id);
     for (const [account, time] of heavenSwordLocks) {

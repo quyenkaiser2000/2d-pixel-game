@@ -1536,7 +1536,7 @@ autoButton.addEventListener('click',()=>{
 
 const swordAutoRanges={
   'sword-lunge':112,'guardian-sword':100,'heaven-sword':155,'moon-sword':82,
-  'flying-sword':145,'sword-domain':230,'heaven-blade':145,'golden-wolf':150
+  'flying-sword':145,'sword-domain':230,'heaven-blade':145,'sword-sweep':115
 };
 
 function castAutoSkill(target,distance) {
@@ -1571,7 +1571,7 @@ function castAutoSkill(target,distance) {
       // Auto presses once. The longer Rift dash requires a manual hold.
       const dao=daoAim(skill.action);
       const range=dao ? dao.range || 100 : art?.minRange ?? art?.range ?? swordAutoRanges[skill.action];
-      const usesLockedPoint=Boolean(art) || dao?.type==='target' || ['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
+      const usesLockedPoint=Boolean(art) || dao?.type==='target' || ['flying-sword','heaven-sword','sword-sweep','heaven-blade'].includes(skill.action);
       if (!range || (usesLockedPoint?aimDistance:distance)>range || target.playerTarget && skill.action==='guardian-sword') continue;
       const previous=hero.direction;
       if (facing) hero.direction=facing;
@@ -1596,7 +1596,7 @@ function performSwordSkill(session,skill,aim,manual=false) {
   if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
   if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
   if (skill.action === 'heaven-blade') return session.castHeavenBlade?.(aim) ?? false;
-  if (skill.action === 'golden-wolf') return session.castGoldenWolf?.(aim) ?? false;
+  if (skill.action === 'sword-sweep') return session.castSwordSweep?.(aim) ?? false;
   if (isFoundationAction(skill.action)) return session.castFoundationArt?.(skill) ?? false;
   return false;
 }

@@ -46,8 +46,8 @@ import { moonSwordSkill, moonSwordLife, moonSwordRecallStage, advanceMoonSword }
 import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
 import { advanceHeavenSword, getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill } from './heaven-sword.js';
 import { createHeavenSwordFx } from '../effects/heaven-sword-fx.js';
-import {advanceGoldenWolf, goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from './golden-wolf.js';
-import {drawGoldenWolf} from '../effects/golden-wolf-fx.js';
+import {advanceSwordSweep, swordSweepContains, swordSweepEffect, swordSweepSkill} from './sword-sweep.js';
+import {createSwordSweepFx} from '../effects/sword-sweep-fx.js';
 import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, getGuardianSwordProfileForTier, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
 import { createGuardianSwordFx } from '../effects/guardian-sword-fx.js';
 import { phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits } from './pha-phong-kiem.js';
@@ -102,7 +102,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   reduceSwordDash=ms=>hud.reduceSwordDash?.(hero.player,ms),
   announceSwordArt=()=>undefined, swordArtVictim=()=>false, swordArtAtlas, swordImpactAtlas, daoAtlases,
   beginRiftCharge:announceCharge=()=>{}, cancelRiftCharge:announceCancel=()=>{},
-  announceGoldenWolf=()=>undefined, goldenWolfArt, goldenWolfSeal, goldenWolfImpact,
+  announceSwordSweep=()=>undefined,
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
   announceDash=()=>{},
@@ -140,8 +140,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const groundArt = c => c.action==='star-vortex' ||
     (c.action==='myriad-swords' && c.age>=swordArts[c.action].effect.impactAt);
   let riftCharge;
-  const goldenWolves = [];
-  const goldenWolfSprites = {wolf:goldenWolfArt,seal:goldenWolfSeal,impact:goldenWolfImpact};
+  const swordSweeps = [];
   let guardianCast;
   const remoteGuardians = new Map();
   let slowAbilityFrames = 0;
@@ -163,6 +162,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   let guardUntil = 0;
   const qiAtlases = {qi:daoAtlases?.pixel, rite:swordArtAtlas};
   const moonFx = createMoonSwordFx(abilityDetail);
+  const sweepFx = createSwordSweepFx(abilityDetail);
   const heavenFx = createHeavenSwordFx(abilityDetail);
   const guardianFx = createGuardianSwordFx(abilityDetail);
   warmSwordSprites([...heavenBladeSwordScales, ...flyingSwordScales, guardSwordScale]);
@@ -185,7 +185,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const resumingCombo = () => dash.resumeUntil>0 && dash.resumeIndex>0;
 
   function sampleRenderFrame(elapsed) {
-    if (!Number.isFinite(elapsed) || elapsed > 250 || !(swordCasts.length || domainCasts.length || bladeCasts.length || moonCasts.length || heavenCasts.length || artCasts.length || goldenWolves.length || guardianCast || remoteGuardians.size)) slowAbilityFrames = 0;
+    if (!Number.isFinite(elapsed) || elapsed > 250 || !(swordCasts.length || domainCasts.length || bladeCasts.length || moonCasts.length || heavenCasts.length || artCasts.length || swordSweeps.length || guardianCast || remoteGuardians.size)) slowAbilityFrames = 0;
     else if (elapsed > 29) slowAbilityFrames = Math.min(16,slowAbilityFrames+1);
     else slowAbilityFrames = Math.max(0,slowAbilityFrames-.25);
   }
@@ -864,64 +864,68 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     }
   }
 
-  function castGoldenWolf(manual) {
+  function castSwordSweep(manual) {
     if (hero.player.classId !== 'kiem-tu' || hero.bodyStance || hero.talismanStance) return false;
     if (!canStartCast()) return false;
-    const {range,defaultReach,life} = goldenWolfEffect;
-    const direction = aimedFacing();
-    const facing = directions[direction];
-    const locked = manual ? resolveAim('golden-wolf',manual) : aimedTarget(range);
-    if (manual && !locked) return false;
-    if (locked && Math.hypot(locked.x-hero.x,locked.y-hero.y) > range) {
-      spiritNotice=1.6;
-      showStatus('Mục tiêu ở ngoài tầm Kim Lang Phệ');
-      return false;
+    const {radius,life} = swordSweepEffect;
+    let axis = manual && resolveAim('sword-sweep',manual);
+    if (manual && !axis) return false;
+    if (!axis) {
+      const direction = aimedFacing(), locked = aimedTarget(radius+20);
+      const dx = locked ? locked.x-hero.x : 0, dy = locked ? locked.y-hero.y : 0, distance = Math.hypot(dx,dy);
+      axis = distance>4 ? {x:dx/distance,y:dy/distance} : heavenBladeAim(hero,directions[direction]);
+      if (locked && !swordSweepContains(hero,axis,locked,locked.radius ?? 12)) {
+        showOutOfReach(swordSweepSkill.name);
+        return false;
+      }
     }
-    const x=manual ? locked.x : Math.round(clamp(locked?.x ?? hero.x+facing.x*defaultReach,0,(world.mapWidth ?? Infinity)-1));
-    const y=manual ? locked.y : Math.round(clamp(locked?.y ?? hero.y+facing.y*defaultReach,0,(world.mapHeight ?? Infinity)-1));
-    const cast={x,y,age:0,local:true,direction:directionFromVector(x-hero.x,y-hero.y) || direction};
+    const cast={x:hero.x,y:hero.y,axis,age:0,local:true,direction:directionFromVector(axis.x,axis.y) || hero.direction};
     hero.direction=cast.direction;
-    goldenWolves.push(cast);
+    swordSweeps.push(cast);
     markCombat();
     qiDelay=qiRecoveryDelay;
     spiritNotice=life;
-    commitCast('golden-wolf',cast);
-    cast.serverId=announceGoldenWolf(cast);
+    commitCast('sword-sweep',cast);
+    cast.serverId=announceSwordSweep(cast);
     if (cast.serverId && arenaCombat()) cast.awaitStartUntil=clock()+.5;
-    showStatus(goldenWolfSkill.name);
+    showStatus(swordSweepSkill.name);
     return true;
   }
 
-  function syncGoldenWolf(event, local) {
+  function syncSwordSweep(event, local) {
     if (local) {
-      const cast=goldenWolves.find(entry => entry.local && entry.serverId === event.c);
-      if (cast && Number.isFinite(event.at)) Object.assign(cast,{startAt:event.at,awaitStartUntil:0});
+      const cast=swordSweeps.find(entry => entry.local && entry.serverId === event.c);
+      if (cast && Number.isFinite(event.at)) Object.assign(cast,{x:event.x,y:event.y,startAt:event.at,awaitStartUntil:0});
       return;
     }
-    appendRemoteCast(goldenWolves,{x:event.x,y:event.y,direction:event.d,age:0,startAt:event.at});
+    const {ax,ay}=event, length=Math.hypot(ax,ay);
+    if (!(length>0)) return;
+    appendRemoteCast(swordSweeps,{x:event.x,y:event.y,axis:{x:ax/length,y:ay/length},direction:event.d,age:0,startAt:event.at});
   }
 
-  function updateGoldenWolves(dt, active=true) {
-    for (let i=goldenWolves.length-1;i>=0;i--) {
-      const cast=goldenWolves[i];
+  function updateSwordSweeps(dt, active=true) {
+    for (let i=swordSweeps.length-1;i>=0;i--) {
+      const cast=swordSweeps[i];
       if (cast.local && hero.hp <= 0) {
-        goldenWolves.splice(i,1);
+        swordSweeps.splice(i,1);
         continue;
       }
       const syncedAge=(arenaNow()-cast.startAt)/1000;
       if (Number.isFinite(syncedAge)) cast.age=Math.max(0,syncedAge);
       else if (!(cast.awaitStartUntil > clock())) cast.age+=dt;
-      advanceGoldenWolf(cast,cast.age,() => {
+      advanceSwordSweep(cast,cast.age,() => {
         if (!active) return;
-        if (Math.hypot(hero.x-cast.x,hero.y-cast.y) < 280) playCombatCue('golden-wolf-bite');
+        if (Math.hypot(hero.x-cast.x,hero.y-cast.y) < 280) playCombatCue('sword-sweep');
         if (!cast.local) return;
-        swordKick(effects,'golden-wolf',cast.direction);
+        swordKick(effects,'sword-sweep',cast.direction);
         for (const target of domainTargetsFor()) {
-          if (!goldenWolfContains(cast,target)) continue;
-          hitSwordTarget(goldenWolfSkill.id,cast,target,directions[cast.direction],goldenWolfEffect.damageMultiplier);
+          if (!swordSweepContains(cast,cast.axis,target,target.radius ?? 0)) continue;
+          if (hitSwordTarget(swordSweepSkill.id,cast,target,cast.axis,swordSweepEffect.damageMultiplier)) {
+            target.stun?.(swordSweepEffect.stunMs/1000);
+          }
         }
       });
-      if (cast.age >= goldenWolfEffect.life) goldenWolves.splice(i,1);
+      if (cast.age >= swordSweepEffect.life) swordSweeps.splice(i,1);
     }
   }
 
@@ -1485,7 +1489,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     talisman.update(dt, hero.hp > 0);
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt,false);
-    updateGoldenWolves(dt,false);
+    updateSwordSweeps(dt,false);
     updateSwordArts(dt,false);
     recoverStamina(dt);
     // Suspended tabs must also age the finite combat recovery window.
@@ -1519,7 +1523,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt);
     updateHeavenSwords(dt);
-    updateGoldenWolves(dt);
+    updateSwordSweeps(dt);
     updateSwordArts(dt);
     updateMoonSwords(dt);
     updateFlyingSwords(dt);
@@ -1658,7 +1662,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     hasAttackAnimation() {
       return Boolean(fight.index>=0 || dash.active || hero.jumpProgress!==undefined || spiritCasterPose() ||
         swordCasts.length || domainCasts.length || bladeCasts.length || moonCasts.length ||
-        heavenCasts.length || goldenWolves.length || artCasts.length ||
+        heavenCasts.length || swordSweeps.length || artCasts.length ||
         guardianCast?.blades.some(blade=>blade.phase!=='hover'));
     },
     activeSpiritRoots:spiritRoots,
@@ -1726,9 +1730,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       if (guardianCast) guardians.push(guardianCast);
       const rich=drawCrowd(ctx,project,layer,{
         flying:swordCasts, domain:domainCasts, cleave:bladeCasts, moon:moonCasts, heaven:heavenCasts,
-        guard:guards, guardian:guardians, localGuardian:guardianCast,wolves:goldenWolves,
+        guard:guards, guardian:guardians, localGuardian:guardianCast,sweeps:swordSweeps,
         arts:layer==='front' || !artCasts.length ? artCasts : artCasts.filter(c=>!groundArt(c))
-      },abilityDetail.matches,goldenWolfSprites);
+      },abilityDetail.matches);
       swordFx.draw(ctx, project, layer, rich.flying, qiAtlases);
       const stunned = layer==='front' ? remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []) : [];
       domainFx.draw(ctx, project, layer, rich.domain, stunned, now);
@@ -1736,7 +1740,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       guardFx.draw(ctx, project, layer, rich.guard, now);
       moonFx.draw(ctx, project, layer, rich.moon, qiAtlases);
       heavenFx.draw(ctx, project, layer, rich.heaven);
-      drawGoldenWolf(ctx,project,layer,rich.wolves,goldenWolfSprites,abilityDetail.matches);
+      sweepFx.draw(ctx,project,layer,rich.sweeps,qiAtlases);
       if (rich.arts.length) drawSwordArts(ctx,project,layer,rich.arts,swordArtAtlas,swordImpactAtlas,abilityDetail.matches);
       if (rich.guardian.length) guardianFx.draw(ctx,project,layer,rich.guardian,qiAtlases);
       if (layer==='front') drawLungeCuts(ctx,project);
@@ -1758,7 +1762,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         showStatus(result === 'blocked' ? 'Thiên Kiếm Trảm · Bị đỡ · Hở thế' : 'Thiên Kiếm Trảm · Trượt · Hở thế');
       }
     },
-    castHeavenSword, castGoldenWolf, syncGoldenWolf,
+    castHeavenSword, castSwordSweep, syncSwordSweep,
     castGuardianSword, addRemoteGuardianSword,
     launchLocalGuardianSword(index,x,y,follow) {
       if (guardianCast) launchGuardianSword(guardianCast,index,{x,y},follow);
@@ -1783,7 +1787,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       skillAim=talismanGesture=undefined;
       talisman.clear();
       body.clear();
-      swordCasts.length=moonCasts.length=heavenCasts.length=goldenWolves.length=artCasts.length=0;
+      swordCasts.length=moonCasts.length=heavenCasts.length=swordSweeps.length=artCasts.length=0;
       guardianCast=undefined;
       domainCasts.length=bladeCasts.length=0;
       heroStatus.clear();

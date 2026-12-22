@@ -55,7 +55,7 @@ test('Dẫn Khí Quy Kiếm hồi đúng 4 khí ở đòn thứ ba dù chém tr�
 
 const casts=[
   ['tang-phong-bo','castSwordLunge'],
-  ['kim-lang-phe','castGoldenWolf'],
+  ['kim-lang-phe','castSwordSweep'],
   ['thien-kiem-liet-dia','castHeavenSword',2],
   ['thien-kiem-tram','castHeavenBlade',2],
   ['luong-nghi-hoi-kiem','castMoonSword'],
@@ -200,11 +200,11 @@ test('Mục tiêu từ chối sát thương không cộng điểm. Trúng quái 
   const mob={key:'camp',x:580,y:500,hit:()=>accepted};
   const {combat,archive,advance}=setup([],{domainTargets:()=>[mob]});
   const before=archive.trainingLeft();
-  assert.ok(combat.castGoldenWolf());
+  assert.ok(combat.castSwordSweep());
   advance(2);
   assert.equal(archive.xp('kim-lang-phe'),0);
   accepted=true;
-  assert.ok(combat.castGoldenWolf());
+  assert.ok(combat.castSwordSweep());
   advance(2);
   assert.ok(archive.xp('kim-lang-phe')>0);
   assert.equal(archive.trainingLeft(),before);
@@ -214,7 +214,7 @@ test('Cọc ở bản đồ PK không cộng trùng với đòn đánh do máy c
   const {combat,advance,archive,posts} = setup([[575,500]], {onlineHealth:()=>true,pvpActive:()=>true});
   assert.ok(combat.attack());
   advance(1);
-  assert.ok(combat.castGoldenWolf());
+  assert.ok(combat.castSwordSweep());
   advance(2);
   assert.equal(posts[0].hitCount,2);
   assert.equal(archive.xp('kiem-khi'),0);

@@ -230,6 +230,6 @@ function createWolfBattle(player,{withActor,targetFor,targetAt,enemy}) {
     });
   }
 
-  return {tick,strike,cast,targetAt,reflect,guardDamage:body.guardDamage,stun:duration=>enemy().stun(duration),target:()=>select('flyingSwordTarget'),
+  return {tick,strike,cast,targetAt,reflect,guardDamage:body.guardDamage,stun:duration=>enemy().stun(duration),boss:()=>enemy().wolf.rank===3,target:()=>select('flyingSwordTarget'),
     domain:()=>select('domainTarget'),qi:()=>hero.qi,restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
 }

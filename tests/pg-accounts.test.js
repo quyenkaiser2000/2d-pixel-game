@@ -340,12 +340,13 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await store.saveLocation(accountId,{...cavePosition,x:2737.5});
   const [row]=await adapter.query('select x from game.characters where account_id = $1',[accountId]);
   assert.equal(Number(row.x),1368.75);
-  const leaderParty = (action) => call('party',{token:oldToken,headers:achievementHeaders,method:'POST',body:{action}});
+  const leaderParty = (action,deadline) => call('party',{token:oldToken,headers:achievementHeaders,method:'POST',body:{action,id:dungeonId,deadline}});
   assert.equal((await leaderParty('create')).status,200);
   const [partyRow]=await adapter.query('select party_id from game.party_members where account_id=$1',[achievementAccount.id]);
   await adapter.query('insert into game.party_members (account_id,party_id) values ($1,$2)',[accountId,partyRow.party_id]);
-  assert.equal((await leaderParty('ready')).status,200);
-  assert.equal((await call('party',{token:loginToken,headers:bound(standby),method:'POST',body:{action:'ready'}})).status,200);
+  const {deadline}=await (await leaderParty('open')).json();
+  assert.equal((await leaderParty('ready',deadline)).status,200);
+  assert.equal((await call('party',{token:loginToken,headers:bound(standby),method:'POST',body:{action:'ready',id:dungeonId,deadline}})).status,200);
   assert.equal((await enterDungeon()).status,200);
   const run=await store.dungeonRun(accountId,dungeonId);
   assert.ok(run?.id);

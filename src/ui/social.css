@@ -209,3 +209,31 @@
   #social[data-team-chat] .s-back {top:-6px}
   .social-hud .s-preview {line-height:1.25}
 }
+
+#party-offer {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto;
+  width:min(410px,94vw); max-height:94dvh; overflow:auto;
+  padding:clamp(14px,3vh,24px); border:2px solid #b8975d; border-radius:10px;
+  background:linear-gradient(140deg,#223f4c,#101e2b 76%); color:#fff0d0;
+  font:15px/1.4 var(--ui-font,sans-serif); box-shadow:0 14px 45px #0009,inset 0 0 0 3px #121d27;
+}
+#party-offer::backdrop { background:#030b16a8; }
+#party-offer :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#party-offer h2 { margin:0; color:#ffe1a7; font-size:21px; }
+#party-offer time { font-variant-numeric:tabular-nums; color:#8ce5c8; }
+#party-offer dl {
+  display:grid; grid-template-columns:auto 1fr; gap:10px; margin:14px 0;
+  background:#08162280; border-block:1px solid #c6a97455; padding:14px 10px;
+}
+#party-offer dt { color:#bdcfd5; }
+#party-offer dd { margin:0; text-align:right; font-weight:600; overflow-wrap:anywhere; }
+#party-offer [data-host] { color:#ffe1a7; }
+#party-offer [data-size] { color:#8ce5c8; }
+#party-offer p { color:#ffc2ac; }
+#party-offer button {
+  flex:1; min-height:44px; border-radius:5px; font:inherit; font-weight:700;
+  background:#40292e; color:#ffd1ba; border:1px solid #bd8173; cursor:pointer;
+}
+#party-offer [data-join] { background:#155447; color:#beffe7; border-color:#64c5a6; }
+#party-offer button:enabled:hover { filter:brightness(1.2); }
+#party-offer button:disabled { opacity:.65; cursor:default; }

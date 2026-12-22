@@ -3058,9 +3058,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
   return {partyChanged:async(id,action,detail)=>{
-    if(['mode','enter','leave'].includes(action))social.lobby.invalidate(id);
+    if (detail) {
+      const {ids,leaderId,...check}=detail;
+      if (check.started) social.lobby.invalidate(leaderId);
+      if (action==='enter') return; // Solo entry is handled by its HTTP response.
+      for (const [ws,player] of players) {
+        const index=ids.indexOf(Number(player.accountId));
+        if (index<0) continue;
+        send(ws,{t:'social',dungeonCheck:{...check,index,remaining:Math.max(0,check.deadline-Date.now())}});
+      }
+      return;
+    }
+    if(['mode','leave'].includes(action))social.lobby.invalidate(id);
     await social.field.changed(id);
-    if(action==='enter' && detail?.dungeon)social.field.started(id,detail.dungeon,detail.mode);
   },news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, swordLocked,
     lootContext, refreshCranePending, beginLootUse, beginCraneCapture, close};
 }

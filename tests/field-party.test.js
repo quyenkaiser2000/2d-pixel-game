@@ -51,6 +51,7 @@ test('invites are bound to the recipient, single use, limited to three and prese
   const third=await invite(c),fourth=await invite(d);
   await run(c,'join',null,third);
   assert.equal(d.events.at(-1).cancelInvite,fourth);
+  assert.match(d.events.at(-1).reason,/đủ 3 người/);
   assert.match((await run(d,'join',null,fourth)).error,/hết hạn/);
   assert.equal(b.fieldTeam.members.length,3);
   db.prepare("insert into dungeon_runs values('run',?,'ice',999999,null)").run(a.fieldTeam.id);
@@ -248,4 +249,35 @@ test('đội trưởng mở bí cảnh thì chỉ đội viên đang trực tuy�
   assert.deepEqual(c.events.at(-1),{dungeonStart:{dungeon:'van-moc',mode:1,leader:'Hero 1'}});
   assert.equal(a.events.length+d.events.length,0);
   assert.equal(party.started(d.accountId,'van-moc',0),0);
+});
+
+test('Lời mời chỉ gửi người mời, hoạt động và số người, cập nhật khi có người vào',async t=>{
+  const {actors:[a,b,c,d],run,invite,db}=setup(t);
+  const first=await invite(b);
+  assert.deepEqual(b.events.at(-1).partyInvite,{token:first,name:a.name,size:1,map:'rung-tuyet'});
+  const second=await invite(c);
+  await run(b,'join',null,first);
+  assert.deepEqual(c.events.at(-1).inviteSize,{token:second,size:2});
+  db.prepare('insert into dungeon_destinations values (?,?)').run(a.fieldTeam.id,'van-moc');
+  db.prepare('insert into dungeon_choices values (?,?)').run(a.fieldTeam.id,1);
+  const token=await invite(d);
+  assert.deepEqual(d.events.at(-1).partyInvite,{token,name:a.name,size:2,dungeon:'van-moc',mode:1});
+  await run(d,'decline',null,token);
+  assert.equal(d.events.at(-1).cancelInvite,token);
+  assert.equal(a.fieldTeam.members.length,2);
+});
+
+test('Hai người đồng ý cùng lúc khi còn một chỗ, chỉ một người được vào',async t=>{
+  const {actors:[a,b,c,d],run,invite,db}=setup(t);
+  await run(b,'join',null,await invite(b));
+  const tc=await invite(c),td=await invite(d);
+  await Promise.all([run(c,'join',null,tc),run(d,'join',null,td)]);
+  assert.equal(db.prepare('select count(*) as n from party_members').get().n,3);
+  assert.equal(a.fieldTeam.members.length,3);
+  const rejected=[c,d].filter(p=>!p.fieldTeam);
+  assert.equal(rejected.length,1);
+  const guest=rejected[0];
+  assert.equal(db.prepare('select * from party_members where account_id=?').get(guest.accountId),undefined);
+  assert.match(guest.events.at(-1).reason,/đủ 3 người/);
+  assert.equal(guest.events.at(-1).cancelInvite,guest===c?tc:td);
 });

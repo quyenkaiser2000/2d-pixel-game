@@ -1,3 +1,4 @@
+import {bindDungeonCheck} from './dungeon-check.js';
 import {gradeMaterial} from './material-grade.js';
 import {trialModes} from '../maps/trials.js';
 import {pointsLabel} from '../skills/skill-grades.js';
@@ -18,6 +19,7 @@ function artwork(src) {
 }
 
 export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMember,openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
+  bindDungeonCheck(document.querySelector('#dungeon-check'),{presence,openDialog,showStatus,updateParty});
   const find=selector=>dialog.querySelector(selector);
   const list=find('[data-dungeons-list]'), banner=find('[data-dungeon-banner]');
   const count=find('[data-dungeon-count]'), rewards=find('[data-dungeon-rewards]');
@@ -120,7 +122,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     find('[data-lobby]').disabled=points()<5;
     const preview=visit && (mode!==visit.mode || party && party.destination!==selected.id);
     const members=party?.members ?? [];
-    const canStart=party?.leader && members.length>=1 && members.length<=3 && members.every(member=>member.ready);
+    const canStart=party?.leader && members.length>=1 && members.length<=3;
     count.textContent=`${visit?visit.limit-visit.used:'—'} / ${visit?.limit??selected.dailyLimit}`;
     modes.forEach((button,index)=>{
       button.setAttribute('aria-pressed',String(index===mode));
@@ -141,7 +143,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     for(const label of dialog.querySelectorAll('[data-ice-odds]'))
       label.textContent=(Number(label.dataset.iceOdds)*config.rare).toLocaleString('vi-VN')+'%';
     action.textContent=busy ? 'Đang tải…' : inside ? 'Rời bí cảnh' : loadError ? 'Thử lại' :
-      visit?.active ? 'Vào phòng đội' : locked ? 'Chưa mở' : !party?'Vào một mình':exhausted?'Vào hỗ trợ':'Mở bí cảnh';
+      visit?.active ? 'Vào phòng đội' : locked ? 'Chưa mở' : !party?'Vào một mình':party.leader?'Mở bí cảnh':'Chờ trưởng đội';
     action.disabled=busy || (!inside && (!online() || (!loadError && (!visit || (!visit.active && (locked || party && (!canStart || preview)))))));
     dialog.setAttribute('aria-busy',String(busy));
 
@@ -152,26 +154,22 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     inviteButton.disabled=busy;
     roster.replaceChildren(...members.map(member=>{
       const row=element('li');
-      row.classList.toggle('ready',member.ready);
-      row.append(element('strong',member.name+(member.leader?' · Trưởng đội':'')),
-        element('span',member.ready?'Sẵn sàng':'Chưa sẵn sàng'));
+      row.append(element('strong',member.name),element('span',member.leader?'Trưởng đội':'Đội viên'));
       return row;
     }));
     if(!party)roster.append(element('li','Vào một mình hoặc lập đội để mời thêm đạo hữu.'));
-    const self=members.find(m=>m.self);
     for (const button of partyButtons) {
       const command=button.dataset.partyAction;
       button.hidden=command==='create' ? Boolean(party) : !party;
-      if(command==='ready') button.textContent=self?.ready?'Đã sẵn sàng':'Sẵn sàng';
       if(command==='leave') button.textContent=party?.leader?'Giải tán':'Rời đội';
-      button.disabled=busy || !online() || Boolean(visit?.active) || (command==='ready' && (locked || preview || self?.ready));
+      button.disabled=busy || !online() || Boolean(visit?.active);
     }
     if(!loadError && !busy && !message.dataset.error && online()){
       say(inside?'Rời bí cảnh sẽ tự rời đội và không thể vào lại phòng này.':
         low?'Cần '+pointsLabel(selected.level??5)+' để vào.':locked?'Cần vượt mức '+difficultyModes[mode-1].name+' để mở.' :
         exhausted?'Đã hết lượt thưởng. Bạn vẫn có thể hỗ trợ đội.' :
         visit?.active?'Đội còn '+visit.revives+' lượt hồi sinh chung. Gục sẽ trở về Tông Môn.':
-        party && !canStart ? (self?.ready?'Đang chờ đội mở phòng.':'Xác nhận sẵn sàng trong 90 giây.'):'');
+        party && !canStart ? 'Chờ trưởng đội mở bí cảnh.':'');
 
     }
   }
@@ -238,15 +236,18 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
         apply(await updateParty('create'));
         selected=dungeons.get(destination);updateContents();
         if(target || selected.id!==party.destination) apply(await updateParty('mode',selected.id,target));
-        apply(await updateParty('ready',selected.id,target));
+        return enter(selected.id,target,true);
       }
-      return enter(selected.id,mode);
+      if (visits.get(selected.id)?.active) return enter(selected.id,mode);
+      const data=await updateParty('open',selected.id,mode);
+      dialog.close();
+      return data;
     });
   });
   for (const button of partyButtons) {
     button.addEventListener('click',()=>perform(async()=>{
       const command=button.dataset.partyAction;
-      if(command==='create' && (selected.level || mode) && (!mode || visits.get(selected.id)?.cleared.includes(mode-1))){
+      if(command==='create' && (!mode || visits.get(selected.id)?.cleared.includes(mode-1))){
         const target=mode;
         const destination=selected.id;
         apply(await updateParty('create'));
@@ -270,13 +271,9 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       apply(await updateParty('mode',selected.id,level));
       render();
     },
-    async confirmReady(level){
-      apply(await updateParty('ready',selected.id,level));
-      render();
-    },
-    async start(level){
+    async start(level,active){
       if(activeMap()===selected.id){dialog.close();return;}
-      const result=await enter(selected.id,level);
+      const result=active ? await enter(selected.id,level) : await updateParty('open',selected.id,level);
       if(result)apply(result);
       dialog.close();
     }});

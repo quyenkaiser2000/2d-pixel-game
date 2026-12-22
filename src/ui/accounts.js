@@ -296,7 +296,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     marketNotice:()=>boundRequest('market/notice'),
     loadDaily:()=>boundRequest('daily'),
     loadDungeons:()=>boundRequest('dungeons'),
-    updateParty:(action,id,mode)=>boundRequest('party','POST',{action,id,mode}),
-    enterDungeon:(id,mode)=>boundRequest('dungeons/enter','POST',{id,mode})
+    updateParty:(action,id,mode,deadline)=>boundRequest('party','POST',{action,id,mode,deadline}),
+    enterDungeon:(id,mode,solo)=>boundRequest('dungeons/enter','POST',{id,mode,solo})
   };
 }

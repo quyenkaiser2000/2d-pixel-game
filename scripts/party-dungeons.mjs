@@ -164,7 +164,7 @@ export function* finishDungeonRun(id,now) {
 }
 
 // The account store handles authentication and holds a write transaction around this operation.
-export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Date.now()) {
+export function* managePartyDungeons(accountId,{action,id,mode:requested,deadline,solo},now) {
   const [membership]=yield query('select party_id from @party_members where account_id=?',accountId);
   let partyId=membership?.party_id;
   let party;
@@ -173,6 +173,7 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Da
     [party]=yield query('select leader_id from @parties where id=? @lock',partyId);
     if (!party) partyId=undefined;
   }
+  now ??= Date.now();
   if (action==='create' && !partyId) {
     partyId=randomUUID();
     yield query('insert into @parties (id,leader_id) values (?,?)',partyId,accountId);
@@ -185,8 +186,8 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Da
     const [row]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',uid,key,level);
     return Boolean(row);
   }
-  if (action==='enter' && !listed) return {status:400,message:'Bí cảnh không hợp lệ.'};
-  if (action==='ready' && !party) return failure('Hãy lập tổ đội trước.');
+  const responding=action==='ready' || action==='decline';
+  if ((action==='enter' || action==='open' || responding) && !listed) return {status:400,message:'Bí cảnh không hợp lệ.'};
   const leader=Number(party?.leader_id)===Number(accountId);
   const [choice]=party ? yield query('select mode from @dungeon_choices where party_id=?',partyId) : [];
   const [selection]=party?yield query('select dungeon_id from @dungeon_destinations where party_id=?',partyId):[];
@@ -197,7 +198,7 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Da
     const [open]=yield query('select id from @dungeon_runs where party_id=? and expires_at>? and completed_at is null',partyId,now);
     if (open) return failure('Không thể đổi độ khó khi đang có phòng.');
     if (requested && !(yield* cleared(accountId,id,requested-1))) return failure('Hãy vượt độ khó trước.');
-    if (requested!==mode || destination!==id) {
+    if (!selection || requested!==mode || destination!==id) {
       destination=id;
       yield query('insert into @dungeon_destinations (party_id,dungeon_id) values (?,?) on conflict(party_id) do update set dungeon_id=excluded.dungeon_id',partyId,id);
       yield query('insert into @dungeon_choices (party_id,mode) values (?,?) on conflict(party_id) do update set mode=excluded.mode',partyId,requested);
@@ -205,16 +206,13 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Da
       mode=requested;
     }
   }
-  if (['ready','enter'].includes(action) && requested!==undefined && requested!==mode) return failure('Độ khó vừa thay đổi. Hãy xác nhận lại.');
-  if (['ready','enter'].includes(action) && (id??'dong-bang-mach')!==destination)
+  if ((responding || action==='open' || action==='enter') && requested!==undefined && requested!==mode) return failure('Độ khó vừa thay đổi. Hãy xác nhận lại.');
+  if ((responding || action==='open' || action==='enter') && (id??'dong-bang-mach')!==destination)
     return failure('Bí cảnh vừa thay đổi. Hãy xác nhận lại.');
-  if (action==='ready') {
-
-    yield query('update @party_members set ready_until=? where account_id=? and party_id=?',now+90_000,accountId,partyId);
-  }
   if (action==='leave' && party) {
     const [run]=yield query('select id from @dungeon_runs where party_id=? and expires_at>? and completed_at is null',partyId,now);
     if (run) return failure('Đội đang có một lượt bí cảnh mở.');
+    yield query('update @party_members set ready_until=0 where party_id=?',partyId);
     if (leader) yield query('delete from @parties where id=?',partyId);
     else yield query('delete from @party_members where account_id=? and party_id=?',accountId,partyId);
     party=undefined;
@@ -226,25 +224,54 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Da
     left join @character_appearances c on c.account_id=m.account_id
     where m.party_id=? order by m.account_id`,partyId) : [];
 
-  if (action==='enter' && !(yield* findDungeonRun(accountId,id,now))) {
-    if (!party || members.length<1 || members.length>3) return failure('Bí cảnh cho tổ đội tối đa 3 người.');
-    if (!leader) return failure('Trưởng đội mở lượt bí cảnh.');
+  // All members share a deadline. Negative means waiting, positive means accepted.
+  // Membership and destination changes reset the whole party to zero.
+  const until=Math.abs(Number(members[0]?.ready_until));
+  const pending=until>now && members.some(m=>Number(m.ready_until)<0) &&
+    members.every(m=>Math.abs(Number(m.ready_until))===until);
+  const self=members.find(m=>Number(m.account_id)===Number(accountId));
+  const entering=action==='enter' && !(yield* findDungeonRun(accountId,id,now));
+  let event;
+  if (responding && (!pending || !self || deadline!==until))
+    return failure('Lượt xác nhận đã hết hạn hoặc tổ đội đã thay đổi.');
+  if (entering && !(solo && members.length===1 && !pending))
+    return failure('Hãy chờ cả đội xác nhận vào bí cảnh.');
+  if (action==='open' || entering || responding) {
+    if (!self || members.length>3) return failure('Bí cảnh cho tổ đội tối đa 3 người.');
+    if (!responding && !leader) return failure('Trưởng đội mở lượt bí cảnh.');
+    if (action==='open' && pending) return failure('Đội đang xác nhận vào bí cảnh.');
+    const ids=members.map(m=>Number(m.account_id));
+    event={ids,leaderId:Number(party.leader_id),dungeon:id,mode,deadline:responding?until:now+10000};
+    if (action==='decline') {
+      event.cancelled=self.name+' đã từ chối vào bí cảnh.';
+      yield query('update @party_members set ready_until=0 where party_id=?',partyId);
+      for (const m of members) m.ready_until=0;
+    } else if (action==='open') {
+      for (const m of members) m.ready_until=-event.deadline;
+    } else if (action==='ready') self.ready_until=until;
+  }
+
+  const start=entering || (action==='ready' && members.every(m=>Number(m.ready_until)===until));
+  if (action==='open' || start) {
     const [open]=yield query('select id from @dungeon_runs where party_id=? and expires_at>? and completed_at is null',partyId,now);
     if (open) return failure('Đội vẫn đang trong bí cảnh.');
-    const reservations=[];
     for (const member of members) {
-      const memberId=member.account_id;
-      if (mode && !(yield* cleared(memberId,id,mode-1))) return failure(member.name+' chưa vượt mức '+difficultyModes[mode-1].name+'.');
-      if (yield* findDungeonRun(memberId,id,now)) return failure(member.name+' đang có một lượt bí cảnh mở.');
-      if (Number(member.ready_until)<=now) return failure(member.name+' chưa sẵn sàng.');
-      reservations.push(memberId);
+      if (mode && !(yield* cleared(member.account_id,id,mode-1))) return failure(member.name+' chưa vượt mức '+difficultyModes[mode-1].name+'.');
+      if (yield* findDungeonRun(member.account_id,id,now)) return failure(member.name+' đang có một lượt bí cảnh mở.');
     }
-
+  }
+  if (action==='open' || (action==='ready' && !start)) {
+    if (action==='open') yield query('update @party_members set ready_until=? where party_id=?',-event.deadline,partyId);
+    else yield query('update @party_members set ready_until=? where account_id=? and party_id=?',until,accountId,partyId);
+    event.members=members.map(m=>({name:m.name,ready:Number(m.ready_until)>now,leader:Number(m.account_id)===event.leaderId}));
+  }
+  if (start) {
+    event.started=true;
     const runId=randomUUID();
     yield query('insert into @dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)',
       runId,partyId,id,now+(listed.minutes?listed.minutes*60000:admissionDuration));
     yield query('insert into @dungeon_rules (run_id,mode,revives,team_size) values (?,?,?,?)',runId,mode,difficultyModes[mode].revives,members.length);
-    for (const memberId of reservations) {
+    for (const memberId of event.ids) {
       yield query('insert into @dungeon_run_members (run_id,account_id) values (?,?)',runId,memberId);
     }
     yield query('update @party_members set ready_until=0 where party_id=?',partyId);
@@ -259,7 +286,7 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested},now=Da
     items.push({...dungeonView(dungeon,row,now),active:Boolean(run),mode:run?.mode??mode,cleared:wins.map(w=>w.mode),
       ...(run && {revives:run.revives})});
   }
-  return {status:200,items,party:party ? {leader,destination,members:members.map(member=>({
+  return {status:200,items,event,party:party ? {leader,destination,members:members.map(member=>({
     name:member.name,leader:Number(member.account_id)===Number(party.leader_id),
     self:Number(member.account_id)===Number(accountId),ready:Number(member.ready_until)>now
   }))} : null};

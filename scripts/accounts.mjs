@@ -344,11 +344,11 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (!tab) playError(401);
         const body=req.method==='POST' ? await readJson(req) : {};
         const action=path==='/api/dungeons/enter' ? 'enter' : body.action;
-        if (path==='/api/party' && !['create','ready','leave','mode'].includes(action)) {
+        if (path==='/api/party' && !['create','open','ready','decline','leave','mode'].includes(action)) {
           throw new RequestError(400,'Thao tác tổ đội không hợp lệ.');
         }
         // Kiểm tra cảnh giới trên máy chủ (hồ sơ cũ giữ nguyên quyền vào).
-        if (req.method==='POST') {
+        if (req.method==='POST' && action!=='decline') {
           const account=await store.authenticated(digest);
           const progress=account && (await store.publicAccount(account)).progress;
           const trial=trialById.get(body.id);
@@ -358,17 +358,19 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             throw new RequestError(403,'Bí cảnh và tổ đội mở từ Luyện Khí tầng 5.');
           }
         }
-        const {status,items,party,message}=await store.partyDungeons(digest,tab,{action,id:body.id,mode:body.mode});
+        const {status,items,party,message,event}=await store.partyDungeons(digest,tab,
+          {action,id:body.id,mode:body.mode,deadline:body.deadline,solo:body.solo===true});
         playError(status);
         if (status===409) throw new RequestError(409,message ?? 'Hãy tạo nhân vật trước khi vào bí cảnh.');
         if (status===400) throw new RequestError(400,message);
-        if (status===200 && ['create','leave','enter','mode'].includes(action) && accountApi.partyChanged) {
-          const actor=await store.authenticated(digest);
-          const opened=action==='enter' ? items?.find(item=>item.id===body.id && item.active) : undefined;
-          const detail=opened ? {dungeon:opened.id,mode:opened.mode} : undefined;
-          if (actor) await accountApi.partyChanged(actor.id,action,detail).catch(error=>console.error('party refresh',error));
+        if (status===200 && accountApi.partyChanged) {
+          if (event) await accountApi.partyChanged(event.leaderId,action,event);
+          else if (['create','leave','mode'].includes(action)) {
+            const actor=await store.authenticated(digest);
+            if (actor) await accountApi.partyChanged(actor.id,action).catch(error=>console.error('party refresh',error));
+          }
         }
-        send(res,200,{items,party});
+        send(res,200,{items,party,deadline:event?.deadline});
         return;
       }
       if ((req.method === 'POST' && path === '/api/character') ||

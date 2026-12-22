@@ -120,7 +120,7 @@ export function createLobby(online,tell,store,field,announce){
       requests.delete(uid(guest));
       await field.changed(uid(guest));
       if(result.team.members.length===3)close(r.key);
-      notify(guest,'Đã gia nhập đội. Hãy xác nhận sẵn sàng.');
+      notify(guest,'Đã gia nhập đội. Chờ trưởng đội mở bí cảnh.');
       notify(all.get(r.leader),guest.name+' đã gia nhập đội.');
     }
     if(action==='apply'){

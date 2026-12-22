@@ -1,3 +1,4 @@
+import {bindPartyOffer} from './party-offer.js';
 import {bindPlayerTarget} from './player-target.js';
 import {face,faces,richText} from './chat-faces.js';
 import {getEquipmentItem,getEnhancedItemStats,getEnhancementLevel} from '../characters/equipment.js';
@@ -80,7 +81,7 @@ function itemCard(item,run) {
   return card;
 }
 
-export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
+export function bindSocial({presence,showStatus,openLobby,player,getHero,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
   const hud=el('div','social-hud');
   const openChat=button('',()=>show(),'chat-open');
   const foldChat=button('−',()=>{
@@ -208,13 +209,17 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       .map(c=>({kind:'ally',map:c.map,x:c.x,y:c.y,leader:c.id===team.leader}));
     refreshMap();
   }
-  let invites=[];
+  let invites=[],fromDungeon=false;
+  const offer=bindPartyOffer({maps,openDialog,presence});
+  function syncOffer(){
+    offer.show(enabled() && !fighting() ? invites[0] : undefined);
+  }
   const member=id=>team?.members.find(m=>m.id===id);
   const field=(action,extra={})=>send('field',{action,...extra});
   const lead=()=>team?.leader===self;
   const canInvite=c=>canParty && c.online && !member(c.id) && (!team || lead() && team.members.length<3);
   function inviteButton(c) {
-    return button('Mời đội',()=>field('invite',{target:c.id}),'s-primary');
+    return button('Mời đội',()=>field('invite',{target:c.id,fromDungeon}),'s-primary');
   }
   const renderRoster = bindPartyRoster();
   const partyOpen = document.querySelector('#party-open');
@@ -313,7 +318,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       }
       team=data.team;canParty=data.canParty;
       updatePartyHud();
-      if (team) invites=[];
+      if (team) {invites=[];syncOffer();}
       refreshPartySummary();
       if (!invites.length) nav.children[2]?.replaceChildren(channels.party);
       socialScene.allies=new Set(team?.members.map(c=>c.actor).filter(Boolean));
@@ -324,9 +329,19 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       drawHud();
       return true;
     }
+    if (data.inviteSize) {
+      const invite=invites.find(i=>i.token===data.inviteSize.token);
+      if (invite) invite.size=data.inviteSize.size;
+      syncOffer();
+      return true;
+    }
     if (data.partyInvite || data.cancelInvite) {
       if (data.partyInvite) invites.push({...data.partyInvite,expires:Date.now()+60000});
-      else invites=invites.filter(i=>i.token!==data.cancelInvite);
+      else {
+        if (data.reason && invites.some(i=>i.token===data.cancelInvite)) showStatus?.(data.reason);
+        invites=invites.filter(i=>i.token!==data.cancelInvite);
+      }
+      syncOffer();
       if (panel.open && channel==='party' && !mode) render();
       else if (panel.open) nav.children[2].textContent=channels.party+(invites.length?' • '+invites.length:'');
       drawHud();
@@ -355,8 +370,9 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     render();
   }
   const selection=bindPlayerTarget({presence,getHero,openDialog,relation,canInvite,stats,chat:person=>show(person)});
-  function show(person,initialChannel='world') {
+  function show(person,initialChannel='world',dungeon=false) {
     if (isDialogOpen() || !enabled() || fighting()) return;
+    fromDungeon=dungeon;
     sync();
     openDialog(panel);
     if (panel.open) acknowledgeHud();
@@ -642,6 +658,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       drawHud();
       if (panel.open && channel==='party' && !mode) render();
     }
+    if (invites.length || offer.open()) syncOffer();
     refreshPartySummary();
     socialScene.muted=fighting();
     selection.tick(key && enabled() && !fighting(),isDialogOpen());
@@ -654,7 +671,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     if (key && panel.open && channel==='friends' && !mode && Date.now()-lastSync>10000) sync();
   },250);
   drawHud();
-  return {showMember:selection.showMember,markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open(),invite(){show(null,'friends');},select(pixels) {
+  return {showMember:selection.showMember,markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open() || offer.open(),invite(){show(null,'friends',true);},select(pixels) {
     const actor=socialScene.hit(pixels);
     if (!actor || !enabled() || fighting()) return false;
     selection.select(actor);

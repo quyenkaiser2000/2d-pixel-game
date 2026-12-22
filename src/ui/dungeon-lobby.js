@@ -19,7 +19,7 @@ function portrait(person){
   img.src=wardrobePreview({...person,appearance:person.appearance==='female'?'female':'male'}).portrait;
   return img;
 }
-export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,changeDifficulty,confirmReady,start,selectDungeon,canSelect,points}){
+export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,invite,showMember,changeDifficulty,start,selectDungeon,canSelect,points}){
   const find=s=>dialog.querySelector(s),panel=find('.dl'),list=find('.dl-list'),detail=find('[data-room]');
   const prep=find('[data-prep]'),tab=find('[data-lobby]'),form=find('.dl form'),status=find('.dl footer span');
   const search=find('.dl-search input'),filter=find('.dl-search select'),quick=find('[data-quick-mode]');
@@ -184,16 +184,12 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
     });
     return bar;
   }
-  async function prepare(enter){
+  async function prepare(active){
     if(submitting || busy)return;
     submitting=true;
     render();
     try{
-      if(enter)await start(state.mode);
-      else {
-        await confirmReady(state.mode);
-        note('Đã sẵn sàng trong 90 giây.');
-      }
+      await start(state.mode,active);
     }catch(error){note(error.message);}
     finally{
       submitting=false;
@@ -214,11 +210,6 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
       info.firstChild.append(node('span',' ›'));
       row.append(view);
     }else row.append(portrait(m),info);
-    if(m.online && typeof m.ready==='boolean' && !state.active){
-      const badge=node('span',m.ready?'✓ Sẵn sàng':'Chờ xác nhận');
-      badge.className=m.ready?'dl-ready':'dl-wait';
-      row.append(badge);
-    }
     if(request)for(const [label,action] of [['Nhận','accept'],['Từ chối','reject']]){
       row.append(button(label,()=>send(action,{target:m.id,key:state.mine.listing.key}),action==='accept'));
     }
@@ -290,13 +281,10 @@ export function bindLobby(dialog,{presence,online,dungeon,refresh,showStatus,inv
           }
         }else actions.append(button('Mời đạo hữu',invite));
       }
-      const me=mine.members.find(m=>m.id===viewer);
-      const allReady=mine.members.every(m=>m.ready && m.online);
-      const enter=active || (lead && allReady);
       const locked=state.mode>0 && !wins.includes(state.mode-1);
-      const label=active?'Vào lại phòng':enter?'Vào bí cảnh':locked?'Chưa mở độ khó':me?.ready?'Chờ đồng đội':'Sẵn sàng';
-      const confirm=button(label,()=>prepare(enter),true);
-      confirm.disabled=submitting || (!enter && (locked || me?.ready));
+      const label=active?'Vào lại phòng':!lead?'Chờ trưởng đội':locked?'Chưa mở độ khó':'Mở bí cảnh';
+      const confirm=button(label,()=>prepare(active),true);
+      confirm.disabled=submitting || (!active && (!lead || locked));
       actions.append(confirm);
     }else if(room){
       heading(difficultyModes[room.mode].name+' · '+room.members.length+'/3',requirements(room));

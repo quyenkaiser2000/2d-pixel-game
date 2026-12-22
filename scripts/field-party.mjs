@@ -62,6 +62,11 @@ export function* fieldAction(id,{action,target,team,now}) {
     }
     if (joining || action==='kick' || action==='transfer') yield q('update @party_members set ready_until=0 where party_id=?',team);
   }
+  if (action==='invite') {
+    const [activity]=yield q(`select d.dungeon_id as dungeon,c.mode from @dungeon_destinations d
+      left join @dungeon_choices c on c.party_id=d.party_id where d.party_id=?`,team);
+    return {before,team:yield* partyView(id),activity};
+  }
   return {before,team:yield* partyView(id)};
 }
 
@@ -116,7 +121,12 @@ export function createFieldParty(online,tell,store,roomKey) {
       if (invalid || team?.members.some(m=>m.id===invite.guest)) {
         invitations.delete(key);
         const guest=all.get(invite.guest);
-        if (guest) tell(guest,{cancelInvite:key});
+        const full=team?.id===invite.team && team.members.length>=3;
+        if (guest) tell(guest,{cancelInvite:key,...(full && {reason:'Tổ đội đã đủ 3 người.'})});
+      } else if (invite.team===team?.id && invite.size!==team.members.length) {
+        invite.size=team.members.length;
+        const guest=all.get(invite.guest);
+        if (guest) tell(guest,{inviteSize:{token:key,size:invite.size}});
       }
     }
     const ids=new Set([uid(actor),...(before?.members??[]).map(m=>m.id),...(team?.members??[]).map(m=>m.id)]);
@@ -152,11 +162,13 @@ export function createFieldParty(online,tell,store,roomKey) {
       if (!invite || invite.guest!==id || invite.expires<=now) return error('Lời mời đã hết hạn.');
       invitations.delete(token);
       const leader=all.get(invite.leader);
-      tell(p,{cancelInvite:token});
-      if (!leader) return error('Trưởng đội đã ngoại tuyến.');
-      if (action==='decline') return tell(leader,{partyNote:p.name+' đã từ chối lời mời.'});
+      if (!leader) return tell(p,{cancelInvite:token,reason:'Trưởng đội đã ngoại tuyến.'});
+      if (action==='decline') {
+        tell(p,{cancelInvite:token});
+        return tell(leader,{partyNote:p.name+' đã từ chối lời mời.'});
+      }
       const result=await ask(p,'join',now,invite.leader,invite.team);
-      if (result.error) return error(result.error);
+      if (result.error) return tell(p,{cancelInvite:token,reason:result.error,error:result.error});
       update(result,p);
       tell(leader,{partyNote:p.name+' đã gia nhập đội.'});
       return notice('Đã gia nhập đội của '+leader.name+'.');
@@ -173,8 +185,10 @@ export function createFieldParty(online,tell,store,roomKey) {
       for (const inv of invitations.values()) if (inv.guest===target && inv.leader===id && inv.expires>now)
         return error('Đã gửi lời mời, đang chờ phản hồi.');
       const key=randomUUID();
-      invitations.set(key,{guest:target,leader:id,team:result.team.id,expires:now+60000});
-      tell(guest,{partyInvite:{token:key,name:p.name}});
+      const size=result.team.members.length;
+      invitations.set(key,{guest:target,leader:id,team:result.team.id,size,expires:now+60000});
+      const activity=result.activity ?? (input.fromDungeon===true ? {dungeon:'dong-bang-mach',mode:0} : {map:p.map});
+      tell(guest,{partyInvite:{token:key,name:p.name,size,...activity}});
       return notice('Đã mời '+guest.name+' · chờ 60 giây.');
     }
     if (!['create','leave','kick','transfer'].includes(action)) return;

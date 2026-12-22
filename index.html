@@ -690,6 +690,18 @@
       <button type="button" class="world-boss-action" data-wb-action></button>
     </div>
   </dialog>
+  <dialog id="dungeon-check" aria-labelledby="check-title">
+    <header><strong>TỔ ĐỘI</strong><span data-seconds></span></header>
+    <progress max="10000" value="10000" aria-label="Thời gian xác nhận còn lại"></progress>
+    <h2 id="check-title"></h2>
+    <p data-summary aria-live="polite"></p>
+    <ul></ul>
+    <p data-error role="alert" hidden></p>
+    <footer>
+      <button type="button" data-decline>Từ chối</button>
+      <button type="button" data-ready>Sẵn sàng</button>
+    </footer>
+  </dialog>
   <dialog id="dungeons-dialog" class="hud-dialog" aria-labelledby="dungeons-heading">
     <header class="hud-dialog-heading">
       <img class="dungeon-emblem" src="./assets/ui/dungeons/portal.webp" alt="">
@@ -752,7 +764,6 @@
           <div class="dungeon-party-actions">
             <button type="button" data-party-action="create">Lập tổ đội</button>
             <button type="button" data-party-invite>Mời bạn</button>
-            <button type="button" data-party-action="ready" hidden>Sẵn sàng</button>
             <button type="button" data-party-action="leave" hidden>Rời đội</button>
           </div>
         </section>
@@ -845,6 +856,19 @@
         </div>
       </section>
     </div>
+  </dialog>
+  <dialog id="party-offer" aria-labelledby="party-offer-heading">
+    <header><h2 id="party-offer-heading">Lời mời tổ đội</h2><time></time></header>
+    <dl>
+      <dt>Người mời</dt><dd data-host></dd>
+      <dt>Hoạt động</dt><dd data-activity></dd>
+      <dt>Thành viên</dt><dd data-size aria-live="polite"></dd>
+    </dl>
+    <p role="alert" hidden></p>
+    <footer>
+      <button type="button" data-decline autofocus>Từ chối</button>
+      <button type="button" data-join>Đồng ý</button>
+    </footer>
   </dialog>
   <dialog id="party-invite-dialog" class="hud-dialog" aria-labelledby="party-invite-title">
     <header class="hud-dialog-heading">

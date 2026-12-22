@@ -24,7 +24,7 @@ function setup(t){
     await service.receive(player,{op:'lobby',action,dungeon,mode:0,level:5,power:0,...extra},now+=1100);
     return player.log.at(-1).lobby;
   };
-  return {db,players,run,connect,party:(id,action)=>runSqlite(db,managePartyDungeons(id,{action,id:dungeon},now))};
+  return {db,players,run,connect,party:(id,action,deadline)=>runSqlite(db,managePartyDungeons(id,{action,id:dungeon,deadline},now))};
 }
 
 test('Sảnh bí cảnh: đăng tuyển, từ chối, duyệt, xác nhận lại, kết nối lại và chống vào phòng đang chạy',async t=>{
@@ -39,14 +39,15 @@ test('Sảnh bí cảnh: đăng tuyển, từ chối, duyệt, xác nhận lại
   assert.ok((await run(3,'accept',{target:2,key})).error);
   await run(1,'reject',{target:2,key});
   assert.equal((await run(1,'view')).waiting.length,0);
-  party(1,'ready');
+  party(1,'open');
   await run(2,'apply',{key});
   assert.equal((await run(1,'accept',{target:2,key})).mine.members.length,2);
   assert.ok(party(1,'view').party.members.every(m=>!m.ready));
   connect(2);
   assert.equal((await run(2,'view')).mine.members.length,2);
   await run(3,'apply',{key});
-  party(1,'ready');party(2,'ready');
+  const {deadline}=party(1,'open').event;
+  party(1,'ready',deadline);party(2,'ready',deadline);
   assert.equal(party(1,'enter').status,200);
   assert.ok((await run(1,'accept',{target:3,key})).error);
   assert.equal(db.prepare('select count(*) as n from party_members').get().n,2);
@@ -89,18 +90,17 @@ test('Trưởng đội kết nối lại giữa hai lần tải sảnh vẫn gi�
   const {run,connect,party,db}=setup(t);
   const {key}=(await run(1,'host')).mine.listing;
   await run(2,'apply',{key});
-  party(1,'ready');
+  party(1,'open');
   connect(1);
   assert.equal((await run(3,'view')).list.length,0);
   const back=await run(1,'view');
   assert.equal(back.mine.listing.key,key);
   assert.equal(back.waiting[0].id,2);
-  assert.equal(back.mine.members[0].ready,true);
+  assert.equal(back.mine.members[0].ready,false);
   assert.equal((await run(2,'view')).list[0].pending,true);
   await run(1,'accept',{key,target:2});
   assert.ok((await run(2,'view')).mine.members.every(m=>!m.ready));
-  party(1,'ready');party(2,'ready');
-  assert.ok((await run(2,'view')).mine.members.every(m=>m.ready));
-  db.exec('update party_members set ready_until=1 where account_id=2');
+  const {deadline}=party(1,'open').event;
+  party(1,'ready',deadline);
   assert.deepEqual((await run(1,'view')).mine.members.map(m=>m.ready),[true,false]);
 });

@@ -996,7 +996,7 @@ const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || document.querySelector("#dungeon-check").open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 // Trang vừa tự tải lại vì game cập nhật: đi tiếp vào bản đồ người chơi đang mở dở.
@@ -3549,9 +3549,9 @@ const dungeonPanel=bindDungeons(dungeonDialog,{
   enter:enterDungeon,
   leave:leaveIceDungeon
 });
-async function enterDungeon(id,mode) {
+async function enterDungeon(id,mode,solo=false) {
   if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào bí cảnh lúc này.');
-  const result=await accounts.enterDungeon(id,mode);
+  const result=await accounts.enterDungeon(id,mode,solo);
   if (result.items.some(item=>item.id===id && item.active)) {
     dungeonReturnMap=activeMap;
     dungeonAdmission=id;
@@ -3559,7 +3559,7 @@ async function enterDungeon(id,mode) {
   }
   return result;
 }
-// Đội viên tự vào khi đội trưởng mở bí cảnh.
+// Cả đội tự vào sau khi máy chủ nhận đủ xác nhận.
 bindDungeonFollow({presence,showStatus,
   known:id=>dungeons.has(id) && Boolean(onlineAccount),
   inside:id=>activeMap===id || pendingMap===id,
@@ -3890,7 +3890,7 @@ accounts.init().then(async ({account, offline}) => {
         applyForgeSave(reply);
       }});
     bindRankings(rankingDialog,{getPlayer:()=>player,presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
-    socialUI=bindSocial({presence,openLobby:(key,id)=>dungeonPanel.lobby(key,id),player,getHero:()=>liveHero,openDialog,isDialogOpen,
+    socialUI=bindSocial({presence,showStatus,openLobby:(key,id)=>dungeonPanel.lobby(key,id),player,getHero:()=>liveHero,openDialog,isDialogOpen,
       refreshMap:()=>{if (liveHero && !tower?.active) minimap.draw(liveHero,mapDialog.open);},
       enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
       fighting:()=>game?.combatRecovery?.()>0,maps,

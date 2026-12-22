@@ -1,6 +1,4 @@
-// Đội trưởng mở bí cảnh thì máy chủ báo cho đội viên (dungeonStart). Đội viên tự vào theo,
-// không phải mở bảng Bí cảnh rồi bấm "Vào phòng đội". Đang bận (chuyển bản đồ, hội thoại…)
-// thì thử lại vài lần; vẫn không được thì báo để người chơi tự bấm như trước.
+// Khi cả đội xác nhận, mọi người cùng vào phòng. Nếu đang chuyển bản đồ thì thử lại.
 export function bindDungeonFollow({presence, known, inside, enter, showStatus, attempts = 6, wait = 1500,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms))}) {
   let following;
@@ -28,7 +26,8 @@ export function bindDungeonFollow({presence, known, inside, enter, showStatus, a
     }
   }
   presence?.onSocial?.(data => {
-    if (data?.dungeonStart?.dungeon) void follow(data.dungeonStart);
+    if (data?.dungeonCheck?.started) void follow(data.dungeonCheck);
+    else if (data?.dungeonStart?.dungeon) void follow(data.dungeonStart);
   });
   return {follow};
 }

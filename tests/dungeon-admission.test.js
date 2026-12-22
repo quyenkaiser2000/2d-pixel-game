@@ -35,6 +35,7 @@ async function setupTeam(t,tier='luyen-khi-1'){
   const db=new DatabaseSync(file);
   const server=createServer((req,res)=>api(req,res,req.url));
   const presence=attachPresence(server,api.identify,api);
+  api.partyChanged=presence.partyChanged;
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{
     await presence.close();
@@ -74,11 +75,15 @@ test('Tổ đội vào miễn phí, giữ phòng khi kết nối lại và chặ
   const {party_id:partyId}=db.prepare('select party_id from party_members where account_id=?').get(leader.accountId);
   const add=db.prepare('insert into party_members(account_id,party_id) values (?,?)');
   for (const player of [member,third]) add.run(player.accountId,partyId);
-  for (const player of [leader,member]) assert.equal((await player.call('party',{action:'ready'})).status,200);
+  assert.equal((await member.call('party',{action:'open',id})).status,409);
+  assert.equal((await leader.call('party',{action:'ready',id})).status,409);
+  const {deadline}=await (await leader.call('party',{action:'open',id})).json();
+  for (const player of [leader,member]) assert.equal((await player.call('party',{action:'ready',id,deadline})).status,200);
   assert.equal((await leader.enter()).status,409);
   assert.deepEqual((await (await leader.call('dungeons')).json()).items.filter(d=>d.id==='dong-bang-mach'),[{id,used:0,limit:3,active:false,mode:0,cleared:[]}]);
-  assert.equal((await third.call('party',{action:'ready'})).status,200);
   assert.equal((await member.enter()).status,409);
+  assert.equal((await third.call('party',{action:'ready',id,deadline})).status,200);
+  assert.ok(api.dungeonRun(member.accountId,id));
   const results=await Promise.all([leader.enter(),leader.enter()]);
   for (const result of results) {
     assert.equal(result.status,200);
@@ -153,14 +158,18 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
     create table dungeon_admissions(account_id integer,dungeon_id text,day text,used integer,admitted_until integer);
     insert into accounts values(1,'Quân'),(2,'Vân');
     ${sqlitePartySchema}`);
-  const call=(uid,action,mode)=>runSqlite(db,managePartyDungeons(uid,{action,id,mode},1000));
+  const call=(uid,action,mode,deadline,now=1000)=>runSqlite(db,managePartyDungeons(uid,{action,id,mode,deadline},now));
   call(1,'create');
   db.exec('insert into party_members(account_id,party_id) select 2,id from parties');
   assert.equal(call(1,'mode',-1).status,409);
   assert.equal(call(1,'mode',1).status,409);
   db.prepare('insert into dungeon_clears values(1,?,0)').run(id);
   assert.equal(call(2,'mode',1).status,409);
-  call(2,'ready',0);
+  const first=call(1,'open',0).event.deadline;
+  assert.equal(first,11000);
+  assert.equal(call(2,'ready',0,first).status,200);
+  assert.equal(call(1,'ready',0,first,first).status,409);
+  assert.equal(call(1,'enter',0).status,409);
   const choose=uid=>runSqlite(db,managePartyDungeons(uid,{action:"mode",id:"van-moc",mode:0},1000));
   assert.equal(choose(2).status,409);
   const moved=choose(1);
@@ -170,10 +179,12 @@ test('Chỉ trưởng đội đổi độ khó, đổi mức hủy sẵn sàng v
   const changed=call(1,'mode',1);
   assert.ok(changed.party.members.every(m=>!m.ready));
   assert.equal(call(2,'ready',0).status,409);
-  call(1,'ready',1);
-  call(2,'ready',1);
+  assert.equal(call(1,'open',1).status,409);
   assert.equal(call(1,'enter',1).status,409);
   db.prepare('insert into dungeon_clears values(2,?,0)').run(id);
+  const check=call(1,'open',1).event;
+  assert.equal(call(2,'ready',1,check.deadline).status,200);
+  assert.equal(call(1,'ready',1,check.deadline).event.started,true);
   assert.equal(call(1,'enter',1).status,200);
   assert.equal(call(1,'mode',0).status,409);
   const run=runSqlite(db,findDungeonRun(2,id,1001));
@@ -191,7 +202,8 @@ for(const [id,name,tier,locked,count] of [
   db.prepare('insert into party_members(account_id,party_id) select ?,id from parties').run(member.accountId);
   if(locked)assert.equal((await leader.call('party',{action:'mode',id:locked,mode:0})).status,403);
   assert.equal((await leader.call('party',{action:'mode',id,mode:0})).status,200);
-  for(const client of [leader,member])assert.equal((await client.call('party',{action:'ready',id,mode:0})).status,200);
+  const {deadline}=await (await leader.call('party',{action:'open',id,mode:0})).json();
+  for(const client of [leader,member])assert.equal((await client.call('party',{action:'ready',id,mode:0,deadline})).status,200);
   assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);
   const run=api.dungeonRun(leader.accountId,id);
   assert.equal(run.size,2);
@@ -299,8 +311,8 @@ test('Rời bí cảnh một mình đóng ngay phòng, đổi được cả bố
   assert.ok((await travel('tong-mon')).position);
   for(const id of ['thien-loi','van-moc','xich-diem','dong-bang-mach']){
     assert.equal((await leader.call('party',{action:'create'})).status,200);
-    for(const action of ['mode','ready'])assert.equal((await leader.call('party',{action,id,mode:0})).status,200);
-    assert.equal((await leader.call('dungeons/enter',{id,mode:0})).status,200);
+    assert.equal((await leader.call('party',{action:'mode',id,mode:0})).status,200);
+    assert.equal((await leader.call('dungeons/enter',{id,mode:0,solo:true})).status,200);
     const entry=await travel(id);
     assert.ok(entry.position,entry.message);
     const run=api.dungeonRun(leader.accountId,id);
@@ -316,4 +328,43 @@ test('Rời bí cảnh một mình đóng ngay phòng, đổi được cả bố
   }
   assert.equal((await (await leader.call('dungeons')).json()).party,null);
   ws.close();
+});
+
+test('Mời cả đội qua WebSocket, từ chối, mở lại và tự vào khi đủ người', {timeout:10000}, async t=>{
+  const {clients,db,api}=await setupTeam(t);
+  const leader=clients.get('leader'),member=clients.get('member');
+  await leader.call('party',{action:'create'});
+  db.prepare('insert into party_members(account_id,party_id) select ?,id from parties').run(member.accountId);
+  const sockets=await Promise.all([leader.connect(),member.connect()]);
+  try {
+    const next=ws=>new Promise(resolve=>{
+      function read(raw){
+        const {dungeonCheck}=JSON.parse(raw);
+        if (!dungeonCheck) return;
+        ws.off('message',read);
+        resolve(dungeonCheck);
+      }
+      ws.on('message',read);
+    });
+    async function act(client,action,deadline){
+      const both=Promise.all(sockets.map(next));
+      assert.equal((await client.call('party',{action,id,deadline})).status,200);
+      const [a,b]=await both;
+      assert.notEqual(a.index,b.index);
+      assert.equal(a.deadline,b.deadline);
+      return a;
+    }
+    const first=await act(leader,'open');
+    assert.ok(first.remaining>0 && first.remaining<=10000);
+    assert.ok(first.members.every(m=>!m.ready));
+    assert.ok((await act(member,'decline',first.deadline)).cancelled);
+    assert.equal(api.dungeonRun(leader.accountId,id),undefined);
+    const second=await act(leader,'open');
+    assert.equal((await member.call('party',{action:'ready',id,deadline:first.deadline})).status,409);
+    const partial=await act(member,'ready',second.deadline);
+    assert.equal(partial.members.filter(m=>m.ready).length,1);
+    assert.equal(api.dungeonRun(leader.accountId,id),undefined);
+    assert.ok((await act(leader,'ready',second.deadline)).started);
+    assert.ok(api.dungeonRun(leader.accountId,id));
+  } finally { for(const ws of sockets)ws.close(); }
 });

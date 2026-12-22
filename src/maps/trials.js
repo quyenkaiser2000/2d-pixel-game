@@ -19,7 +19,7 @@ export const trials=[
     moves:['Liệt Hỏa Quyền','Địa Chấn','Nham Thạch Bạo'],hint:'Ma Viên có giáp dày. Rời vùng nham thạch sau cú đập.',
     gifts:[['dung-hoa-tam','Dung Hỏa Tâm'],['hoa-tinh','Hỏa Tinh']]},
   {id:'thien-loi',name:'Thiên Lôi Cổ Điện',level:11,minutes:20,boss:'Cửu Thiên Lôi Long',color:'#c8b4ff',
-    bossArea:'Cửu Thiên Lôi Điện',counts:[60,10,2],hp:113889,attack:500,defense:222,packStats:{hp:12300,attack:68,defense:32},theme:'storm',
+    bossArea:'Cửu Thiên Lôi Điện',counts:[60,10,2],hp:113889,attack:500,defense:222,packStats:{hp:12300,attack:68,defense:32,multiplier:5},theme:'storm',
     types:['vu-lan-ngu','nguyet-anh-chu','hai-giap-trung','sa-giap-hat'],names:['Lôi Ngư','Tử Điện Chu','Vân Giáp Trùng','Lôi Hạt','Lôi Vệ','Thiên Lôi Sứ'],
     moves:['Lôi Long Đột Kích','Lôi Ngục','Thiên Lôi'],rageMoves:['Lục Mạch Lôi Đình','Thiên Kiếp Hoàn'],
     hint:'Tản ra khi bị đánh dấu. Còn nửa máu, rồng nổi giận. Né giữa các tia sét và áp sát khi vành sét xuất hiện.',
@@ -36,6 +36,17 @@ export const trialWalk=(x,y,open=false)=>x>=340 && x<=2540 && y>=(open?320:sealY
 export const geography=id=>id==='van-moc'?forest:id==='xich-diem'?palace:id==='thien-loi'?thunder:{canWalk:trialWalk,spawn:trialSpawn,mapWidth:trialWidth,mapHeight:trialHeight};
 export const trialSpeciesId=(trial,rank,type=0)=>trial.id+'-'+rank+'-'+type;
 export const trialGroups=['normal','elite','mini','boss'];
+export function trialStats(plan,rank,difficulty=trialModes[0],size=1){
+  const i=trialGroups.indexOf(rank);
+  const stats=rank==='boss'?plan:plan.packStats??plan;
+  // Multiply after rounding to preserve the exact boost at every party size and difficulty.
+  const scale=value=>Math.round(value)*(stats.multiplier??1);
+  return {
+    hp:scale(stats.hp*[.019,.055,.23,1][i]*difficulty.hp*(1+(size-1)*.35)),
+    defense:scale(stats.defense*[.38,.62,.85,1][i]*difficulty.armor),
+    attack:scale(stats.attack*[.32,.53,.78,1][i]*difficulty.damage)
+  };
+}
 export function trialSpawns(trial){
   const layout=geography(trial.id);
   if(layout.encounters)return layout.encounters().map(({rank,type,...p})=>({...p,rank,species:trialSpeciesId(trial,rank,type)}));

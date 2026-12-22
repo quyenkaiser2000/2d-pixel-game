@@ -88,7 +88,7 @@ export const huntCamps=new Map([
 export const huntSpecies=new Map([...huntCamps.values()].flat().map(species=>[species.id,species]));
 
 // Instance-only enemies are registered for display and lock-on, never as public camps.
-import {trials,trialSpeciesId} from './trials.js';
+import {trials,trialSpeciesId,trialStats} from './trials.js';
 const fireMoves={
   'hoa-nham-tich':[line('Phun Nham',106,17,720,990)],
   'xich-giap-trung':[circle('Hỏa Giáp Bạo',55,790,1080)],
@@ -115,7 +115,7 @@ for(const trial of trials){
       elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:fire?({
         normal:['nham-tich','hoa-giap-trung','xich-hat','nham-nha-tru'][type],
         elite:'hoa-ve',mini:'dia-hoa-ho-phap',boss:'ma-vien'})[rank]:undefined;
-    const stats=rank==='boss'?trial:trial.packStats??trial;
+    const stats=trialStats(trial,rank);
     huntSpecies.set(id,{id,art,skin,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
       attacks,attack:stats.attack,defense:stats.defense,points:[],color:trial.color,
       tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});

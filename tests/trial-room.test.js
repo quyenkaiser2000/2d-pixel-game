@@ -100,3 +100,18 @@ test('Linh Oa · có thể vượt mép nước, người chơi vẫn đứng tr
   unit.pull(frog);
   assert.ok(unit.snapshot(0).swimming);
 });
+
+test('Thiên Lôi · nhân năm chỉ số quái thường, tinh anh và boss phụ, giữ nguyên Lôi Long',()=>{
+  const plan=trials.find(t=>t.id==='thien-loi');
+  const baseline={...plan,packStats:{hp:12300,attack:68,defense:32}};
+  for(const mode of [0,1,2])for(const size of [1,2,3])for(const preview of [false,true]){
+    const spawn=t=>createTrialRoom(t,{mode,preview},size,()=>true,()=>1,()=>{}).snapshot(0).mobs;
+    const before=spawn(baseline),after=spawn(plan);
+    assert.equal(after.length,preview?1:72);
+    for(const [i,mob] of after.entries()){
+      for(const stat of ['maxHp','hp','attackPower','defense']){
+        assert.equal(mob[stat],before[i][stat]*(preview?1:5),mob.species+' '+stat);
+      }
+    }
+  }
+});

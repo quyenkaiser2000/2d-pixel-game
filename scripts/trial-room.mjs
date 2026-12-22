@@ -1,6 +1,6 @@
 import {createHunt} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
-import {trialModes,trialSpawns,geography,trialGroups,sealAnnouncement} from '../src/maps/trials.js';
+import {trialStats,trialModes,trialSpawns,geography,trialGroups,sealAnnouncement} from '../src/maps/trials.js';
 
 // One instance per admitted run. The boss does not exist in the target registry until the last kill.
 export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
@@ -15,11 +15,8 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
     const {rank,species,x,y,pack}=slot;
     const i=trialGroups.indexOf(rank);
     const base=huntSpecies.get(species);
-    const stats=i===3 ? plan : plan.packStats??plan;
     const foe={...base,contribute,swim:layout.swimRules?.(base.skin,{x,y},canWalk),theme:i===3?plan.theme:undefined,
-      hp:Math.round(stats.hp*[.019,.055,.23,1][i]*difficulty.hp*(1+(size-1)*.35)),
-      defense:Math.round(stats.defense*[.38,.62,.85,1][i]*difficulty.armor),
-      attack:Math.round(stats.attack*[.32,.53,.78,1][i]*difficulty.damage),
+      ...trialStats(plan,rank,difficulty,size),
       attacks:base.attacks.map(a=>({...a,windup:Math.round(a.windup/difficulty.speed),recovery:Math.round(a.recovery/difficulty.speed)}))};
     if(!packs.has(pack))packs.set(pack,new Set());
     function defeat(_,key,killer,ids,now){

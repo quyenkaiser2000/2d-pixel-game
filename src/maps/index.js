@@ -129,7 +129,9 @@ export const maps = new Map([
     load:()=>import('./dong-bang-mach/map.js'),
     assets:iceVeinAssets
   }],
-  [tideId,{name:'Trấn Uyên Thú Triều',highRes:true,assets:tideAssets,load:()=>import('./tran-uyen/map.js')}],
+  [tideId,{name:'Trấn Uyên Thú Triều',highRes:true,
+    renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
+    assets:tideAssets,load:()=>import('./tran-uyen/map.js')}],
   [seaMapId,{
     name:seaName,
     highRes:true,

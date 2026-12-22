@@ -1,4 +1,4 @@
-import {groundTiles} from './surface.js';
+import {groundTiles,masonryTiles} from './surface.js';
 import {paintRifts} from './rift-art.js';
 import {weatherCourt,fractures,groundCover,ridges,plateHeight,laneAt,scree} from './relief.js';
 import {bastion,sigil} from './battlefield.js';
@@ -180,17 +180,8 @@ export function buildTerrain(land,atlas,ridge,sites){
   scree(g,land,ridge,sites);
 
   anchors(g,land,rng,atlas);
-  const patches=[],soil=groundTiles(ground,land);
-  // Keep the soil on its two-world-unit grid like Vạn Mộc. Bake the fine
-  // masonry separately, clipped to each occupied region instead of allocating
-  // an oversized surface spanning empty sky between the three islands.
-  function layer(left,top,w,h,paint,density=scale){
-    const image=canvas(w*density,h*density),ctx=image.getContext('2d');
-    ctx.setTransform(density,0,0,density,-left*density,-top*density);
-    ctx.imageSmoothingEnabled=false;
-    paint(ctx);
-    patches.push({left,top,w,h,image});
-  }
+  const soil=groundTiles(ground,land),masonry=masonryTiles();
+  const {layer}=masonry;
   for(const [i,b] of land.crossings.entries()){
     const lane=lanes[i],x=lane.x;
     layer(x-168,-646,336,915,g=>{
@@ -240,16 +231,12 @@ export function buildTerrain(land,atlas,ridge,sites){
       ctx.imageSmoothingEnabled=false;
       soil.draw(ctx,view);
       project(ctx);
-      for(const {left,top,w,h,image} of patches){
-        if(left+w<b.x||top+h<b.y||left>b.x+b.width||top>b.y+b.height)continue;
-        ctx.drawImage(image,left,top,w,h);
-      }
+      masonry.draw(ctx,b);
       ctx.restore();
     },
     dispose(){
       soil.dispose();
-      for(const p of patches)p.image.width=0;
-      patches.length=0;
+      masonry.dispose();
     }
   };
 }

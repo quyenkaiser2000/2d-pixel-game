@@ -40,8 +40,8 @@ test('Giữ ô chiêu khi chưa chọn điểm chỉ hiện tầm, không vẽ �
 
 test('Vòng ngắm Kiếm Tu lấy đúng bán kính sát thương và cao độ mặt đất',()=>{
   const center={x:270,y:250};
-  const {radius,innerRadius}=getHeavenSwordProfile();
-  for (const [action,radii] of [['heaven-sword',[radius,innerRadius]],['golden-wolf',[goldenWolfEffect.radius]],
+  const {radius,innerRadius,tilt}=getHeavenSwordProfile();
+  for (const [action,radii] of [['heaven-sword',[radius*tilt,innerRadius*tilt]],['golden-wolf',[goldenWolfEffect.radius]],
       ['myriad-swords',[swordArts['myriad-swords'].effect.radius]],['star-vortex',[swordArts['star-vortex'].effect.radius]]]) {
     const {fills,aim,strokes}=preview(action,center);
     assert.ok(aim.valid);

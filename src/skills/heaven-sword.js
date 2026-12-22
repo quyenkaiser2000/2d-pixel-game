@@ -9,8 +9,10 @@ const baseProfile = Object.freeze({
   life:2.28,
   scale:1,
   height:235,
-  innerRadius:33,
-  radius:66,
+  // Vùng đánh là hình elip nằm trên mặt sàn: bán kính ngang, còn chiều dọc nhân tilt như sàn Tông Môn.
+  innerRadius:41,
+  radius:82,
+  tilt:.64,
   fractures:9,
   intensity:1,
   impactMultiplier:5.2,
@@ -50,7 +52,7 @@ export function advanceHeavenSword(cast, age, getTargets, hit) {
     const stage = {damageMultiplier, isShock};
     for (const target of getTargets()) {
       if (struck.has(target.key)) continue;
-      const distance = Math.hypot(target.x-cast.x,target.y-cast.y);
+      const distance = Math.hypot(target.x-cast.x,(target.y-cast.y)/(profile.tilt ?? 1));
       const inside = isShock ? distance>profile.innerRadius && distance<=profile.radius : distance<=profile.innerRadius;
       if (!inside) continue;
       struck.add(target.key);

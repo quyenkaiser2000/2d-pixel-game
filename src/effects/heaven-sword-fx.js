@@ -12,7 +12,8 @@ const ASH = hex('#52646a'), EMBER = hex('#cb7950');
 const SPIRIT = [hex('#548c89'), hex('#9ad9cc'), hex('#e0fff1')];
 
 function point(cast, project, x=0, y=0, z=0) {
-  return project(cast.x+x,cast.y+y,z);
+  // Mọi khoảng cách trên mặt đất dẹt theo góc nhìn của sàn, khớp vùng trúng đòn.
+  return project(cast.x+x,cast.y+y*(cast.profile.tilt ?? 1),z);
 }
 
 function circlePoint(cast, project, angle, radius, z=0) {
@@ -49,7 +50,7 @@ function makeTerrain(cast) {
   const spikes = spikesFor(rng,12,20,45);
   const rim = Array.from({length:14},(_,i)=>{
     const a = i*TAU/14+rng.range(-.09,.09), r = radius*rng.range(.24,.38);
-    return [Math.cos(a)*r,Math.sin(a)*r*.79];
+    return [Math.cos(a)*r,Math.sin(a)*r];
   });
   // Vách đá nhọn trồi quanh hố, nghiêng ra ngoài; hàng sau vẽ trước, hàng trước che chân kiếm.
   const spires = Array.from({length:9},(_,i)=>({
@@ -282,8 +283,9 @@ function drawScorch(p, cast, project, elapsed, fade) {
   const {radius,impactAt,shockAt} = cast.profile;
   const [x,y] = point(cast,project), r = radius*(.3+.72*ease.outCubic(seg(elapsed,0,(shockAt-impactAt)*1.3)));
   const wave = cast.seed%6;
-  p.shade(x-r,y-r,x+r,y+r,(px,py,o)=>{
-    const dx = px-x, dy = py-y, d = Math.sqrt(dx*dx+dy*dy)/r;
+  const tilt = cast.profile.tilt ?? 1;
+  p.shade(x-r,y-r*tilt,x+r,y+r*tilt,(px,py,o)=>{
+    const dx = px-x, dy = (py-y)/tilt, d = Math.sqrt(dx*dx+dy*dy)/r;
     const edge = 1-d+.09*Math.sin(dx*.21+wave)+.09*Math.sin(dy*.24-wave);
     if (edge<=0) return;
     o.c = edge>.5 ? ROCK[0] : ROCK[1];

@@ -1,3 +1,5 @@
+import {createSealClock as makeClock} from '../trial-seal.js';
+
 // Each planting bed shares its centre and footprint with the collision mask.
 export const beds=[
   {x:3400,y:4882,scale:.83,model:0},
@@ -17,21 +19,7 @@ for(const [x,y,text] of [[3505,4770,'← Rừng Trúc'],[3695,4770,'Hang Nhện 
 // Both thresholds draw their light back into the seal on the same room clock.
 export const drawInMs=420;
 export const releaseMs=1560;
-// The room sends progress every 66 ms. Anchor once to its opening time and
-// advance between packets, even if the player is looking away from the gate.
-export function createSealClock(){
-  let start;
-  return (data,reduced,now)=>{
-    if(!data?.open){start=undefined;return 0;}
-    if(reduced || !Number.isFinite(data.openedAge) || data.openedAge>=releaseMs){
-      start=-Infinity;
-      return Infinity;
-    }
-    start??=now-Math.max(0,data.openedAge);
-    return now-start;
-  };
-}
-
+export const createSealClock=()=>makeClock(releaseMs);
 export function lampPower(p,age){
   return p.gate===undefined?1:Math.max(0,1-age/drawInMs);
 }

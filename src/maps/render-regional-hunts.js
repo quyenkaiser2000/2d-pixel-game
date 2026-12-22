@@ -128,7 +128,7 @@ export function createHuntRenderer(ctx,hero) {
       if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
-        const slope=species.area==='van-moc';
+        const slope=palace || species.area==='van-moc';
         if(slope)ctx.translate(-Math.round(x),-Math.round(y));
         else {
           const [tx,ty]=project(hunt.attack.x,hunt.attack.y);

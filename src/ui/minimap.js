@@ -61,7 +61,7 @@ function drawPlayer(ctx, hero, x, y, size) {
 }
 
 // Try both sides of the anchor before moving a label up or down.
-function labelPosition(pin,pins,w,width,height,player) {
+function labelPosition(pin,pins,w,width,height,player,occupied) {
   const {px,py}=pin;
   const h=pin.siteName?36:20, offset=pin.siteName?14:8;
   const preferred=pin.left??(px>width/2);
@@ -73,6 +73,7 @@ function labelPosition(pin,pins,w,width,height,player) {
       for(const left of [preferred,!preferred]) {
         const l=Math.max(1,Math.min(width-w-1,left?px-offset-w:px+offset));
         if(player && player.x>l-11 && player.x<l+w+11 && player.y>top-11 && player.y<top+h+11) continue;
+        if(occupied?.some(p=>p.x>l-7&&p.x<l+w+7&&p.y>top-7&&p.y<top+h+7))continue;
         const blocked=pins.some(other=>{
           const gap=other.siteName?11:6;
           if(other.px>l-gap && other.px<l+w+gap && other.py>top-gap && other.py<top+h+gap) return true;
@@ -111,7 +112,7 @@ function huntBadge(ctx,px,py,elite,color,whole) {
   ctx.restore();
 }
 
-function drawMarkers(ctx,items,x,y,scale,whole,player) {
+function drawMarkers(ctx,items,x,y,scale,whole,player,occupied) {
   const {width,height}=ctx.canvas;
   const pins=items.map(item=>({...item,px:Math.round(x+item.x*scale),py:Math.round(y+item.y*scale)}))
     .filter(({px,py})=>px>=-6 && px<=width+6 && py>=-6 && py<=height+6);
@@ -131,7 +132,7 @@ function drawMarkers(ctx,items,x,y,scale,whole,player) {
         siteWidth=ctx.measureText(pin.siteName).width;
         ctx.font=gameFont(13);
       }
-      pin.label=labelPosition(pin,pins,Math.ceil(Math.max(nameWidth,siteWidth))+12,width,height,player);
+      pin.label=labelPosition(pin,pins,Math.ceil(Math.max(nameWidth,siteWidth))+12,width,height,player,occupied);
     }
     if (pin.label) {
       const {l,top,w,h,left}=pin.label;
@@ -240,7 +241,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     const {width, height} = ctx.canvas;
     const fogRevision=world.fog?.revision;
     const markers=getMarkers();
-    const markerKey=markers.map(item=>`${item.kind}:${item.leader?1:0}:${item.x|0},${item.y|0}`).join(';');
+    const markerKey=markers.map(item=>`${item.kind}:${item.rank??''}:${item.leader?1:0}:${item.x|0},${item.y|0}`).join(';');
     if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
       previous.width === width && previous.height === height && previous.destination === hero.destination &&
       previous.fogRevision === fogRevision && previous.markerKey === markerKey) return;
@@ -254,13 +255,17 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality=showWholeMap&&mapId==='van-moc'?'medium':'low';
+    const detailed=mapId==='van-moc'||mapId==='xich-diem';
+    ctx.imageSmoothingQuality=showWholeMap&&detailed?'medium':'low';
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.drawOverviewOverlay?.(ctx,x,y,scale,showWholeMap);
     world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
-    const player=showWholeMap && (mapId==='rung-tuyet'||mapId==='van-moc')?{x:x+hero.x*scale,y:y+hero.y*scale}:undefined;
-    view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap,player);
+    const player=showWholeMap && (mapId==='rung-tuyet'||detailed)?{x:x+hero.x*scale,y:y+hero.y*scale}:undefined;
+    // Anchor label clearance to the initial patrols instead of letting a
+    // moving monster continually displace a clickable destination.
+    const occupied=showWholeMap&&world.minimapPatrols?.map(p=>({x:x+p.x*scale,y:y+p.y*scale}));
+    view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap,player,occupied);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     const hx=x+hero.x*scale,hy=y+hero.y*scale;
     const allySize=showWholeMap?7:12;
@@ -288,6 +293,19 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
         ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore();
       }
       else if(marker.kind==='trial' || marker.kind==='last'){
+        if(mapId==='xich-diem'&&marker.rank>0){
+          // Preserve the gold colour for the final survivors. The outline
+          // distinguishes the guardian from a patrol even in a tight pack.
+          ctx.save();ctx.translate(px,py);
+          const guard=marker.rank===2,r=guard?6:4.5;
+          if(guard)ctx.rotate(Math.PI/4);
+          ctx.lineWidth=2;ctx.strokeStyle='#1b1020';
+          ctx.fillStyle=marker.kind==='last'?'#ffec63':guard?'#ffa040':'#d184ff';
+          ctx.fillRect(-r,-r,2*r,2*r);ctx.strokeRect(-r,-r,2*r,2*r);
+          ctx.fillStyle='#511729';ctx.fillRect(-r*.42,-r*.42,r*.84,r*.84);
+          ctx.restore();
+          continue;
+        }
         ctx.beginPath();
         ctx.arc(px,py,marker.kind==='last'?5:showWholeMap?3:2,0,2*Math.PI);
         ctx.strokeStyle='#191424';ctx.lineWidth=2;ctx.stroke();

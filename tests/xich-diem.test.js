@@ -19,6 +19,9 @@ test('all palace sites connect to the entrance, except the sealed throne when cl
     }
     for(const [name,x,y] of sites)assert.equal(seen.has(index(x,y)),open||name!=='Ma Viên Điện',name);
     for(const {x,y,rank} of trialSpawns(trialById.get('xich-diem')))assert.equal(seen.has(index(x,y)),open||rank!=='boss',[rank,x,y].join());
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      if(canWalk(x*cell,y*cell,open)&&!seen.has(y*cols+x))assert.fail('Isolated walkable cell '+[x*cell,y*cell]);
+    }
   }
 });
 test('roads and bridges remain passable after scattering props',()=>{
@@ -32,12 +35,11 @@ test('roads and bridges remain passable after scattering props',()=>{
   }
 });
 
-test('projected basalt, ore and trees stay clear of all lava channels',()=>{
+test('projected basalt needles, ore and trees stay clear of all lava channels',()=>{
   const {props,dry}=landscape();
   for(const {kind,x,y,width,size} of props){
-    if(kind==='crag'){
-      assert.ok(dry(x-width/2,y-size*.93,x+width/2,y+size*.07),kind+' '+x+','+y);
-    }else if(['tree','gem','needle','spire'].includes(kind)){
+    assert.notEqual(kind,'crag');
+    if(['tree','gem','needle','spire'].includes(kind)){
       assert.ok(dry(x-width/2,y-size*1.5,x+width/2,y+size*.16),kind+' '+x+','+y);
     }
   }

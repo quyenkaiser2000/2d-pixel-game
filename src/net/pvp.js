@@ -562,7 +562,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       }
     }
     // Mouse picks are in projected space. Only ground navigation reverses the lift.
-    const projectHunt=presence.map()==='van-moc' && renderOptions.project;
+    const projectHunt=(presence.map()==='van-moc'||presence.map()==='xich-diem') && renderOptions.project;
     const bat=nearbyBats(batLockRange).concat(nearbyHunts()).find(bat=>{
       const [px,py]=projectHunt && bat.huntTarget ? projectHunt(bat.x,bat.y) : [bat.x,bat.y];
       return Math.hypot(px-x,py-(bat.lift ?? 0)-y)<=Math.max(30,bat.radius);

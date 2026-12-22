@@ -1,113 +1,232 @@
-import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
-import {beveled,diamond,outline,wash} from '../tong-mon/inlay-art.js';
+import {ellipse,polygon,randomFrom} from '../../engine/pixels.js';
+import {arc,diamond,outline,wash,TAU} from '../tong-mon/inlay-art.js';
+import {smallSprite} from '../tong-mon/static-sprite.js';
+import {graphics} from '../../engine/graphics.js';
+import {shine} from './fire-art.js';
 
-// The last coordinate is the contact row relative to the crop, measured
-// at the roots, plinth or threshold rather than the transparent frame edge.
-export const frames={
-  gate:[14,0,420,387,382],ruin:[421,30,843,387,342],idol:[864,0,1230,387,382],
-  jail:[6,406,434,779,363],forge:[443,399,822,792,388],lion:[876,398,1217,783,376],
-  spire:[72,795,359,1228,422],gem:[427,814,806,1228,395],tree:[811,798,1249,1230,412]
-};
+const {sin,cos,PI}=Math,ink='#1a1121';
+const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
+const bronze=['#9e502d','#774333','#482736','#b67544','#ffda83'];
+const basalt=['#4a3444','#362939','#241c2d','#685157','#b89376'];
 
-export function supports(kind,w){
-  if(kind==='gate')return [-1,1].map(s=>[s*w*.28,w*.166]);
-  if(kind==='forge')return [[-.266*w,.079*w],[0,.075*w],[.251*w,.079*w]];
-  const half={tree:.34,gem:.42,needle:.42,spire:.46,ruin:.48,lion:.48,jail:.49,idol:.48};
-  return [[0,kind==='sign'?4:kind==='brazier'?14:w*half[kind]]];
-}
+const shade=smallSprite(130,31,33,g=>{
+  wash(g,0,1,64,31,'#0c0814ea');
+  ellipse(g,'#120b199e',0,2,39,16);
+},{density:1});
 
-// A low stone course with a recessed joint. The threshold overlaps the
-// top slab and the bottom tread dies into the pavement at world y=0.
-function course(g,x,y,r,depth,rise,rand){
-  const frame=(extra,dy)=>beveled(x,y-depth+dy,r+extra,depth+extra,Math.min(6,depth));
-  for(const [spread,color] of [[5,'#100c2030'],[3,'#110e1977'],[1,'#0e0918aa']])
-    polygon(g,color,frame(spread,rise));
-  polygon(g,'#1b1522',frame(0,rise));
-  const n=Math.max(1,Math.round((2*r-10)/27)),step=(2*r-10)/n;
-  for(let i=0;i<n;i++){
-    const a=x-r+5+i*step;
-    g.fillStyle=rand()<.5?'#433440':'#382e3c';g.fillRect(a,y,step-1,rise-1);
-    g.fillStyle='#846052';g.fillRect(a,y+1,step-1,1);
-    for(let j=0;j<4;j++){
-      g.fillStyle='#221c2a99';g.fillRect(a+rand()*(step-3),y+2+rand()*(rise-3),2,1);
-    }
+// Slivers of shale collect on the downhill side of an exposed seam.
+const shale=Array.from({length:6},(_,seed)=>smallSprite(106,8,27,g=>{
+  const rand=randomFrom(7613+seed*9137);
+  for(let i=0;i<24;i++){
+    const u=rand()*2-1,x=u*41,y=14-10*u*u+rand()*6;
+    const r=1+rand()**2*5;
+    polygon(g,'#221825',[[x-r,y],[x,y-r*.58],[x+r,y],[x+r*.57,y+r*.57],[x-r*.62,y+r*.4]]);
+    polygon(g,i%4?'#533644':'#7a4c45',[[x-r,y],[x,y-r*.58],[x+r,y],[x-r*.2,y+r*.17]]);
+    if(!(i%3))line(g,[[x-r,y],[x,y-r*.58]],'#ae6851',.8);
   }
-  const top=frame(0,0);
-  polygon(g,'#62505a',top);outline(g,top,'#231b2a',1.3);
-  outline(g,top.slice(3,7),'#bd8761',1,false);
-}
+},{density:2}));
 
-function base(g,kind,w,rand){
-  const hall=kind==='jail'||kind==='ruin';
-  if(hall||kind==='idol'||kind==='forge'){
-    const r=w*(kind==='forge'?.42:.505);
-    course(g,0,-9,r+5,22,9,rand);
-    course(g,0,-16,r,18,6,rand);
-    if(hall){
-      for(let j=0;j<3;j++){
-        const half=w*.18+j*5,y=-12+j*9;
-        course(g,0,y,half,4,5,rand);
-        for(const s of [-1,1])diamond(g,s*(half-6),y-3,3,2,'#d49a54');
-      }
-    }
-    return -21;
-  }
-  if(['gate','lion','spire','brazier'].includes(kind)){
-    for(const [x,r] of supports(kind,w))course(g,x,-5,r+2,8,5,rand);
-    return -7;
-  }
-  return 0;
-}
-
-function debris(g,w,rand,leaves){
-  for(let i=0;i<48;i++){
-    const a=rand()*Math.PI*2,dist=.36+rand()*.29;
-    const x=Math.round(Math.cos(a)*w*dist),y=Math.round(Math.sin(a)*w*dist*.24);
-    const r=1+rand()*Math.min(5,w*.036);
-    if(leaves&&i%3){
-      polygon(g,i%2?'#9a3423':'#682027',[[x-r,y],[x,y-2],[x+r,y-2],[x+1,y+1]]);
-    }else{
-      ellipse(g,'#130e1b99',x+1,y+1,r+1,r*.59);
-      polygon(g,'#362939',[[x-r,y],[x-r*.5,y-r],[x+r*.5,y-r*.7],[x+r,y+1],[x,y+2]]);
-      g.fillStyle='#926453';g.fillRect(x-r*.5,y-r,r,1);
-    }
-  }
-}
-
-// Cache a ground-only layer per shape. The projected silhouette, close
-// contact and the upright artwork all use one local coordinate system.
-export function makeFooting(p,atlas){
-  const {kind,size:w,variant,flip}=p;
-  const r=Math.ceil(w*.95+32),h=Math.ceil(w*.4+42);
-  const density=w>220?2:1;
-  const image=canvas(2*r*density,2*h*density),g=image.getContext('2d');
-  const rand=randomFrom(1717+variant);
-  g.scale(density,density);g.translate(r,h);
-  const frame=frames[kind];
-  if(frame){
-    const [a,b,c,d,row]=frame,k=w/(c-a);
-    g.save();g.transform(.83,0,-.28,-.13,0,-3);
-    if(flip)g.scale(-1,1);
-    g.drawImage(atlas,a,b,c-a,d-b,-w/2,-row*k,w,(d-b)*k);
+// Project contact patches before the object is mirrored. Only the buried
+// course of a plinth changes depth, the dressed courses above it stay level.
+export function groundContact(g,p){
+  const {kind,size,plane}=p;
+  let radius,depth;
+  if(kind==='needle'){radius=size*.48;depth=size*.14;}
+  else if(kind==='gem'){radius=size*.5;depth=size*.19;}
+  else if(kind==='spire'){radius=size*37/96;depth=radius*.45;}
+  else if(kind==='sign'){radius=10;depth=4.5;}
+  else if(kind==='brazier'&&plane){radius=23;depth=8;}
+  else return;
+  const loose=plane&&(kind==='needle'||kind==='gem');
+  if(graphics.shadows||loose){
+    g.save();
+    if(plane)g.transform(1,plane.dx,0,plane.dy,0,0);
+    g.scale(radius/37,depth/16);
+    if(graphics.shadows)shade(g,0,0);
+    if(loose)shale[p.variant%6](g,0,0);
     g.restore();
-    g.globalCompositeOperation='source-in';
-    g.fillStyle='#110c1c57';g.fillRect(-r,-h,r*2,h*2);
-    g.globalCompositeOperation='source-over';
   }
-  const natural=['tree','gem','needle','ruin'].includes(kind);
-  if(natural){
-    wash(g,0,0,w*.67,w*.13,'#1e1118d9');
-    debris(g,w,rand,kind==='tree');
+  if(!plane||(kind!=='spire'&&kind!=='sign'))return;
+  const edge=ring(kind==='spire'?-size/96:0,radius);
+  const foot=edge.map(([x,y])=>[x,plane.dx*x+plane.dy*y]);
+  for(let i=0;i<3;i++){
+    polygon(g,i===1?'#342431':'#251826',[edge[i],edge[i+1],foot[i+1],foot[i]]);
+    line(g,[edge[i],foot[i]],ink);
   }
-  const lift=base(g,kind,w,rand);
-  for(const [x,rx] of supports(kind,w)){
-    const y=lift+(kind==='forge'&&x===0?-w*18/379:0);
-    const ry=Math.min(natural?8:12,Math.max(3,rx*.23));
-    wash(g,x+2,y,rx*1.35,ry*1.48,'#0b0916dc');
-    ellipse(g,'#130e1c87',x,y,rx,ry*.62);
-    if(!natural&&kind!=='jail'){
-      g.fillStyle='#100c19c2';g.fillRect(x-rx,y-3,rx*2,4);
+  line(g,foot.slice(0,4),ink,1.5);
+}
+
+const ring=(v,w)=>Array.from({length:8},(_,j)=>{
+  const a=(j-1.5)*PI*.25;
+  return [1.0824*w*sin(a),v+.49*w*cos(a)];
+});
+
+// Elliptical courses keep the top plane at the same angle on the tall stele,
+// flame bowls and small wayfinding stones.
+export function octagon(g,y,r,h,color=basalt,base=r){
+  const top=ring(y,r),foot=ring(y+h,base);
+  polygon(g,ink,foot);outline(g,foot,ink,1.65);
+  for(let i=0;i<3;i++){
+    polygon(g,color[i],[foot[i],foot[i+1],top[i+1],top[i]]);
+    line(g,[foot[i],top[i]],i?color[3]:ink,1.25);
+  }
+  polygon(g,color[3],top);outline(g,top,ink,1.4);
+  line(g,top.slice(0,4),color[4],1.15);
+}
+
+// The facets of each stone course share their corners, including the
+// shadow beneath the projecting bands and the rough cut of the front face.
+function course(g,y,r,h,base,metal,rand){
+  const top=ring(y,r),bottom=ring(y+h,base);
+  octagon(g,y,r,h,metal?bronze:basalt,base);
+  for(let i=0;i<3;i++){
+    const point=(u,v)=>{
+      const a=(1-u)*(1-v),b=u*(1-v),c=u*v,d=(1-u)*v;
+      return [0,1].map(k=>top[i][k]*a+top[i+1][k]*b+bottom[i+1][k]*c+bottom[i][k]*d);
+    };
+    const color=metal?'#feb858':'#b79893';
+    const beam=g.createLinearGradient(...top[i],...top[i+1]);
+    beam.addColorStop(0,'#170e2182');
+    beam.addColorStop(.16,metal?'#ffb43a69':'#8f767e47');
+    beam.addColorStop(.41,metal?'#ffc26830':'#99798b17');
+    beam.addColorStop(1,'#140a197e');
+    polygon(g,beam,[top[i],top[i+1],bottom[i+1],bottom[i]]);
+    if(h>=6){
+      for(let j=0;j<h*1.5;j++){
+        const v=.08+rand()*.82,u=.02+rand()*.72;
+        line(g,[point(u,v),point(u+rand()*.2,v+.024)],j%3?'#110b1a61':'#deb58c68',rand()*.62+.48);
+      }
+      polygon(g,'#120a1b8c',[top[i],top[i+1],point(1,.19),point(.28,.1),point(0,.14)]);
+      line(g,[point(.07,.25),point(.07,.92)],color+'99',.83);
+      line(g,[point(0,.82),point(1,.82)],'#201422aa',1);
+    }
+    line(g,[top[i],top[i+1]],i===2?'#835340':color,1.18);
+    line(g,[top[i],point(.39,0)],metal?'#ffeb9d':'#ffd095b0',1.04);
+    line(g,[bottom[i],bottom[i+1]],ink,1.36);
+  }
+}
+
+const altar=smallSprite(100,124,24,g=>{
+  const rand=randomFrom(6621);
+  g.lineJoin='round';
+  for(const args of [[-9,34,8,37,false],[-12,33,3,34,true],[-20,27,8,30,false],
+    [-24,28,4,29,true],[-30,21,6,26,false],[-78,16,48,20,false],
+    [-82,20,5,18,true],[-90,25,9,20,false],[-94,27,4,26,true],[-98,24,5,27,false]])
+    course(g,...args,rand);
+  for(const side of [-1,1]){
+    g.save();g.scale(side,1);
+    // Buttresses follow the taper of the shaft into the lower cornice.
+    const flank=[[8,-26],[7,-66],[10,-71],[11,-49],[16,-38],[18,-34],[18,-24],[14,-21]];
+    polygon(g,'#3d2939',flank);outline(g,flank,ink,1.8);
+    polygon(g,'#70505b',[flank[0],flank[1],[10,-44],[13,-34],[14,-21]]);
+    line(g,flank.slice(0,4),'#b97746',1.24);
+    line(g,[[11,-27],[12,-35],[17,-30],[17,-26]],'#e9a255',1.08);
+    for(let j=0;j<3;j++){
+      const u=10+j*.5,v=-67+7*j;
+      line(g,[[u,v],[u+5,v-4],[u+6,v-7]],ink,3.8);
+      line(g,[[u,v],[u+5,v-4],[u+6,v-7]],'#b6754b',1.2);
+    }
+    for(const [x,y] of [[9,-8],[18,-11],[27,-15],[6,2],[17,1],[26,-3]]){
+      diamond(g,x,y,2.4,2.05,ink);diamond(g,x,y-.3,1.45,1.2,'#af643a');
+      g.fillStyle='#ffda82';g.fillRect(x-1,y-1,1.1,.85);
+    }
+    g.restore();
+  }
+  const panel=[[-7,-71],[0,-76],[7,-71],[8,-36],[0,-29],[-8,-36]];
+  polygon(g,ink,panel);outline(g,panel,'#ba7743',1.1);
+  for(const [w,h,c] of [[7,20,'#854030'],[5.5,17,'#dda14f'],[4.2,15,ink],[3,11,'#b32f1d']])
+    diamond(g,0,-52,w,h,c);
+  for(const y of [-27,-12,3]){
+    diamond(g,0,y,6,3.2,ink);diamond(g,0,y-.5,4.3,2.1,'#d69547');
+    diamond(g,0,y-.4,2.35,1.08,'#692b2c');
+  }
+  // A recessed cup surrounds the levitating core. The two forward
+  // claws are painted last, so the lowest point slips behind the lip.
+  ellipse(g,ink,0,-98,23,9.9);
+  ellipse(g,'#742328',0,-97,20,7.6);
+  arc(g,0,-98,22,9.2,PI,TAU,'#e9a050',1.32);
+  arc(g,0,-97,17,6,0,TAU,'#ff9e37',1.6);
+  for(let i=0;i<16;i++){
+    const a=TAU*i/16;
+    line(g,[[cos(a)*13,-97+sin(a)*5],[cos(a)*17,-97+sin(a)*6]],'#ffc760',1);
+  }
+},{density:2.5});
+
+// Gilded, swept-back phoenix wings clamp to both sides of the bowl.
+const talons=smallSprite(88,142,3,g=>{
+  g.lineJoin='round';
+  for(const s of [-1,1]){
+    g.save();g.scale(s,1);
+    const arm=[[2,-85],[13,-96],[19,-106],[19,-116],[17,-120],[20,-117],
+      [22,-121],[24,-131],[27,-123],[26,-114],[32,-120],[32,-112],
+      [28,-105],[27,-94],[16,-86],[8,-82]];
+    polygon(g,'#482435',arm);outline(g,arm,ink,3.4);
+    polygon(g,'#965336',[[6,-87],[19,-102],[24,-119],[24,-107],[28,-111],[25,-97],[16,-89]]);
+    polygon(g,'#432535',[[15,-92],[24,-108],[25,-99],[22,-96]]);
+    line(g,arm.slice(0,9),'#ffd574',1.6);
+    line(g,arm.slice(8),'#c17b44',1.47);
+    line(g,[[10,-87],[18,-95],[24,-108],[29,-111],[32,-120]],'#eba355',1.23);
+    line(g,[[8,-86],[16,-88],[22,-95],[23,-99]],'#f5b859',1.23);
+    line(g,[[20,-108],[24,-116],[24,-126]],'#fff2aa',.9);
+    diamond(g,24,-100,4.7,7.4,ink);diamond(g,24,-100,3,5.5,'#d08c55');
+    diamond(g,24,-100,1.95,4,'#821e24');diamond(g,24,-101,1,2.7,'#ff9e31');
+    g.restore();
+  }
+  const beak=[[-11,-90],[-2,-94],[0,-99],[2,-94],[11,-90],[4,-84],[0,-76],[-4,-84]];
+  polygon(g,'#42172a',beak);outline(g,beak,ink,3);outline(g,beak,'#eaa956',1.3);
+  polygon(g,'#ffca65',[[0,-96],[-4,-89],[0,-80]]);
+  polygon(g,'#af4d2c',[[0,-96],[4,-89],[0,-80]]);
+},{density:2.5});
+
+// Project a revolving six-facet crystal. The near edge of the girdle sits
+// lower than the far edge; the upper and lower facets turn at the same rate.
+function prism(g,angle,y){
+  g.save();g.translate(0,y);
+  const apex=[0,-21],tip=[0,20],face=TAU/6;
+  const point=a=>[12*sin(a),4.65*cos(a)-2];
+  let a=point(angle);
+  const alpha=g.globalAlpha;
+  for(let i=0;i<6;i++){
+    const b=point(angle+(i+1)*face),u=angle+(i+.5)*face;
+    const spec=.5+.5*cos(u+.76);
+    for(const p of [apex,tip]){
+      const top=p===apex;
+      if((a[0]*(b[1]-p[1])-b[0]*(a[1]-p[1]))*(top?1:-1)>=0)continue;
+      const tri=[a,b,p];
+      g.globalAlpha=alpha;
+      polygon(g,top?'#a41225':'#761326',tri);
+      g.globalAlpha=alpha*spec**4;
+      polygon(g,top?'#ff9e10':'#ff4714',tri);
+      g.globalAlpha=alpha*spec**16;
+      polygon(g,top?'#fff399':'#ffbd38',tri);
+      g.globalAlpha=alpha*.82;
+      line(g,tri,'#ffdd67',.86);
+    }
+    a=b;
+  }
+  g.globalAlpha=alpha;
+  diamond(g,0,-1,4.3,13,'#ff8e1f');
+  diamond(g,0,-1,2.8,10,'#fff2ad');
+  g.restore();
+}
+
+export function drawStele(g,p,t,reduced){
+  const k=p.size/96,phase=t*1.65;
+  g.scale(k,k);
+  altar(g,0,0);
+  const y=-121+2.4*sin(phase);
+  shine(g,0,-3,68,27,.23+.042*sin(phase));
+  shine(g,0,y,52,57,.54+.12*sin(phase));
+  shine(g,0,-96,29,13,.58+.1*sin(phase));
+  prism(g,t*.56,y);
+  talons(g,0,0);
+  shine(g,0,-51,13,37,.57+.2*sin(phase+.8));
+  diamond(g,0,-52,1.6,7,'#ffce4e');
+  if(!reduced && graphics.particles){
+    for(let i=0;i<5*graphics.particles/100;i++){
+      const u=(i*.361+t*.34)%1;
+      g.save();g.globalAlpha*=sin(u*PI);
+      diamond(g,sin(3.1*i+u*6)*17,-95-u*58,1.1,2,'#ffdd85');g.restore();
     }
   }
-  return {image,lift,r,h};
 }

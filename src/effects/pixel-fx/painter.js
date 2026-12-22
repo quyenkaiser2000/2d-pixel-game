@@ -348,20 +348,35 @@ export class Painter {
       o.a = call(a, u, v);
     });
   }
+  // Tô theo từng hàng ngang: chỉ chạm các điểm nằm trong hình, không dò cả khung bao.
   poly(pts, c, a = 1) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    const n = pts.length;
-    this.shade(x0, y0, x1, y1, (x, y, o) => {
-      let inside = false;
+    const n = pts.length, X = new Float64Array(n), Y = new Float64Array(n);
+    let y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      X[i] = this.toX(pts[i][0], pts[i][1]);
+      Y[i] = this.toY(pts[i][0], pts[i][1]);
+      if (Y[i] < y0) y0 = Y[i];
+      if (Y[i] > y1) y1 = Y[i];
+    }
+    const fc = typeof c === 'function', fa = typeof a === 'function', cuts = [];
+    const top = Math.max(Math.floor(y0), this.oy), bottom = Math.min(Math.ceil(y1), this.oy + this.h - 1);
+    for (let sy = top; sy <= bottom; sy++) {
+      const y = sy + .5;
+      cuts.length = 0;
       for (let i = 0, j = n - 1; i < n; j = i++) {
-        const [xi, yi] = pts[i], [xj, yj] = pts[j];
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+        if (Y[i] > y !== Y[j] > y) cuts.push((X[j] - X[i]) * (y - Y[i]) / (Y[j] - Y[i]) + X[i]);
       }
-      if (!inside) return;
-      o.c = call(c, x, y);
-      o.a = call(a, x, y);
-    });
+      if (cuts.length > 2) cuts.sort((p, q) => p - q);
+      else if (cuts.length === 2 && cuts[0] > cuts[1]) cuts.reverse();
+      for (let k = 0; k + 1 < cuts.length; k += 2) {
+        const from = Math.max(Math.ceil(cuts[k] - .5), this.ox), to = Math.min(Math.ceil(cuts[k + 1] - .5) - 1, this.ox + this.w - 1);
+        for (let sx = from; sx <= to; sx++) {
+          if (!fc && !fa) { this.put(sx, sy, c, a); continue; }
+          const lx = this.fromX(sx + .5, y), ly = this.fromY(sx + .5, y);
+          this.put(sx, sy, fc ? c(lx, ly) : c, fa ? a(lx, ly) : a);
+        }
+      }
+    }
   }
 
   // ---- ánh sáng

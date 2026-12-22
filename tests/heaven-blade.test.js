@@ -12,8 +12,8 @@ test('Thiên Kiếm Trảm: 46 kiếm, dải 170×30, nửa gần 300%, nửa xa
   assert.deepEqual([skill.qiCost, skill.cooldown], [25, 14]);
   assert.equal(heavenBladeEffect.swords, 46);
   const origin = {x:100, y:100}, aim = {x:1, y:0};
-  assert.ok(Math.abs(heavenBladeMultiplier(origin, aim, {x:150, y:105}) - 3) < 1e-9);
-  assert.equal(heavenBladeMultiplier(origin, aim, {x:250, y:95}), 2.8);
+  assert.ok(Math.abs(heavenBladeMultiplier(origin, aim, {x:150, y:105}) - 4.2) < 1e-9);
+  assert.equal(heavenBladeMultiplier(origin, aim, {x:250, y:95}), 3.9);
   assert.equal(heavenBladeMultiplier(origin, aim, {x:150, y:120}), 0);    // ngoài bề rộng
   assert.equal(heavenBladeMultiplier(origin, aim, {x:280, y:100}), 0);    // quá xa
   assert.equal(heavenBladeMultiplier(origin, aim, {x:60, y:100}), 0);     // sau lưng

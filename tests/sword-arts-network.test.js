@@ -321,3 +321,53 @@ test('Kiếm Khí dùng chung các chiêu cũ và mới, đủ năm tầng tạo
   assert.equal(target.inbox.filter(e=>e.action==='dao-rain').length,1);
   assert.equal(caster.inbox.filter(e=>e.t==='sword-practice' && e.skill===orbit && e.points>0).length,1);
 });
+
+test('Vạn Kiếm trôi theo người trong vòng, làm chậm khi trúng rồi đứng yên trước thần kiếm',async t=>{
+  const {caster,target,other,ids,step}=await room(t);
+  const action='myriad-swords', {effect}=swordArts[action];
+  other.move(1400,1200);
+  await step(1);
+  caster.cast(action,1,570);
+  const {a:casterId}=await target.next(e=>e.t==='sword-art');
+  target.move(640,600);
+  await step(500);
+  // Half a second at the tracking speed, towards the player who walked off.
+  await step(500);
+  const moved=await target.next(e=>e.t==='sword-art-move');
+  assert.deepEqual([moved.a,moved.c,moved.y],[casterId,1,600]);
+  assert.ok(Math.abs(moved.x-570-effect.trackSpeed*.5)<1,String(moved.x));
+  await step(80);
+  assert.deepEqual(hits(caster).map(e=>[e.v,e.b]),[[ids.target,1]]);
+  const slow=await target.next(e=>e.t==='status' && e.slow);
+  assert.deepEqual([slow.stun,slow.slow,slow.fraction],[0,effect.slowMs,effect.slowFraction]);
+  for (let i=0;i<8;i++) await step(100);
+  assert.equal(hits(caster).length,4);
+  const last=target.inbox.filter(e=>e.t==='sword-art-move').at(-1);
+  // Once the last wave is out, leaving the circle avoids the great sword.
+  const inbox=target.inbox.length;
+  target.move(last.x+effect.radius+20,600);
+  await step(100);
+  await step(600);
+  assert.equal(hits(caster).length,4);
+  assert.equal(target.inbox.slice(inbox).some(e=>e.t==='sword-art-move'),false);
+});
+
+test('Người tung Vạn Kiếm bị khóa chân nửa giây, sau đó di chuyển được và nhận ít sát thương hơn',async t=>{
+  const {caster,target,other,step}=await room(t,'sa-mac',600,3000,{target:{learnedSkills:['nhat-kiem-cach-the']}});
+  other.move(1400,1200);
+  await step(1);
+  caster.cast('myriad-swords',1,570);
+  const {a:casterId}=await target.next(e=>e.t==='sword-art');
+  caster.move(490,600);
+  await step(300);
+  target.send({t:'sword-art',action:'rift-slash',c:9,x:490,y:600,charge:0});
+  await caster.next(e=>e.t==='sword-art' && e.c===9);
+  caster.move(494,600);
+  await step(260);
+  caster.move(494,600);
+  await step(20);
+  await step(480);
+  const hit=hits(target).find(e=>e.v===casterId);
+  assert.equal(hit.dmg,Math.round(damage(riftDamage(0))*.6));
+  assert.equal(hit.x,494);
+});

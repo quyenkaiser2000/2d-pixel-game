@@ -7,6 +7,7 @@ import {traceWalk} from '../src/engine/walk-collision.js';
 import {dashDistance,dashDodgeSeconds,dashProgress} from '../src/net/pvp-rules.js';
 import {dashStaminaCost} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect} from '../src/skills/pha-phong-kiem.js';
+import {swordArts} from '../src/skills/sword-arts.js';
 import {techniques} from '../src/skills/sword-combo.js';
 import {swordStaminaReward} from '../src/skills/sword-practice.js';
 import {castLockDuration,castMoveRate,dashAttackWindow,meleeMoveRate} from '../src/skills/sword-motion.js';
@@ -116,7 +117,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
         hero.deerBoost=mountBoost(player,'deer',time);
         hero.tigerBoost=mountBoost(player,'tiger',time);
         hero.craneRate=mountBoost(player,'crane',time);
-        character.move(dt,swordRate(time)*(player.tideSlowUntil>time?.55:1));
+        character.move(dt,swordRate(time)*(player.tideSlowUntil>time?.55:1)*(player.artSlowUntil>time?1-swordArts['myriad-swords'].effect.slowFraction:1));
       }
       if (jump) {
         jump.age+=dt;

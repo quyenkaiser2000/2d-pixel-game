@@ -195,7 +195,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offArtifact=presence.onArtifactSkill(event=>artifactEffects.add(event,event.a===presence.me()?.id));
   const offGoldenWolf = presence.onGoldenWolf(event => combat?.syncGoldenWolf(event,event.a === presence.me()?.id));
   const offDao = presence.onDao(event => combat?.syncDao(event,event.a === presence.me()?.id));
-  const offSwordArt = presence.onSwordArt(event => combat?.syncSwordArt(event,event.a === presence.me()?.id));
+  const offSwordArt = presence.onSwordArt(event => {
+    const local=event.a === presence.me()?.id;
+    if (event.t === 'sword-art-move') combat?.moveSwordArt(event,local);
+    else combat?.syncSwordArt(event,local);
+  });
   const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
   const offGuardianSword = presence.onGuardianSword(({phase,a,b,x,y,d,rank,mine,target,targetMine}) => {
     if (!combat || !others) return;

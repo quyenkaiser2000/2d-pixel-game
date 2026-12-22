@@ -31,8 +31,8 @@ test('Hai chiêu phát đủ 16 khung nổ từ lúc trúng đòn, kể cả khi
       const frames=new Set();
       for (let age=impactAt-1/60;age<life;age+=1/60) {
         const calls=sample(action,age,'front',reduced);
-        assert.ok(calls.every(c=>c.atlas===pixel));
         const burst=calls.find(c=>c.w===224 && c.h===176);
+        if(burst) assert.equal(burst.atlas,pixel);
         if(age<impactAt) assert.ok(!burst);
         if(!burst) continue;
         assert.deepEqual([burst.dw,burst.dh],[224,176]);

@@ -4,7 +4,14 @@ import {swordArtMultiplier, vortexPullScale} from './sword-forms.js';
 const myriad = Object.freeze({
   range:182, defaultReach:115, radius:80,
   waveTimes:Object.freeze([1.08,1.34,1.60,1.86]), waveMultiplier:1.05,
-  impactAt:2.48, damageMultiplier:6.2, recoveryAt:2.74, life:3.34
+  impactAt:2.48, damageMultiplier:6.2, recoveryAt:2.74, life:3.34,
+  // Root only while the fan is called. The caster then glides with it.
+  rootUntil:.5, moveRate:.6,
+  // Until the last wave leaves, the swords behind the caster soak part of each hit.
+  shelterUntil:1.4, shelter:.4,
+  // The circle follows one player, then stays put so the great sword can be dodged.
+  trackFrom:.5, trackUntil:1.86, trackSpeed:55, trackReach:40,
+  slowMs:600, slowFraction:.3
 });
 const rift = Object.freeze({
   chargeTime:1.2, minRange:94, range:196, lane:14, windup:.045, duration:.15,
@@ -24,7 +31,9 @@ function art(id, name, action, qiCost, cooldown, effect, description, stages) {
 export const swordArts = Object.freeze({
   'myriad-swords':art('van-kiem-quy-tong','Vạn Kiếm Quy Tông','myriad-swords',38,60,myriad,
     'Kéo để chọn vùng giáng kiếm hoặc bấm nhanh để đánh vào vị trí mục tiêu đang khóa. ' +
-    'Bay lên kết trận, phóng bốn đợt phi kiếm rồi gọi thần kiếm giáng xuống. Rời vòng để tránh các đợt tiếp theo.', [
+    'Kết trận rồi vừa bay chậm vừa phóng bốn đợt phi kiếm, sau đó gọi thần kiếm giáng xuống. ' +
+    'Vòng trận trôi theo người chơi địch và làm chậm khi trúng, rồi dừng lại trước khi thần kiếm rơi. ' +
+    'Khi dàn kiếm còn sau lưng, sát thương nhận vào giảm 40%.', [
       {name:'Phi kiếm ×4',count:myriad.waveTimes.length,damageMultiplier:myriad.waveMultiplier,
         description:'Mỗi đợt đánh một lần vào từng mục tiêu còn trong trận.'},
       {name:'Thần kiếm',damageMultiplier:myriad.damageMultiplier,description:'Đòn kết thúc đánh toàn bộ vùng trận.'}
@@ -60,6 +69,22 @@ export function artContains(cast,target,extraRadius=0) {
   return Math.hypot(target.x-cast.x,target.y-cast.y)<=swordArts[cast.action].effect.radius*(cast.scale ?? 1)+extraRadius;
 }
 
+// Share of incoming damage that still gets through while the sword fan stands.
+export function myriadExposure(age) {
+  return age>=0 && age<myriad.shelterUntil ? 1-myriad.shelter : 1;
+}
+
+// Slide the circle toward its target between two ages of the cast.
+export function trackMyriad(cast,target,from,to) {
+  const dt=Math.min(to,myriad.trackUntil)-Math.max(from,myriad.trackFrom);
+  const dx=target.x-cast.x, dy=target.y-cast.y, distance=Math.hypot(dx,dy);
+  if (!(dt>0) || distance<1) return false;
+  const step=Math.min(distance,myriad.trackSpeed*dt);
+  cast.x+=dx/distance*step;
+  cast.y+=dy/distance*step;
+  return true;
+}
+
 // The caller resolves terrain and immunity. A large frame may reach the centre but never cross it.
 export function pullPoint(cast,target,dt,pvp=false) {
   const dx=cast.x-target.x, dy=cast.y-target.y;
@@ -77,6 +102,7 @@ export function advanceSwordArt(cast,age,onHit) {
     cast.waveIndex ??= 0;
     while (cast.waveIndex<waves.length && age>=waves[cast.waveIndex]) {
       cast.waveIndex++;
+      (cast.spots??=[]).push({x:cast.x,y:cast.y});
       onHit(swordArtMultiplier(cast,timing.waveMultiplier,false),false);
     }
   }

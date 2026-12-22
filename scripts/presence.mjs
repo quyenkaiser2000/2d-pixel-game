@@ -31,7 +31,7 @@ import {swordForm} from '../src/skills/sword-forms.js';
 import {swordIntentGain,swordIntentMax} from '../src/skills/sword-intent.js';
 import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
-import {advanceSwordArt,artContains,pullPoint,riftContains,swordArts} from '../src/skills/sword-arts.js';
+import {advanceSwordArt,artContains,myriadExposure,pullPoint,riftContains,swordArts,trackMyriad} from '../src/skills/sword-arts.js';
 import {advanceRift,pullPlayer,reconcilePull,resolveSwordArt} from './sword-arts.mjs';
 import {isCrane,isDeer,isTiger,isMounted,craneMounts} from '../src/characters/mounts.js';
 import {deerBranch,deerMountIds} from '../src/characters/deer.js';
@@ -127,6 +127,15 @@ const swordActions = new Set(['fsc','sdc','tkc','moon-sword','heaven-sword','swo
 
 // Derive the pose from a skill accepted by the server, never from a client
 // snapshot. Instant shields may overlap a channel but must not replace it.
+const myriadEffect=swordArts['myriad-swords'].effect;
+
+// The fan behind a Vạn Kiếm caster takes part of every hit until its last wave leaves.
+function sheltered(player,damage,at) {
+  const cast=player.swordArts?.findLast(entry=>entry.action==='myriad-swords');
+  if (!cast || !(damage>0)) return damage;
+  return Math.max(1,Math.round(damage*myriadExposure((at-cast.at)/1000)));
+}
+
 function startSwordPose(player, action, at, facing=player.state.d) {
   const current=player.swordPose;
   if ((action==='sword-guard' || action==='guardian-sword') && current?.until>at) return;
@@ -198,7 +207,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ally.dungeonRoom===player.dungeonRoom&&allied(player,ally)) yield ally;
     },
     cleanse(player){
-      player.cranePveSlowUntil=player.tideUntil=0;
+      player.cranePveSlowUntil=player.tideUntil=player.artSlowUntil=0;
       send(player.ws,{t:'status',m:player.map,cleanseSlow:true});
     }
   });
@@ -844,7 +853,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           const cave=sharedPveMaps.get(player.map);
           if (player.arenaSequence && (!arena || input.q <= player.arenaSequence)) return;
           const levitating=player.swordPose?.action==='myriad-swords' && player.swordPose.until>now;
-          const down = previous && (player.knockdownUntil > now || levitating);
+          const rooted=levitating && now<player.swordPose.at+myriadEffect.rootUntil*1000;
+          const down = previous && (player.knockdownUntil > now || rooted);
           if (cave) {
             if (!player.caveMotion) {
               const saved=player.dungeonRoom ? player.dungeonRoom.positions.get(player.accountId) :
@@ -859,6 +869,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           player.state = clean(input, previous ?? {}, player.map==='tong-mon');
           if (down) Object.assign(player.state, {x:previous.x, y:previous.y, f:0, da:0, j:undefined, jl:undefined, st:0, mt:undefined});
+          // Gliding under the fan still rules out attacks, dashes, jumps and mounts.
+          else if (levitating) Object.assign(player.state, {f:0, da:0, j:undefined, jl:undefined, mt:undefined});
           if (arena && finite(input.x, 0, 20000) && finite(input.y, 0, 20000)) {
             player.arenaSequence = input.q;
             Object.assign(player.state, arenaPosition(lakeCanWalk, previous, down ? previous : {x:input.x, y:input.y}, lakeSpawn));
@@ -869,7 +881,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
             const boost=mountBoost(player,'deer',now)*mountBoost(player,'tiger',now)*mountBoost(player,'crane',now)*pets.speed(player,now);
             const swift=foundationSwift(player,health.lastCombatAt,now)?foundationValues.swiftSpeed:1;
-            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost*swift*(player.tideUntil>now ? .8 : 1);
+            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost*swift*(player.tideUntil>now ? .8 : 1)*
+              (player.artSlowUntil>now ? 1-myriadEffect.slowFraction : 1);
             const cap=moveBurst*scale;
             const budget=Math.min(cap,(player.moveBudget??cap)+moveRate*scale*dt);
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
@@ -1441,7 +1454,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.mountEffects=player.craneReturnedAt=undefined;
     player.cranePveSlowUntil=0;
     player.map = destination.map;
-    player.tideSlowUntil=0;
+    player.tideSlowUntil=player.artSlowUntil=0;
     if(destination.map===tideId){
       player.caveMotion=createPveMotion(player,{origin:destination,canWalk:battlefield.canWalk,now});
     }
@@ -1579,7 +1592,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!strict(player) || player.stunUntil>now) return;
     if (mountCombat.cast(player,now)) {
       player.cranePveSlowUntil=0;
-      player.tideUntil=0;
+      player.tideUntil=player.artSlowUntil=0;
       send(player.ws,{t:'status',m:player.map,cleanseSlow:true});
     }
   }
@@ -1695,7 +1708,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     });
     let absorbed,deflected,warded,defense;
     function mitigate(strike) {
-      defense=dao.defense(target,strike,now,{cast,attackerId:attacker.id,attacker:attacker.state,reflected});
+      defense=dao.defense(target,sheltered(target,strike,contact?.at ?? now),now,{cast,attackerId:attacker.id,attacker:attacker.state,reflected});
       const shielded=absorbFoundationShield(target,defense.damage,now);
       warded=defense.damage-shielded;
       absorbed=absorbCraneShield(target,shielded,contact?.at ?? now);
@@ -1970,6 +1983,28 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
 
+  // Chase the first player caught near the circle. A pending beat freezes it, so
+  // the wave lands where everyone saw it even if the arena waits for late packets.
+  function driftMyriad(player,cast,age,now) {
+    const until=Math.min(age,myriadEffect.waveTimes[cast.waveIndex??0]??myriadEffect.trackUntil);
+    const from=cast.tracked??myriadEffect.trackFrom;
+    if (until<=from) return;
+    cast.tracked=until;
+    let prey, best=myriadEffect.radius*(cast.scale??1)+myriadEffect.trackReach;
+    for (const target of artTargets(player,cast,now)) {
+      if (!target.victim) continue;
+      const distance=Math.hypot(target.x-cast.x,target.y-cast.y);
+      if (target.key===cast.prey && distance<=best+myriadEffect.trackReach) { prey=target; break; }
+      if (distance<best) { best=distance; prey=target; }
+    }
+    if (!prey) return;
+    cast.prey=prey.key;
+    if (!trackMyriad(cast,prey,from,until)) return;
+    for (const [peer] of inPlayerRoom(player)) {
+      send(peer,{t:'sword-art-move',m:player.map,a:player.id,c:cast.c,x:Math.round(cast.x*10)/10,y:Math.round(cast.y*10)/10});
+    }
+  }
+
   function tickSwordArts(player,now) {
     const casts=player.swordArts;
     if (!casts?.length) return;
@@ -1995,6 +2030,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (dt>0) pullVortex(player,cast,dt,now);
         cast.lastPull=until;
       }
+      if (cast.action==='myriad-swords' && !safeMaps.has(player.map)) driftMyriad(player,cast,age,now);
       const beat=timing.waveTimes?.[cast.waveIndex??0]??timing.impactAt;
       if (age<beat || (cast.arena && !arenaImpactReady(player,cast.at+beat*1000,now))) continue;
       advanceSwordArt(cast,age,(multiplier,final)=>{
@@ -2006,8 +2042,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             : artContains(cast,target,target.radius);
           if (!hit || (victim && guarded(player,victim,cast.guardKey,at))) continue;
           const opening=firstDirectHit(cast,key);
-          if (victim) dealDamage(player,victim,multiplier,
-            {cast,i:-1,s:cast.action,b:final?'x':cast.waveIndex,d:cast.direction,direct:true,opening},now,{point:target,at});
+          if (victim) {
+            const hurtVictim=dealDamage(player,victim,multiplier,
+              {cast,i:-1,s:cast.action,b:final?'x':cast.waveIndex,d:cast.direction,direct:true,opening},now,{point:target,at});
+            if (hurtVictim && !final && timing.slowMs && !victim.health.deadUntil) {
+              victim.artSlowUntil=now+timing.slowMs;
+              send(victim.ws,{t:'status',m:victim.map,stun:0,slow:timing.slowMs,fraction:timing.slowFraction});
+            }
+          }
           else target.hitDirect(multiplier,opening);
         }
       });
@@ -2452,6 +2494,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const now = Date.now();
     if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
     markCombat(player,now);
+    damage=sheltered(player,damage,now);
     if (attackerId) {
       const defense=dao.defense(player,damage,now,{attackerId,projectile});
       damage=defense.damage;

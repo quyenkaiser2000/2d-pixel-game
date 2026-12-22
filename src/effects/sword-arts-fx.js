@@ -1,5 +1,5 @@
 import {swordArts, riftProgress} from '../skills/sword-arts.js';
-import {myriadHeight} from '../skills/sword-poses.js';
+import {drawMyriad} from './myriad-fx.js';
 
 const tau=2*Math.PI;
 const flat=(x,y,z=0)=>[x,y-z];
@@ -10,10 +10,10 @@ const myriad=swordArts['myriad-swords'].effect;
 const rift=swordArts['rift-slash'].effect;
 const vortex=swordArts['star-vortex'].effect;
 
-// The original atlas supplies the fan and Nhất Kiếm Cách Thế.
-const sunBlade=[104,4,220,410],sunWheel=[420,4,414,405];
+// The original atlas supplies Nhất Kiếm Cách Thế.
+const sunBlade=[104,4,220,410];
 const cut=[1,950,414,148],crack=[418,878,418,284],flare=[838,831,413,391];
-const sunSeal=[16,1270,388,386],gold=[846,1412,391,113];
+const gold=[846,1412,391,113];
 const mintSeal=[32,2091,358,364],glass=[544,2105,158,332],wind=[842,2202,397,146];
 
 function paint(ctx,atlas) {
@@ -56,20 +56,19 @@ export function drawSwordArts(ctx,project=flat,layer,casts,atlas,impactAtlas,red
   for (const cast of casts) {
     const draw=tracks[cast.action];
     if (!draw || cast.age<0 || cast.age>=swordArts[cast.action].effect.life) continue;
-    draw(ctx,stamp,project,cast,layer==='front',reduced,pixel);
+    draw(ctx,stamp,project,cast,layer==='front',reduced,pixel,atlas,impactAtlas);
   }
   ctx.restore();
 }
-const tracks={'myriad-swords':drawMyriad,'rift-slash':drawRift,'star-vortex':drawVortex};
+const tracks={'myriad-swords':drawMyriadCast,'rift-slash':drawRift,'star-vortex':drawVortex};
 
 // All positions are sampled from spell age. The late frames of a remote
 // cast therefore need no catch-up simulation and never replay an impact.
 // kiem-tran.webp: eight 224×176 cells per row. The impact layers share
 // a world-space contact point but reserve different amounts of headroom.
-const fracture={row:0,lift:0,end:.83}, eruption={row:2,lift:38,end:.83};
 const starburst={row:4,lift:8,end:.76}, spiral=6;
 const day={edge:[0,1584,208,208],seal:[1344,1584,208,128],blade:[416,1584,64,144],
-  wave:[896,1584,224,176],spark:[544,1584,32,32]};
+  spark:[544,1584,32,32]};
 const night={edge:[208,1584,208,208],blade:[480,1584,64,104],
   wave:[1120,1584,224,176],spark:[576,1584,32,32]};
 const crystal=[608,1616,32,32],ice=[576,1616,32,32];
@@ -102,18 +101,6 @@ function field(pixel,palette,x,y,t,arrival,reduced) {
   }
 }
 
-// 108 blades open in three tiers. Each wave pulls every fourth blade from
-// the fan. Small travel offsets keep their arrival tight around the damage beat.
-const fan=[48,36,24].flatMap((count,row)=>Array.from({length:count},(_,i)=>{
-  const p=i/(count-1)-.5;
-  const wave=i%4;
-  const angle=p*3.91;
-  const land=(i+row*.47)*2.39996;
-  const r=9+(i*37+row*23)%54;
-  return {row,angle,delay:.06+.10*row+Math.abs(p)*.44,hit:myriad.waveTimes[wave]+(i%7-3)*.018,
-    offsetX:r*Math.cos(land),offsetY:r*Math.sin(land)*.72,arc:38+(i%9)*6,large:i%3===0};
-}));
-
 // Kiếm Ý. Companion blades close in on the central impact. These tracks
 // all stay behind actors, within the original telegraph and on its clock.
 function swordCrown(pixel,x,y,t,arrival,reduced) {
@@ -134,81 +121,11 @@ function swordCrown(pixel,x,y,t,arrival,reduced) {
   }
 }
 
-function drawMyriad(ctx,stamp,project,cast,front,reduced,pixel) {
-  const t=cast.age;
-  const [x,y]=project(cast.x,cast.y);
-  const [cx,cy]=project(cast.origin.x,cast.origin.y,myriadHeight(t)+21);
-  const arrival=t-myriad.impactAt;
-  if (!front) {
-    if (cast.local && !reduced) {
-      // Local exposure change only. HUD and actor layers stay readable.
-      ctx.save();
-      ctx.setTransform(1,0,0,1,0,0);
-      ctx.fillStyle='rgba(14,6,37,0.24)';
-      ctx.globalAlpha*=phase(t,0,.44)*(1-phase(arrival,-.08,.21));
-      ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-      ctx.restore();
-    }
-    const open=out(phase(t,.02,.55));
-    const fade=1-phase(t,1.83,2.41);
-    const d=123*open;
-    stamp(sunSeal,cx,cy,d*1.64,d*1.64,-t*.36,.73*fade);
-    stamp(sunWheel,cx,cy,d,d,t*.54,.97*fade);
-    stamp(sunSeal,cx,cy,d*.72,d*.72,-t*.84,.9*fade);
+function drawMyriadCast(ctx,stamp,project,cast,front,reduced,pixel,atlas,impactAtlas) {
+  drawMyriad(ctx,{atlas,impactAtlas,project,cast,front,reduced,drawField(x,y,t,arrival) {
     field(pixel,day,x,y,t,arrival,reduced);
-    for (const hit of myriad.waveTimes) {
-      const k=phase(t,hit,hit+.29);
-      const w=36+202*out(k);
-      if (k>0 && k<1) pixel(day.wave,x,y,w,w*176/224,0,.9*(1-k));
-    }
-    impact(pixel,fracture,x,y,arrival,reduced);
     if (cast.empowered) swordCrown(pixel,x,y,t,arrival,reduced);
-  }
-  if (t<2.08) {
-    for (const b of fan) {
-      if (t<b.delay || t>b.hit+.115 || (reduced && !b.large)) continue;
-      const flight=phase(t,b.hit-.36,b.hit);
-      if (front!==(flight>0)) continue;
-      const rise=out(phase(t,b.delay,b.delay+.31));
-      const r=(107-b.row*24)*rise;
-      const a=b.angle+.026*Math.sin(t*4+b.row);
-      const startX=cx+Math.sin(a)*r*1.14,startY=cy-Math.cos(a)*r*.74;
-      const len=(b.large?37:23)*(1-.08*b.row)*rise;
-      if (!front) {
-        stamp(sunBlade,startX,startY,len*.47,len,Math.PI+a,rise);
-        if (b.large && !reduced) stamp(gold,startX,startY,len*1.17,5,a-Math.PI/2,.58,true);
-        continue;
-      }
-      const f=flight*flight;
-      const dx=x+b.offsetX-startX, dy=y+b.offsetY-startY;
-      const px=startX+dx*f, py=startY+dy*f-4*b.arc*flight*(1-flight);
-      const angle=Math.atan2(dy*2*flight-4*b.arc*(1-2*flight),dx*2*flight);
-      if (t<b.hit) {
-        if (!reduced) stamp(gold,px-Math.cos(angle)*17,py-Math.sin(angle)*17,56,6,angle,.82,true);
-        stamp(sunBlade,px,py,12,len,angle-Math.PI/2);
-      } else {
-        const frame=Math.min(7,Math.floor((t-b.hit)*8/.115));
-        pixel([640+32*frame,1584,32,32],px,py-2,32,32);
-      }
-    }
-  }
-  if (!front) return;
-  if (arrival>-.65 && arrival<.56) {
-    const gather=out(phase(arrival,-.65,-.16));
-    const fall=phase(arrival,-.23,0)**3;
-    const fade=1-phase(arrival,.25,.56);
-    const tip=y-103*(1-fall);
-    const h=144*gather;
-    if (!reduced && arrival<0) {
-      for (let i=0;i<16;i++) {
-        const a=i*tau/16+t*2, r=(1-gather)*93;
-        pixel(day.spark,x+Math.cos(a)*r,tip-h*.52+Math.sin(a)*r,11,11,0,gather*(1-gather)*4);
-      }
-    }
-    pixel(day.blade,x,tip-h*.46,h*64/144,h,0,fade);
-    pixel(day.spark,x,tip-h*.66,23,23,0,gather*fade);
-  }
-  impact(pixel,eruption,x,y,arrival,reduced);
+  }});
 }
 
 // A gold and violet constellation counter-rotates against the vortex.

@@ -37,7 +37,10 @@ export function castMoveRate(action, age) {
   const end = castLockDuration[action];
   if (!end || age >= end) return 1;
   switch (action) {
-    case 'myriad-swords': return 0;
+    case 'myriad-swords': {
+      const {rootUntil,moveRate}=swordArts[action].effect;
+      return moveRate*ramp(age,rootUntil,rootUntil+.12);
+    }
     case 'rift-slash': {
       const {windup,duration}=swordArts[action].effect;
       return ramp(age,windup+duration,end);

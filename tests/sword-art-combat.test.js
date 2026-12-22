@@ -22,7 +22,7 @@ function setup(options={},terrain={}) {
   return {hero:actor.hero,axes,combat,controls,casts,cast};
 }
 
-test('Vạn Kiếm Quy Tông giữ nguyên tâm, kiểm tra lại mục tiêu mỗi đợt và chỉ kích hoạt sát thương mở đầu một lần',()=>{
+test('Vạn Kiếm Quy Tông chỉ khóa chân lúc gọi kiếm, giữ nguyên tâm với quái, kiểm tra lại mục tiêu mỗi đợt và chỉ kích hoạt sát thương mở đầu một lần',()=>{
   const hits=[];
   const mob={key:'mob',x:622,y:500,hitDirect:(...args)=>hits.push(args)};
   const post={x:600,y:500};
@@ -30,9 +30,11 @@ test('Vạn Kiếm Quy Tông giữ nguyên tâm, kiểm tra lại mục tiêu m�
   const timing=swordArts['myriad-swords'].effect;
   assert.ok(cast('myriad-swords'));
   axes.x=-1;
-  combat.update(.72);
-  assert.equal(combat.spiritCasterPose().height,48);
+  for (let i=0;i<45;i++) combat.update(.01);
   assert.equal(hero.x,500);
+  for (let i=0;i<27;i++) combat.update(.01);
+  assert.equal(combat.spiritCasterPose().height,48);
+  assert.ok(hero.x<495 && hero.x>470);
   assert.equal(controls.attack(),false);
   combat.update(.45);
   mob.y=700;
@@ -250,4 +252,28 @@ test('Xóa trận, gục hoặc ẩn tab không phát bù sát thương',()=>{
     assert.equal(post.hitCount,undefined);
     assert.equal(combat.spiritCasterPose(),undefined);
   }
+});
+
+test('Dàn kiếm sau lưng đỡ 40% sát thương quái cho tới khi phóng hết',()=>{
+  const {cast,combat}=setup();
+  assert.equal(combat.absorbMonsterDamage(100,{attackerId:'wolf'}),100);
+  assert.ok(cast('myriad-swords'));
+  for (let i=0;i<100;i++) combat.update(.01);
+  assert.equal(combat.absorbMonsterDamage(100,{attackerId:'wolf'}),60);
+  for (let i=0;i<45;i++) combat.update(.01);
+  assert.equal(combat.absorbMonsterDamage(100,{attackerId:'wolf'}),100);
+});
+
+test('Vòng Vạn Kiếm đi theo vị trí máy chủ báo, kiếm đã cắm ghi lại chỗ cũ',()=>{
+  let live;
+  const {cast,combat}=setup({announceSwordArt:entry=>{ live=entry; return 7; }});
+  assert.ok(cast('myriad-swords'));
+  for (let i=0;i<110;i++) combat.update(.01);
+  combat.moveSwordArt({a:1,c:8,x:900,y:900},true);
+  combat.update(.01);
+  assert.equal(live.x,600);
+  combat.moveSwordArt({a:1,c:7,x:630,y:510},true);
+  for (let i=0;i<60;i++) combat.update(.01);
+  assert.ok(Math.abs(live.x-630)<.5 && Math.abs(live.y-510)<.5);
+  assert.deepEqual(live.spots[0],{x:600,y:500});
 });

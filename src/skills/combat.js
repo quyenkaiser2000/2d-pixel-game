@@ -21,7 +21,7 @@ import { calculateHitDamage, dashStaminaCost } from './combat-stats.js';
 import { castFoundationEffect, foundationDashCost, foundationSwift, foundationValues, tickFoundation } from './foundation-skills.js';
 import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate, swordInputWindow as inputWindow} from './sword-motion.js';
 import {swordCastPose, castPoseDuration, riftChargePose} from './sword-poses.js';
-import {advanceSwordArt, artContains, pullPoint, riftContains, riftProgress, riftRange, swordArts} from './sword-arts.js';
+import {advanceSwordArt, artContains, myriadExposure, pullPoint, riftContains, riftProgress, riftRange, swordArts} from './sword-arts.js';
 import {swordForm} from './sword-forms.js';
 import {drawSwordArts} from '../effects/sword-arts-fx.js';
 import {pickSwordTarget} from './sword-target.js';
@@ -768,7 +768,28 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       if (cast && !cast.impacted) Object.assign(cast,{x,y,direction,charge,startAt:at,empowered,form});
       return;
     }
-    appendRemoteCast(artCasts,{action,age:0,origin,x,y,direction,charge,startAt:at,caster:a,local:false,empowered,form});
+    appendRemoteCast(artCasts,{action,age:0,origin,x,y,direction,charge,startAt:at,caster:a,serverId:c,local:false,empowered,form});
+  }
+
+  // The server drags a Vạn Kiếm circle after its target. Ease between updates.
+  function moveSwordArt({a,c,x,y},local) {
+    const cast=artCasts.find(entry=>entry.serverId===c && (local ? entry.local : entry.caster===a));
+    if (cast && Number.isFinite(x) && Number.isFinite(y)) cast.drift={x,y};
+  }
+
+  function followCaster(cast,dt) {
+    // The wheel and fan travel with the caster. Strikes keep the original origin.
+    const owner=cast.local ? hero : dao.resolveActor(cast.caster);
+    if (Number.isFinite(owner?.x) && Number.isFinite(owner?.y)) cast.anchor={x:owner.x,y:owner.y};
+    if (!cast.drift) return;
+    const k=1-Math.exp(-dt*16);
+    cast.x+=(cast.drift.x-cast.x)*k;
+    cast.y+=(cast.drift.y-cast.y)*k;
+  }
+
+  function sheltered(damage) {
+    const cast=artCasts.findLast(entry=>entry.local && entry.action==='myriad-swords');
+    return cast && damage>0 ? Math.max(1,Math.round(damage*myriadExposure(cast.age))) : damage;
   }
 
   // Mark the part of the path actually crossed this step. The delayed cut
@@ -817,6 +838,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       const timing=swordArts[action].effect;
       const synced=(arenaNow()-cast.startAt)/1000;
       cast.age=Number.isFinite(synced) ? Math.max(previous,synced) : previous+dt;
+      if (action==='myriad-swords') followCaster(cast,dt);
       if (active && action==='rift-slash') advanceRift(cast,previous);
       if (active && cast.local && action==='star-vortex') {
         const pulling=Math.min(cast.age,timing.impactAt)-Math.max(previous,timing.pullAt);
@@ -1656,7 +1678,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       for(const image of afterimages) image.life=0;
     },
     castSwordLunge, swordActionBuffer, sampleRenderFrame, previewSwordAim,quickSwordAim,
-    castSwordArt, syncSwordArt, beginRiftCharge, cancelRiftCharge,
+    castSwordArt, syncSwordArt, moveSwordArt, beginRiftCharge, cancelRiftCharge,
     attackQueued:()=>fight.queued.length>0 || dash.attacks.length>0 || jump.attack!==undefined,
     clearQueuedInputs() {
       cancelRiftCharge();
@@ -1668,7 +1690,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     },
     advanceAmbient,toggleMeditation,meditationReady:meditation.ready,combatRecovery:meditation.remaining,
     stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,dismount,
-    absorbMonsterDamage:(damage,incoming)=>practicingSword() ? dao.defend(damage,incoming) : body.guardDamage(damage),
+    absorbMonsterDamage:(damage,incoming)=>practicingSword() ? dao.defend(sheltered(damage),incoming) : body.guardDamage(damage),
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals, bodyForm:body.form,
     setSkillAim(getAim) { skillAim = getAim; },

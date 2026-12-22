@@ -199,7 +199,7 @@ function connect() {
       if (data.m === mapId) for (const listener of daoListeners) listener(data);
       return;
     }
-    if (data.t === 'sword-art') {
+    if (data.t === 'sword-art' || data.t === 'sword-art-move') {
       for (const listener of swordArtListeners) listener(data);
       return;
     }

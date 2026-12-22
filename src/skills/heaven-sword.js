@@ -13,8 +13,8 @@ const baseProfile = Object.freeze({
   radius:66,
   fractures:9,
   intensity:1,
-  impactMultiplier:3.2,
-  shockMultiplier:1.65
+  impactMultiplier:5.2,
+  shockMultiplier:2.6
 });
 
 // New cultivation ranks can add a complete profile here. Both the simulation and the

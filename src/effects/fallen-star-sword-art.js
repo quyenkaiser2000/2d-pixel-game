@@ -1,4 +1,4 @@
-import {WHITE, hex} from './pixel-fx/painter.js';
+import {Painter, WHITE, createFrame, hex} from './pixel-fx/painter.js';
 
 const steel = ['#08121a','#112632','#203944','#32525c','#587580','#89a1a4','#bdcecb','#f2f0dc'].map(hex);
 const bronze = ['#22181a','#4f3022','#805136','#b0804c','#e3b379','#fff0c4'].map(hex);
@@ -8,8 +8,36 @@ const embers = bronze[5];
 const silhouette = [[0,0],[-5,-10],[-9,-23],[-11,-51],[-12,-91],[-10,-104],[-5,-108],
   [5,-108],[10,-104],[12,-91],[11,-51],[9,-23],[5,-10]];
 
+// Thân kiếm gồm vài chục mặt vát. Vẽ một lần cho mỗi mức sáng rồi chép điểm ảnh, thay vì tô lại mỗi khung hình.
+const stamps = new Map(), heatSteps = 12;
+function swordStamp(scale, step, reduced) {
+  const key = `${scale}:${step}:${reduced}`;
+  let stamp = stamps.get(key);
+  if (stamp) return stamp;
+  const side = Math.ceil(24*scale)+10, top = Math.ceil(152*scale)+12, below = 12;
+  const frame = createFrame(2*side+1,top+below+1,-side,-top);
+  paintSword(new Painter(frame),0,0,scale,1,step/heatSteps,reduced,0);
+  const collect = layer => {
+    const cells = [];
+    layer.forEach((color,i)=>{ if (color) cells.push(i%frame.w+frame.ox,Math.floor(i/frame.w)+frame.oy,color); });
+    return cells;
+  };
+  stamp = {color:collect(frame.color),light:collect(frame.light)};
+  if (stamps.size>=40) stamps.clear();
+  stamps.set(key,stamp);
+  return stamp;
+}
+
+export function drawFallenStarSword(p, x, y, scale, alpha, heat, reduced, wobble=0, clipTop=-Infinity) {
+  if (Math.abs(wobble)>.002) return paintSword(p,x,y,scale,alpha,heat,reduced,wobble);
+  const {color,light} = swordStamp(scale,Math.round(Math.min(1,Math.max(0,heat))*heatSteps),reduced);
+  const ox = Math.floor(x), oy = Math.floor(y);
+  for (let i=0;i<color.length;i+=3) if (oy+color[i+1]>=clipTop) p.put(ox+color[i],oy+color[i+1],color[i+2],alpha);
+  for (let i=0;i<light.length;i+=3) if (oy+light[i+1]>=clipTop) p.add(ox+light[i],oy+light[i+1],light[i+2],alpha);
+}
+
 // Điểm gốc ở mũi kiếm. Màu của kim loại nằm trong từng mặt vát; quầng chỉ ở ngấn lửa.
-export function drawFallenStarSword(p, x, y, scale, alpha, heat, reduced, wobble=0) {
+function paintSword(p, x, y, scale, alpha, heat, reduced, wobble) {
   p.place(x,y,false,wobble);
   const form = (vertices,color,opacity=1) =>
     p.poly(vertices.map(([u,v])=>[u*scale,v*scale]),color,alpha*opacity);

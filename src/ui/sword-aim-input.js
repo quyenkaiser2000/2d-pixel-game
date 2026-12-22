@@ -3,6 +3,8 @@ import {groundPoint} from '../skills/ground-aim.js';
 import {setText} from './hud.js';
 
 const holdMs=155, dragThreshold=7;
+// Đang khóa một người: giữ phím lâu hơn mới hiện ngắm tay, và phải rê chuột rõ ràng thì chiêu mới rời mục tiêu.
+const lockedHoldMs=300, steerThreshold=24;
 
 // Drag relative to the skill button on touchscreens. Cap travel at the
 // screen edge so even a button near the bottom can aim down at full range.
@@ -20,7 +22,7 @@ function thumbVector(start,x,y) {
 
 // A pending press owns exactly one pointer or key. Movement and the other
 // practice paths keep their original handlers. Only release can spend qi.
-export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderHotbar,cast,cooling}) {
+export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderHotbar,cast,cooling,outOfReach=()=>{}}) {
   const cancel=document.querySelector('#sword-aim-cancel');
   const stick=document.querySelector('#sword-aim-stick');
   const instruction=hint.querySelector('.sword-aim-instruction');
@@ -28,7 +30,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
   meter.className='sword-charge';
   // Keep the changing percentage out of the hint's live announcements.
   meter.setAttribute('aria-hidden','true');
-  let press;
+  let press, cursor;
 
   function clear(committed=false) {
     if (!press) return false;
@@ -69,6 +71,11 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     return map && groundPoint(session.world,map);
   }
 
+  function lockedPoint(state) {
+    if (state.placing || state.steered || state.dragged) return;
+    return state.session.lockedPlayerPoint?.();
+  }
+
   function point() {
     const {hero,profile,thumb,button,pixels}=press;
     if (thumb) {
@@ -86,6 +93,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     instruction.toggleAttribute('data-invalid',invalid);
     if (canceling) return setText(instruction,'Thả để hủy');
     if (waiting) return setText(instruction,'Đang hồi chiêu · Giữ để chờ');
+    if (aim?.outOfReach) return setText(instruction,'Mục tiêu ngoài tầm · Thả để hủy');
     if (invalid) {
       const reason=profile.kind==='target' ? 'Chọn mục tiêu trong tầm'
         : profile.kind==='ground' ? 'Ngoài tầm' : 'Đổi hướng ngắm';
@@ -113,7 +121,9 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
   function selectedAim() {
     const {profile,session,skill,chargeAt,canceling}=press;
     if (canceling) return;
-    const center=point();
+    const locked=lockedPoint(press);
+    if (locked && !profile.chargeTime && profile.kind!=='direction') return session.quickSwordAim(skill.action);
+    const center=locked ?? point();
     if (!profile.chargeTime) return center && session.previewSwordAim(skill.action,center);
     if (chargeAt===undefined) return;
     const charge=Math.min(1,(performance.now()-chargeAt)/(1000*profile.chargeTime));
@@ -133,6 +143,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
   function show() {
     if (!current() || press.visible) return;
     press.visible=true;
+    press.cursor=cursor;
     const {skill,profile,session,placing,touch}=press;
     setText(hint.querySelector('strong'),skill.name);
     guide();
@@ -161,6 +172,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     if (profile.kind==='direction') return cast(state);
     const aim=session.quickSwordAim(skill.action);
     if (aim?.valid) return cast(state,aim);
+    if (aim?.outOfReach) return outOfReach(skill);
     press={session,hero,skill,slot,profile,placing:true};
     show();
   }
@@ -185,12 +197,15 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
       next.start={x:event.clientX,y:event.clientY,radius:Math.min(74,Math.max(48,button.getBoundingClientRect().width*1.5))};
       button.setPointerCapture(event.pointerId);
     } else next.code=event.code;
-    next.timer=setTimeout(show,holdMs);
+    next.timer=setTimeout(show,lockedPoint(next) ? lockedHoldMs : holdMs);
     return true;
   }
 
   function move(event) {
+    if (event.pointerType!=='touch') cursor={x:event.clientX,y:event.clientY};
     if (press?.code && press.visible && event.pointerType!=='touch') {
+      press.cursor ??= cursor;
+      press.steered ||= Math.hypot(cursor.x-press.cursor.x,cursor.y-press.cursor.y)>=steerThreshold;
       press.canceling=event.target===cancel;
       return;
     }
@@ -223,6 +238,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     if (state.canceling || cooling(state)) return clear();
     if (state.visible) {
       const aim=selectedAim();
+      if (aim?.outOfReach) outOfReach(state.skill);
       return clear(aim?.valid && cast(state,aim));
     }
     if (state.profile.chargeTime) return clear(cast(state));

@@ -18,8 +18,9 @@ import {traceWalk} from '../engine/walk-collision.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
 import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 
-/* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
-const sendInterval = 66;
+/* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map.
+   Có người khác cùng map thì gửi dày gấp đôi để họ thấy mình đi mượt. */
+const sendInterval = 66, companySendInterval = 33;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection,teleportAck;
@@ -312,7 +313,7 @@ function connect() {
         remote = {timeline:createPresenceTimeline(), shown:{x:state.x, y:state.y}};
         remotes.set(state.id, remote);
       }
-      remote.timeline.push(state, data.at, now);
+      remote.timeline.push(state, data.at, now, state.lg);
       Object.assign(remote, {state, receivedAt:now});
     }
     for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
@@ -461,7 +462,8 @@ export const presence = {
     // A fresh J after recovery can reuse the last index before an idle
     // snapshot has gone out. Match the server's age reset threshold.
     const started=fight.index>=0 && (fight.index!==sentSwing || sentSwingAge>fight.age+.08);
-    if (!force && !started && now-lastSent<sendInterval) return;
+    const interval=remotes.size && !sharedPveMaps.has(mapId) ? companySendInterval : sendInterval;
+    if (!force && !started && now-lastSent<interval) return;
     lastSent=now;
     sentSwing=fight.index;
     sentSwingAge=fight.age;
@@ -474,7 +476,7 @@ export const presence = {
     const y=precision?+hero.y.toFixed(precision):Math.round(hero.y);
     socket.send(JSON.stringify({
       t:'s', m:mapId, x:cave?undefined:x, y:cave?undefined:y,
-      teleport:teleportAck, pull:pullAck,
+      ts:Math.round(now), teleport:teleportAck, pull:pullAck,
       q:cave?cavePrediction.sent(hero.x,hero.y):arena?arenaPrediction.sent(x,y):undefined,
       move:cave?walkIntent?.move:undefined, to:cave?walkIntent?.to:undefined,
       ahead:cave?walkIntent?.ahead:undefined,
@@ -760,8 +762,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.protected = Boolean(latest.safe);
       const cast=state.sc;
       actor.castingPose = !hero.ko && !state.sn && (cast ?
-        swordCastPose(cast[0],cast[2]+late,cast[1]) : state.sd ?
-          swordCastPose('sword-domain',state.sd[1]+late,state.sd[0]) : remoteCasterPose?.(id));
+        swordCastPose(cast[0],Math.max(0,cast[2]+late),cast[1]) : state.sd ?
+          swordCastPose('sword-domain',Math.max(0,state.sd[1]+late),state.sd[0]) : remoteCasterPose?.(id));
       if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
       hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.mounted = isMounted(state.mt) && !hero.ko && !hero.meditating && !state.sn &&
@@ -781,7 +783,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.realm = state.r;
       hero.realmLevel=state.r?.startsWith('Trúc Cơ') ? 11 : state.r?.includes('Viên Mãn') ? 10 : Number(state.r?.match(/tầng (\d+)$/)?.[1]??0);
       hero.power = state.cp;
-      const fightAge = state.f ? state.f[2] + late : 0;
+      const fightAge = state.f ? Math.max(0, state.f[2] + late) : 0;
       const previousAttack = combat.fight.index;
       combat.fight.index = !hero.ko && state.f && fightAge < techniques[state.f[0]]?.end ? state.f[0] : -1;
       if (combat.fight.index >= 0) {
@@ -795,7 +797,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       const swordLunge = Boolean(state.sl);
       const duration = swordLunge ? phaPhongKiemEffect.duration : dashDuration;
       // The server can send the same sample twice. Keep an expired dash from starting again.
-      const elapsed = dashAge === undefined ? duration : Math.max(
+      const elapsed = dashAge === undefined ? duration : Math.max(0,
         dashAge + late, dashAge === actor.dashSampleAge && swordLunge === combat.dash.swordLunge ? combat.dash.age : 0);
       actor.dashSampleAge = dashAge;
       combat.dash.active = !hero.ko && combat.fight.index < 0 && elapsed < duration;

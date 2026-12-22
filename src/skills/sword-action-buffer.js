@@ -54,7 +54,7 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
   }
   return {
     swordActions, clearInputs,
-    previewSwordAim:combat.previewSwordAim, quickSwordAim:combat.quickSwordAim,
+    previewSwordAim:combat.previewSwordAim, quickSwordAim:combat.quickSwordAim, lockedPlayerPoint:combat.lockedPlayerPoint, showOutOfReach:combat.showOutOfReach,
     queuedAction() {
       if (swordActions.action) return swordActions.action;
       if (combat.dash.requested) return 'dash';

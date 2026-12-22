@@ -102,10 +102,7 @@
 #social .s-back {display:block;margin-bottom:4px}
 #social .s-person small {margin-left:6px}
 #social input::placeholder {color:#a4c0b9}
-#social section {
-  background:linear-gradient(92deg,#061924fa 3%,#081e29f5 55%,#09202ed9),
-    url("../../assets/ui/spirit-roots-sanctum.webp") center / cover;
-}
+
 #social header strong {
   text-align:center;padding:5px 25px;
   border-image:url("../../assets/ui/hud-kiem-tu-plaque.png") 43 129 43 110 fill / 12px 40px stretch;
@@ -202,4 +199,42 @@
 }
 @media(orientation:landscape) and (max-width:650px),(max-height:312px) {
   .party-vitals {grid-area:2/1}
+}
+
+/* Truyền âm */
+.social-hud {
+  border:6px solid transparent;border-image:var(--frame) 48 78 / 17px 27px;
+  border-radius:0;background:#09252dd9;
+  box-shadow:0 3px 12px #04182370;
+}
+.social-hud > b {display:flex;align-items:center;gap:5px;color:#ffe3a1}
+.social-hud > b::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#c99d57,transparent)}
+.social-hud .s-channel {flex:none}
+#social {
+  height:min(610px,86dvh);
+  background:radial-gradient(ellipse at top,#20524b,#0a222d 74%);
+  border-image:var(--frame) 48 78 / 23px 37px;
+}
+#social header span {color:#aee9cf}
+#social section {
+  background:#081e28;
+  border-color:#92774499;
+}
+#social nav button {border:0;box-shadow:none;background:transparent;color:#b6cdc5;border-radius:0}
+#social nav button[aria-pressed=true] {
+  background:linear-gradient(transparent,#37847769);color:#ffdf99;box-shadow:inset 0 -2px #d9b478;
+}
+#social .s-line {padding:10px 4px;line-height:1.6;border-color:#c0cdb31f}
+#social .s-line.s-party :is(b,.s-name) {color:#8de8c1}
+#social .s-line.s-world :is(b,.s-name) {color:#ffda89}
+#social[data-team-chat] .s-back {
+  position:sticky;top:-9px;width:100%;text-align:left;background:#102f34;
+  padding:7px;color:#ffdb96;border-bottom:1px solid #a58854;
+}
+#social form button:last-child {background:linear-gradient(#2b6557,#123e38);border-color:#d0aa66}
+@media (max-height:540px),(max-width:690px) {
+  #social {height:94dvh;border-image-width:17px 26px}
+  #social .s-line {padding:6px 2px}
+  #social[data-team-chat] .s-back {top:-6px}
+  .social-hud .s-preview {line-height:1.25}
 }

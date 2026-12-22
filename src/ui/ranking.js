@@ -19,7 +19,7 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
   const find=selector=>dialog.querySelector(selector);
   const list=find('ol'),picker=find('select');
   const stage=find('.rank-profile'),gear=find('article'),toggle=find('.appearance-equip');
-  const figure=find('img'),status=find('.appearance-status');
+  const figure=find('.rank-profile img'),status=find('.appearance-status');
   let selected,order='power';
   const mineButton=find('[data-my-rank]');
   find('[data-rank-refresh]').onclick=()=>load(order);
@@ -31,7 +31,8 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
       list.scrollTop-(list.clientHeight-entry.offsetHeight)/2;
     entry.focus({preventScroll:true});
   };
-  find('.hud-shortcut-icon').append(trigger.querySelector('svg').cloneNode(true));
+  const icon=trigger.querySelector('img, svg');
+  if (icon) find('.hud-shortcut-icon')?.replaceChildren(icon.cloneNode(true));
   trigger.hidden=false;
   trigger.onclick=()=>{
     if (!enabled()) return;

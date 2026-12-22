@@ -1,8 +1,8 @@
 #tide-button {
   position:relative;width:clamp(35px,3.7vw,48px);aspect-ratio:1;cursor:pointer;pointer-events:auto;
-  background:url(../../assets/maps/tran-uyen/ma-quan.webp) center 10% / 118% auto no-repeat,radial-gradient(#a04f99,#150e24);
-  border:1px solid #d3a76c;border-radius:8px;box-shadow:inset 0 0 0 2px #382347,0 3px 5px #0009;
+  background:none;border:0;padding:0;
 }
+#tide-button>img{width:100%;height:auto}
 #tide-button>span{position:absolute;top:calc(100% + 3px);left:50%;translate:-50%;white-space:nowrap;font:700 11px/1.2 var(--ui-font);color:#ffe6ae;text-shadow:0 1px 3px #060b12}
 #tide-button[data-live]::after{content:'';position:absolute;right:-3px;top:-3px;width:10px;height:10px;background:#62ebb6;border:1px solid #27382d;border-radius:50%}
 #tide-dialog{width:min(850px,96vw);font:15px/1.45 var(--ui-font);color:#c7dbd5}

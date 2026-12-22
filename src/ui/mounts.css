@@ -722,3 +722,35 @@ span.mount-slot-icon { font-size: 1.35rem }
   .pet-hud>button {min-height:30px;padding:2px 5px;font-size:11px}
   .pet-hud>div:not([hidden]) {top:-48px}
 }
+
+/* Linh thú đồng hành */
+.pet-hud > button {
+  grid-template-columns:36px minmax(0,1fr);gap:3px 7px;
+  width:clamp(142px,11vw,184px);max-width:none;min-height:44px;
+  padding:4px 13px 5px 4px;text-align:left;color:#ffe2a5;
+  background:linear-gradient(100deg,#153e40,#0c212bed);
+  border:1px solid #c5a568;border-radius:22px 5px 12px 22px;
+  box-shadow:inset 0 0 0 2px #071d25,0 3px 6px #05192470;
+}
+.pet-hud > button::after {
+  content:"";position:absolute;right:6px;top:12px;width:4px;height:4px;
+  border-right:1px solid #eed296;border-bottom:1px solid #eed296;transform:rotate(45deg)
+}
+.pet-hud > button[aria-expanded=true]::after {transform:rotate(-135deg)}
+.pet-hud img {
+  width:35px;height:35px;border-radius:50%;image-rendering:pixelated;
+  background:radial-gradient(#44695d,#091e27);box-shadow:0 0 0 1px #dcaf63;
+}
+.pet-hud progress {appearance:none;background:#071821;border:none;border-radius:5px;overflow:hidden;align-self:start}
+.pet-hud progress::-webkit-progress-bar {background:#071821}
+.pet-hud progress::-webkit-progress-value {background:linear-gradient(#adf7c7,#37ad8f)}
+.pet-hud progress::-moz-progress-bar {background:#69dbac}
+.pet-hud[data-state=rest] span {grid-row:1/3;grid-column:2}
+.pet-hud[data-state=waiting] img {filter:grayscale(.8)}
+.pet-hud > div:not([hidden]) {padding:4px;background:#091f2a;border:1px solid #b69258;border-radius:6px}
+#player-panel:has(.pet-hud:not([hidden])) {margin-bottom:46px}
+@media(max-height:540px),(max-width:690px){
+  .pet-hud > button {grid-template-columns:26px minmax(0,1fr);width:122px;min-height:32px;gap:1px 5px;padding:2px 13px 2px 3px}
+  .pet-hud img {width:26px;height:26px}
+  #player-panel:has(.pet-hud:not([hidden])) {margin-bottom:33px}
+}

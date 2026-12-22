@@ -154,7 +154,7 @@
   background: url("../../assets/ui/craft-shortcut-v2.png") center / 100% 100% no-repeat;
 }
 [data-hud-page="alchemy"] .hud-shortcut-icon, #feature-icon[data-hud-page="alchemy"] {
-  background: url("../../assets/ui/alchemy/truc-co.png") center / contain no-repeat;
+  background: url("../../assets/ui/menu/alchemy.png") center / contain no-repeat;
 }
 [data-hud-page="enhancement"] .hud-shortcut-icon, #feature-icon[data-hud-page="enhancement"] {
   background: url("../../assets/ui/forge-shortcut.png") center 62% / 183% auto no-repeat;

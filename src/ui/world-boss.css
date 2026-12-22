@@ -1,6 +1,6 @@
 #world-boss-button {
   --tool-size: clamp(35px, 3.7vw, 48px);
-  --tool-art: url("../../assets/ui/world-boss/icon.webp");
+  --tool-art: url("../../assets/ui/menu/world-boss.png");
   position: relative;
   width: var(--tool-size);
   aspect-ratio: 1;

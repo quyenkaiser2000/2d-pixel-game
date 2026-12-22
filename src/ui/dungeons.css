@@ -1,6 +1,6 @@
 #dungeons-button {
   position: relative;
-  --tool-art: url("../../assets/ui/dungeons/portal.webp");
+  --tool-art: url("../../assets/ui/menu/dungeons.png");
   background-size: 82%;
 }
 #dungeons-button > span {

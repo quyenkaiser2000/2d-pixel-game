@@ -83,7 +83,7 @@
     background: linear-gradient(#3c6356, #25454a 68%, #1b363e);
     color: #fff4ce;
   }
-  /* Ẩn/hiện: cụm hoạt động bên trái bản đồ nhỏ và cột tính năng bên phải. */
+  /* Ẩn/hiện: cụm hoạt động bên trái bản đồ nhỏ. */
   .hud-visibility {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -94,8 +94,7 @@
   .hud-visibility button::before { content: "▾ "; color: #9fe6cd }
   .hud-visibility button[aria-pressed="false"] { opacity: .72; border-style: dashed }
   .hud-visibility button[aria-pressed="false"]::before { content: "▸ "; color: #d8b67a }
-  .game-shell[data-hide-activities] .hud-navigator .minimap-tools,
-  .game-shell[data-hide-shortcuts] #hud-shortcuts { display: none !important }
+  .game-shell[data-hide-activities] .hud-navigator .minimap-tools { display: none !important }
   .game-shell[data-tower-battle] .hud-visibility { display: none }
 
   /* Hồ sơ nhân vật và khung nhiệm vụ gọn hơn. */
@@ -155,7 +154,7 @@
   .hud-passive-stack {
     right: auto;
     left: 0;
-    bottom: calc(100% + 26px);
+    bottom: calc(100% + 18px);
     flex-direction: row;
     align-items: flex-end;
     gap: 3px;

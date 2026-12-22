@@ -237,9 +237,9 @@ button.item-workspace-row {
   position: relative;
 }
 
-.hud-shortcuts .item-bag-icon { background: url('../../assets/ui/loot/ban-ve.png') center / contain no-repeat; }
-.hud-shortcuts .item-hunt-icon { background: url('../../assets/ui/forge/fang.png') center / contain no-repeat; }
-.hud-shortcuts .item-reward-icon { background: url('../../assets/ui/loot/bang-mach-tinh-hach.png') center / contain no-repeat; }
+.hud-shortcuts .item-bag-icon { background: url('../../assets/ui/menu/bag.png') center / contain no-repeat; }
+.hud-shortcuts .item-hunt-icon { background: url('../../assets/ui/menu/hunt.png') center / contain no-repeat; }
+.hud-shortcuts .item-reward-icon { background: url('../../assets/ui/menu/reward.png') center / contain no-repeat; }
 
 [data-item-reward-count] {
   position: absolute;
@@ -262,7 +262,7 @@ button.item-workspace-row {
   .item-workspace-preview img { width: 64px; height: 58px; }
   .item-workspace-tabs button { padding: 6px 8px; }
 }
-.hud-shortcuts .item-exchange-icon { background: url('../../assets/ui/loot/trieu-ngoc.png') center / contain no-repeat; }
+.hud-shortcuts .item-exchange-icon { background: url('../../assets/ui/menu/exchange.png') center / contain no-repeat; }
 
 #item-workspace[data-item-page="bag"] {
   width: min(610px, calc(100% - 24px));

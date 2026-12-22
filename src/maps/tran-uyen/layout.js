@@ -10,7 +10,7 @@ import {sealPathRows} from '../tong-mon/tran-uyen-ground.js';
 
 // Construction coordinates match the sect's seal machinery. The two banks
 // and their approaches belong to this battlefield alone.
-export const id='tran-uyen-thu-trieu',title='Trấn Uyên Thú Triều';
+export const id='tran-uyen-thu-trieu',title='Trấn uyên';
 export const west=1117,north=-1400,scale=2,mapWidth=6912,mapHeight=7040;
 export const world=(x,y)=>[(x-west)*scale,(y-north)*scale];
 export const local=(x,y)=>[x/scale+west,y/scale+north];

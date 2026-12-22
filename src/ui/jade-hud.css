@@ -1,0 +1,704 @@
+/* Thanh Ngọc */
+.game-shell {
+  --jade-panel: radial-gradient(ellipse at 90% 0%, #19554d, transparent 55%), linear-gradient(145deg,#103b3cfa,#081d28fa);
+  --jade-edge: #cfac68;
+}
+#jade-dock {
+  position:absolute; right:max(var(--inset),env(safe-area-inset-right));
+  bottom:max(10px,env(safe-area-inset-bottom)); z-index:4;
+  display:flex; align-items:stretch; gap:4px; isolation:isolate;
+}
+#jade-dock > button {
+  display:grid; place-items:center; gap:4px; width:clamp(56px,4.65vw,82px);
+  padding:3px 0; border:0; border-radius:3px;
+  background:transparent; color:#fff0c9;
+  text-shadow:0 1px 2px #000,0 0 4px #001521,0 0 6px #001521; font:700 clamp(11px,1vw,16px) var(--ui-font);
+  box-shadow:none; pointer-events:auto;
+}
+#jade-dock .hud-shortcut-icon,.jade-diamond {width:clamp(30px,3vw,50px);aspect-ratio:1;filter:drop-shadow(0 2px 2px #001d20)}
+#jade-dock .item-bag-icon {background:url(../../assets/ui/menu/bag.png) center/contain no-repeat}
+[data-quick=cultivation] span {background-position-x:100%}
+.jade-diamond {
+  display:block; transform:rotate(45deg) scale(.68);
+  background:linear-gradient(135deg,#fff2b4,#e89a34);
+  mask:linear-gradient(90deg,black 44%,transparent 44% 56%,black 56%),linear-gradient(black 44%,transparent 44% 56%,black 56%);
+  mask-composite:intersect;
+}
+#jade-dock button:is(:hover,:focus-visible,[aria-expanded=true]) {
+  filter:brightness(1.2) drop-shadow(0 0 5px #ffc061aa);
+  color:#ffe692;outline-offset:-7px;
+}
+[data-tower-battle] #jade-dock,
+#jade-dock:empty, #jade-dock:not(:has(#mobile-feature-toggle)) {display:none}
+.game-shell:not(:has(#mobile-feature-toggle[aria-expanded=true])) #hud-shortcuts {display:none}
+.game-shell:not([data-tower-battle]):has(#mobile-feature-toggle[aria-expanded=true]) #hud-shortcuts:not([hidden]) {
+  position:absolute; display:grid!important; z-index:12;
+  inset:auto max(12px,env(safe-area-inset-right)) clamp(70px,5.8vw,88px) auto;
+  width:clamp(326px,29vw,456px);max-width:calc(100% - 24px);height:auto;max-height:calc(100% - clamp(105px,9vw,138px));
+  grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:auto;
+  padding:0 10px 9px;gap:1px 2px;
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+  background:none;border:none;box-shadow:none;
+  pointer-events:auto;
+}
+#hud-shortcuts :is(header,h3) {
+  grid-column:1/-1; margin:0;display:flex;align-items:center;gap:10px;
+  color:#ffdc96;font:700 clamp(13px,1vw,16px) var(--ui-font);padding:3px 0 1px;
+}
+#hud-shortcuts header {
+  position:sticky;top:0;z-index:6;justify-content:space-between;background:linear-gradient(90deg,#113839,#164843);
+  border-bottom:1px solid #cda965;color:#fff0c5;font-size:clamp(16px,1.3vw,21px)
+}
+#hud-shortcuts header button {
+  width:36px;height:36px;border:none;color:#ffdd93;background:transparent;font-size:27px
+}
+#hud-shortcuts h3::before {content:'◇';color:#73e0be}
+#hud-shortcuts h3::after {content:'';flex:1;height:1px;background:linear-gradient(90deg,#cbac66aa,transparent)}
+.game-shell #hud-shortcuts > button:not([hidden]) {
+  width:100%;height:auto;min-height:0;display:grid;place-content:center;justify-items:center;
+  grid-template-rows:auto auto;gap:2px;padding:3px 1px;
+  color:#fff1ce;font:650 clamp(11px,.93vw,14px)/1.25 var(--ui-font);text-shadow:0 1px 2px #00111b,0 0 4px #00111b,0 0 6px #00111b;
+  background-color:transparent;box-shadow:none;border:1px solid transparent;border-radius:9px;
+  touch-action:pan-y;scroll-margin:54px 0 8px;
+}
+#hud-shortcuts > button:has(.hud-shortcut-icon) {background:none}
+.game-shell #hud-shortcuts > button:not([hidden]):is(:hover,:focus-visible) {
+  filter:brightness(1.18) drop-shadow(0 0 4px #ffcd7a99);color:white;
+}
+.game-shell #hud-shortcuts > button :is(.hud-shortcut-icon,svg,img) {
+  width:clamp(30px,min(2.75vw,5dvh),44px);height:auto;max-height:none;
+  filter:drop-shadow(0 3px 3px #020d14);
+}
+#hud-shortcuts [data-feature-locked]::after {inset:2px 3px auto auto;border:1px solid #bc9e6266}
+#hud-shortcuts [data-feature-locked] {filter:saturate(.66)}
+#party-tab[data-invite]::after,
+.game-shell:has([data-item-reward-count]:not([hidden])) #mobile-feature-toggle::after {
+  content:'';width:8px;height:8px;border-radius:50%;background:#ff6652;border:1px solid #ffda85;position:absolute;right:2px;top:2px
+}
+#mobile-feature-toggle,#party-tab {position:relative}
+
+#journey .hud-journey-heading {gap:3px;border-bottom:1px solid #ba9b5f77;padding-bottom:3px}
+#journey :is(.hud-journey-journal,#party-tab) {
+  flex:1;min-height:32px;padding:2px;white-space:nowrap;pointer-events:auto;
+  color:#acd1c7;background:none;border:0;border-radius:4px;font:700 clamp(11px,1vw,16px) var(--ui-font);
+}
+#journey:not(:has(#party-tab[aria-pressed=true])) .hud-journey-journal,
+#journey #party-tab[aria-pressed=true] {background:linear-gradient(#33695e,#1a4743);color:#ffe3a3;box-shadow:inset 0 -2px #d9b373}
+#journey:has(#party-tab[aria-pressed=true]) > :not(h2,#party-summary) {display:none}
+#party-summary {padding:8px;line-height:1.5;color:#d6ede0;pointer-events:auto;font-size:1.1em}
+#party-summary strong {color:#ffe3a3}
+#party-state {white-space:pre-line;overflow-wrap:anywhere;margin:5px 0}
+#party-open {width:100%;border:1px solid #88c9ac;background:#1a564d;color:#fff3ce;border-radius:5px;padding:6px;font:inherit}
+@media (min-width:861px) and (min-height:541px) and (orientation:landscape) {
+  #player-panel {width:clamp(285px,26vw,455px);gap:4px 9px}
+
+  #player-panel .hud-portrait {width:clamp(70px,6.6vw,108px)}
+  #player-panel .hud-vitals {grid-column:2;grid-template-columns:max-content 1fr;gap:3px 7px}
+  #player-panel .hud-meter {font-size:clamp(11px,.9vw,15px)}
+  #journey.hud-journey {width:var(--sidebar-width);font-size:clamp(12px,.95vw,16px)}
+  #hud-navigator .hud-visibility {grid-template-columns:1fr}
+  #hud-navigator .hud-visibility button {width:100%;font-size:12px}
+}
+@media (max-width:1210px),(max-height:540px) {
+  #jade-dock {gap:2px;bottom:94px}
+  #jade-dock > button {width:54px;font-size:10px}
+  #jade-dock .hud-shortcut-icon,.jade-diamond {width:25px}
+}
+@media (orientation:portrait) {
+  #jade-dock {bottom:max(8px,env(safe-area-inset-bottom))}
+}
+@media (max-height:540px),(orientation:portrait) {
+  .game-shell:not([data-tower-battle]):has(#mobile-feature-toggle[aria-expanded=true]) #hud-shortcuts:not([hidden]) {
+    inset:10px max(10px,env(safe-area-inset-right)) auto auto;max-height:calc(100% - 20px);width:min(342px,94vw);
+  }
+  .game-shell #hud-shortcuts > button:not([hidden]) {font-size:11px;padding:4px 0}
+  .game-shell #hud-shortcuts > button :is(.hud-shortcut-icon,svg,img) {width:30px}
+  #journey.hud-journey {padding:2px}
+}
+#party-invite-dialog,.dl-browser,.dl-detail,.dungeon-party {
+  background:var(--jade-panel);border:1px solid var(--jade-edge);border-radius:10px 4px;
+}
+#social .s-party-title,.dungeon-party h4 {color:#ffe3a2;padding:6px;border-bottom:1px solid #cda96977}
+#social .s-members {gap:9px}
+#social .s-member,#social .s-vacant {
+  background:linear-gradient(145deg,#184442,#0a232c);border:1px solid #51877c;border-radius:10px 3px;padding:10px;
+}
+#social .s-member.is-leader {border-color:#e6ba71;background:linear-gradient(145deg,#43513d,#112d31)}
+#social .s-role {display:block;font-size:.83em;letter-spacing:.04em;color:#9ddfc9;margin-bottom:6px}
+#social .is-leader .s-role {color:#ffcf76}
+#social .s-vacant {border-style:dashed;display:grid;place-items:center;color:#a5cabc}
+#social .s-member .s-row {flex-wrap:wrap;margin-top:8px}
+#social .s-member button {min-width:68px;min-height:32px}
+#social .s-invitation {border-radius:6px;background:linear-gradient(100deg,#584127,#203d39)}
+.dungeon-party {padding:8px}
+.dungeon-party li {padding:5px 7px;background:#041c2477;border-left:2px solid #ac975f;margin-bottom:3px}
+.dungeon-party li.ready {border-color:#74dec0}
+.dl-tabs button[aria-pressed=true],.dl button.dl-primary,#social[data-channel=party] .s-primary {
+  background:linear-gradient(#277566,#12443d);border-color:#8cdab9;color:#fff0ba;
+}
+@media(max-height:600px) {
+  .dungeon-party,.dungeon-party h4,.dungeon-party li {padding:2px}
+}
+
+#party-quick {
+  pointer-events:auto; min-height:34px; padding:4px 18px; border-radius:8px 3px;
+  background:var(--jade-panel);border:1px solid var(--jade-edge);color:#ffdf99;font:700 13px var(--ui-font)
+}
+#hud-navigator .jade-diamond {width:18px}
+#social .s-party-title,#social .s-invitation {flex-wrap:wrap}
+#social .s-party-title strong {min-width:125px}
+#social .s-invitation span {flex:1;min-width:120px;overflow-wrap:anywhere}
+@media (min-width:861px) and (min-height:541px) and (orientation:landscape) {
+  #hud-navigator .hud-visibility {display:flex;gap:4px}
+  #hud-navigator .hud-visibility button {font-size:11px;padding:3px 0}
+  #hud-navigator #toggle-activities {flex:1.6}
+
+
+
+}
+
+/* Hoạt động chuyển từ bản đồ nhỏ vào lưới trên điện thoại. */
+.game-shell #hud-shortcuts > :is(#world-boss-button,#dungeons-button,#achievements-button):not([hidden]) {
+  aspect-ratio:auto; background:transparent;
+}
+#hud-shortcuts :is(#world-boss-button,#dungeons-button,#achievements-button)::before {
+  content:'';width:32px;height:30px;background:var(--tool-art) center/contain no-repeat
+}
+#hud-shortcuts :is(#world-boss-button,#dungeons-button,#achievements-button) > span {
+  position:static; translate:none; display:block; font:inherit;
+}
+.game-shell #hud-shortcuts > #account-button:not([hidden]) {
+  min-height:48px;align-content:center;background:#285c5544;border-color:#658d8066
+}
+#hud-shortcuts button:not(:has(.hud-shortcut-icon)) {margin:0}
+#hud-shortcuts > button[data-feature-locked]::after {font-size:9px;line-height:13px}
+#hud-navigator:has(#mail-button[data-pending],#world-boss-button[data-open]) #toggle-activities {color:#ffdb76;border-color:#ffdb76}
+@media (max-height:540px) and (orientation:landscape) {
+  #party-summary:not([hidden]) {
+    display:flex; align-items:center; gap:4px; padding:2px; font-size:11px;
+  }
+  #party-summary strong {display:none}
+  #party-state {flex:1;max-height:36px;overflow:auto;touch-action:pan-y;margin:0}
+  #party-open {width:auto;min-height:34px;max-width:48%;padding:3px 6px}
+  .hud-sidebar:has(#party-tab[aria-pressed=true]) .party-vitals {display:none}
+  #journey :is(.hud-journey-journal,#party-tab) {min-height:28px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .jade-diamond {transition:rotate .32s cubic-bezier(.2,.8,.3,1)}
+  #hud-shortcuts {animation:jade-reveal .22s ease-out;transform-origin:bottom right}
+  @keyframes jade-reveal {from {transform:translateY(18px) scale(.86);opacity:0}}
+}
+
+/* Dùng lại hoa văn gốc, chừa mép dưới cho viền thanh kỹ năng. */
+.game-shell > .controls {display:none}
+
+
+#jade-dock .jade-diamond {transform:rotate(45deg) scale(.5)}
+#jade-dock > button > span {width:clamp(25px,2.35vw,40px);height:clamp(25px,2.35vw,40px);max-height:none}
+@media (orientation:landscape) and (min-height:541px), (orientation:landscape) and (pointer:fine) {
+  .game-shell .hud-dock {bottom:max(13px,calc(env(safe-area-inset-bottom) + 10px))}
+  .hud-dock .hud-cultivation {bottom:-4px}
+  .hud-dock .hud-skill-bar::before,.hud-dock .hud-skill-bar::after {
+    inset-block:-14px -10px;border-image-width:20px 38px;
+  }
+  .hud-dock .hud-actions::before {inset:-12px -8px -10px}
+  .hud-artifact-dock {
+    padding:5px;border:0;border-radius:0;background:none;box-shadow:none;isolation:isolate;
+  }
+  .hud-artifact-dock::before {
+    content:"";position:absolute;inset:-7px -4px -5px;z-index:-1;
+    border:5px solid transparent;border-image:var(--rail) 43 120 27 120 fill / 14px 17px;
+    image-rendering:pixelated;
+  }
+  #artifact-skill {width:var(--slot);height:var(--slot);border-radius:2px;box-shadow:0 0 0 1px #cda968}
+  #artifact-skill::before {inset:2px;border-radius:1px}
+  #artifact-skill .hud-artifact-ring {border-radius:3px}
+  #artifact-skill .hud-artifact-art {position:absolute;width:85%;height:85%;object-fit:contain}
+  #artifact-skill[data-empty]::after {white-space:normal;line-height:1.1;color:#dcc69d}
+  #artifact-skill kbd {bottom:-5px}
+
+}
+@media (min-width:861px) and (max-width:1210px) and (orientation:landscape) and (pointer:fine), (min-width:861px) and (max-width:1210px) and (min-height:541px) and (orientation:landscape) {
+  #jade-dock {bottom:max(10px,env(safe-area-inset-bottom))}
+  .game-shell .hud-dock {padding-inline-end:calc(var(--inset) + clamp(0px, 45vw * -1 + 480px, 100px));--slot:3vw;--action-size:3vw;--cultivation-size:7.4vw;--slot-gap:3px}
+}
+@media (min-width:861px) and (min-height:541px) and (orientation:landscape) {
+  .game-shell {
+    --sidebar-width: clamp(228px, 22vw, 380px);
+    --chat-preview-height: clamp(116px, 17dvh, 146px);
+    --chat-preview-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .hud-sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-height: calc(100dvh - var(--inset) - var(--chat-preview-bottom) - var(--chat-preview-height) - 24px);
+  }
+  .hud-sidebar > :not(#journey) {flex-shrink:0}
+  #journey:not(.quest-folded) {
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+  }
+  #journey:not(.quest-folded), .game-shell .social-hud:not(.chat-folded) {
+    background: linear-gradient(120deg,#09232ace,#0a222ec2);
+    border: 6px solid transparent;
+    border-image: var(--frame) 48 78 / 18px 29px;
+    box-shadow: 0 3px 10px #04162055;
+    color: #fff2d9;
+    text-shadow: 0 1px 3px #02131c;
+  }
+  #journey:not(.quest-folded) {padding: 3px 8px 6px}
+  #journey:not(.quest-folded)::before,
+  #journey .hud-quest-card::before {display:none}
+  #journey .hud-quest-card {
+    background:none;
+    clip-path:none;
+    padding:2px 0;
+  }
+  #journey .hud-quest-side {border-top:1px solid #d5b57280}
+  #journey .hud-quest-card-head {
+    background:none;
+    border:none;
+    padding:3px 4px;
+  }
+  #journey .hud-quest-card button {padding-block:2px 4px;padding-left:5px}
+  #journey .hud-quest-detail {font-size:max(11px,.8em);color:#e0eee6}
+  #journey .hud-quest-side .hud-quest-title {color:#a1efd3}
+  #journey .hud-quest-title {color:#ffdb91}
+  #journey-zone {margin:4px 0 0;font-size:.82em;color:#c3ded5}
+  #journey .hud-quest-list {margin-top:0;gap:3px}
+  .social-hud:not(.chat-folded) .s-preview {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    pointer-events:none;
+  }
+  .social-hud .s-preview span {white-space:normal}
+  .social-hud .s-author {margin-left:.38em}
+  .social-hud .s-news .s-channel {color:#ffc583}
+  .social-hud .s-party .s-channel {color:#89efc8}
+  .social-hud .chat-open {z-index:1}
+  .social-hud .chat-fold {z-index:2}
+  .social-hud > b {font-size:.94em}
+  .game-shell .social-hud:not(.chat-folded) {gap:2px;padding:4px 9px}
+  .game-shell .social-hud .s-preview .s-snippet {margin-left:0}
+
+  #journey :is(.hud-quest-list,#party-summary) {
+    grid-template-columns:minmax(0,1fr);
+    grid-auto-rows:max-content;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    scrollbar-color:#cda763 #102a30;
+  }
+  #journey .hud-quest-card button {grid-template-columns:minmax(0,1fr)}
+  #journey :is(.hud-quest-title,.hud-quest-detail):not(:empty) {
+    display:block;
+    white-space:normal;
+    overflow:visible;
+    min-width:0;
+  }
+  .game-shell .social-hud {
+    bottom:var(--chat-preview-bottom);width:var(--sidebar-width);max-width:none;min-height:60px;
+    height:var(--chat-preview-height);overflow:hidden;
+    align-content:start;grid-auto-rows:max-content;gap:3px;padding:10px 14px;
+  }
+}
+
+@media (orientation:landscape) and (pointer:fine) and (min-width:700px) and (max-width:860px) {
+  #jade-dock {bottom:10px}
+  .game-shell .hud-dock {
+    --slot:3.55vw;--action-size:3.55vw;--slot-gap:3px;
+    --cultivation-size:8vw;--cultivation-gap:7vw;
+    display:flex;justify-content:center;gap:20px;padding-right:188px;
+  }
+  .game-shell .hud-actions {margin:0}
+}
+
+@media (min-width:691px) and (max-width:1100px) and (min-height:541px) {
+  .game-shell {--chat-preview-bottom:92px}
+  .game-shell .social-hud {bottom:92px}
+}
+
+/* Hai thanh dùng chung cạnh trên và dưới của nhóm thao tác. */
+@media (min-width:700px) and (orientation:landscape) and (pointer:fine),
+       (min-width:861px) and (orientation:landscape) and (min-height:541px) {
+  .hud-dock .hud-actions {anchor-name:--combat-actions}
+  #jade-dock {
+    position-anchor:--combat-actions;
+    top:calc(anchor(top) - 12px);height:calc(anchor-size(height) + 22px);
+    bottom:max(10px,env(safe-area-inset-bottom));
+  }
+
+  #jade-dock > button {padding:4px 0 5px;gap:0;align-content:center;font-size:clamp(10px,.91vw,14px)}
+  #jade-dock > button > span {width:clamp(22px,2.15vw,34px);height:clamp(22px,2.15vw,34px)}
+}
+
+/* Lối mở nhanh khi thu hai bảng. */
+#journey.quest-folded.hud-journey {
+  width:fit-content;min-width:0;padding:0;border:0;background:none;box-shadow:none;
+}
+#journey.quest-folded::before,
+#journey.quest-folded .hud-journey-heading > :not(#fold-quest),
+.game-shell .social-hud.chat-folded > :not(.chat-fold) {display:none}
+#journey.quest-folded .hud-journey-heading {padding:0;border:0}
+#journey.quest-folded #fold-quest,.game-shell .social-hud.chat-folded {
+  display:grid;place-items:center;align-content:center;
+  width:42px;height:42px;min-height:0;max-width:none;overflow:visible;
+  border:1px solid #d6ac62;border-radius:50%;padding:0;
+  background:radial-gradient(circle at 45% 35%,#31645b,#0a2632 68%);
+  box-shadow:inset 0 0 0 3px #081c24,inset 0 0 0 4px #8d8258,0 3px 6px #02121ba6;
+}
+#journey.quest-folded #fold-quest::before,.social-hud.chat-folded::before {
+  content:"";width:24px;height:24px;display:block;image-rendering:pixelated;
+  background:url("../../assets/ui/hud-icons.png") 33.333% 50% / 400% 300% no-repeat;
+}
+.social-hud.chat-folded::before {background-position:33.333% 100%}
+#journey.quest-folded #fold-quest:hover,.social-hud.chat-folded:hover {filter:brightness(1.25)}
+#journey.quest-folded:has(#party-tab[data-invite]) #fold-quest::after,
+.social-hud.chat-folded[data-unread]::after {
+  content:"";position:absolute;top:0;right:0;width:9px;height:9px;background:#ec6148;border:1px solid #ffda8f;border-radius:50%;
+}
+@media(max-width:520px){
+  #social header strong {padding-inline:5px;font-size:12px}
+}
+@media(min-width:861px) and (min-height:541px) and (orientation:landscape) {
+  .game-shell .social-hud.chat-folded {bottom:14px}
+}
+
+.social-hud > b {padding-right:24px}
+.social-hud .chat-open,.social-hud .chat-fold {
+  position:absolute;inset:0;border:0;background:transparent;cursor:pointer;
+  padding:0;color:#ffdfa1;pointer-events:auto;
+}
+.social-hud .chat-fold {
+  inset:0 0 auto auto;width:30px;height:30px;font:700 20px/1 var(--ui-font);
+}
+.social-hud:not(.chat-folded) .chat-fold:hover {color:white;background:#71c1ab30}
+.social-hud.chat-folded .chat-fold {inset:0;width:100%;height:100%;font-size:0;border-radius:50%}
+@media(max-height:540px),(max-width:690px){
+  .social-hud:not(.chat-folded) {min-height:42px;align-content:center}
+}
+
+#journey:not(.quest-folded) #fold-quest, .social-hud:not(.chat-folded) .chat-fold {
+  border:none;
+  background:transparent;
+  color:transparent;
+  display:grid;
+  place-items:center;
+  font-size:0;
+}
+#journey:not(.quest-folded) #fold-quest::before,
+.social-hud:not(.chat-folded) .chat-fold::before {
+  content:"";
+  width:9px;
+  height:9px;
+  border:solid #ffda90;
+  border-width:2px 2px 0 0;
+  transform:rotate(-45deg);
+}
+.social-hud:not(.chat-folded) .chat-fold::before {transform:rotate(135deg)}
+#journey:not(.quest-folded) #fold-quest:hover, .social-hud .chat-fold:hover {filter:brightness(1.3)}
+
+@media (min-width:861px) and (max-height:660px) and (orientation:landscape) {
+  #journey:not(.quest-folded) {
+    display:block;
+    overflow-y:auto;
+    scrollbar-width:thin;
+    scrollbar-color:#cda763 #102a30;
+  }
+  #journey .hud-journey-heading {
+    position:sticky;
+    top:0;
+    z-index:2;
+    background:#102e34;
+  }
+  #journey-zone {display:none}
+  #player-panel .hud-vitals {grid-column:2}
+  #player-panel .hud-portrait {grid-row:span 2}
+}
+
+/* Hồ sơ và Kiếm Ý trên PC */
+@media (orientation:landscape) and (min-width:861px) and (min-height:541px) {
+  #player-panel {
+    width:clamp(304px,25vw,446px);
+    padding-block:10px 13px;
+    padding-right:clamp(18px,1.4vw,26px);
+    gap:5px 9px;
+  }
+  #player-panel .hud-player-heading {
+    justify-content:flex-start;
+    padding-right:clamp(16px,1.5vw,30px);
+    gap:4px clamp(9px,1vw,18px);
+  }
+  #player-panel .hud-player-meta {
+    border-bottom:1px solid #c49b5659;
+    padding-bottom:4px;
+    color:#bde6d8;
+  }
+  #player-panel .hud-player-power {padding:3px 7px}
+  #player-panel .hud-vitals {row-gap:4px}
+  #player-panel .hud-meter-track {container-type:inline-size}
+  #player-panel .hud-meter-value {font-size:clamp(10px,7.1cqw,14px)}
+  #player-panel .hud-qi {--meter-fill:linear-gradient(#76d6ed,#287da9 46%,#184876)}
+  #player-panel .hud-stamina {--meter-fill:linear-gradient(#87dcb1,#3d9379 46%,#265950)}
+  .hud-skill-bar > .hud-intent {
+    position:absolute;
+    bottom:calc(100% + 18px);
+    right:0;
+    width:calc(4 * var(--slot) + 3 * var(--slot-gap));
+    display:grid;
+    grid-template-columns:auto 1fr;
+    gap:4px;
+    padding:2px 5px 2px 8px;
+    background:linear-gradient(110deg,#1b1835,#10212e 70%,#0c1725);
+    border-block:1px solid #bd965a;
+    clip-path:polygon(6px 0,100% 0,calc(100% - 4px) 50%,100% 100%,6px 100%,0 50%);
+    font:700 clamp(10px,.85vw,14px) var(--ui-font);
+  }
+  .hud-skill-bar > .hud-intent::before {
+    content:"";
+    position:absolute;
+    left:3px;
+    width:4px;
+    height:4px;
+    transform:rotate(45deg);
+    background:#ffe09b;
+  }
+  .hud-skill-bar .hud-intent .hud-meter-track {
+    --track-corner:7px;
+    min-height:clamp(15px,1vw,18px);
+    background:linear-gradient(#e7c78e,#997542 48%,#ffdb95);
+  }
+  .hud-skill-bar .hud-intent:not([data-ready]) {
+    --meter-fill:linear-gradient(#efdfff,#aa85ed 35%,#7041ae 80%,#bb8dff);
+  }
+  .hud-skill-bar > .hud-intent label {color:#e6d5ff}
+  .hud-skill-bar > .hud-intent .hud-meter-value {
+    margin:0 3px;
+    font-size:clamp(9px,12cqw,13px);
+    word-spacing:-.15em;
+  }
+  .hud-skill-bar .hud-intent[data-ready] {
+    border-color:#ffdf83;
+    background:linear-gradient(100deg,#44321b,#182d33);
+    --meter-fill:linear-gradient(#fff4bc,#e9a344 38%,#a9571f 80%,#ffcf68);
+  }
+  .hud-skill-bar .hud-intent[data-ready] label {color:#ffe299}
+  .hud-skill-bar .hud-intent .hud-intent-hint {font-size:10px}
+}
+
+/* Hoạt động và bản đồ trên PC */
+@media (orientation:landscape) and (min-width:861px) and (min-height:541px) {
+  #hud-navigator #hud-activities {
+    --activity-width:clamp(63px,4.85vw,82px);
+    --activity-icon:clamp(32px,2.55vw,44px);
+    --columns:5;
+    inset:0 calc(100% + 25px) auto auto;
+    width:max-content;
+    max-width:calc(var(--columns) * var(--activity-width));
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:6px 0;
+    padding:4px 0;
+  }
+  #hud-navigator #hud-activities:not(:has(button:not([hidden]))) {display:none}
+  #hud-navigator #hud-activities > button[id] {
+    position:relative;
+    inset:auto;
+    margin:0;
+    padding:3px 0;
+    border:0;
+    border-radius:4px;
+    background:transparent;
+    box-shadow:none;
+    display:grid;
+    place-items:center;
+    grid-template-rows:var(--activity-icon) auto;
+    gap:3px;
+    flex:none;
+    width:var(--activity-width);
+    aspect-ratio:auto;
+    pointer-events:auto;
+  }
+  #hud-navigator #hud-activities > button:is(:hover,:focus-visible) {
+    filter:brightness(1.2) drop-shadow(0 0 4px #ffc96a99);
+  }
+  #hud-activities :is(#world-boss-button,#dungeons-button,#achievements-button)::before {
+    content:"";
+    background:var(--tool-art) center/contain no-repeat;
+  }
+  #hud-navigator #hud-activities button :is(img,svg),
+  #hud-activities :is(#world-boss-button,#dungeons-button,#achievements-button)::before {
+    width:var(--activity-icon);
+    height:var(--activity-icon);
+    filter:drop-shadow(0 1px 1px #06151c) drop-shadow(0 3px 3px #03111abf);
+  }
+  #hud-navigator #hud-activities button span {
+    position:static;
+    display:block;
+    translate:none;
+    transform:none;
+    white-space:nowrap;
+    font:650 clamp(10px,.76vw,13px)/1.25 var(--ui-font);
+    color:#ffebbd;
+    text-shadow:0 1px 2px #001019,0 0 3px #001019,0 0 5px #001019;
+  }
+  #hud-navigator #hud-activities button::after {
+    top:1px;
+    right:calc(50% - var(--activity-icon) / 2 - 4px);
+  }
+  #hud-navigator #hud-activities [data-feature-locked]::after {
+    right:2px;
+    font-size:9px;
+    line-height:13px;
+  }
+  #hud-navigator #minimap-title {
+    min-width:74%;
+    margin-top:-6px;
+    padding:5px 10px;
+    border:0;
+    background:url("../../assets/ui/hud-hotbar-rail.png") center/100% 100% no-repeat;
+    color:#ffe8aa;
+    box-shadow:none;
+  }
+  #hud-navigator :is(#settings-button,#account-button,#auto-combat-button,.hud-visibility button) {
+    border:1px solid #ac915e96;
+    border-radius:7px 2px;
+    color:#ffebbf;
+    background:linear-gradient(#204346ed,#0a232cf2);
+    box-shadow:inset 0 0 0 1px #081822;
+    min-height:26px;
+  }
+  #hud-navigator .hud-visibility button {
+    padding-inline:0;
+    font-size:clamp(10px,.78vw,12px);
+  }
+  #hud-navigator .hud-visibility button[aria-pressed=false] {opacity:1;color:#c4d7cb}
+  #hud-navigator #auto-combat-button[aria-pressed=true] {
+    background:#1b6554;color:#baffdc;border-color:#91d8ad;
+  }
+  #hud-navigator :is(#settings-button,#account-button,#auto-combat-button,.hud-visibility button):enabled:hover {
+    border-color:#ffe09c;filter:brightness(1.2);
+  }
+  #hud-navigator #account-button {color:#aee6d3}
+  #hud-navigator .hud-visibility {display:block}
+  #hud-navigator .hud-visibility #toggle-activities {
+    position:absolute;
+    top:3px;
+    right:calc(100% - 12px);
+    width:32px;
+    height:32px;
+    padding:0;
+    display:grid;
+    place-items:center;
+    align-content:center;
+    overflow:visible;
+    font-size:0;
+    border-radius:50%;
+    border:1px solid #e1bc76;
+    background:radial-gradient(circle at 42% 30%,#37675c,#0a2731 72%);
+    box-shadow:inset 0 0 0 2px #0b2128,inset 0 0 0 3px #b19258,0 2px 5px #00142099;
+  }
+  #hud-navigator #toggle-activities::before {
+    content:"";
+    width:8px;
+    height:8px;
+    border:solid #ffe3a1;
+    border-width:2px 2px 0 0;
+    transform:translateX(-2px) rotate(45deg);
+  }
+  #hud-navigator #toggle-activities[aria-pressed=false]::before {
+    transform:translateX(2px) rotate(-135deg);
+  }
+  #hud-navigator:has(#hud-activities :is([data-pending],[data-open])) #toggle-activities[aria-pressed=false]::after {
+    content:"";
+    position:absolute;
+    top:0;
+    right:0;
+    width:8px;
+    height:8px;
+    background:#fa6444;
+    border:1px solid #ffe09a;
+    border-radius:50%;
+  }
+}
+@media (orientation:landscape) and (min-width:861px) and (max-width:1199px) and (min-height:541px) {
+  #hud-navigator.hud-navigator {width:128px}
+  #hud-navigator.hud-navigator #account-button::before {display:none}
+  #hud-navigator #hud-activities {--columns:3;--activity-width:60px;--activity-icon:29px}
+}
+
+#mobile-feature-toggle[aria-expanded=true] .jade-diamond {
+  rotate:135deg;
+  background:linear-gradient(135deg,#fff3b0,#ffad35);
+}
+.settings-gear.hud-shortcut-icon {background:url("../../assets/ui/menu/settings.png") center/contain no-repeat}
+#hud-shortcuts :is(h3,header) {display:none}
+#hud-shortcuts .hud-shortcut-icon {filter:drop-shadow(0 2px 3px #061724)}
+@media (min-width:861px) and (min-height:541px) and (orientation:landscape) {
+  #hud-navigator > .auto-combat-controls {grid-column:1/-1;justify-content:center}
+  #hud-navigator:has(> #account-button:not([hidden])) > .auto-combat-controls {grid-column:1}
+  #hud-navigator > #account-button {grid-area:3/2}
+  #hud-navigator :is(#auto-combat-button,#account-button) {
+    height:30px;min-width:0;padding:0 5px;
+    border-radius:16px;border:1px solid #ccaa68;
+    background:linear-gradient(#21494b,#081f29);
+    box-shadow:inset 0 0 0 2px #071e26,0 2px 4px #03182099;
+    font:700 clamp(11px,.76vw,14px)/28px var(--ui-font);
+    text-shadow:0 1px 2px #000;
+  }
+  #hud-navigator #auto-combat-button {min-width:58px}
+  #hud-navigator #auto-combat-button::before {
+    content:"";display:inline-block;width:8px;height:8px;margin-right:6px;
+    border:1px solid currentColor;transform:rotate(45deg);vertical-align:1px;
+  }
+  #hud-navigator #auto-combat-button[aria-pressed=true]::before {
+    background:#84ffce;box-shadow:0 0 7px #53ffb8,inset 0 0 0 1px #155342;
+  }
+  #hud-navigator #account-button::before {
+    content:"";display:inline-block;width:13px;height:14px;vertical-align:-2px;margin-right:4px;
+    background:radial-gradient(circle at 50% 26%,#ffdf97 3px,transparent 3.6px),
+      radial-gradient(ellipse 6px 5px at 50% 94%,#ffdf97 90%,transparent);
+  }
+  .game-shell #hud-shortcuts > [data-item-open=bag] {display:none}
+  .game-shell:not([data-tower-battle]):has(#mobile-feature-toggle[aria-expanded=true]) #hud-shortcuts:not([hidden]) {
+    width:clamp(300px,24vw,392px);
+    inset:auto var(--inset) clamp(78px,6vw,100px) auto;
+    gap:6px 0;
+    padding:6px 0;
+  }
+  #jade-dock > button > span {width:clamp(26px,2.55vw,46px);height:clamp(26px,2.55vw,46px)}
+  #jade-dock .jade-diamond {transform:rotate(45deg) scale(.48)}
+}
+@media (max-height:540px),(orientation:portrait) {
+  #hud-shortcuts header {display:flex;background:transparent;border:0;padding:0 8px}
+  .game-shell:has(#mobile-feature-toggle[aria-expanded=true]) #hud-shortcuts {
+    box-shadow:0 0 0 150vmax #04131c66;
+    background:#04131c66;
+  }
+
+}
+@media (orientation:landscape) and (pointer:coarse) and (hover:none) and (max-height:540px) {
+  .game-shell:has(#mobile-feature-toggle[aria-expanded=true]) :is(.hud-dock,#hud-navigator > :not(#mobile-feature-toggle)) {
+    visibility:hidden;
+  }
+  .game-shell:not([data-tower-battle]):has(#mobile-feature-toggle[aria-expanded=true]) #hud-shortcuts:not([hidden]) {
+    inset:8px max(10px,env(safe-area-inset-right)) auto auto;
+    width:min(430px,64vw);
+    max-height:calc(100% - 16px);
+    grid-template-columns:repeat(5,minmax(0,1fr));
+  }
+  #hud-shortcuts header {position:static}
+  #hud-shortcuts #tower-button {background:none}
+  #hud-shortcuts > #account-button:not([hidden]) {background:none;border:0}
+  #hud-shortcuts > button {text-shadow:0 1px 3px black}
+  #hud-navigator:has(#mobile-feature-toggle[aria-expanded=true]) #mobile-feature-toggle {visibility:hidden}
+}

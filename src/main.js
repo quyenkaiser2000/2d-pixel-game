@@ -436,6 +436,15 @@ const strikeKeyLabel = comboCount.nextElementSibling;
 const skillCasting = createSkillCasting();
 const renderDaoMeter = bindDaoMeter(document.querySelector('#dao-meter'));
 const renderSwordIntent = bindSwordIntent(playerPanel, skillBar);
+const intentMeter = playerPanel.querySelector('.hud-intent');
+const heroVitals = intentMeter.parentElement;
+const desktopHotbar = matchMedia('(orientation: landscape) and (min-width: 861px) and (min-height: 541px)');
+function positionSwordIntent() {
+  const host = desktopHotbar.matches ? skillBar.parentElement : heroVitals;
+  host.append(intentMeter);
+}
+desktopHotbar.addEventListener('change', positionSwordIntent);
+positionSwordIntent();
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining, primarySkillButton);
 const renderHotbarPassives = bindHotbarPassives(document.querySelector('.hud-root-passives'));
 const aimHint = document.querySelector('#skill-aim-hint');
@@ -1119,25 +1128,50 @@ function showHero(hero, combatPower, noticeOptions) {
   if (!tower?.active) minimap.draw(hero, mapDialog.open);
 }
 
+const partyTab = document.querySelector('#party-tab');
+const questTab = document.querySelector('#journey .hud-journey-journal');
+function setPartyTab(active) {
+  partyTab.setAttribute('aria-pressed', String(active));
+  document.querySelector('#party-summary').hidden = !active;
+}
+partyTab.addEventListener('click', () => {
+  if (foldQuest.getAttribute('aria-expanded') === 'false' && !foldQuest.hidden) foldQuest.click();
+  setPartyTab(partyTab.getAttribute('aria-pressed') !== 'true');
+});
+questTab.addEventListener('click', event => {
+  if (partyTab.getAttribute('aria-pressed') !== 'true') return;
+  event.stopImmediatePropagation();
+  setPartyTab(false);
+}, true);
 const foldQuest=document.querySelector('#fold-quest');
-foldQuest.addEventListener('click',()=>{
-  const folded=hud.journey.classList.toggle('quest-folded');
-  foldQuest.textContent=folded?'+':'−';
+function setQuestFolded(folded) {
+  hud.journey.classList.toggle('quest-folded',folded);
+  foldQuest.textContent=folded?'':'−';
+  foldQuest.title=folded?'Mở nhiệm vụ và tổ đội':'Thu gọn nhiệm vụ';
+  foldQuest.setAttribute('aria-label',foldQuest.title);
   foldQuest.setAttribute('aria-expanded',String(!folded));
+}
+foldQuest.addEventListener('click',()=>{
+  const folded=!hud.journey.classList.contains('quest-folded');
+  setQuestFolded(folded);
   try { localStorage.setItem(playerDataKey('fold-quest',player),JSON.stringify(folded)); } catch {}
 });
-// Ẩn/hiện cụm nút hoạt động (Nhật Vụ, Boss, Tháp...) và cột tính năng bên phải.
+// Ẩn/hiện cụm nút hoạt động (Nhật Vụ, Boss, Tháp...) và lối tắt ở góc dưới.
 // Lưu theo trình duyệt để lần sau vào game vẫn giữ lựa chọn.
 const hudShell=view.closest('.game-shell');
-for (const [id,attribute] of [['#toggle-activities','data-hide-activities'],['#toggle-shortcuts','data-hide-shortcuts']]) {
-  const toggle=document.querySelector(id);
+{
+  const attribute='data-hide-activities';
+  const toggle=document.querySelector('#toggle-activities');
   const storageKey='hud:'+attribute;
   const apply=hidden=>{
     hudShell.toggleAttribute(attribute,hidden);
     toggle.setAttribute('aria-pressed',String(!hidden));
   };
   let saved=false;
-  try { saved=localStorage.getItem(storageKey)==='1'; } catch {}
+  try {
+    const value=localStorage.getItem(storageKey);
+    saved=value===null || value==='1';
+  } catch {}
   apply(saved);
   toggle.addEventListener('click',()=>{
     const hidden=!hudShell.hasAttribute(attribute);
@@ -1210,7 +1244,7 @@ function trainingTarget() {
     : undefined;
   if (isDialogOpen() || chapterRoute) return;
   // Bài ba thức chỉ chỉ vào ô chiêu khi đã đứng đúng trước cọc, nếu không thì chỉ vào nhiệm vụ để tự dẫn tới cọc.
-  if (step === 'lesson-sword' && !atSwordPost()) return find('#journey-objective');
+  if (step === 'lesson-sword' && !atSwordPost()) return find('#journey.quest-folded #fold-quest') ?? find('#journey-objective');
   if (hint && lesson.atYard && atCombatTrainingYard()) {
     const control = find(hint);
     return control?.dataset.castSlot === '1' ? find('#mobile-primary-skill') ?? control : control;
@@ -1227,7 +1261,7 @@ function trainingTarget() {
       ? mobileFeatureToggle
       : find(`#hud-shortcuts [data-hud-page="${page}"]`);
   }
-  return find('#journey-objective');
+  return find('#journey.quest-folded #fold-quest') ?? find('#journey-objective');
 }
 
 function allowTrainingInteraction(event, target) {
@@ -1235,7 +1269,7 @@ function allowTrainingInteraction(event, target) {
       (event.type !== 'keydown' || ['Enter','Space'].includes(event.code))) return true;
   // Nút ẩn/hiện khung giao diện luôn bấm được, kể cả trong phần hướng dẫn.
   if (event.type !== 'keydown' && event.target instanceof Element &&
-      !event.target.closest('dialog') && event.target.closest('#toggle-activities, #toggle-shortcuts')) return true;
+      !event.target.closest('dialog') && event.target.closest('#toggle-activities, #fold-quest')) return true;
   if (requiresIntroductionStart()) return false;
   const lesson = chapterOneView(player).tutorial;
   const dialog = target.closest('dialog');
@@ -2111,7 +2145,8 @@ function refreshFeatureLocks() {
     }
   }
   const view = chapterOneView(player);
-  const target = view.tutorial && view.control ? document.querySelector(view.control) : null;
+  const control = view.tutorial && view.control ? document.querySelector(view.control) : null;
+  const target = control && shortcuts.contains(control) && mobileFeatureMenu.collapsed ? mobileFeatureToggle : control;
   for (const element of document.querySelectorAll('[data-guide-target]')) if (element !== target) element.removeAttribute('data-guide-target');
   if (target && !target.hasAttribute('data-guide-target')) target.setAttribute('data-guide-target', '');
 }
@@ -2256,15 +2291,10 @@ function refreshQuestTracker() {
   // Bản đồ không có điểm nhiệm vụ vẫn bật nút: bấm sẽ dẫn về đúng bản đồ của nhiệm vụ.
   const chapter = player && game ? chapterOneView(player) : undefined;
   showTrainingPrompt(chapter);
-  // Khung nhiệm vụ thu gọn được khi đã qua phần hướng dẫn bắt buộc.
-  const optional=Boolean(chapter && !chapter.tutorial);
-  foldQuest.hidden=!optional;
-  if (optional && !foldQuest.dataset.ready) {
-    foldQuest.dataset.ready='1';
-    const folded=readPlayerData('fold-quest',player)===true;
-    hud.journey.classList.toggle('quest-folded',folded);
-    foldQuest.textContent=folded?'+':'−';
-    foldQuest.setAttribute('aria-expanded',String(!folded));
+  if (chapter?.tutorial && activeMap === chapter.tutorial.map && partyTab.getAttribute('aria-pressed') === 'true') setPartyTab(false);
+  if (chapter && foldQuest.hidden) {
+    foldQuest.hidden=false;
+    setQuestFolded(readPlayerData('fold-quest',player)!==false);
   }
   mainQuestButton.disabled = !chapter;
   setText(document.querySelector('#journey-main-kind'),chapter?.step === 'complete' ? 'Hoạt động' : chapter?.tutorial ? 'Nhiệm vụ chính' : 'Tùy chọn');
@@ -2474,7 +2504,7 @@ hud.travelToMap = async id => {
 function mapEntryIssue(id) {
   if(id===tideId){
     if(!onlineAccount)return 'Đăng nhập để tham chiến.';
-    if(!featureUnlocked(player,'dungeons'))return 'Thú Triều mở từ Luyện Khí 5.';
+    if(!featureUnlocked(player,'dungeons'))return 'Trấn uyên mở từ Luyện Khí 5.';
     if(activeMap!==id&&sharedPveMaps.has(activeMap))return 'Hãy rời hoạt động hiện tại trước.';
   }
   const map = maps.get(id);
@@ -2659,6 +2689,9 @@ async function showMap(id, route) {
     playerPanel.hidden = false;
     mapHud.hidden = false;
     shortcuts.hidden = false;
+    document.querySelector('#jade-dock').hidden = false;
+    mobileFeatureMenu.close(false);
+    setPartyTab(false);
     targetButton.hidden = !nextGame.target;
     huntSettings.refresh();
     autoAllowedHere=!(safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id));
@@ -3535,7 +3568,7 @@ function syncDungeonLeave() {
   const inside=sharedPveMaps.has(activeMap);
   for (const button of document.querySelectorAll('.dungeon-leave')) {
     button.hidden=!inside;
-    button.textContent=activeMap===tideId?'Rời Thú Triều':activeMap===seaMapId ? 'Rời Bắc Minh' : 'Rời bí cảnh';
+    button.textContent=activeMap===tideId?'Rời Trấn uyên':activeMap===seaMapId ? 'Rời Bắc Minh' : 'Rời bí cảnh';
   }
 }
 for (const button of document.querySelectorAll('.dungeon-leave')) {
@@ -3721,7 +3754,7 @@ presence.onDungeonDenied(async id=>{
   worldBossEntry=false;
   if (await showMap(defaultMap)) {
     rememberMapInUrl(defaultMap,true);
-    showStatus(id===tideId?'Thú Triều đã khép lại. Bạn đã về Tông Môn.':id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
+    showStatus(id===tideId?'Trấn uyên đã khép lại. Bạn đã về Tông Môn.':id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
       : 'Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
   }
 });

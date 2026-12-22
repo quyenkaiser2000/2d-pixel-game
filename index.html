@@ -55,6 +55,7 @@
   <link rel="stylesheet" href="./src/ui/tran-uyen.css">
   <link rel="stylesheet" href="./src/ui/material-guide.css">
   <link rel="stylesheet" href="./src/ui/material-grade.css">
+  <link rel="stylesheet" href="./src/ui/jade-hud.css">
 </head>
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
@@ -182,13 +183,20 @@
           <strong data-boss-rank-own>—</strong>
         </footer>
       </section>
+      <button type="button" id="party-quick" hidden>Tổ đội</button>
       <section id="journey" class="hud-journey" aria-label="Theo dõi nhiệm vụ" hidden>
         <h2 class="hud-journey-heading">
           <button type="button" class="hud-journey-journal" data-open-chapter-journal aria-haspopup="dialog" aria-controls="feature-dialog" aria-label="Mở nhật ký nhiệm vụ">
-            <span class="hud-icon icon-quests" aria-hidden="true"></span>Nhiệm vụ
+            Nhiệm vụ
           </button>
+          <button type="button" id="party-tab" aria-pressed="false" aria-controls="party-summary">Tổ đội</button>
           <button type="button" id="fold-quest" aria-label="Thu gọn hoặc mở nhiệm vụ" aria-expanded="true" hidden>−</button>
         </h2>
+        <div id="party-summary" hidden>
+          <strong>Tổ đội săn yêu</strong>
+          <p id="party-state">Đăng nhập để lập đội cùng đạo hữu.</p>
+          <button type="button" id="party-open" hidden>Quản lý đội</button>
+        </div>
         <p id="journey-zone"></p>
         <div class="hud-quest-list">
           <section class="hud-quest-card hud-quest-main" aria-labelledby="journey-main-kind">
@@ -255,68 +263,35 @@
       <div id="hud-activities" class="minimap-tools" role="group" aria-label="Hoạt động">
         <button id="daily-button" type="button" aria-label="Nhật Vụ hằng ngày" title="Nhật Vụ hằng ngày"
           aria-haspopup="dialog" aria-controls="daily-dialog" hidden>
-          <img src="./assets/ui/daily/daily.png" width="48" height="48" alt="">
+          <img src="./assets/ui/menu/daily.png" width="48" height="48" alt="">
           <span>Nhật Vụ</span>
         </button>
         <button id="checkin-button" type="button" aria-label="Điểm danh tháng" title="Điểm danh tháng"
           aria-haspopup="dialog" aria-controls="checkin-dialog" hidden>
-          <img src="./assets/ui/daily/checkin.png" width="48" height="48" alt="">
+          <img src="./assets/ui/menu/checkin.png" width="48" height="48" alt="">
           <span>Điểm danh</span>
         </button>
         <button id="world-boss-button" type="button" aria-label="Boss thế giới" title="Boss thế giới"
           aria-haspopup="dialog" aria-controls="world-boss-dialog"><span>Boss</span></button>
         <button id="dungeons-button" type="button" aria-label="Bí cảnh" title="Bí cảnh"
           aria-haspopup="dialog" aria-controls="dungeons-dialog"><span>Bí cảnh</span></button>
-        <button id="tide-button" type="button" title="Trấn Uyên Thú Triều" aria-haspopup="dialog" aria-controls="tide-dialog"><span>Thú Triều</span></button>
+        <button id="tide-button" type="button" title="Trấn uyên" aria-haspopup="dialog" aria-controls="tide-dialog"><img src="./assets/ui/menu/tran-uyen.png" width="48" height="48" alt=""><span>Trấn uyên</span></button>
         <button id="tower-button" type="button" aria-label="Thông Thiên Tháp" title="Thông Thiên Tháp"
           aria-haspopup="dialog" aria-controls="tower-dialog">
-          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
-            <path fill="#469985" d="M2 12h2v-2h2v6H4v2H2zM25 3h2v2h2v2h-6V5h2zM2 24h2v2h3v2H2zM26 13h2v2h2v2h-4z"/>
-            <path fill="#fff6ac" d="M15 1h2v5h-2zM5 4h1v3H5zM4 5h3v1H4zM27 8h1v3h-1zM26 9h3v1h-3z"/>
-            <path fill="#d17846" d="M10 10h12v6H10zM8 17h16v6H8zM6 23h20v6H6z"/>
-            <path fill="#7a3a29" d="M12 10h8v6h-8zM10 17h12v6H10zM8 23h16v6H8z"/>
-            <path fill="#ffd75f" d="M13 11h2v3h-2zM17 11h2v3h-2zM11 18h2v3h-2zM15 18h2v3h-2zM19 18h2v3h-2zM10 24h2v3h-2zM20 24h2v3h-2zM14 24h4v5h-4z"/>
-            <path fill="#fff3ab" d="M15 24h2v5h-2zM13 11h2v2h-2zM17 11h2v2h-2z"/>
-            <path fill="#58c2aa" d="M6 9h4V8h2V6h2V5h4v1h2v2h2v1h4v1H6zM4 16h4v-1h2v-1h12v1h2v1h4v1H4zM2 22h4v-1h2v-1h16v1h2v1h4v1H2z"/>
-            <path fill="#305158" d="M9 9h3V8h2V7h4v1h2v1h3v1H9zM7 16h3v-1h12v1h3v1H7zM5 22h3v-1h16v1h3v1H5zM4 28h10v2H4zM18 28h10v2H18z"/>
-            <path fill="#fac571" d="M6 7h1v2h2v1h15V9h1V7h1v3h-2v1H8v-1H6zM4 14h1v2h2v1h18v-1h2v-2h1v3h-2v1H6v-1H4zM2 20h1v2h2v1h22v-1h2v-2h1v3h-2v1H4v-1H2zM4 28h9v1H4zM19 28h9v1h-9z"/>
-            <path fill="#c4dec4" d="M3 30h26v1H3zM13 29h6v1h-6z"/>
-          </svg>
+          <img src="./assets/ui/menu/tower.png" width="48" height="48" alt="">
           <span>Tháp</span>
         </button>
         <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
           aria-haspopup="dialog" aria-controls="feature-dialog"><span class="mobile-achievements-label">Thành tựu</span></button>
         <button id="ranking-button" hidden type="button" aria-label="Bảng xếp hạng" title="Bảng xếp hạng" aria-haspopup="dialog" aria-controls="ranking-dialog">
-          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
-            <path fill="#47261b" d="M7 3h18v2h6v9h-2v3h-3v2h-5v3h-2v2h4v3h3v4H6v-4h3v-3h4v-2h-2v-3H6v-2H3v-3H1V5h6z"/>
-            <path fill="#db8740" d="M3 6h26v7h-2v3h-4v2h-3v2h-2v5h4v2H10v-2h4v-5h-2v-2H9v-2H5v-3H3z"/>
-            <path fill="#123238" d="M5 8h3v6H6v-2H5zM24 8h3v4h-1v2h-2z"/>
-            <path fill="#ffc65a" d="M8 4h16v8h-2v4h-2v2h-8v-2h-2v-4H8zM15 20h2v5h-2zM8 27h16v2H8z"/>
-            <path fill="#fff5ad" d="M8 4h16v2H8zM10 7h2v6h-2zM3 6h4v2H3zM25 6h4v2h-4zM11 25h9v1h-9z"/>
-            <path fill="#27786b" d="M15 8h2v2h2v3h-2v2h-2v-2h-2v-3h2zM7 29h18v1H7z"/>
-            <path fill="#9affdc" d="M15 10h2v3h-2zM3 20h2v2h2v1H5v2H3v-2H1v-1h2zM26 1h2v2h-2zM27 20h2v2h2v1h-2v2h-2v-2h-2v-1h2z"/>
-          </svg>
+          <img src="./assets/ui/menu/ranking.png" width="48" height="48" alt="">
           <span>Xếp hạng</span>
         </button>
         <button id="mail-button" type="button" hidden title="Hộp thư" aria-label="Hộp thư" aria-haspopup="dialog" aria-controls="market-dialog">
-          <svg viewBox="0 0 40 40" aria-hidden="true" shape-rendering="crispEdges">
-            <path fill="#b97c38" stroke="#ffdb84" d="M3 10h34v22H3z"/>
-            <path fill="#f8d993" stroke="#905127" d="M3 32l17-14 17 14z"/>
-            <path fill="#fff0be" stroke="#905127" d="M3 10h34L20 24z"/>
-            <path fill="#b13025" stroke="#efad4b" d="M16 19h8v8h-8z"/>
-            <path fill="#ffcb6b" d="M19 22h2v2h-2z"/>
-          </svg><span>Hộp thư</span>
+          <img src="./assets/ui/menu/mail.png" width="48" height="48" alt=""><span>Hộp thư</span>
         </button>
         <button id="market-button" hidden type="button" title="Phường Thị" aria-haspopup="dialog" aria-controls="market-dialog">
-          <svg viewBox="0 0 40 40" aria-hidden="true" shape-rendering="crispEdges">
-            <path fill="#472419" stroke="#e6ae55" d="M7 15h26v21H7z"/>
-            <path fill="#1c3941" d="M11 18h18v11H11z"/>
-            <path fill="#edbd6c" d="M4 28h32v4H4zM9 7h22v3H9zM17 2h6v5h-6z"/>
-            <path fill="#b73f29" stroke="#ffcc70" d="M2 12l6 1 6-7h12l6 7 6-1-3 6H5z"/>
-            <path fill="#ff9352" d="M9 14h22v2H9zM13 11h14v2H13z"/>
-            <path fill="#ffdf87" d="M3 19h5v7H3zM32 19h5v7h-5zM17 20h6v7h-6z"/>
-            <path fill="#a6462a" d="M19 22h2v3h-2z"/>
-          </svg><span>Phường Thị</span>
+          <img src="./assets/ui/menu/market.png" width="48" height="48" alt=""><span>Phường Thị</span>
         </button>
       </div>
       <button id="dungeon-leave-button" class="dungeon-leave" type="button" hidden>Rời bí cảnh</button>
@@ -329,14 +304,12 @@
       <div class="auto-combat-controls">
         <button id="auto-combat-button" type="button" aria-pressed="false" title="Tự khóa mục tiêu hợp lệ và chiến đấu">Auto</button>
       </div>
-      <button id="account-button" type="button" aria-haspopup="dialog" hidden>Tài khoản</button>
-      <button id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Cài đặt</button>
+      <button id="account-button" title="Tài khoản" type="button" aria-haspopup="dialog" hidden>Tài khoản</button>
       <div class="hud-visibility" role="group" aria-label="Ẩn hoặc hiện khung giao diện">
         <button id="toggle-activities" type="button" aria-pressed="true" aria-controls="hud-activities" title="Ẩn/hiện các hoạt động">Hoạt động</button>
-        <button id="toggle-shortcuts" type="button" aria-pressed="true" aria-controls="hud-shortcuts" title="Ẩn/hiện cột tính năng">Tính năng</button>
       </div>
       <button id="mobile-feature-toggle" type="button" aria-controls="hud-shortcuts" aria-expanded="false">
-        <span class="hud-icon icon-quests" aria-hidden="true"></span>Tính năng
+        <span class="jade-diamond" aria-hidden="true"></span>Menu
       </button>
       <button id="mobile-fullscreen-button" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" hidden>
         <span aria-hidden="true"></span>
@@ -438,7 +411,13 @@
       </button>
     </div>
   </footer>
-  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Tính năng nhân vật" hidden>
+  <div id="jade-dock" hidden>
+    <button type="button" data-quick="bag"><span class="hud-shortcut-icon item-bag-icon"></span>Túi đồ</button>
+    <button type="button" data-quick="cultivation"><span class="hud-shortcut-icon"></span>Tu luyện</button>
+  </div>
+  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Menu tính năng" hidden>
+    <header>◇ Menu<button type="button" aria-label="Đóng menu">×</button></header>
+    <h3>Nhân vật</h3>
     <button type="button" data-hud-page="character" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Nhân vật</span>
     </button>
@@ -463,9 +442,8 @@
     <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
     </button>
-    <button id="mount-button" type="button" data-hud-page="mounts" aria-haspopup="dialog" aria-controls="feature-dialog" title="Linh thú">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh thú</span>
-    </button>
+
+    <h3>Chế tác</h3>
     <button type="button" data-hud-page="craft" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Chế tạo</span>
     </button>
@@ -478,6 +456,10 @@
     <button type="button" id="alchemist-button" aria-haspopup="dialog" aria-controls="alchemist-dialog" aria-label="Luyện Đan Sư" title="Luyện Đan Sư">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đan Sư</span>
     </button>
+    <h3>Tiện ích</h3>
+    <button id="mount-button" type="button" data-hud-page="mounts" aria-haspopup="dialog" aria-controls="feature-dialog" title="Linh thú">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh thú</span>
+    </button>
     <button type="button" data-item-open="hunts" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-hunt-icon" aria-hidden="true"></span><span>Săn quái</span>
     </button>
@@ -486,6 +468,9 @@
     </button>
     <button type="button" data-item-open="exchange" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-exchange-icon" aria-hidden="true"></span><span>Đổi thưởng</span>
+    </button>
+    <button id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">
+      <span aria-hidden="true" class="hud-shortcut-icon settings-gear"></span><span>Cài đặt</span>
     </button>
   </nav>
   <button id="interact" type="button" aria-keyshortcuts="E" hidden>
@@ -637,7 +622,7 @@
     </section>
   </aside>
   <dialog id="tide-dialog" class="hud-dialog" aria-labelledby="ty-title">
-    <header class="hud-dialog-heading"><h2 id="ty-title">Trấn Uyên Thú Triều</h2>
+    <header class="hud-dialog-heading"><h2 id="ty-title">Trấn uyên</h2>
       <button type="button" class="hud-dialog-close" aria-label="Đóng" autofocus>×</button></header>
     <div class="ty-layout">
       <div class="ty-art"><div><small>THỦ LĨNH ĐỢT 10</small><strong>Trấn Uyên Ma Quân</strong></div></div>

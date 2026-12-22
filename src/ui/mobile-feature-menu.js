@@ -12,7 +12,10 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
   const activities = [daily, checkin, worldBoss, dungeons, navigator.querySelector("#tide-button"), tower, achievements, ranking, navigator.querySelector('#market-button'), navigator.querySelector('#mail-button')].filter(Boolean);
   const achievementTools = achievements.parentElement;
   const account = navigator.querySelector('#account-button');
-  const settings = navigator.querySelector('#settings-button');
+  const dock = document.querySelector('#jade-dock');
+  const fullscreen = navigator.querySelector('#mobile-fullscreen-button');
+  const heading = document.createElement('h3');
+  heading.textContent = 'Hoạt động';
   const expanded = () => toggle.getAttribute('aria-expanded') === 'true';
 
   function close(restoreFocus = true) {
@@ -24,18 +27,28 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
 
   function updateLayout({matches}) {
     close(false);
-    if (matches) shortcuts.append(...activities, account, settings);
+    if (matches) {
+      fullscreen.before(toggle);
+      shortcuts.append(heading, ...activities, account);
+    }
     else {
+      heading.remove();
+      dock.append(toggle);
       achievementTools.append(...activities);
-      toggle.before(account, settings);
+      fullscreen.before(account);
     }
   }
 
   toggle.addEventListener('click', () => {
-    if (landscape.matches && !close()) toggle.setAttribute('aria-expanded', 'true');
+    if (close()) return;
+    toggle.setAttribute('aria-expanded', 'true');
+    shortcuts.scrollTop = 0;
   });
+  shortcuts.querySelector('header button').addEventListener('click', () => close());
+  dock.querySelector('[data-quick=bag]').onclick = () => shortcuts.querySelector('[data-item-open=bag]').click();
+  dock.querySelector('[data-quick=cultivation]').onclick = () => shortcuts.querySelector('[data-hud-page=cultivation]').click();
   shortcuts.addEventListener('focusin', event => {
-    if (landscape.matches && expanded()) event.target.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    if (expanded()) event.target.scrollIntoView({block: 'nearest', inline: 'nearest'});
   });
   document.addEventListener('pointerdown', event => {
     if (expanded() && !toggle.contains(event.target) && !shortcuts.contains(event.target)) close(false);
@@ -47,10 +60,10 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
     }
   });
   landscape.addEventListener('change', updateLayout);
-  if (landscape.matches) updateLayout(landscape);
+  updateLayout(landscape);
 
   return {
-    get collapsed() { return landscape.matches && !expanded(); },
+    get collapsed() { return !expanded(); },
     close
   };
 }

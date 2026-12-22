@@ -19,7 +19,7 @@
   pointer-events: auto;
   cursor: pointer;
 }
-#achievements-button { --tool-art: url("../../assets/ui/achievements/icon.webp") }
+#achievements-button { --tool-art: url("../../assets/ui/menu/achievements.png") }
 :is(#achievements-button, #dungeons-button):is(:hover, :focus-visible) { background-color: #31534c; border-color: #f7d68b }
 #feature-icon[data-hud-page="achievements"] { background: url("../../assets/ui/achievements/icon.webp") center / contain no-repeat }
 

@@ -99,7 +99,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
 
   function message(text) {
     setText(status, text);
-    button.title = text;
+    button.title = [button.textContent, text].join(' · ');
   }
 
   async function save() {
@@ -146,6 +146,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     if (account) {
       button.hidden = false;
       setText(button, account.username);
+      button.title = 'Tài khoản · '+account.username;
       form.hidden = true;
       close.hidden = false;
       try { await claim('claim'); }

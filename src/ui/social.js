@@ -36,20 +36,31 @@ function itemCard(item,run) {
 }
 
 export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
-  const hud=button('',()=>show(),'social-hud');
+  const hud=el('div','social-hud');
+  const openChat=button('',()=>show(),'chat-open');
+  const foldChat=button('−',()=>{
+    const folded=hud.classList.toggle('chat-folded');
+    foldChat.setAttribute('aria-expanded',String(!folded));
+    foldChat.title=folded?'Hiện chat nhỏ':'Thu gọn chat';
+    foldChat.setAttribute('aria-label',foldChat.title);
+  },'chat-fold');
+  foldChat.setAttribute('aria-expanded','true');
+  foldChat.title='Thu gọn chat';
+  foldChat.setAttribute('aria-label',foldChat.title);
   hud.hidden=true;
+
   let pendingPulse=false;
   function notifyHud() {
     hud.classList.add('has-new');
-    hud.setAttribute('aria-label','Truyền âm, có tin mới');
+    openChat.setAttribute('aria-label','Mở Truyền âm, có tin mới');
     pendingPulse=true;
   }
   function acknowledgeHud() {
     hud.classList.remove('has-new','s-pulse');
-    hud.setAttribute('aria-label','Truyền âm');
+    openChat.setAttribute('aria-label','Mở Truyền âm');
     pendingPulse=false;
   }
-  hud.setAttribute('aria-label','Truyền âm');
+  openChat.setAttribute('aria-label','Mở Truyền âm');
   const panel=el('dialog');
   panel.id='social';
   panel.setAttribute('aria-label','Truyền âm');
@@ -64,7 +75,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
   document.querySelector('.game-shell').append(hud,panel);
   const find=s=>panel.querySelector(s);
   const nav=find('nav'),body=find('section'),form=find('form'),input=find('input'),status=find('aside');
-  let self,contacts=[],nearby=[],lines=[],channel='map',target,mode,attachment,profile;
+  let self,contacts=[],nearby=[],lines=[],channel='world',target,mode,attachment,profile;
   let filters=new Set(),admin=false,results,queryText='',reported,queue,reading;
   const unread=id=>lines.filter(m=>m.unread && m.to===self && (!id || m.from===id)).length;
   const filterKey=()=>'truyen-am:an:'+self;
@@ -184,6 +195,30 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
   function inviteButton(c) {
     return button('Mời đội',()=>field('invite',{target:c.id}),'s-primary');
   }
+  const partyOpen = document.querySelector('#party-open');
+  const partyState = document.querySelector('#party-state');
+  const partyTab = document.querySelector('#party-tab');
+  const partyQuick = document.querySelector('#party-quick');
+  const journey = document.querySelector('#journey');
+  partyQuick.onclick = partyOpen.onclick = () => {
+    show(null,'party');
+  };
+  function refreshPartySummary() {
+    const connected = Boolean(presence.me()?.id);
+    partyQuick.hidden = !connected || !journey.hidden || !enabled() || fighting();
+    partyTab.toggleAttribute('data-invite', connected && invites.length > 0);
+    if (partyState.parentElement.hidden) return;
+    const message = !connected ? 'Đăng nhập để lập đội cùng đạo hữu.'
+      : invites.length ? invites[0].name + ' mời bạn vào đội.'
+      : team ? team.members.map(c => (c.id === team.leader ? '◆ ' : '') + c.name + (c.online ? (c.max ? ' · '+Math.ceil(100*c.hp/c.max)+'%' : '') : ' · Vắng')).join('\n')
+      : canParty ? 'Chưa có đội · Tối đa 3 người' : 'Mở từ Luyện Khí tầng 5.';
+    if (partyState.textContent !== message) partyState.textContent = message;
+    partyOpen.hidden = !connected;
+    partyOpen.disabled = fighting() || !enabled();
+    const label = fighting() ? 'Đang chiến đấu' : invites.length ? 'Xem lời mời' : team ? 'Quản lý đội' : 'Mở tổ đội';
+    if (partyOpen.textContent !== label) partyOpen.textContent = label;
+  }
+  partyTab.addEventListener('click', refreshPartySummary);
   function partyPanel() {
     const header=el('div','s-row s-party-title');
     header.append(el('strong','',team?'Đồng hành · '+team.members.length+'/3':'Tổ đội săn yêu'));
@@ -204,7 +239,9 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       const grid=el('div','s-members');
       for (const c of team.members) {
         const card=el('div','s-member');
-        card.append(el('strong','', (c.id===team.leader?'◆ ':'')+c.name+(c.id===self?' · Bạn':'')),
+        card.classList.toggle('is-leader',c.id===team.leader);
+        card.append(el('span','s-role',c.id===team.leader?'◆ Đội trưởng':'Thành viên'));
+        card.append(el('strong','',c.name+(c.id===self?' · Bạn':'')),
           el('small','',c.online?(maps.get(c.map)?.name??c.map):'Ngoại tuyến'));
         const hp=el('div','s-party-hp');
         hp.append(el('i'),el('b'));
@@ -221,6 +258,12 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
           if (lead()) actions.append(button('Mời rời',()=>confirmParty('kick',c)));
         } else actions.append(button('Chat đội',()=>{mode='chat';render();}));
         card.append(actions);grid.append(card);
+      }
+      for (let i=team.members.length;i<3;i++) {
+        const slot=el('div','s-vacant');
+        if (lead() && canParty) slot.append(button('＋ Mời đạo hữu',()=>switchTo('friends')));
+        else slot.textContent='Vị trí trống';
+        grid.append(slot);
       }
       body.append(grid);
       updateBars();
@@ -251,7 +294,8 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       if (team) invites=[];
       if (!invites.length) nav.children[2]?.replaceChildren(channels.party);
       socialScene.allies=new Set(team?.members.map(c=>c.actor).filter(Boolean));
-      if (panel.open && channel==='party' && !mode) {
+      if (panel.open && channel==='party' && mode==='chat' && changed) render(false);
+      else if (panel.open && channel==='party' && !mode) {
         if (changed) render(); else updateBars();
       } else if (changed && panel.open && (channel==='friends' || mode==='profile') && !find('.s-search input:focus')) render(false);
       drawHud();
@@ -288,28 +332,43 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     render();
   }
   const selection=bindPlayerTarget({presence,getHero,openDialog,relation,canInvite,stats,chat:person=>show(person)});
-  function show(person) {
+  function show(person,initialChannel='world') {
     if (isDialogOpen() || !enabled() || fighting()) return;
     sync();
     openDialog(panel);
     if (panel.open) acknowledgeHud();
-    if (person) switchTo('dm',person);
-    else if (invites.length) switchTo('party');
-    else switchTo(channel,target);
+    switchTo(person?'dm':initialChannel,person ?? undefined);
     drawHud();
   }
+  const previewResize=new ResizeObserver(() => {
+    if (!hud.hidden && !hud.classList.contains('chat-folded')) drawHud();
+  });
+  previewResize.observe(hud);
   function drawHud() {
     const n=invites.length+(filters.has('dm')?0:unread())+requests();
-    hud.replaceChildren(el('b','',n?'Truyền âm • '+n:'Truyền âm'));
+    hud.toggleAttribute('data-unread',n>0);
+    hud.replaceChildren(el('b','',n?'Truyền âm • '+n:'Truyền âm'),openChat,foldChat);
     if (invites.length) hud.append(el('span','s-news',invites[0].name+' mời vào đội'));
-    for (const m of lines.filter(m=>!filters.has(m.channel)).slice(invites.length?-1:-2)) {
+    const desktop = matchMedia('(min-width:861px) and (min-height:541px) and (orientation:landscape)').matches;
+    const count = 3;
+
+    for (const m of lines.filter(m=>!filters.has(m.channel)).slice(-count)) {
       const line=el('span','s-preview s-'+m.channel);
       const message=[m.text,m.item && '['+itemName(m.item)+']'].filter(Boolean).join(' ');
       const content=richText(message);
       content.className='s-snippet';
       line.append(el('strong','s-channel','['+channels[m.channel]+']'),
-        el('span','s-author','['+(m.name||'Hệ thống')+']'),': ',content);
+        el('span','s-author',m.name||'Hệ thống'),': ',content);
       hud.append(line);
+    }
+    if (desktop && !hud.hidden && !hud.classList.contains('chat-folded')) {
+      const previews = [...hud.querySelectorAll('.s-preview')];
+      const bottom = hud.getBoundingClientRect().bottom - 12;
+      // Shorten older previews first, keeping all three messages visible.
+      for (const preview of previews) {
+        if (previews.at(-1).getBoundingClientRect().bottom <= bottom) break;
+        preview.style.webkitLineClamp = '1';
+      }
     }
   }
   function roster(list,empty,dm=false) {
@@ -411,10 +470,10 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     for (const [key,label] of Object.entries(channels)) {
       if (key==='news') continue;
       const b=button(label+(key==='party'&&invites.length?' • '+invites.length:key==='friends'&&requests()?' • '+requests():key==='dm'&&unread()?' • '+unread():''),()=>switchTo(key));
-      b.setAttribute('aria-pressed',String(key===channel && !mode));
+      b.setAttribute('aria-pressed',String(key===channel && (!mode || mode==='chat')));
       nav.append(b);
     }
-    find('header span').textContent=mode?'':thread?target.name:channels[channel];
+    find('header span').textContent=mode==='chat' && team ? 'Tổ đội · '+team.members.length+'/3' : mode?'':thread?target.name:channels[channel];
     const chatting=channel==='party' && mode==='chat' && team;
     form.hidden=Boolean((mode && !chatting) || (channel==='party' && !chatting) || locked || channel==='friends' || (channel==='dm'&&!target));
     input.placeholder=attachment?'['+itemName(attachment)+']':'Nhắn '+(thread?target.name:channels[channel].toLowerCase())+'…';
@@ -426,6 +485,8 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       if (mode && ['emoji','bag'].includes(mode) && channel==='party') {mode='chat';render();return;}
       if (mode) switchTo(channel,target); else switchTo('dm');
     },'s-back'));
+    panel.toggleAttribute('data-team-chat',Boolean(chatting));
+    panel.dataset.channel=channel;
     if (channel==='party' && !mode) partyPanel();
     else if (mode==='tools') tools();
     else if (mode==='report') report();
@@ -482,7 +543,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
   hud.addEventListener('animationend',e=>{
     if (e.animationName==='transmission-glow') hud.classList.remove('s-pulse');
   });
-  panel.addEventListener('close',()=>{hud.blur();});
+  panel.addEventListener('close',()=>{openChat.blur();});
   find('.s-settings').onclick=()=>{mode=mode==='tools'?null:'tools';status.textContent='';render();};
   find('.s-emoji').append(face(0));
   find('.s-emoji').onclick=()=>{mode='emoji';render();};
@@ -558,6 +619,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       drawHud();
       if (panel.open && channel==='party' && !mode) render();
     }
+    refreshPartySummary();
     socialScene.muted=fighting();
     selection.tick(key && enabled() && !fighting(),isDialogOpen());
     if (panel.open && (!enabled() || fighting())) panel.close();
@@ -570,7 +632,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     if (key && panel.open && channel==='friends' && !mode && Date.now()-lastSync>10000) sync();
   },250);
   drawHud();
-  return {showMember:selection.showMember,markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open(),invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
+  return {showMember:selection.showMember,markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open(),invite(){show(null,'friends');},select(pixels) {
     const actor=socialScene.hit(pixels);
     if (!actor || !enabled() || fighting()) return false;
     selection.select(actor);

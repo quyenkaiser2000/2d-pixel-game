@@ -1,5 +1,5 @@
 :is(#alchemist-button,#alchemist-dialog) .hud-shortcut-icon {
-  background:url("../../assets/ui/alchemy/ho-mach.png") center/contain no-repeat
+  background:url("../../assets/ui/menu/alchemist.png") center/contain no-repeat
 }
 #alchemist-dialog {
   --jade:#8fe5c4;

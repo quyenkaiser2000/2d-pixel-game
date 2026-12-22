@@ -54,6 +54,8 @@ export function bindPetHud(panel,open,send,report){
     const text=shown?.wait?'Hồi · '+shown.wait+'s':animal.deployed?name:'Triệu thú';
     if(label.textContent!==text)label.textContent=text;
     hp.hidden=!shown;hp.max=shown?.max??1;hp.value=shown?.hp??0;
+    host.dataset.state=shown?.wait?'waiting':shown?'active':'rest';
+    toggle.setAttribute('aria-label','Linh thú · '+text+(shown?' · '+shown.hp+'/'+shown.max:''));
     toggle.title=name+(shown?' · '+shown.hp+'/'+shown.max:'');
     recall.textContent=animal.deployed?'Thu về':'Xuất chiến';
   };

@@ -112,7 +112,7 @@ export const maps = new Map([
   ['xich-diem',{
     name:'Xích Diễm Địa Cung',highRes:true,
     renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
-    assets:{palace:new URL('../../assets/maps/xich-diem/dia-cung.png',import.meta.url).href},
+    assets:{palaceOverview:new URL('../../assets/maps/xich-diem/overview.webp?v=awakened-halls',import.meta.url).href},
     load:()=>import('./xich-diem/map.js')
   }],
   ['thien-loi',{

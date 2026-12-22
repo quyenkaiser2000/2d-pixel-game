@@ -5,6 +5,7 @@ import {smallSprite} from '../tong-mon/static-sprite.js';
 import {arc,contour,diamond,outline,TAU,wash} from '../tong-mon/inlay-art.js';
 import {gates,bossSeat,den} from './layout.js';
 import {fixtures,drawInMs,releaseMs} from './landmarks.js';
+import {drawSealLocks} from '../trial-seal.js';
 
 const {sin,cos,PI}=Math;
 const stone=['#505d50','#636d5a','#586b5a','#59645b','#697462'];
@@ -165,29 +166,9 @@ const thresholds=gates.map(([x,y,w,h],index)=>{
   return {x,y,w,h,half:span/2,lamps};
 });
 
-// Pin the bars to the two collision thresholds. Keep the lock in screen
-// pixels so that it remains readable when the whole dungeon fits in view.
 export function drawSealedPasses(g,left,top,scale,whole){
-  for(const {x,y,w,h} of thresholds){
-    const u=left+x*scale,v=top+y*scale,dx=w*scale/2,dy=h*scale/2;
-    if(u+dx<-14||v+dy<-14||u-dx>g.canvas.width+14||v-dy>g.canvas.height+14)continue;
-    g.save();
-    g.translate(Math.round(u),Math.round(v));
-    g.lineCap='round';
-    const ends=[[-dx,-dy],[dx,dy]];
-    stroke(g,ends,'#0a222a',whole?5:7);
-    stroke(g,ends,'#78ecc1',whole?2:3);
-    for(const [a,b] of ends)diamond(g,a,b,2.5,3,'#ffe09a');
-    if(!whole)g.scale(1.35,1.35);
-    ellipse(g,'#112932',0,0,9,9);
-    arc(g,0,0,8,8,0,TAU,'#81ebbe',1.2);
-    arc(g,0,-1,3,4,Math.PI,TAU,'#ffde95',1.8);
-    g.fillStyle='#ffde95';g.fillRect(-4,-1,8,6);
-    g.fillStyle='#183032';g.fillRect(-1,.5,2,3);
-    g.restore();
-  }
+  drawSealLocks(g,left,top,scale,whole,thresholds);
 }
-
 function curtain(g,vertical,len,half,t,fade,reduced){
   // Project the seal across the path. Height always points up on screen,
   // including the east gate, which is seen almost edge-on.

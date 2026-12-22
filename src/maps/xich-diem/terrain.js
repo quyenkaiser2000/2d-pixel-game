@@ -1,153 +1,184 @@
 import {createDungeonTiles} from '../dungeon-tiles.js';
-import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
-import {field} from '../tong-mon/terrain-field.js';
-import {wash,arc,diamond,TAU,beveled,outline,path} from '../tong-mon/inlay-art.js';
-import {surveyRoad,layRoadStone} from '../snow-road-art.js';
-import {createSnowBridge} from '../snow-bridge.js';
-import {landscape,cols,rows,RIDGE,ROAD,LAVA,DECK,bridges,paths,courts} from './layout.js';
+import {canvas} from '../../engine/pixels.js';
+import {graphics} from '../../engine/graphics.js';
+import {createLavaFlow} from './lava-flow.js';
+import {projectGroundTile} from '../../engine/elevation.js';
+import {field,fieldNode} from '../tong-mon/terrain-field.js';
+import {landscape,cell,cols,rows,RIDGE,ROAD,LAVA,DECK,courts} from './layout.js';
+import {terrainHeightAt,surfaceHeightAt} from './elevation.js';
+import {terraces} from './court-plan.js';
+import {drawRidges} from './basalt.js';
+import {magmaPixel,drawBanks,drawMagma} from './magma.js';
+import {drawBridges,drawCourtLight,paintCourt,courtPad} from './masonry.js';
+import {drawCauseway} from './causeway.js';
+import {drawAsh} from './ash.js';
+import {drawHabitats} from './habitats.js';
+import {vents} from './throne.js';
+export {paintCourt};
 
-const span=320;
-const paving=['#796459','#69595a','#8b7160','#725f59','#64545a'];
-const roads=paths.flatMap((route,r)=>surveyRoad(route,()=>25).map((p,i)=>({...p,seed:719*r+31*i})));
-const magma=[[61,32,46],[94,35,39],[158,42,28],[207,54,20],[244,77,18],[255,125,24],[255,182,47],[255,227,117]];
+export const span=320;
 const blend=(a,b,t)=>a+(b-a)*t;
-export function paintTile(left,top,surface=canvas){
-  const base=surface(span,span),soil=base.getContext('2d'),{at,dry}=landscape();
-  // Retain the exact hot spans so the road survey and gravel can never
-  // stamp a stray stone on the interpolated edge of a lava channel.
+const nodes=span/cell+1;
+function sample(values,k,u,v){
+  return blend(blend(values[k],values[k+1],u),blend(values[k+nodes],values[k+nodes+1],u),v);
+}
+// Diffuse the hot rim and the occlusion from the walls across adjacent
+// floor cells. The stencil spans 9 cells east/west and 6 north/south.
+// Read each cell once and reuse it for the heat, traffic and lava masks.
+const padX=9,padY=6,stride=nodes+2*padX;
+export function tileRelief(left,top,at){
+  const tile=new Uint8Array(stride*(nodes+2*padY));
+  for(let j=-padY,k=0;j<nodes+padY;j++)for(let i=-padX;i<nodes+padX;i++)
+    tile[k++]=at(left+i*cell,top+j*cell);
+  const light=new Float32Array(nodes*nodes),traffic=new Float32Array(nodes*nodes);
+  const molten=new Uint8Array(nodes*nodes),rock=new Uint8Array(nodes*nodes);
+  for(let j=0,k=0;j<nodes;j++)for(let i=0;i<nodes;i++,k++){
+    const origin=(j+padY)*stride+i+padX;
+    molten[k]=tile[origin]===LAVA||tile[origin]===DECK;
+    rock[k]=tile[origin]===RIDGE;
+    let value=0,wear=0;
+    for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++){
+      const d=u*u+v*v;
+      if(d>10)continue;
+      const kind=tile[origin+u*3+v*2*stride];
+      if(kind===LAVA)value+=(11-d)*.032;
+      if(kind===RIDGE)value-=(11-d)*.023;
+      if(kind===ROAD||kind===DECK)wear+=11-d;
+    }
+    light[k]=value;
+    traffic[k]=wear/191;
+  }
+  return {light,traffic,molten,rock};
+}
+
+// A regular noise band needs only two interpolated rows to sample any
+// point. Cache the horizontal blends at lattice boundaries; Float64 keeps
+// exactly the same order and precision as field(), including at tile seams.
+const smooth=t=>t*t*(3-2*t);
+export function tileField(left,top,dx,dy,seed){
+  const width=span/2,y0=Math.floor(top/dy),height=Math.floor((top+span)/dy)-y0+2;
+  const values=new Float64Array(height*width);
+  for(let i=0;i<width;i++){
+    const x=(left+2*i)/dx,k=Math.floor(x),u=smooth(x-k);
+    for(let j=0;j<height;j++)
+      values[j*width+i]=blend(fieldNode(k,y0+j,seed),fieldNode(k+1,y0+j,seed),u);
+  }
+  const offsets=new Uint32Array(width),weights=new Float64Array(width);
+  for(let j=0;j<width;j++){
+    const y=(top+2*j)/dy,k=Math.floor(y);
+    offsets[j]=(k-y0)*width;
+    weights[j]=smooth(y-k);
+  }
+  return (i,j)=>{
+    const index=offsets[j/2]+i/2;
+    return blend(values[index],values[index+width],weights[j/2]);
+  };
+}
+
+export function paintPlanTile(left,top,surface=canvas){
+  const base=surface(span,span),soil=base.getContext('2d'),{at}=landscape();
+  const {light,traffic,molten,rock}=tileRelief(left,top,at);
+  const broadAt=tileField(left,top,104,77,772),mediumAt=tileField(left,top,29,18,615);
+  const grainAt=tileField(left,top,8,5,873);
   const mask=new Path2D();
   mask.rect(0,0,span,span);
   let start=-1;
   const pixels=soil.createImageData(span,span),d=pixels.data;
+  const rgba=new Uint32Array(d.buffer,d.byteOffset,d.byteLength/4);
   for(let j=0;j<span;j+=2)for(let i=0;i<span;i+=2){
-    const x=left+i,y=top+j,u=x-x%8,v=y-y%8;
-    const a=at(u,v),b=at(u+8,v),c=at(u,v+8),e=at(u+8,v+8);
-    const weight=k=>blend(blend(+(a===k),+(b===k),(x-u)/8),blend(+(c===k),+(e===k),(x-u)/8),(y-v)/8);
-    const broad=field(x/104,y/77,772),medium=field(x/29,y/18,615),grain=field(x/8,y/5,873);
-    // Broad stepped colour fields, with small breaks only along their edges.
-    const relief=broad*.68+medium*.24+grain*.08;
-    const hot=weight(LAVA)+weight(DECK),road=weight(ROAD),ridge=weight(RIDGE);
+    const x=left+i,y=top+j,u=(i%cell)/cell,v=(j%cell)/cell;
+    const k=Math.floor(j/cell)*nodes+Math.floor(i/cell);
+    const broad=broadAt(i,j),medium=mediumAt(i,j),grain=grainAt(i,j);
+    const hot=sample(molten,k,u,v);
     if(hot&&start<0)start=i;
     if(start>=0&&(!hot||i===span-2)){
       mask.rect(start,j,i-start+(hot?2:0),2);
       start=-1;
     }
-    const light=Math.round(relief*6)*6-17+(grain>.75?6:grain<.23?-5:0);
-    const vein=Math.abs(.52-field(x/43+medium*.6,y/24+broad,53));
-    const flow=vein<.047?7:Math.floor((.48*medium+.35*broad+.17*grain)*8);
-    const glow=(at(x-48,y)===LAVA)+(at(x+48,y)===LAVA)+(at(x,y+40)===LAVA)+(at(x,y-40)===LAVA);
-    const lava=magma[hot<.28?0:hot<.8?6:flow];
-    for(let k=0;k<3;k++){
-      const ash=[62,53,59][k]+light+glow*[26,6,-3][k]+road*[38,29,19][k]*(.45+medium);
-      const color=blend(ash,[28,23,37][k],ridge*.92);
-      const z=(j*span+i)*4+k;
-      d[z]=d[z+4]=d[z+span*4]=d[z+span*4+4]=hot?lava[k]+light*.6:color;
+    const pos=j*span+i,z=pos*4;
+    let red,green,blue;
+    if(hot){
+      [red,green,blue]=magmaPixel(x,y,hot,broad,medium,grain);
+    }else{
+      // Wind-blown ash fills the hollows between cold flows. Bend the thin
+      // deposits with the broad relief so their exposed edges run together.
+      const flow=field(x*.009-y*.008+broad*.8,y*.026+x*.006+medium*.39+1.6*broad,61);
+      const dust=field(x*.014+y*.009,y*.071-x*.012+flow*1.4+grain*.23,75);
+      const crust=flow*.57+broad*.28+medium*.12+grain*.03;
+      const shelf=crust<.38?-7:crust<.405?-11:crust<.423?6:crust>.64?6:0;
+      const lee=dust*.51+medium*.36+grain*.13;
+      const silt=lee>.61?7:lee>.55?3:lee<.32?-4:0;
+      const ash=Math.floor((broad*.35+medium*.37+grain*.15+dust*.13)*9)*4-16+shelf+silt;
+      const ambient=sample(light,k,u,v),heat=Math.max(0,ambient),occlusion=Math.min(0,ambient)*6;
+      // Traffic polishes exposed rock, but the shoulder grades back to
+      // cinders rather than tracing the edge of the coarse navigation mask.
+      const wear=sample(traffic,k,u,v)*(.5+grain*.28+dust*.37);
+      const soot=sample(rock,k,u,v)*.86;
+      const cool=Math.max(0,Math.min(1,(4000-x)/2250));
+      red=blend(66+ash+heat*15+wear*28-10*cool+occlusion,27+ash*.48,soot);
+      green=blend(49+ash*.88+heat*3+wear*20+occlusion,19+ash*.46,soot);
+      blue=blend(56+ash*.78+wear*13+7*cool-4*heat+occlusion*.6,34+ash*.58,soot);
     }
-    const z=(j*span+i)*4+3;
-    d[z]=d[z+4]=d[z+span*4]=d[z+span*4+4]=255;
+    d[z]=red;d[z+1]=green;d[z+2]=blue;d[z+3]=255;
+    rgba[pos+1]=rgba[pos+span]=rgba[pos+span+1]=rgba[pos];
   }
   soil.putImageData(pixels,0,0);
-  const g=soil;
-  g.clip(mask,'evenodd');
-  g.translate(-left,-top);
-  for(const {x,y,point,seed,drift} of roads){
-    if(x<left-54||y<top-54||x>left+span+54||y>top+span+54||at(x,y)!==ROAD)continue;
-    const rand=randomFrom(seed+734);
-    g.globalAlpha=.84;
-    for(let m=-2;m<=2;m++){
-      if(rand()>.93-.22*Math.abs(m))continue;
-      layRoadStone(g,point,m*16+drift+rand()*3,5+rand()*1.7,6+rand()*2,rand,paving);
-    }
-  }
-  g.globalAlpha=1;
-  for(let y=top-16;y<top+span+16;y+=8)for(let x=left-16;x<left+span+16;x+=8){
-    const rand=randomFrom(x*137+y*379);
-    if(rand()>.095||!dry(x-12,y-10,x+12,y+10))continue;
-    const u=x+rand()*6-3,v=y+rand()*6-3,r=1+rand()**3*6;
-    ellipse(g,'#160f1eab',u,v+2,r+1,r*.6);
-    ellipse(g,'#322633',u,v,r,r*.59);
-    ellipse(g,'#79605b',u-1,v-r*.32,r*.84,r*.24);
-    if(rand()<.15){g.fillStyle='#ff8c42';g.fillRect(u,v,2,1);}
-  }
-  return base;
-}
-
-export function paintCourt(x,y,w,h,surface=canvas){
-  const img=surface(4*w+160,4*h+160),g=img.getContext('2d'),rng=randomFrom(x+y);
-  g.scale(2,2);g.translate(w+40,h+40);
-  const cut=Math.round(h*.42),rim=r=>beveled(0,0,w-r,h-r,cut-r*.5);
-  polygon(g,'#191320',rim(-6));
-  g.save();path(g,rim(0));g.clip();
-  for(let j=-h;j<h;j+=21)for(let i=-w-55;i<w;i+=56){
-    const a=i+(j+h)%42;
-    polygon(g,['#51454a','#493f47','#53464b','#58494b'][Math.floor(rng()*4)],beveled(a+28,j+10,27.6,10,2));
-    g.fillStyle='#c48c7055';g.fillRect(a+2,j,51,1);
-    for(let n=0;n<6;n++){g.fillStyle=n%2?'#201b2626':'#d4a87613';g.fillRect(a+rng()*48,j+rng()*18,rng()*8+1,2);}
-  }
+  const image=surface(span*2,span*2),g=image.getContext('2d');
+  g.imageSmoothingEnabled=false;g.scale(2,2);g.drawImage(base,0,0);
+  g.save();g.clip(mask,'evenodd');g.translate(-left,-top);
+  drawAsh(g,left,top,span,at);
+  drawHabitats(g,left,top,span);
+  drawRidges(g,left,top,span,at,surface);
+  drawCauseway(g,left,top,span,at);
   g.restore();
-  for(const r of [0,4,13,17]){
-    outline(g,rim(r),'#241c26',4);outline(g,rim(r),r===4?'#e5a45f':'#966448',1.5);
-  }
-  for(const [u,v] of rim(8)){diamond(g,u,v,12,7,'#2c1a29');diamond(g,u,v,8,4,'#ffb84b');}
-  g.scale(1,.59);
-  const radius=Math.min(w*.68,h*1.27);
-  ellipse(g,'#201a29ba',0,0,radius,radius);
-  for(const r of [1,.96,.78,.74,.37,.33]){
-    arc(g,0,0,r*radius,r*radius,0,TAU,'#190f1a',5);
-    arc(g,0,0,r*radius,r*radius,0,TAU,'#cf8750',2);
-  }
-  for(let i=0;i<16;i++){
-    g.rotate(TAU/16);
-    const r=radius;
-    outline(g,[[.37*r,0],[.57*r,-r*.084],[.74*r,0],[.52*r,.056*r]],'#ba7144',2);
-    diamond(g,.87*r,0,.08*r,.12*r,'#986039');
-    diamond(g,.87*r,0,.065*r,.092*r,i%2?'#342330':'#ff812f');
-    for(const a of [-.16,.16])g.fillStyle='#dfa467',g.fillRect(.8*r,a*r,.1*r,2);
-  }
-  wash(g,0,0,radius*.45,radius*.45,'#ff6924bb');
-  return img;
-}
-export function createGround(){
-  const tiles=createDungeonTiles('xich-diem',span,paintTile,80,courts);
-  const deck=createSnowBridge(56,17,()=>0,false,{density:10,smooth:false});
-  const draw=(g,{x,y,width,height})=>{
-    tiles(g,x,y,width,height);
-    courts.forEach(([u,v,w,h])=>{
-      if(u+w+40<x||u-w-40>x+width||v+h+40<y||v-h-40>y+height)return;
-      const image=tiles.court(u,v,w,h,paintCourt);
-      g.drawImage(image,u-w-40,v-h-40,2*w+80,2*h+80);
-    });
-    bridges.forEach(([u,v,w,h])=>{
-      if(Math.abs(u-x-width/2)>width/2+w||Math.abs(v-y-height/2)>height/2+h)return;
-      g.save();g.translate(u,v);g.scale(w/112,h/34);
-      deck.deck(g,0,0);
-      // Cast iron plates between the two lantern rails.
-      for(let n=-56;n<56;n+=8){
-        for(const j of [-10,0,10]){
-          const plate=beveled(n+4,j,4,5,.5);
-          polygon(g,n%16?'#49404a':'#51464a',plate);
-          outline(g,plate,'#221e2a',.48);
-          for(const side of [-1,1])ellipse(g,'#ce9054',n+4+side*2.9,j-3.6,.31,.28);
-        }
-      }
-      for(const side of [-1,1]){
-        g.fillStyle='#cc8245';g.fillRect(-56,side*14,112,.45);
-      }
-      deck.drawRail(g,0,-17,true);g.restore();
-    });
-  };
-  draw.front=(g,hero)=>frontRails(g,deck,hero);
-  draw.dispose=tiles.dispose;
-  return draw;
+  g.translate(-left,-top);
+  drawBanks(g,left,top,span,at);
+  return image;
 }
 
-function frontRails(g,deck,hero){
-  bridges.forEach(([x,y,w,h])=>{
-
-    g.save();g.translate(x,y);g.scale(w/112,h/34);
-    if(hero&&Math.abs(hero.x-x)<w/2&&Math.abs(hero.y-y-h/2)<30)g.globalAlpha=.48;
-    deck.drawRail(g,0,17,false);g.restore();
+// Each tile seam crosses a level landing. Only allocate the height difference
+// inside this row: a flat stretch of lava needs no projection buffer at all.
+export function paintTile(left,top,surface=canvas){
+  const image=paintPlanTile(left,top,surface);
+  const high=terrainHeightAt(left,top),low=terrainHeightAt(left,top+span);
+  if(high===low)return image;
+  return projectGroundTile(image,left,top,span,surface,{
+    maxRise:high-low,surfaceHeightAt:(x,y)=>terrainHeightAt(x,y)-low
   });
+}
+export function drawGroundTile(g,image,x,y,snap,flow,t){
+  const left=snap(x),top=snap(y-terrainHeightAt(x,y));
+  const bottom=snap(y+span-terrainHeightAt(x,y+span));
+  const w=snap(x+span)-left,h=bottom-top;
+  g.drawImage(image,left,top,w,h);
+  if(flow)flow(g,left,top,w,h,x,y,t,image);
+}
+
+export function createGround(){
+  const tiles=createDungeonTiles('xich-diem',span,paintTile,60,courts);
+  const {at}=landscape();
+  const flow=createLavaFlow(at,span);
+  const draw=(g,bounds,t,reduced,hall,view)=>{
+    const {x,y,width,height}=bounds;
+    const scale=g.getTransform().a,snap=v=>Math.round(v*scale)/scale;
+    const moving=graphics.water&&!reduced;
+    tiles(g,x,y,width,height,(ctx,image,u,v)=>drawGroundTile(ctx,image,u,v,snap,moving&&flow,t));
+    drawMagma(g,bounds,t,reduced,at,terrainHeightAt);
+    if(hall)vents(g,view,t,reduced,hall);
+    for(const terrace of terraces){
+      const {x:u,y:v,w,h}=terrace;
+      if(u+w+courtPad<x||u-w-courtPad>x+width||v+h+courtPad<y||v-h-courtPad>y+height)continue;
+      const py=v-surfaceHeightAt(u,v);
+      const image=tiles.court(u,v,w,h,paintCourt);
+      g.save();g.imageSmoothingEnabled=true;
+      g.drawImage(image,u-w-courtPad,py-h-courtPad,2*(w+courtPad),2*(h+courtPad));
+      g.restore();
+      drawCourtLight(g,terrace,py,t,reduced);
+    }
+    drawBridges(g,bounds,t,reduced,surfaceHeightAt);
+  };
+  draw.dispose=()=>{flow.dispose();tiles.dispose();};
+  return draw;
 }
 export function overview(){
   const map=canvas(cols,rows),g=map.getContext('2d'),{grid}=landscape();

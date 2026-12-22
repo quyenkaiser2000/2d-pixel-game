@@ -6,7 +6,7 @@ import {drawGoldenWolf} from './golden-wolf-fx.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {flyingSwordEffect, flyingSwordTiming, ringHeight, ringRadius} from '../skills/flying-sword.js';
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
-import {moonSwordBladeAxes, moonSwordRecallStage, moonSwordSweepStages, moonSwordVolley} from '../skills/moon-sword.js';
+import {moonSwordBladeAxes, moonSwordRecallStage, moonSwordSweepStages, moonSwordTilt, moonSwordVolley} from '../skills/moon-sword.js';
 import {swordDomainEffect, swordDomainFlight, swordDomainTiming} from '../skills/sword-domain.js';
 import {riftProgress,swordArts} from '../skills/sword-arts.js';
 
@@ -200,10 +200,14 @@ function moon(ctx,project,cast,front,x,y) {
   if (!front) {
     const stage=next ?? moonSwordRecallStage;
     const warning=.64+.36*seg(t,stage.at-.18,stage.at);
-    if (next) ring(ctx,x,y,next.outer,warning);
-    if (t<at) ring(ctx,x,y,moonSwordRecallStage.outer,warning);
+    if (next) ring(ctx,x,y,next.outer,warning,true,1,moonSwordTilt);
+    if (t<at) ring(ctx,x,y,moonSwordRecallStage.outer,warning,true,1,moonSwordTilt);
     if (t>=at-.24 && t<at+duration) {
-      for (const axis of moonSwordBladeAxes) lane(ctx,x,y,axis,Math.max(inner,distance),reach,half,true,.75);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(1,moonSwordTilt);
+      for (const axis of moonSwordBladeAxes) lane(ctx,0,0,axis,Math.max(inner,distance),reach,half,true,.75);
+      ctx.restore();
     }
   } else {
     const [sweep]=moonSwordSweepStages;
@@ -212,7 +216,7 @@ function moon(ctx,project,cast,front,x,y) {
     const spin=t<at ? 1.45*t+2.8*t*t : 0;
     for (let i=0;i<moonSwordBladeAxes.length;i++) {
       const a=i*TAU/moonSwordBladeAxes.length+spin;
-      blade(ctx,...project(cast.x+Math.cos(a)*radius,cast.y+Math.sin(a)*radius,10),
+      blade(ctx,...project(cast.x+Math.cos(a)*radius,cast.y+Math.sin(a)*radius*moonSwordTilt,10),
         t<at?a+Math.PI/2:a,.46,.84*(1-seg(t,at+duration,at+duration+.14)));
     }
   }

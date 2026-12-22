@@ -41,6 +41,7 @@ import { createFlyingSwordFx, flyingSwordScales, seedEvents } from '../effects/f
 import { createHeavenBladeCast, heavenBladeAim, heavenBladeEffect, heavenBladeLockEnd, heavenBladeSkillId } from './heaven-blade.js';
 import { createHeavenBladeFx, heavenBladeSwordScales } from '../effects/heaven-blade-fx.js';
 import { warmSwordSprites } from '../effects/sword-sprite.js';
+import { qiArt, riteArt, stamp } from '../effects/qi-art.js';
 import { moonSwordSkill, moonSwordLife, moonSwordRecallStage, advanceMoonSword } from './moon-sword.js';
 import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
 import { advanceHeavenSword, getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill } from './heaven-sword.js';
@@ -160,6 +161,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   let localBladeId = 0;
   const guardFx = createSwordGuardFx(reducedEffects);
   let guardUntil = 0;
+  const qiAtlases = {qi:daoAtlases?.pixel, rite:swordArtAtlas};
   const moonFx = createMoonSwordFx(abilityDetail);
   const heavenFx = createHeavenSwordFx(abilityDetail);
   const guardianFx = createGuardianSwordFx(abilityDetail);
@@ -581,12 +583,25 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return true;
   }
 
+  // Phá Phong xuyên qua ai thì để lại trên người đó một nhát cắt.
+  const lungeCuts = [];
+  function drawLungeCuts(ctx, project) {
+    const now = performance.now();
+    while (lungeCuts.length && now-lungeCuts[0].at>=300) lungeCuts.shift();
+    for (const {x,y,angle,at} of lungeCuts) {
+      const u = (now-at)/300, [sx,sy] = project(x,y,18);
+      stamp(ctx,qiAtlases.qi,qiArt.burst(Math.floor(u*8)),sx,sy,74,74,{angle,alpha:1-u*u});
+      stamp(ctx,qiAtlases.rite,riteArt.cut,sx,sy,104,22*(1-u),{angle:angle-.75,alpha:1-u,light:true});
+    }
+  }
+
   function strikeAlongLunge(from,axis) {
     for (const target of pveSwordTargets()) {
       if (lungeHits.has(target.key) || !swordLungeHits(from,hero,axis,target) || !swordPathClear(from,target)) continue;
       lungeHits.add(target.key);
       hitSwordTarget(phaPhongKiemSkill.id,lungeHits,target,axis,phaPhongKiemEffect.damageMultiplier);
       swordKick(effects,'sword-lunge',dash.direction);
+      lungeCuts.push({x:target.x,y:target.y,angle:Math.atan2(axis.y,axis.x),at:performance.now()});
       playCombatCue('sword-heavy');
       burst(target.x,target.y,18,dash.direction,reducedEffects.matches?3:8,true);
     }
@@ -1714,16 +1729,17 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         guard:guards, guardian:guardians, localGuardian:guardianCast,wolves:goldenWolves,
         arts:layer==='front' || !artCasts.length ? artCasts : artCasts.filter(c=>!groundArt(c))
       },abilityDetail.matches,goldenWolfSprites);
-      swordFx.draw(ctx, project, layer, rich.flying);
+      swordFx.draw(ctx, project, layer, rich.flying, qiAtlases);
       const stunned = layer==='front' ? remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []) : [];
       domainFx.draw(ctx, project, layer, rich.domain, stunned, now);
       bladeFx.draw(ctx, project, layer, rich.cleave, swordArtAtlas);
       guardFx.draw(ctx, project, layer, rich.guard, now);
-      moonFx.draw(ctx, project, layer, rich.moon);
+      moonFx.draw(ctx, project, layer, rich.moon, qiAtlases);
       heavenFx.draw(ctx, project, layer, rich.heaven);
       drawGoldenWolf(ctx,project,layer,rich.wolves,goldenWolfSprites,abilityDetail.matches);
       if (rich.arts.length) drawSwordArts(ctx,project,layer,rich.arts,swordArtAtlas,swordImpactAtlas,abilityDetail.matches);
-      if (rich.guardian.length) guardianFx.draw(ctx,project,layer,rich.guardian);
+      if (rich.guardian.length) guardianFx.draw(ctx,project,layer,rich.guardian,qiAtlases);
+      if (layer==='front') drawLungeCuts(ctx,project);
     },
     spiritCasterPose, remoteCasterPose, captureSwordAim, withSwordAim,
     pvpMotion:fluidSwordMovement,

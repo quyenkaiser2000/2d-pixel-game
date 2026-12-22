@@ -35,7 +35,8 @@ test('Trong tháp, chém thường và nhân vật chưa thức tỉnh không t�
   }
 });
 
-test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi đánh lại, đổi tầng và vào tháp tuần',()=>{
+test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi đánh lại, đổi tầng và vào tháp tuần',t=>{
+  t.mock.method(Math,'random',()=>.99); // Không bạo kích, để sát thương mỗi lần chạy như nhau.
   const duel=challenge();
   assert.equal(cast(duel,'sword-domain',.5).ng??0,0);
   duel.advance(.5);
@@ -44,9 +45,13 @@ test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi 
   assert.ok(first.ngEffects[0]>0);
   duel.advance(3); // Include the final explosion of the same Kiếm Vực.
   assert.equal(duel.snapshot().hero.ng,1);
-  assert.equal(cast(duel,'heaven-blade',2.5).ng,2);
-  assert.equal(cast(duel,'heaven-sword',2.5).ng,3);
-  assert.equal(cast(duel,'sword-lunge',3.5).ng,4);
+  // Hồi đầy máu sói trước mỗi chiêu, để nó sống tới vụ nổ Ngũ Hành.
+  const wolf=duel.focus();
+  for (const [action,seconds,count] of [['heaven-blade',2.5,2],['heaven-sword',2.5,3],['sword-lunge',3.5,4]]) {
+    wolf.hp=wolf.maxHp;
+    assert.equal(cast(duel,action,seconds).ng,count);
+  }
+  wolf.hp=wolf.maxHp;
   const fifth=cast(duel,'moon-sword',1.75);
   assert.equal(fifth.ng,5);
   assert.deepEqual(fifth.ngBurst.slice(0,2),[fifth.x,fifth.y]);
@@ -54,8 +59,7 @@ test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi 
   replica.accept(duel.snapshot());
   assert.equal(replica.hero.ngCount,5);
   assert.equal(replica.hero.ngBurst.x,fifth.x);
-  const wolf=duel.focus();
-  wolf.hp=wolf.maxHp; // Đủ máu để đo trọn vụ nổ sau các chiêu phía trên.
+  wolf.hp=wolf.maxHp;
   const {hp}=wolf;
   duel.advance(convergence.windupMs/1000);
   assert.equal(hp-wolf.hp,calculateHitDamage(convergence.damage,duel.hero.player.stats.attack,wolf.defense));

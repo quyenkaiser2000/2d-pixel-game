@@ -1,3 +1,4 @@
+import {advanceMoonSword,moonSwordSweepStages,moonSwordTilt} from '../src/skills/moon-sword.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getSpiritStones } from '../src/characters/currency.js';
@@ -550,7 +551,7 @@ test('Ngự Kiếm Phi Hồng ghi từng thanh và vụ nổ với hệ số ri�
 
 test('Lưỡng Nghi Hồi Kiếm giữ tâm tại chỗ, quét ba nhịp rồi phóng kiếm theo hướng', () => {
   const posts = [
-    [0,0], [80,0], [0,80], [50,0], [110,0], [110,18], [117,0]
+    [0,0], [100,0], [0,64], [62,0], [137,0], [137,18], [146,0]
   ].map(([dx,dy]) => ({x:100+dx, y:102+dy, recoil:0}));
   Object.assign(posts[1], {hitTechnique:2, hitDirection:-1});
   const {combat, hero, advanceFrames} = prepareCombat(undefined, undefined, undefined, {trainingPosts:posts});
@@ -586,11 +587,22 @@ test('Lưỡng Nghi Hồi Kiếm giữ tâm tại chỗ, quét ba nhịp rồi p
   advanceFrames(4);
   assert.deepEqual(hits(), [1,4,3,2,0,0,0]);
   // Mục tiêu đã trúng chuyển tới hướng khác trước khi kiếm tới, không bị tính lần hai.
-  Object.assign(posts[1], {x:155,y:102 + 55*Math.sqrt(3)});
+  Object.assign(posts[1], {x:168,y:102 + 68*Math.sqrt(3)*moonSwordTilt});
   advanceFrames(3);
   assert.deepEqual(hits(), [1,4,3,2,1,0,0]);
   advanceFrames(15);
   assert.deepEqual(hits(), [1,4,3,2,1,0,0]);
+});
+
+test('Vành quét của Lưỡng Nghi Hồi Kiếm dẹt theo mặt sàn, đúng bằng vòng báo', () => {
+  const {inner,outer,at} = moonSwordSweepStages[0];
+  for (const angle of [0,.7,Math.PI/2,2.5,4]) {
+    const place = (key,r) => ({key,x:300+Math.cos(angle)*r,y:200+Math.sin(angle)*r*moonSwordTilt});
+    const targets = [place('tâm',inner-1),place('vành trong',inner+1),place('vành ngoài',outer-1),place('ngoài',outer+1)];
+    const hits = [];
+    advanceMoonSword({x:300,y:200,stage:0},at,() => targets,({key}) => hits.push(key));
+    assert.deepEqual(hits,['vành trong','vành ngoài']);
+  }
 });
 
 test('Lưỡng Nghi Hồi Kiếm tính phòng ngự của Tuyết Lang trên mỗi nhịp trúng', () => {

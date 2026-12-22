@@ -8,6 +8,7 @@
    vết nứt, kiếm cắm vỡ tung. */
 import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, seg, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {DUST, GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, spriteSword as sword} from './pixel-fx/sword-art.js';
+import {paleArt, qiArt, riteArt, stamp} from './qi-art.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
 
 // Cỡ kiếm (k * .6 như spriteSword) của các thanh kiếm bay.
@@ -195,16 +196,6 @@ function drawExplosionBack(p, project, event, t, reduced) {
   const age = t - event.t;
   if (age < 0 || age > explosionLife) return;
   const [x, y] = project(event.x, event.y, 0);
-  const R = flyingSwordEffect.explosionRadius;
-  const u = seg(age, 0, .45), k = 1 - seg(age, .5, explosionLife);
-  // Ấn trận vàng nở trên đất, vạch nan sáng.
-  const rx = R * .5 + R * 1.3 * ease.outCubic(u), ry = rx * .42;
-  p.ellipseRing(x, y, rx, ry, 2.6, v => (v > .5 ? GOLD[5] : GOLD[3]), k);
-  p.ellipseRing(x, y, rx * .7, ry * .7, 1.4, JADE[5], k * .9);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU + .2, ca = Math.cos(a), sa = Math.sin(a);
-    p.line(x + ca * rx * .35, y + sa * ry * .35, x + ca * rx * .7, y + sa * ry * .7, i % 2 ? GOLD[5] : JADE[6], k);
-  }
   // Vết nứt tối tỏa ra trên mặt đất, viền sáng nóng lúc đầu.
   const rng = new Rng(event.seed + 40);
   const crackK = 1 - seg(age, .4, explosionLife);
@@ -219,14 +210,6 @@ function drawExplosionBack(p, project, event, t, reduced) {
       px = nx; py = ny;
     }
   }
-  // Sóng xung kích quét trên đất.
-  const w = seg(age, 0, .4);
-  if (w < 1) {
-    const r = 10 + R * 2.2 * ease.outCubic(w);
-    p.ellipseRing(x, y, r, r * .42, Math.max(1, 4 * (1 - w)), w < .2 ? WHITE : w < .5 ? GOLD[5] : GOLD[3], 1 - w);
-    p.glowEllipse(x, y, r, r * .42, 8, GOLD[4], .5 * (1 - w));
-  }
-  p.glowEllipse(x, y, rx, ry, 9, GOLD[4], .45 * k);
 }
 
 function drawExplosionFront(p, project, cast, event, t, reduced) {
@@ -235,48 +218,6 @@ function drawExplosionFront(p, project, cast, event, t, reduced) {
   const [x, y] = project(event.x, event.y, 14);
   const [, groundY] = project(event.x, event.y, 0);
   const R = flyingSwordEffect.explosionRadius;
-  const rng = new Rng(event.seed);
-
-  // Cột sáng vàng dựng đứng trong vùng nổ (mọc nhanh rồi tan), như rừng kiếm quang.
-  for (let i = 0; i < (reduced ? 10 : 22); i++) {
-    const a = rng.range(0, TAU), d = R * Math.sqrt(rng.next()), h = rng.range(30, 95), delay = rng.range(0, .1), life = rng.range(.35, .6);
-    const local = age - delay;
-    if (local < 0 || local > life) continue;
-    const grow = ease.outCubic(seg(local, 0, .1)), fade = 1 - local / life;
-    const bx = x + Math.cos(a) * d, by = groundY + Math.sin(a) * d * .42;
-    p.line(bx, by, bx, by - h * grow, v => (v > .7 ? WHITE : v > .35 ? GOLD[5] : GOLD[3]), v => fade * (1 - v * .8));
-    p.glowLine(bx, by, bx, by - h * grow, 3, GOLD[5], .22 * fade);
-  }
-  // Ngôi sao lớn đập vào, nảy, lắng, vỡ.
-  const spikes = spikesFor(rng, 14, 16, 26);
-  spikes.slice().sort((a, b) => b.len - a.len).slice(0, 3).forEach(spike => { spike.len *= 1.4; });
-  const keys = [[0, 1, [GOLD[5], WHITE, WHITE, WHITE]], [.035, 1.35, [GOLD[2], GOLD[4], GOLD[5], WHITE]],
-    [.07, 1.08, [JADE[2], JADE[4], GOLD[5], WHITE]], [.105, 1.22, [JADE[1], JADE[2], JADE[3], JADE[5]]], [.14]];
-  for (let i = 0; i < keys.length - 1; i++) if (age >= keys[i][0] && age < keys[i + 1][0]) star(p, x, y, spikes, keys[i][1], keys[i][2]);
-  // Vòng xung kích phồng lên rồi vỡ thành các cung bay ra.
-  const u = seg(age, .03, .45);
-  if (u > 0 && u < 1) {
-    const r = 12 + 52 * ease.outCubic(u), th = Math.max(1, 4.4 * (1 - u) ** 1.2), broken = seg(u, .15, .6);
-    const col = u < .15 ? WHITE : u < .35 ? GOLD[5] : u < .6 ? GOLD[4] : JADE[4];
-    for (let i = 0; i < 9; i++) {
-      const a0 = (i / 9) * TAU + broken * .25, span = (TAU / 9) * (1 - broken * .55);
-      p.arc(x, y, r + broken * 8, th, a0, a0 + span, col, u < .6 ? 1 : (1 - u) / .4);
-    }
-  }
-  // Chớp sáng chéo nở ra khi ngôi sao sụp.
-  const f = (age - .04) / .32;
-  if (f > 0 && f < 1) {
-    const L = 96 * (1 - f) ** 1.3;
-    for (const [dx, dy, len] of [[1, 0, L], [0, 1, L * .5], [.7, .7, L * .2], [.7, -.7, L * .2]]) {
-      for (const s of [-1, 1]) {
-        for (let d = 1; d <= len; d++) {
-          const q = d / len;
-          p.dot(x + s * dx * d, y + s * dy * d, q < .35 ? WHITE : q < .7 ? GOLD[5] : GOLD[4], q < .7 ? 1 : (1 - f) * (1.6 - q));
-        }
-      }
-    }
-    p.glowLine(x - L, y, x + L, y, 7, GOLD[5], .6 * (1 - f));
-  }
   // Kiếm cắm trên đất vỡ tung thành mảnh ngọc.
   for (const blade of cast.blades) {
     if (blade.state !== 'stuck') continue;
@@ -285,12 +226,29 @@ function drawExplosionFront(p, project, cast, event, t, reduced) {
   }
   sparks(p, event.seed + 1, reduced ? 16 : 44, x, y, age, {speed:[160, 460], life:[.25, .6], colors:GOLD});
   sparks(p, event.seed + 2, reduced ? 6 : 18, x, y, age, {speed:[60, 200], life:[.4, .8], gravity:-90, drag:2, colors:JADE});
-  if (!reduced) dust(p, event.seed + 3, 16, x, groundY, age, R * .9, .9);
   shards(p, event.seed + 4, reduced ? 4 : 12, x, y, groundY, age, GOLD, 1.3);
-  const pop = Math.exp(-age / .07);
-  p.glow(x, y, 120, GOLD[5], .32 * pop);
-  p.glow(x, y, 60, GOLD[4], .5 * pop + .1 * (1 - seg(age, 0, .7)));
-  p.glow(x, y, 18, WHITE, .85 * pop);
+}
+
+// Kiếm trận nổ bằng hình vẽ tay: chùm ngọc lớn, chùm bạch kim lệch pha, chớp chữ thập và vòng ấn quét trên đất.
+function drawBlast(ctx, project, event, t, {qi, rite} = {}, back, reduced) {
+  const age = t - event.t;
+  if (age < 0 || age > .62) return;
+  const [x, y] = project(event.x, event.y, 0), R = flyingSwordEffect.explosionRadius;
+  if (back) {
+    for (const [lag, size] of [[0, 2.1], [.09, 2.6]]) {
+      const u = seg(age, lag, lag + .42);
+      if (u > 0 && u < 1) stamp(ctx, qi, qiArt.ring, x, y, R * size * (.3 + .7 * ease.outCubic(u)), undefined, {squash:.64, angle:age * 2.2 + lag * 9, alpha:1 - u * u, light:!reduced && lag > 0});
+    }
+    stamp(ctx, rite, riteArt.crack, x, y, R * 2.8 * ease.outCubic(seg(age, 0, .1)), R * 1.7, {alpha:1 - seg(age, .16, .5)});
+    return;
+  }
+  const frame = Math.floor(age / .05), top = y - 20, grow = 1 + .22 * ease.outCubic(seg(age, 0, .3));
+  if (frame < 8) stamp(ctx, qi, qiArt.burst(frame), x, top, R * 3.5 * grow, R * 3.5 * grow, {alpha:1 - seg(age, .3, .42)});
+  const late = Math.floor((age - .045) / .045);
+  if (late >= 0 && late < 8) stamp(ctx, paleArt(qi), qiArt.burst(late), x, top, R * 2.5 * grow, R * 2.5 * grow, {angle:.7, alpha:.95 * (1 - seg(age, .26, .4)), light:!reduced});
+  const pop = 1 - seg(age, 0, .24);
+  stamp(ctx, rite, riteArt.flare, x, top, 84 + 90 * seg(age, 0, .14), undefined, {alpha:pop * .8, light:true});
+  if (!reduced) stamp(ctx, rite, riteArt.cut, x, top + 14, 170 * ease.outCubic(seg(age, 0, .12)), 30, {alpha:pop, light:true});
 }
 
 /** Bộ vẽ cho mọi lần thi triển đang hiện trên màn (của mình và của người khác). */
@@ -331,7 +289,7 @@ export function createFlyingSwordFx(reducedEffects = {}) {
     return painter.reset();
   }
 
-  function draw(ctx, project, layer, casts) {
+  function draw(ctx, project, layer, casts, sheets) {
     if (!casts.length) return;
     // During summoning, the ring and warning markers belong to the back.
     // No front pixels exist until the first blade leaves the ring.
@@ -366,6 +324,9 @@ export function createFlyingSwordFx(reducedEffects = {}) {
       for (const event of cast.events) if (event.type === 'explosion') drawExplosionFront(p, project, cast, event, cast.t, reduced);
     }
     blit(ctx, frame, reduced ? .6 : 1);
+    for (const cast of casts) for (const event of cast.events) {
+      if (event.type === 'explosion') drawBlast(ctx, project, event, cast.t, sheets, layer === 'back', reduced);
+    }
   }
 
   return {draw};

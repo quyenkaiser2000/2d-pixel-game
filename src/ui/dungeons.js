@@ -122,7 +122,8 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     find('[data-lobby]').disabled=points()<5;
     const preview=visit && (mode!==visit.mode || party && party.destination!==selected.id);
     const members=party?.members ?? [];
-    const canStart=party?.leader && members.length>=1 && members.length<=3 && members.every(member=>member.ready);
+    // Trưởng đội mở hộp xác nhận trước. Máy chủ chỉ tạo phòng khi cả đội đồng ý.
+    const canRequestEntry=party?.leader && members.length>=1 && members.length<=3;
     count.textContent=visit?.unlimited?'Không giới hạn':`${visit?visit.limit-visit.used:'—'} / ${visit?.limit??selected.dailyLimit}`;
     modes.forEach((button,index)=>{
       button.setAttribute('aria-pressed',String(index===mode));
@@ -144,7 +145,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       label.textContent=(Number(label.dataset.iceOdds)*config.rare).toLocaleString('vi-VN')+'%';
     action.textContent=busy ? 'Đang tải…' : inside ? 'Rời bí cảnh' : loadError ? 'Thử lại' :
       visit?.active ? 'Vào phòng đội' : locked ? 'Chưa mở' : !party?'Vào một mình':party.leader?'Mở bí cảnh':'Chờ trưởng đội';
-    action.disabled=busy || (!inside && (!online() || (!loadError && (!visit || (!visit.active && (locked || party && (!canStart || preview)))))));
+    action.disabled=busy || (!inside && (!online() || (!loadError && (!visit || (!visit.active && (locked || party && (!canRequestEntry || preview)))))));
     dialog.setAttribute('aria-busy',String(busy));
 
     title.textContent=party ? 'Tổ đội · '+members.length+'/3' : 'Tổ đội';
@@ -170,7 +171,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
         exhausted?'Đã hết lượt thưởng. Bạn vẫn có thể hỗ trợ đội.' :
         visit?.unlimited?'Admin local · Không giới hạn lượt thưởng và hồi sinh.':
         visit?.active?'Đội còn '+visit.revives+' lượt hồi sinh chung. Gục sẽ trở về Tông Môn.':
-        party && !canStart ? 'Chờ trưởng đội mở bí cảnh.':'');
+        party && !canRequestEntry ? 'Chờ trưởng đội mở bí cảnh.':'');
 
     }
   }

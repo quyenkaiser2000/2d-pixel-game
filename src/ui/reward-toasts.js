@@ -6,6 +6,7 @@ import {showItemImage} from './equipment-panel.js';
 import {formatNumber} from './hud.js';
 import {materialIconUrl} from './loot-icons.js';
 import {craneProgress} from '../characters/crane.js';
+import {bagExtraKey} from '../characters/player-save.js';
 
 const materials = new Map([...equipmentMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const alchemyLabels = Object.fromEntries([
@@ -116,7 +117,7 @@ export function bindRewardToasts(region, shell) {
     }
     const rewards = [];
     for (const [id, amount] of balances) {
-      if (craneRecords.has(id)) continue;
+      if (id === bagExtraKey || craneRecords.has(id)) continue;
       const gained = amount - (previousBalances.get(id) ?? 0);
       if (gained <= 0) continue;
       const currency = id === 'linh-thach';

@@ -229,7 +229,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return flyingSwordLock(aimedInput()) ??
       pickSwordTarget(hero,directions[aimedFacing()],flyingSwordTargets(),range,canWalk);
   }
-  const {previewSwordAim,quickSwordAim,resolve:resolveAim}=createSwordAim(hero,world,
+  const {previewSwordAim,quickSwordAim,lockedPlayerPoint,resolve:resolveAim}=createSwordAim(hero,world,
     ()=>swordTargetsFor({owner:'local',includePlayers:true}),flyingSwordLock,riftAxis);
 
   // One committed cast governs movement and the gesture. Its projectiles can
@@ -716,6 +716,12 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       if (length>=1) return {x:dx/length,y:dy/length};
     }
     return directions[targetDirection() || aimedFacing()];
+  }
+
+  // Giữ dòng báo một lúc, nếu không tên địa danh sẽ thay nó ngay khung hình sau.
+  function showOutOfReach(name) {
+    spiritNotice=1.6;
+    showStatus(`Mục tiêu ngoài tầm ${name}`);
   }
 
   function castSwordArt(action,manual,empowered=false) {
@@ -1655,7 +1661,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       for(const ghost of dashGhosts) ghost.life=0;
       for(const image of afterimages) image.life=0;
     },
-    castSwordLunge, swordActionBuffer, sampleRenderFrame, previewSwordAim,quickSwordAim,
+    castSwordLunge, swordActionBuffer, sampleRenderFrame, previewSwordAim,quickSwordAim,lockedPlayerPoint,showOutOfReach,
     castSwordArt, syncSwordArt, beginRiftCharge, cancelRiftCharge,
     attackQueued:()=>fight.queued.length>0 || dash.attacks.length>0 || jump.attack!==undefined,
     clearQueuedInputs() {

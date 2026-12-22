@@ -1,4 +1,6 @@
 const interpolationDelay = 90;
+// Mẫu có giờ thật của người gửi (lag) cách nhau không đều hơn, nên cần đệm dày hơn một chút.
+const stampedDelay = 120;
 const teleportDistance = 160;
 const swordRecoveryMs = 250; // Blend the first few snapshots after returning to walking.
 const maxBacklogMs = 400;   // Six snapshots at the normal server tick.
@@ -6,20 +8,29 @@ const maxBacklogMs = 400;   // Six snapshots at the normal server tick.
 export function createPresenceTimeline() {
   const samples = [];
   let clockOffset = Infinity;
-  let delay = interpolationDelay, lastArrival, renderAt = -Infinity;
+  let base = interpolationDelay, delay = base, lastArrival, renderAt = -Infinity;
   let swordUntil = -Infinity, lastFrame, poseAt = -Infinity;
 
-  function push(state, serverAt, receivedAt) {
-    const time = Number.isFinite(serverAt) ? serverAt : receivedAt;
+  // lag: mẫu vị trí này đã bao nhiêu ms tuổi lúc máy chủ phát (at). Đặt vị trí theo giờ của mẫu, vì nhịp gửi của
+  // người chơi và nhịp phát của máy chủ lệch nhau: lấy giờ phát thì người chạy đều trông như lúc khựng lúc vọt.
+  function push(state, serverAt, receivedAt, lag) {
+    const at = Number.isFinite(serverAt) ? serverAt : receivedAt;
+    const stamped = Number.isFinite(lag) && lag >= 0;
+    const time = stamped ? at-lag : at;
     const latest = samples.at(-1);
-    if (latest && time <= latest.time) return;
+    if (latest && time <= latest.time) {
+      // Chưa có bước chân mới, nhưng tư thế, choáng, thiền… vẫn có thể vừa đổi.
+      if (stamped && at > latest.at) Object.assign(latest, {state, at});
+      return;
+    }
+    if (stamped && base !== stampedDelay) delay = Math.max(delay, base = stampedDelay);
     if (latest) {
       const late = Math.max(receivedAt-lastArrival-(time-latest.time), time-latest.time-75, 0);
-      delay = Math.max(interpolationDelay, delay-4, Math.min(150,interpDelayForGap(late)));
+      delay = Math.max(base, delay-4, Math.min(base+60,interpDelayForGap(late,base)));
     }
     if (latest && Math.hypot(state.x - latest.state.x, state.y - latest.state.y) > teleportDistance) {
       samples.length = 0;
-      delay = interpolationDelay;
+      delay = base;
       renderAt = poseAt = swordUntil = -Infinity;
       lastFrame = undefined;
     }
@@ -27,7 +38,7 @@ export function createPresenceTimeline() {
     clockOffset = Math.min(clockOffset, receivedAt - time);
     if (state.ko || state.sn || state.mt || state.cf!=null || state.meditating) swordUntil = -Infinity;
     else if (state.f || state.sc || state.sd || state.sl) swordUntil = time + swordRecoveryMs;
-    samples.push({state, time});
+    samples.push({state, time, at});
     if (samples.length > 8) samples.shift();
   }
 
@@ -45,7 +56,7 @@ export function createPresenceTimeline() {
       const remaining = latest - renderAt;
       // When a jittery stream runs dry, spend the last two frames easing
       // into the endpoint rather than abruptly halting the stride.
-      if (remaining < 35 && delay > interpolationDelay) {
+      if (remaining < 35 && delay > base) {
         step = Math.min(step, Math.max(dt*.4, remaining*(1-Math.exp(-dt/25))));
       }
       renderAt = Math.min(latest, renderAt + step);
@@ -56,7 +67,8 @@ export function createPresenceTimeline() {
     const [from, to] = samples;
     // Finish a strike even if snapshots stop. A late packet must not replay it.
     poseAt = Math.max(poseAt, renderAt, to ? -Infinity : target);
-    const age = Math.max(0, poseAt - from.time);
+    // Tuổi động tác máy chủ gửi tính tới giờ phát, có thể muộn hơn giờ của mẫu vị trí (kết quả âm).
+    const age = Math.max(from.time - from.at, poseAt - from.at);
     const fraction = to ? Math.max(0, (renderAt-from.time) / (to.time-from.time)) : 0;
     const {state} = from;
     return {
@@ -69,7 +81,7 @@ export function createPresenceTimeline() {
   return {push, sample};
 }
 
-function interpDelayForGap(late) {
+function interpDelayForGap(late, base) {
   // Do not add latency for the normal variation between adjacent snapshots.
-  return interpolationDelay + Math.max(0,late-25);
+  return base + Math.max(0,late-25);
 }

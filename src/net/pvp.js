@@ -57,6 +57,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   let lockedId = null, shownLock = false, viewMatrix = null;
   let lastGuardianLock = null, idleLock = false;
   const lockRange = 280, releaseRange = 420;
+  // Đang giao đấu với người: giữ khóa xa hơn, và đợi một lúc khi họ vừa ra quá xa hoặc mạng rớt một nhịp.
+  const playerReleaseRange = 600, playerLockGraceMs = 3000;
+  let lockLostAt;
   const batLockRange = 460, batReleaseRange = 600;
   const trainingLocks = new Map();
   trainingPosts.forEach((post,index) => {
@@ -74,6 +77,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function setLock(id, fromIdle = false) {
     idleLock = fromIdle;
+    lockLostAt = undefined;
     if (lockedId === id) return;
     const previous = trainingLocks.get(lockedId);
     if (previous) previous.targeted = false;
@@ -623,6 +627,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     return lockedId && (arena() || !socialScene.allies.has(lockedId)) ? others?.actor(lockedId) : undefined;
   }
 
+  function isPlayerLock() {
+    return Boolean(lockedId) && !trainingLocks.has(lockedId) && !wildMountSite(lockedId) && !isPveLock(lockedId) &&
+      (arena() || !socialScene.allies.has(lockedId));
+  }
+
   function nearbyWorldBoss() {
     const boss=presence.worldBoss();
     if (!boss?.hp || presence.me()?.ko || !worldEncounter()?.arena(hero.x,hero.y)) return;
@@ -828,8 +837,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (lockedId) {
       const target = lockedTrainingTarget() ?? (wildMountSite(lockedId)
         ? nearbyWildCranes().find(crane=>crane.id===lockedId) : lockedHero());
-      const limit=isBossLock(lockedId) ? bossRange() : isBatLock(lockedId) ? batReleaseRange : releaseRange;
-      if (!target || target.ko || Math.hypot(target.x - hero.x, target.y - hero.y) > limit) setLock(null);
+      const person=isPlayerLock();
+      const limit=isBossLock(lockedId) ? bossRange() : isBatLock(lockedId) ? batReleaseRange : person ? playerReleaseRange : releaseRange;
+      if (target && !target.ko && Math.hypot(target.x - hero.x, target.y - hero.y) <= limit) lockLostAt=undefined;
+      else if (!person || target?.ko || me?.ko || now-(lockLostAt??=now) >= playerLockGraceMs) setLock(null);
     }
     showLock();
     const guardianLock = guardianNetworkTarget();

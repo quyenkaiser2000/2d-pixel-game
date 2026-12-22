@@ -1621,7 +1621,8 @@ const swordAim=bindSwordAim({
   view,hint:aimHint,canvasPixels,mousePixels:()=>mousePoint,
   allowed:swordPressAllowed,
   cooling:({hero,skill})=>skillCasting.remaining(hero.player,skill.id)>swordInputWindow,
-  renderHotbar:()=>{ if (liveHero) showSkillHotbar(liveHero); },cast:castSwordSlot
+  renderHotbar:()=>{ if (liveHero) showSkillHotbar(liveHero); },cast:castSwordSlot,
+  outOfReach:skill=>game?.showOutOfReach?.(skill.name)
 });
 
 // Ô 9: kỹ năng chủ động của pháp bảo, tách khỏi tám ô kỹ năng chung.

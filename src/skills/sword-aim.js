@@ -115,9 +115,18 @@ export function createSwordAim(hero,world,targets,lock,riftAxis) {
     // Passing a movement direction here would clear the idle lock.
     const locked=lock();
     const target=locked ?? select(profile);
-    if (!eligible(target,profile)) return;
+    if (!eligible(target,profile)) {
+      // Đang khóa một người ở ngoài tầm: báo rõ, không chuyển sang chọn điểm bằng chuột giữa trận.
+      return locked && isPlayer(locked) ? {action,kind:profile.kind,center:{x:locked.x,y:locked.y},valid:false,outOfReach:true} : undefined;
+    }
     return {action,kind:profile.kind,center:{x:target.x,y:target.y},valid:true,
       locked:Boolean(locked),target:marker(target)};
+  }
+
+  // Chỗ đứng của người đang bị khóa, để giữ phím mà không rê chuột thì chiêu vẫn hướng vào họ.
+  function lockedPlayerPoint() {
+    const locked=lock();
+    if (finite(locked) && typeof locked.key==='string' && isPlayer(locked)) return {x:locked.x,y:locked.y};
   }
 
   function resolve(action,aim) {
@@ -135,5 +144,5 @@ export function createSwordAim(hero,world,targets,lock,riftAxis) {
       if (target?.key===aim.target.key && eligible(target,profile) && (aim.locked || clearPath(target))) return target;
     }
   }
-  return {previewSwordAim,quickSwordAim,resolve};
+  return {previewSwordAim,quickSwordAim,lockedPlayerPoint,resolve};
 }

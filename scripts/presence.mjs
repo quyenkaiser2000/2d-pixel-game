@@ -168,6 +168,17 @@ function clean(input, previous, precise=false) {
   return state;
 }
 
+// Giờ thật của mẫu vị trí, quy từ đồng hồ người gửi về đồng hồ máy chủ. Chỉ dùng để người khác vẽ chuyển động đều;
+// tính trúng đòn vẫn theo giờ máy chủ nhận. Lệch đồng hồ lấy theo gói đến nhanh nhất, nới rất chậm khi đường mạng đổi.
+const maxSampleLagMs = 250;
+function stampSample(player, ts, now) {
+  if (!finite(ts, 0, 1e12)) { player.sample = undefined; return; }
+  const offset = now-ts;
+  player.clockOffset = Math.min((player.clockOffset ?? offset)+.05, offset);
+  const {x, y} = player.state;
+  player.sample = {x, y, at:Math.max(now-maxSampleLagMs, ts+player.clockOffset)};
+}
+
 import {createTowerRooms} from './tower-room.mjs';
 import {splitPresenceLook} from '../src/net/presence-look.js';
 
@@ -916,6 +927,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (cave) Object.assign(player.state,player.caveMotion.snapshot(),{jl:undefined});
           player.stateAt = now;
+          stampSample(player,cave ? undefined : input.ts,now);
           if (Number.isFinite(player.state.x) && Number.isFinite(player.state.y)) {
             const {x,y,j,da} = player.state, canWalk = walkableByMap.get(player.map);
             const at = arena ? Math.max(player.trail.at(-1)?.at ?? 0, arenaSampleTime(input.at, now)) : now;
@@ -2824,6 +2836,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const dashAge = da ? da[1] + (player.caveMotion?0:age/1000) : 0;
       const guardRemaining = player.guard.until - now;
       const lungeAge = player.swordLunge ? now - player.swordLunge.at : swordLungeSampleWindowMs;
+      const {sample}=player;
+      // Máy chủ vừa tự dời người này (hồi sinh, kéo, cưỡi Hạc…) thì mẫu cũ không còn đúng chỗ.
+      const lag=sample && sample.x===state.x && sample.y===state.y ? Math.max(0,Math.round(now-sample.at)) : undefined;
       if (lungeAge >= swordLungeSampleWindowMs) player.swordLunge = null;
       if (player.swordPose?.until<=now) player.swordPose=null;
       const pose=player.stunUntil<=now && !player.health.deadUntil && player.swordPose;
@@ -2832,7 +2847,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         flightLevel:player.flightLevel||undefined,flightId:player.flightId||undefined,flightLook:player.flightLook,
         artifact:player.artifact ?? undefined,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
-        ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
+        ko:player.health.deadUntil > now ? 1 : 0, ...state, lg:lag, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),
         f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],round3(fightAge)] : 0,
         da:da && dashAge < dashDodgeSeconds ? [da[0],round3(dashAge)] : 0,

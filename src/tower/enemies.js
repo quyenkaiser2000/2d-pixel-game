@@ -281,6 +281,13 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     enemy.stun=Math.max(enemy.stun??0,seconds);
   }
 
+  function slow(id,seconds,fraction) {
+    const enemy=enemies.find(e=>e.id===id);
+    if(!enemy?.hp || enemy.boss || enemy.shield || enemy.hidden) return;
+    const state=ai.get(enemy);
+    state.slow={left:Math.max(state.slow?.left??0,seconds),rate:1-fraction};
+  }
+
   function prepare(enemy,hero,skill,returning=false) {
     const state=ai.get(enemy);
     const {x,y,kind,phase}=enemy;
@@ -422,6 +429,8 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const {kind,phase}=enemy;
     enemy.hurt=Math.max(0,enemy.hurt-dt);
     enemy.bound=Math.max(0,enemy.bound-dt);
+    const pace=state.slow?.rate??1;
+    if(state.slow && (state.slow.left-=dt)<=0) state.slow=undefined;
     if(enemy.stun>0) {
       enemy.stun=Math.max(0,enemy.stun-dt);
       if (!enemy.stun && enemy.boss) enemy.poise=enemy.guard;
@@ -500,7 +509,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const closing=remaining>stop+1e-6 && (enemy.cooldowns || kind==='cub' || state.wait>-3.5);
     if(stop && closing && state.wait<.65) {
       if(enemy.bound>0) return;
-      const velocity=speed*(kind==='king' && phase>=3?1.66:1);
+      const velocity=speed*pace*(kind==='king' && phase>=3?1.66:1);
       const step=Math.min(remaining-stop,velocity*dt);
       const target=floorPoint(enemy.x+(destination.x-enemy.x)*step/gap,enemy.y+(destination.y-enemy.y)*step/gap);
       if(kind==='cub' || isSerpent(kind)) enemy.direction=directionFromVector(destination.x-enemy.x,destination.y-enemy.y);
@@ -630,6 +639,6 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       : {...e}),attacks:attacks.filter(a=>!a.cancelled).map(a=>({...a})),
       elapsed,status:{...status},won,events:events.slice()};
   }
-  return {enemies,attacks,events,status,hit,bind,stun,update,snapshot,artifactHeal,
+  return {enemies,attacks,events,status,hit,bind,stun,slow,update,snapshot,artifactHeal,
     get won(){return won;},get elapsed(){return elapsed;}};
 }

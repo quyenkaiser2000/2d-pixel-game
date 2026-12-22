@@ -8,7 +8,7 @@ import {advanceSwordSweep, swordSweepContains, swordSweepEffect, swordSweepSkill
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {createHunt} from '../scripts/regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
-import {createEnemy, stunEnemy, updateEnemy} from '../src/maps/tran-uyen/tide.js';
+import {createEnemy, slowEnemy, stunEnemy, updateEnemy} from '../src/maps/tran-uyen/tide.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 
 test('Hoành Tảo giữ id chiêu cũ, chỉ thuộc Kiếm Tu và chỉ đánh một lần dù bỏ qua vài khung', () => {
@@ -62,6 +62,39 @@ test('Choáng cắt đòn của quái săn và quái Thú Triều, boss không b
   for (let i=0;i<9;i++) updateEnemy(foe,.1,[{x:520,y:500,hp:100}],()=>assert.fail('đang choáng không đánh được'));
   assert.deepEqual([foe.x,foe.y,foe.state,foe.zones.length],[x,y,'idle',0]);
   assert.equal(stunEnemy(createEnemy('ma-quan',2,1,[500,500]),1),false);
+});
+
+test('Kiếm Vực: quái bị chậm đi nửa quãng đường rồi hồi lại, boss không bị chậm', () => {
+  // Tinh anh đuổi từ xa ngay cả khi còn đầy máu.
+  const species=[...huntSpecies.values()].find(entry=>entry.elite && entry.rank===undefined && !entry.theme);
+  const hunt=base=>createHunt(base,{x:500,y:500},{index:0,slot:0},()=>true,()=>{},()=>true,()=>false,new Set(),()=>1);
+  const player={accountId:1,state:{x:650,y:500},stats:{},health:{hp:100,deadUntil:0}};
+  const walked=(slowed,from=1000)=>{
+    const mob=hunt(species);
+    if (slowed) mob.slow(1000,2000,.5);
+    for (let i=0;i<10;i++) mob.tick([player],from+i,.05);
+    return mob.snapshot(from).x-500;
+  };
+  assert.ok(walked(false)>0);
+  assert.ok(Math.abs(walked(true)/walked(false)-.5)<.05);
+  assert.equal(walked(true,3001),walked(false,3001));
+  assert.equal(hunt({...species,rank:'boss'}).slow(1000,2000,.5),false);
+
+  const step=slowed=>{
+    const foe=createEnemy('huyet-nga',1,0,[500,500]);
+    if (slowed) slowEnemy(foe,.15,.5);
+    const moves=[];
+    for (let i=0;i<3;i++) {
+      const {x,y}=foe;
+      updateEnemy(foe,.1,[],()=>{});
+      moves.push(Math.hypot(foe.x-x,foe.y-y));
+    }
+    return moves;
+  };
+  const free=step(false), slow=step(true);
+  assert.ok(free[0]>0 && Math.abs(slow[0]/free[0]-.5)<1e-6);
+  assert.ok(Math.abs(slow[2]/free[2]-1)<1e-6);
+  assert.equal(slowEnemy(createEnemy('ma-quan',2,1,[500,500]),1,.5),false);
 });
 
 async function connect(port,name) {

@@ -111,3 +111,21 @@ test('The weekly guardian uses challenge level stats and the fury modifier short
   assert.ok(swapped.enemies[0].hp>base.enemies[0].hp);
   assert.ok(swapped.attacks[0].windup<base.attacks[0].windup);
 });
+
+test('Quái tháp bị choáng rồi đi chậm, thủ vệ không bị',()=>{
+  const walk=slowed=>{
+    const battle=createTowerBattle(1), enemy=battle.enemies[0];
+    enemy.boss=false;
+    const far={...hero,x:enemy.x-420,y:enemy.y};
+    if(slowed) battle.slow(enemy.id,60,.4);
+    battle.update(.1,far);
+    const from=enemy.x;
+    for(let i=0;i<3;i++) battle.update(.1,far);
+    return Math.abs(enemy.x-from);
+  };
+  assert.ok(walk(false)>0);
+  assert.ok(Math.abs(walk(true)/walk(false)-.6)<1e-6);
+  const battle=createTowerBattle(1), boss=battle.enemies.find(e=>e.boss);
+  battle.stun(boss.id,2);
+  assert.ok(!(boss.stun>0));
+});

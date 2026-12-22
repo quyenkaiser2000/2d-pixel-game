@@ -169,6 +169,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     return {...e,key:e.id,
       hitSkill:(cast,multi,direct,opening,crit)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening,crit)),
       stun:seconds=>{ if(!send && !e.boss) battle.stun(e.id,seconds); },
+      slow:(seconds,fraction)=>{ if(!send && !e.boss) battle.slow(e.id,seconds,fraction); },
       bind:duration=>!send && battle.bind(e.id,duration)};
   }
   const targets=()=>available().map(target);

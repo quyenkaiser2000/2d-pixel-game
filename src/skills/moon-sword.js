@@ -1,14 +1,16 @@
-const outer = 96, inner = 44;
+// Trận nằm trên mặt sàn: bán kính ngang, chiều dọc nhân tilt.
+export const moonSwordTilt = .64;
+const outer = 120, inner = 55;
 export const moonSwordSweepStages = Object.freeze([.60, .84, 1.08].map((at, index) => Object.freeze({
   name:`Khai Nguyệt · Nhịp ${index+1}`, at, inner, outer, damageMultiplier:.60,
   description:'Kiếm xoay sát thương ở vành ngoài.'
 })));
 export const moonSwordRecallStage = Object.freeze({
-  name:'Quy Tâm', at:1.58, inner:0, outer:inner, damageMultiplier:1.50,
+  name:'Quy Tâm', at:1.58, inner:0, outer:inner, damageMultiplier:2.40,
   description:'Sáu kiếm tụ lại, chém vùng tâm.'
 });
 export const moonSwordVolley = Object.freeze({
-  name:'Tản Kiếm', at:moonSwordRecallStage.at, duration:.26, inner, reach:116, lane:12, damageMultiplier:.90,
+  name:'Tản Kiếm', at:moonSwordRecallStage.at, duration:.26, inner, reach:145, lane:15, damageMultiplier:.90,
   description:'Sáu kiếm bay tỏa ra. Mỗi mục tiêu chỉ trúng một lần ở pha này.'
 });
 export const moonSwordBladeAxes = Object.freeze(Array.from({length:6}, (_, i) => {
@@ -27,12 +29,12 @@ export const moonSwordSkill = Object.freeze({
 });
 
 function inPulse(cast, point, stage) {
-  const distance = Math.hypot(point.x - cast.x, point.y - cast.y);
+  const distance = Math.hypot(point.x - cast.x, (point.y - cast.y) / moonSwordTilt);
   return distance < stage.outer && distance >= stage.inner;
 }
 
 function inVolley(cast, point, start, end) {
-  const dx = point.x - cast.x, dy = point.y - cast.y;
+  const dx = point.x - cast.x, dy = (point.y - cast.y) / moonSwordTilt;
   return moonSwordBladeAxes.some(axis => {
     const forward = dx*axis.x + dy*axis.y;
     const sideways = dx*axis.y - dy*axis.x;

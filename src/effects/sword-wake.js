@@ -1,10 +1,23 @@
 import {detailLine,pixel,polygon} from '../engine/pixels.js';
 import {directions} from '../characters/directions.js';
+import {qiArt, stamp} from './qi-art.js';
 
 // In world axes, before the ghost sprite is rotated or mirrored. Quantize
 // the stroke itself so diagonal and free-aim lunges retain hard pixel edges.
-export function drawDashTrail(ctx,ghost) {
+// Luồng gió xé sau lưng lúc đang lao. age là số giây kể từ khi bật đi, t là phần đường đã qua.
+export function drawLungeWake(ctx,sheet,{x,y},t,age) {
+  const angle=Math.atan2(y,x), frame=Math.floor(age*26), swell=Math.sin(Math.PI*Math.min(1,.18+t*.82));
+  stamp(ctx,sheet,qiArt.wake(frame),-x*44,-y*44-19,118,56*(.6+.4*swell),{angle,alpha:.55+.45*swell});
+  stamp(ctx,sheet,qiArt.gleam(frame),x*13,y*13-20,104,34,{angle,alpha:.9,light:true});
+}
+
+export function drawDashTrail(ctx,ghost,sheet) {
   if (ghost.age>=ghost.life) return;
+  if (sheet && ghost.swordLunge) {
+    const {x,y}=ghost.swordAim ?? directions[ghost.direction], fade=1-ghost.age/ghost.life;
+    stamp(ctx,sheet,qiArt.gleam(Math.floor(ghost.age*30)),-x*20,-y*20-18,92,25*fade+4,{angle:Math.atan2(y,x),alpha:fade*.75});
+    return;
+  }
   const lunge=ghost.swordLunge;
   const {x,y}=ghost.swordAim ?? directions[ghost.direction];
   const alpha=ctx.globalAlpha, fade=1-ghost.age/ghost.life;

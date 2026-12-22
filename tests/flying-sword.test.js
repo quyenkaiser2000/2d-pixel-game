@@ -185,7 +185,7 @@ test('Máy chủ đồng bộ kiếm trận và tính sát thương xoay, thu ki
   const nextHit = (client,name) => client.next(e => e.t === 'hit' && e.s === 'moon-sword' && e.vn === name, 2000);
   stand(caster,100);
   stand(parked,180);
-  stand(moving,150);
+  stand(moving,165);
   await Promise.all([parked,moving].map(client => client.next(e => e.t === 'w' && !e.me.safe, 6000)));
   caster.send({t:'moon-sword',m});
   const ring = await parked.next(e => e.t === 'moon-sword');
@@ -205,7 +205,7 @@ test('Máy chủ đồng bộ kiếm trận và tính sát thương xoay, thu ki
   };
   const [outerHits, innerHits] = await Promise.all([watchOuter(),moveInside()]);
   assert.deepEqual(outerHits,[24,24,24,36]);
-  assert.deepEqual(innerHits,[24,60]);
+  assert.deepEqual(innerHits,[24,96]);
   await new Promise(resolve => setTimeout(resolve,350));
   assert.equal(parked.inbox.some(e => e.t === 'moon-sword' || (e.t === 'hit' && e.vn === 'parked')),false);
   assert.equal(moving.inbox.some(e => e.t === 'hit' && e.vn === 'moving'),false);

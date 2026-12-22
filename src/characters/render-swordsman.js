@@ -32,7 +32,7 @@ import {graphics} from '../engine/graphics.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
 import { drawOrbitingTalismans } from '../effects/talisman-orbit.js';
 import { drawTalismanPose, talismanPose, talismanWalkPose } from './talisman-poses.js';
-import {drawDashTrail} from '../effects/sword-wake.js';
+import {drawDashTrail,drawLungeWake} from '../effects/sword-wake.js';
 import {swordStrikePose} from '../skills/sword-poses.js';
 import {drawSwordFootwork,swordArm} from './sword-footwork.js';
 import {createDrapery} from './sword-drapery.js';
@@ -126,7 +126,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(...project(ghost.x,ghost.y,ghost.z));
       ctx.scale(spriteScale,spriteScale);
       if (!hero.bodyStance && !hero.talismanStance) {
-        drawDashTrail(ctx,ghost);
+        drawDashTrail(ctx,ghost,atlases.khiPixel);
         ctx.globalAlpha*=alpha*alpha*.21;
         const t=ghost.poseTime ?? ghost.progress ?? .53;
           if (lotusReady()) lotus.ghost(ghost.direction,t,ghost.swordLunge);
@@ -580,6 +580,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         (dash.age-phaPhongKiemEffect.windup)/(phaPhongKiemEffect.duration-phaPhongKiemEffect.windup);
       const t=clamp(progress,0,1);
       silk(dash.direction,loading?3+3*t:11-2*t,-24,-14,axis.x && !loading?5:0);
+      if (!loading && atlases.khiPixel) drawLungeWake(ctx,atlases.khiPixel,axis,t,dash.age-phaPhongKiemEffect.windup);
       const tip=drawLunge(dash.direction,loading,weapon,axis,t);
       if (!loading) drawSwordLungeArrow(axis,t,tip);
     } else if (dash.active) {

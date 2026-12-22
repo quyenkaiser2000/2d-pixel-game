@@ -1,5 +1,5 @@
-import {Painter, WHITE, createFrame, ease, ramp, seg, writeLightLayer} from './pixel-fx/painter.js';
-import {GOLD, JADE} from './pixel-fx/sword-art.js';
+import {Painter, WHITE, createFrame, ease, mix, ramp, seg, writeLightLayer} from './pixel-fx/painter.js';
+import {JADE} from './pixel-fx/sword-art.js';
 
 // Short ribbons follow the original combo's three directions of motion.
 const sweeps = [
@@ -75,75 +75,73 @@ function offset(point, distance) {
 
 for (const sweep of sweeps) sweep.tip=sweepPoint(sweep,sweep.contact);
 
+// Trắng gắt ở mép cắt, ngả dần sang màu kiếm.
+function edgeColor(d, body, shine, edge) {
+  return d<.14 ? mix(WHITE,edge,d/.14) : d<.42 ? mix(edge,shine,(d-.14)/.28) : mix(shine,body,(d-.42)/.58);
+}
+
 function drawSweep(p, sweep, t, reduced, bright, style) {
-  const start = .81*seg(t,.04,1);
-  const end = sweep.contact+(1-sweep.contact)*ease.outCubic(seg(t,0,.62));
-  const steps = 18;
-  const profile = Array.from({length:steps+1}, (_, i) => {
-    const u = i/steps;
-    return {point:sweepPoint(sweep,start+(end-start)*u), width:sweep.width*(style?.width??1)*Math.sin(Math.PI*u)**.74};
-  });
-  const [shadow,body,shine,edge]=style?.colors??[JADE[2],JADE[4],JADE[5],JADE[6]];
-
-  for (let i=0;i<steps;i++) {
-    const {point:a,width:aw} = profile[i], {point:b,width:bw} = profile[i+1];
-    const u = i/steps;
-    const rimA = offset(a,aw*.36), rimB = offset(b,bw*.36);
-    p.poly([rimA,rimB,offset(b,-bw*.64),offset(a,-aw*.64)],shadow,.8);
-    const coreDepth=style ? .5 : .27;
-    p.poly([rimA,rimB,offset(b,-bw*coreDepth),offset(a,-aw*coreDepth)],bright ? shine : body,.68+.32*u);
-    p.line(...rimA,...rimB,u>.45 ? (t<.48 ? WHITE : edge) : shine,.56+.44*u);
-    if (!reduced && i > steps/2) p.glowLine(...rimA,...rimB,3.5,shine,.21);
-    if (style?.echo && (i%3!==2 || u>.45) && i>1 && i<steps-2) {
-      const spread=style.echo*(.55+u*.45);
-      p.beam(...offset(a,-aw-spread),...offset(b,-bw-spread),1.7,shine,.79);
-    }
+  const start = .81*seg(t,.04,1), end = sweep.contact+(1-sweep.contact)*ease.outCubic(seg(t,0,.62));
+  const [,body,shine,edge] = style?.colors ?? [JADE[2],JADE[4],JADE[5],JADE[6]];
+  const small = Math.min(sweep.rx,sweep.ry), rim = 1+(7+5*t)/small, full = (bright ? 27 : 24)*(style ? 1.06 : 1)*(1-.25*t);
+  const reachX = Math.ceil(sweep.rx*rim)+1, reachY = Math.ceil(sweep.ry*rim)+1;
+  // Vầng trăng khuyết vẽ bằng độ trong suốt thật: dày ở hai phần ba đầu, đuôi thuôn, có sợi khí chạy theo cung.
+  for (let y=sweep.y-reachY;y<=sweep.y+reachY;y++) for (let x=sweep.x-reachX;x<=sweep.x+reachX;x++) {
+    const ex = (x+.5-sweep.x)/sweep.rx, ey = (y+.5-sweep.y)/sweep.ry, rho = Math.hypot(ex,ey);
+    const v = ((sweep.start-Math.atan2(ey,ex))/(sweep.start-sweep.end)-start)/Math.max(.02,end-start);
+    if (v<=0 || v>=1) continue;
+    const depth = (rim-rho)*small, width = 2.4+full*Math.sin(Math.PI*v**1.35)**.85;
+    if (depth<-.6 || depth>width) continue;
+    const d = Math.max(0,depth)/width, strand = .74+.26*Math.sin(depth*2.1+v*4);
+    const alpha = Math.min(1,v**.55*(1-d)**1.15*(d<.14 ? 1.25 : strand*1.15))*Math.min(1,(1-v)*9)*Math.min(1,depth+.9);
+    p.blendPx(x,y,edgeColor(d,body,shine,edge),alpha);
+    if (!reduced && d<.30) p.add(x,y,shine,alpha*.42);
   }
-
   if (!reduced && t<.5) {
-    const head=profile[steps-1].point;
-    const edgeLength=4*(1-2*t);
-    p.line(head.x,head.y-edgeLength,head.x,head.y+edgeLength,WHITE);
-    p.glow(head.x,head.y,edgeLength+1,shine,.55);
+    const head = sweepPoint(sweep,end), [hx,hy] = offset(head,4), size = 8*(1-2*t);
+    p.line(hx,hy-size,hx,hy+size,WHITE);
+    p.line(hx-size*.7,hy,hx+size*.7,hy,WHITE);
+    p.glow(hx,hy,size+5,shine,.8);
   }
-
   if (style) {
+    const steps = 18;
     for (const [index,i] of (reduced ? [6,12] : [3,7,11,15]).entries()) {
-      const {point,width}=profile[i];
-      trailMark(p,style,point,profile[i+1].point,width*.36,t,index,reduced);
-    }
-  } else if (!reduced && t<.76) {
-    const linger = 1-seg(t,.12,.76);
-    for (let i=3;i<steps-4;i+=2) {
-      const {point,width} = profile[i];
-      const after = profile[i+1].point;
-      const drift = -width*.7-4-t*7;
-      p.line(...offset(point,drift),...offset(after,drift),JADE[5],.44*linger);
+      const at = step => sweepPoint(sweep,start+(end-start)*step/steps);
+      trailMark(p,style,at(i),at(i+1),6,t,index,reduced);
     }
   }
 }
 
 function drawThrust(p, t, reach, reduced, style) {
-  const tip = reach*(.56+.5*ease.outCubic(seg(t,0,.62)));
-  const tail = 20+(tip-20)*.80*seg(t,.23,1);
-  const shoulder = tail+(tip-tail)*.67;
-  const y = -31;
-  const [shadow,body,shine,edge]=style?.colors??[JADE[3],GOLD[5],GOLD[5],JADE[6]];
-  const span=style?.width??1;
-  p.poly([[tail,y+2],[shoulder,y-4*span],[tip,y],[shoulder,y+4*span]],shadow);
-  p.poly([[tail+3,y+1],[shoulder,y-2.5*span],[tip,y],[shoulder,y+2*span]],body);
-  p.line(tail+3,y,tip,y,WHITE,.94);
-  if (style) {
-    const marks=reduced?[.46,.72]:[.22,.42,.62,.82];
-    for (const [index,fraction] of marks.entries()) {
-      const x=tail+(tip-tail)*fraction;
-      trailMark(p,style,{x,y,nx:0,ny:-1},{x:x+1,y},2*span,t,index,reduced);
+  const tip = Math.min(184,reach*(.60+.54*ease.outCubic(seg(t,0,.62)))), tail = 14+(tip-14)*.72*seg(t,.20,1), y0 = -31;
+  const [,body,shine,edge] = style?.colors ?? [JADE[3],JADE[4],JADE[5],JADE[6]], span = style?.width ?? 1.25;
+  // Mũi khí nhọn hoắt, bụng phình ở phần ba đầu, hai sợi gió xoắn bám theo thân.
+  for (let x=Math.floor(tail);x<=tip;x++) {
+    const v = (x+.5-tail)/(tip-tail);
+    if (v<=0 || v>=1) continue;
+    const half = 1+9.5*span*Math.sin(Math.PI*v**1.9)**.9*(1-.35*t);
+    for (let y=Math.floor(y0-half-1);y<=y0+half+1;y++) {
+      const d = Math.abs(y+.5-y0)/half;
+      if (d>=1) continue;
+      const alpha = Math.min(1,v**.7*(1-d)**.9*1.35);
+      p.blendPx(x,y,edgeColor(d*.9,body,shine,edge),alpha);
+      if (!reduced && d<.5) p.add(x,y,shine,alpha*.45);
+    }
+    if (reduced) continue;
+    for (const side of [-1,1]) {
+      const curl = side*(9+3*span)*Math.sin(v*7.2-t*5)*(1-v)**.35;
+      p.blendPx(x,Math.round(y0+curl),shine,.75*Math.sin(Math.PI*v));
+      p.blendPx(x,Math.round(y0+curl)+side,body,.45*Math.sin(Math.PI*v));
     }
   }
-  if (reduced) return;
-  p.glowLine(shoulder-9,y,tip,y,4,shine,.42);
-  p.line(tail+8,y-6,shoulder+9,y-8,edge,.45);
-  p.line(shoulder-5,y+6,tip-2,y+3,shine,.65);
+  if (!reduced) p.glow(tip-3,y0,13,shine,.9*(1-t));
+  if (style) {
+    const marks = reduced ? [.46,.72] : [.22,.42,.62,.82];
+    for (const [index,fraction] of marks.entries()) {
+      const x = tail+(tip-tail)*fraction;
+      trailMark(p,style,{x,y:y0,nx:0,ny:-1},{x:x+1,y:y0},2*span,t,index,reduced);
+    }
+  }
 }
 
 // Allocate one small strip at a time. Uploading a new trail sample should
@@ -168,7 +166,7 @@ function paintTile(tile,technique,t,reduced,style) {
   frame.light.fill(0);
   const p = brush.reset();
   const sweep = sweeps[technique.spriteRow];
-  p.fade = (1-t)**(style ? .58 : .84);
+  p.fade = (1-t)**.6;
   if (sweep) drawSweep(p,sweep,t,reduced,technique.spriteRow===1,style);
   else drawThrust(p,t,technique.reach,reduced,style);
   sheet.putImageData(ink,tile.x,0);

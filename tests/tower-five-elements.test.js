@@ -47,6 +47,9 @@ test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi 
   assert.equal(cast(duel,'heaven-blade',2.5).ng,2);
   assert.equal(cast(duel,'heaven-sword',2.5).ng,3);
   assert.equal(cast(duel,'sword-lunge',3.5).ng,4);
+  // Đủ máu để sống qua chiêu cuối và đo trọn vụ nổ Ngũ Hành.
+  const wolf=duel.focus();
+  wolf.hp=wolf.maxHp;
   const fifth=cast(duel,'moon-sword',1.75);
   assert.equal(fifth.ng,5);
   assert.deepEqual(fifth.ngBurst.slice(0,2),[fifth.x,fifth.y]);
@@ -54,8 +57,7 @@ test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi 
   replica.accept(duel.snapshot());
   assert.equal(replica.hero.ngCount,5);
   assert.equal(replica.hero.ngBurst.x,fifth.x);
-  const wolf=duel.focus();
-  wolf.hp=wolf.maxHp; // Đủ máu để đo trọn vụ nổ sau các chiêu phía trên.
+  wolf.hp=wolf.maxHp;
   const {hp}=wolf;
   duel.advance(convergence.windupMs/1000);
   assert.equal(hp-wolf.hp,calculateHitDamage(convergence.damage,duel.hero.player.stats.attack,wolf.defense));

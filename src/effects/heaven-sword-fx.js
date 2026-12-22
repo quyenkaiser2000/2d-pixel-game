@@ -1,5 +1,6 @@
 import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, hex, seg, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {GOLD, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
+import {flame} from './pixel-fx/flame.js';
 import {drawFallenStarSword} from './fallen-star-sword-art.js';
 
 const flatProjection = (x,y,z=0) => [x,y-z];
@@ -97,22 +98,6 @@ function drawWarning(p, cast, project, reduced) {
     p.line(x,y+sign*2,x,y+sign*center,WARN[3],fade);
   }
   p.glow(x,y,innerRadius*.78,WARN[2],.42*fade*pulse*urgency);
-}
-
-// Ngọn lửa pixel: lõi trắng vàng, rìa đỏ sẫm, uốn theo thời gian. Dùng cho cột lửa và đuôi kiếm rơi.
-function flame(p, x, y, height, width, time, phase, alpha) {
-  if (height<2 || width<1 || alpha<=0) return;
-  const reach = width*1.7;
-  p.shade(x-reach,y-height,x+reach,y+1,(px,py,o)=>{
-    const u = (y-py)/height;
-    if (u<0 || u>1) return;
-    const half = width*(1-u)**.62*(1+.17*Math.sin(u*10-time*23+phase))*Math.min(1,.25+Math.sqrt(u*6));
-    const d = Math.abs(px-x-width*.6*u*Math.sin(u*6.5-time*15+phase))/half;
-    if (!(d<1)) return;
-    const heat = (1-d)*(1.12-.78*u);
-    o.c = heat>.72 ? LAVA[5] : heat>.48 ? LAVA[4] : heat>.29 ? LAVA[3] : heat>.13 ? LAVA[2] : LAVA[1];
-    o.a = alpha*Math.min(1,1.35-u*1.05);
-  });
 }
 
 function skyFade({age,profile}) {
@@ -215,9 +200,9 @@ function drawSwordMotes(p, cast, project, reduced) {
 // Kiếm lao xuống trong một vệt lửa sao băng, càng gần đất lửa càng dài.
 function drawFireTrail(p, x, y, scale, speed, time, seed, alpha, reduced, room) {
   const length = Math.min(room,(70+135*speed)*scale), width = (9+13*speed)*scale;
-  flame(p,x,y-4*scale,length,width,time,seed%7,alpha);
+  flame(p,LAVA,x,y-4*scale,length,width,time,seed%7,alpha);
   if (reduced) return;
-  for (const side of [-1,1]) flame(p,x+side*11*scale,y-22*scale,length*.72,width*.52,time*1.13,side*2+seed%5,alpha*.92);
+  for (const side of [-1,1]) flame(p,LAVA,x+side*11*scale,y-22*scale,length*.72,width*.52,time*1.13,side*2+seed%5,alpha*.92);
   p.glowLine(x,y,x,y-length*.8,(15+9*speed)*scale,LAVA[2],.5*alpha);
 }
 
@@ -338,7 +323,7 @@ function drawGeysers(p, cast, project, geysers, elapsed, front, reduced) {
     const t = (since-delay)/life;
     if (t<=0 || t>=1) continue;
     const [x,y] = circlePoint(cast,project,angle,radius), rise = ease.outCubic(seg(t,0,.32));
-    flame(p,x,y+2,height*rise*(1-.35*t),width*(1-.45*t),elapsed,phase,1-seg(t,.5,1));
+    flame(p,LAVA,x,y+2,height*rise*(1-.35*t),width*(1-.45*t),elapsed,phase,1-seg(t,.5,1));
     if (!reduced) p.glow(x,y-height*rise*.3,width*2.6,LAVA[2],(1-t)*.5);
   }
 }
@@ -404,7 +389,7 @@ function drawImpact(p, cast, project, terrain, reduced) {
   const blast = 1-seg(elapsed,.06,.46);
   if (blast>0) {
     const rise = ease.outCubic(seg(elapsed,0,.07));
-    flame(p,x,y+3*scale,(190*rise*(.35+.65*blast))*scale,(12+15*blast)*scale,cast.age,1.3,blast);
+    flame(p,LAVA,x,y+3*scale,(190*rise*(.35+.65*blast))*scale,(12+15*blast)*scale,cast.age,1.3,blast);
     if (!reduced) p.glowLine(x,y,x,y-125*scale*rise,(12+10*blast)*scale,LAVA[3],.7*blast*intensity);
   }
   if (swordFade>0) {

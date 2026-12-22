@@ -11,7 +11,7 @@ import {createSwordControls} from '../skills/sword-action-buffer.js';
 import {calculateHitDamage} from '../skills/combat-stats.js';
 import {absorbElementShield,duringElementCast,elementHit,elementSnapshot,tickElements} from '../skills/element-cycle.js';
 import {convergence} from '../skills/five-elements.js';
-import {swordDomainContains} from '../skills/sword-domain.js';
+import {elementBurstContains} from '../skills/sword-domain.js';
 import {nearestInArea} from '../net/pvp-rules.js';
 import {syncPlayerElements} from '../effects/five-elements-fx.js';
 import {createSkillCasting} from '../skills/skill-casting.js';
@@ -135,7 +135,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   function explodeElements(center) {
     for(const e of available()) {
-      if(!swordDomainContains(center,nearestInArea(center,e,e.radius))) continue;
+      if(!elementBurstContains(center,nearestInArea(center,e,e.radius))) continue;
       const damage=calculateHitDamage(convergence.damage,player.stats.attack,e.defense);
       if(battle.hit(e.id,damage) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
     }

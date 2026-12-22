@@ -54,7 +54,9 @@ test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi 
   replica.accept(duel.snapshot());
   assert.equal(replica.hero.ngCount,5);
   assert.equal(replica.hero.ngBurst.x,fifth.x);
-  const wolf=duel.focus(),hp=wolf.hp;
+  const wolf=duel.focus();
+  wolf.hp=wolf.maxHp; // Đủ máu để đo trọn vụ nổ sau các chiêu phía trên.
+  const {hp}=wolf;
   duel.advance(convergence.windupMs/1000);
   assert.equal(hp-wolf.hp,calculateHitDamage(convergence.damage,duel.hero.player.stats.attack,wolf.defense));
   assert.ok(!wolf.stun);

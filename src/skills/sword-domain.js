@@ -5,14 +5,16 @@ export const swordDomainSkillId = 'kiem-vuc';
 
 export const swordDomainEffect = Object.freeze({
   type:'sword-domain',
-  radius:248,
+  // Trận nằm trên mặt sàn: bán kính ngang, chiều dọc nhân tilt. Cả trận nằm gọn trong màn hình để còn né.
+  radius:280,
+  tilt:.64,
   release:.56,
   open:.22,
   duration:3,
   pulse:.3,
   swordHeight:132,
-  pulseMultiplier:.1,
-  explosionMultiplier:1.2,
+  pulseMultiplier:.18,
+  explosionMultiplier:2.6,
   stunSeconds:2,
   slowSeconds:2,
   slowFraction:.4
@@ -56,7 +58,14 @@ export function swordDomainFlight(cast, t) {
 }
 
 export function swordDomainContains(center, target) {
-  return Math.hypot(target.x-center.x,target.y-center.y)<=swordDomainEffect.radius*(center.scale ?? 1);
+  const {radius,tilt} = swordDomainEffect;
+  return Math.hypot(target.x-center.x,(target.y-center.y)/tilt)<=radius*(center.scale ?? 1);
+}
+
+// Ngũ Hành Quy Nguyên nổ quanh người theo vòng tròn riêng, không đổi theo Kiếm Vực.
+const elementRadius = 248;
+export function elementBurstContains(center, target) {
+  return Math.hypot(target.x-center.x,target.y-center.y)<=elementRadius*(center.scale ?? 1);
 }
 
 /**

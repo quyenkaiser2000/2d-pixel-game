@@ -1,3 +1,4 @@
+import {keyBindings} from '../engine/key-bindings.js';
 import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
 
@@ -23,14 +24,14 @@ export function bindArtifactSlot(button) {
         icon.src=new URL('../../assets/ui/artifacts/'+relic.id+'.png',import.meta.url).href;
         button.style.setProperty('--bao-color',relic.color);
         const how=skill.instant ? 'Bấm để thi triển ngay.' : 'Bấm để vận, đòn đánh trúng kế tiếp trong 5 giây sẽ phát động.';
-        button.title='Ô 9 · '+skill.name+' ('+relic.name+' tầng '+relic.level+') · '+skill.description+' '+how+
+        button.title='Phím '+keyBindings.label('artifact')+' · '+skill.name+' ('+relic.name+' tầng '+relic.level+') · '+skill.description+' '+how+
           ' Hồi '+skill.cooldown+' giây. Nội tại '+skill.passive+': '+skill.passiveDescription+
           (usable ? '' : ' Cần đạt '+relic.minimumTier.label+'.');
-        button.setAttribute('aria-label','Ô 9, '+skill.name);
+        button.setAttribute('aria-label','Pháp bảo, '+skill.name);
       } else {
         button.style.removeProperty('--bao-color');
-        button.title='Ô 9 · Chưa mang pháp bảo. Mở Pháp Bảo để luyện và mang.';
-        button.setAttribute('aria-label','Ô 9, chưa mang pháp bảo');
+        button.title='Phím '+keyBindings.label('artifact')+' · Chưa mang pháp bảo. Mở Pháp Bảo để luyện và mang.';
+        button.setAttribute('aria-label','Pháp bảo, chưa mang pháp bảo');
       }
     }
     if (!skill) {

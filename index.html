@@ -342,16 +342,16 @@
           <button id="strike" class="hud-skill poised" type="button" data-cast-slot="1" aria-label="Ô 1, Kiếm Khí" aria-keyshortcuts="1 J" title="Kiếm Khí · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
             <span class="hud-skill-art" aria-hidden="true"></span>
             <small id="combo-count" hidden></small>
-            <kbd aria-hidden="true">1</kbd>
+            <kbd data-key-for="slot1" aria-hidden="true">1</kbd>
           </button>
         </li>
-        <li class="hud-slot" data-hotbar-slot="2" aria-label="Ô 2 trống"><kbd aria-hidden="true">2</kbd></li>
-        <li class="hud-slot" data-hotbar-slot="3" aria-label="Ô 3 trống"><kbd aria-hidden="true">3</kbd></li>
-        <li class="hud-slot" data-hotbar-slot="4" aria-label="Ô 4 trống"><kbd aria-hidden="true">4</kbd></li>
-        <li class="hud-slot" data-hotbar-slot="5" aria-label="Ô 5 trống"><kbd aria-hidden="true">5</kbd></li>
-        <li class="hud-slot" data-hotbar-slot="6" aria-label="Ô 6 trống"><kbd aria-hidden="true">6</kbd></li>
-        <li class="hud-slot" data-hotbar-slot="7" aria-label="Ô 7 trống"><kbd aria-hidden="true">7</kbd></li>
-        <li class="hud-slot" data-hotbar-slot="8" aria-label="Ô 8 trống"><kbd aria-hidden="true">8</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="2" aria-label="Ô 2 trống"><kbd data-key-for="slot2" aria-hidden="true">2</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="3" aria-label="Ô 3 trống"><kbd data-key-for="slot3" aria-hidden="true">3</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="4" aria-label="Ô 4 trống"><kbd data-key-for="slot4" aria-hidden="true">4</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="5" aria-label="Ô 5 trống"><kbd data-key-for="slot5" aria-hidden="true">5</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="6" aria-label="Ô 6 trống"><kbd data-key-for="slot6" aria-hidden="true">6</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="7" aria-label="Ô 7 trống"><kbd data-key-for="slot7" aria-hidden="true">7</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="8" aria-label="Ô 8 trống"><kbd data-key-for="slot8" aria-hidden="true">8</kbd></li>
       </ol>
       <div class="hud-passive-stack">
         <div class="hud-mount-effects">
@@ -386,7 +386,7 @@
         <span class="hud-artifact-ring" aria-hidden="true"></span>
         <small class="hud-artifact-timer" aria-hidden="true"></small>
         <small class="hud-artifact-ward" aria-hidden="true"></small>
-        <kbd aria-hidden="true">9</kbd>
+        <kbd data-key-for="artifact" aria-hidden="true">9</kbd>
       </button>
     </div>
     <div class="hud-actions">
@@ -409,7 +409,7 @@
       <button id="hud-meditate" class="hud-utility" type="button" aria-label="Ngồi thiền" aria-keyshortcuts="V" aria-pressed="false" title="Ngồi thiền">
         <span class="hud-meditate-art" aria-hidden="true"></span>
         <small id="meditate-countdown" aria-hidden="true" hidden></small>
-        <kbd aria-hidden="true">V</kbd>
+        <kbd data-key-for="meditate" aria-hidden="true">V</kbd>
       </button>
       <button id="crane-support-button" class="hud-utility" type="button" aria-label="Kỹ năng linh thú" hidden>
         <span class="hud-crane-art" aria-hidden="true"></span>
@@ -417,7 +417,7 @@
       </button>
       <button id="target-button" class="hud-utility" type="button" aria-label="Khóa mục tiêu" aria-keyshortcuts="Q" aria-pressed="false" title="Khóa mục tiêu" hidden>
         <span class="hud-icon icon-lock" aria-hidden="true"></span>
-        <kbd aria-hidden="true">Q</kbd>
+        <kbd data-key-for="target" aria-hidden="true">Q</kbd>
       </button>
     </div>
   </footer>
@@ -485,7 +485,7 @@
   </nav>
   <button id="interact" type="button" aria-keyshortcuts="E" hidden>
     <span class="hud-icon icon-talk" aria-hidden="true"></span>
-    <kbd aria-hidden="true">E</kbd>
+    <kbd data-key-for="interact" aria-hidden="true">E</kbd>
     <span id="interact-label"></span>
   </button>
   <div id="crane-capture" class="crane-capture" hidden>
@@ -916,11 +916,11 @@
       <label class="settings-option"><input id="hide-empty-skills" type="checkbox"><span>Ẩn ô kỹ năng trống</span></label>
       <label class="settings-option">
         <input type="radio" name="control-mode" value="keyboard">
-        <span><b>Bàn phím</b><small>WASD hoặc phím mũi tên để đi · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy · Q khoá mục tiêu</small></span>
+        <span><b>Bàn phím</b><small>WASD hoặc phím mũi tên để đi · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy · Q khoá mục tiêu · Đổi phím trong bảng Kỹ năng</small></span>
       </label>
       <label class="settings-option">
         <input type="radio" name="control-mode" value="mouse">
-        <span><b>Chuột</b><small>Chuột phải để chạy tới chỗ bấm · Chuột trái để khoá người chơi hoặc quái · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy</small></span>
+        <span><b>Chuột</b><small>Chuột phải để chạy tới chỗ bấm · Chuột trái để khoá người chơi hoặc quái · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy · Đổi phím trong bảng Kỹ năng, dùng được cả Q W E R, A S D F</small></span>
       </label>
     </fieldset>
     <button id="settings-ice-vein" class="settings-option settings-shortcut" type="button"

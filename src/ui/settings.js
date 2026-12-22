@@ -1,8 +1,10 @@
 import { bindGraphics } from './graphics.js';
+import {keyBindings} from '../engine/key-bindings.js';
 const storageKey = 'luyen-kiem-settings';
+const strikeKeys = () => { const key=keyBindings.label('slot1'); return keyBindings.actionFor('KeyJ')==='slot1' && key!=='J' ? `${key} / J` : key; };
 const controlHints = {
-  keyboard: '<kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt',
-  mouse: '<kbd>Chuột phải</kbd> Chạy tới · <kbd>Chuột trái</kbd> Khoá mục tiêu · <kbd>1 / J</kbd> Chém · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt'
+  keyboard: () => `<kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>${strikeKeys()}</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt`,
+  mouse: () => `<kbd>Chuột phải</kbd> Chạy tới · <kbd>Chuột trái</kbd> Khoá mục tiêu · <kbd>${strikeKeys()}</kbd> Chém · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt`
 };
 
 function load() {
@@ -15,9 +17,10 @@ export function bindSettings(button, dialog, openDialog, hint, resize) {
   const choices = dialog.querySelectorAll('input[name="control-mode"]');
 
   function apply() {
+    keyBindings.setMode(settings.controlMode);
     for (const choice of choices) choice.checked = choice.value === settings.controlMode;
     document.body.classList.toggle('mouse-controls', settings.controlMode === 'mouse');
-    if (hint) hint.innerHTML = controlHints[settings.controlMode];
+    if (hint) hint.innerHTML = controlHints[settings.controlMode]();
   }
 
   for (const choice of choices) {
@@ -31,5 +34,6 @@ export function bindSettings(button, dialog, openDialog, hint, resize) {
   button.addEventListener('click', () => { graphics.open(); openDialog(dialog); button.blur(); });
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
   apply();
+  keyBindings.onChange(apply);
   return {controlMode:() => settings.controlMode, updateMeter:graphics.updateMeter};
 }

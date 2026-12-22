@@ -1,4 +1,5 @@
 import { bindMeter, setText } from './hud.js';
+import {keyBindings} from '../engine/key-bindings.js';
 import {swordIntent, swordIntentMax} from '../skills/sword-intent.js';
 import {swordUltimate} from '../skills/sword-forms.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
@@ -16,7 +17,7 @@ function createSkillButton(slot, skill) {
   button.type = 'button';
   button.className = 'hud-skill';
   button.dataset.castSlot = String(slot);
-  button.setAttribute('aria-keyshortcuts', slot === 1 ? '1 J' : String(slot));
+  button.setAttribute('aria-keyshortcuts', keyBindings.slotLabel(slot));
   button.setAttribute('aria-label', `Ô ${slot}, ${skill.name}`);
   art.className = 'hud-skill-art';
   art.dataset.skillIcon = skill.icon ?? '';
@@ -24,7 +25,8 @@ function createSkillButton(slot, skill) {
   timer.className = 'hud-skill-timer';
   timer.setAttribute('aria-hidden', 'true');
   timer.hidden = true;
-  key.textContent = String(slot);
+  key.dataset.keyFor = `slot${slot}`;
+  key.textContent = keyBindings.slotLabel(slot);
   key.setAttribute('aria-hidden', 'true');
   button.append(art, timer, key);
   return {button, timer};
@@ -93,8 +95,8 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
         : releasing ? `${skill.name} · Bấm lại để thu thế`
         : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn`
         : lowQi ? `${skill.name} · Cần ${cost} Chân khí`
-        : skill.action==='rift-slash' ? `${skill.name} · Giữ phím ${slot} để tụ lực, kéo chọn hướng rồi thả để lướt`
-        : swordAimProfile(skill.action) ? `${skill.name} · Giữ phím ${slot} hoặc kéo để ngắm` : skill.name;
+        : skill.action==='rift-slash' ? `${skill.name} · Giữ phím ${keyBindings.slotLabel(slot)} để tụ lực, kéo chọn hướng rồi thả để lướt`
+        : swordAimProfile(skill.action) ? `${skill.name} · Giữ phím ${keyBindings.slotLabel(slot)} hoặc kéo để ngắm` : skill.name;
       const title = empowered ? `${hint} · Tự tay tung tuyệt kỹ tiêu ${swordIntentMax} Kiếm Ý. Auto giữ lại Kiếm Ý.` : hint;
       const controls = isPrimary ? [primaryControls, binding.controls] : [binding.controls];
       for (const control of controls) {

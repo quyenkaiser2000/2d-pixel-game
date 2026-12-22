@@ -217,7 +217,7 @@ function paintAltar(g) {
 
 let altar;
 export function drawAltarStone(ctx,state,time) {
-  altar??=carving(106,58,27,69271,[[-37,-15],[28,-8],[33,12],[-30,14],[38,-32],[-23,-28]],paintAltar);
+  altar??=carving(106,58,27,69271,[[-37,-15],[28,-8],[33,12],[-30,14],[38,-32],[-23,-28]],paintAltar,4);
   ctx.drawImage(altar,-53,-58,106,85);
   const {charge,runes,pulses,arrival,flare,reduced}=state;
   const breath=reduced?.5:.5+.5*Math.sin(time*TAU*3/5);
@@ -322,7 +322,7 @@ function paintPillar(g,index) {
 const pillars=[];
 export function drawRuneStone(ctx,item,{active,impact,echo},time,reduced,opacity) {
   const {x,y,runeIndex:i}=item;
-  pillars[i]??=carving(52,63,12,2461+i,[[-13,-7],[11,-4],[i===1?-12:12,-36],[-8,-50]],g=>paintPillar(g,i));
+  pillars[i]??=carving(52,63,12,2461+i,[[-13,-7],[11,-4],[i===1?-12:12,-36],[-8,-50]],g=>paintPillar(g,i),4);
   ctx.save();
   ctx.translate(x,y);
   ctx.globalAlpha*=opacity;

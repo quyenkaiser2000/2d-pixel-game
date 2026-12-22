@@ -80,7 +80,7 @@ export function sealWardObjects(sites=wards) {
   const images={};
   return sites.map(site=>{
     const {kind}=site,[w,above,,paint]=assets[kind],anchor=7;
-    images[kind]??=carveStone(w,above,anchor,1966,[],paint);
+    images[kind]??=carveStone(w,above,anchor,1966,[],paint,4);
     return {...site,image:images[kind],w,h:above+anchor,anchor};
   });
 }

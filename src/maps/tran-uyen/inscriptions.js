@@ -7,7 +7,7 @@ import {arc,diamond,outline,wash,TAU} from '../tong-mon/inlay-art.js';
 const ink='#170f26',gold='#d4a878',bronze='#89614f';
 const line=(g,points,c,w=1)=>outline(g,points,c,w,false);
 // Rails are tall sprites, separated from the deck and sorted at the foot
-// of each pier. Paint each curved segment just once at full world density.
+// of each pier. Paint each curved segment just once at the same density as the deck.
 export function bridgeRails(crossings){
   const rails=[];
   crossings.forEach((b,lane)=>{
@@ -17,8 +17,8 @@ export function bridgeRails(crossings){
     };
     for(const s of [-1,1])for(let j=0;j<=4;j++){
       const [x,y]=at(j/4,s),h=j%2?32:46;
-      const image=canvas(160,320),g=image.getContext('2d');
-      g.setTransform(2,0,0,2,80-2*x,264-2*y);
+      const image=canvas(320,640),g=image.getContext('2d');
+      g.setTransform(4,0,0,4,160-4*x,528-4*y);
       if(j){
         const sample=k=>at((j-1+k)/4,s);
         const edge=Array.from({length:13},(_,n)=>sample(n/12));

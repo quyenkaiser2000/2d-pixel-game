@@ -252,10 +252,10 @@ function radiance(g) {
   for(const a of crests) ellipse(g,'#000',...ground(127,a),15,9);
 }
 
-// Only the stone and luminous insets are baked, at twice map resolution.
-function bake(paint) {
-  const image=canvas(halfW*4,halfH*4),g=image.getContext('2d');
-  g.setTransform(2,0,0,2,halfW*2,halfH*2);
+// Keep the luminous bloom soft, but resolve the cuts in the stone at 4x.
+function bake(paint,density=4) {
+  const image=canvas(halfW*2*density,halfH*2*density),g=image.getContext('2d');
+  g.setTransform(density,0,0,density,halfW*density,halfH*density);
   g.lineJoin='round';
   g.lineCap='round';
   paint(g);
@@ -432,7 +432,7 @@ export function drawSealLight(ctx,state,time) {
   ctx.translate(cx,cy);
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  light??=bake(radiance);
+  light??=bake(radiance,2);
   ctx.save();
   ctx.globalCompositeOperation='lighter';
   ctx.globalAlpha*=Math.min(1,.035+.035*breath+.14*charge+.76*power);

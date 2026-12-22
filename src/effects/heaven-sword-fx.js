@@ -200,9 +200,9 @@ function drawSwordMotes(p, cast, project, reduced) {
 // Kiếm lao xuống trong một vệt lửa sao băng, càng gần đất lửa càng dài.
 function drawFireTrail(p, x, y, scale, speed, time, seed, alpha, reduced, room) {
   const length = Math.min(room,(70+135*speed)*scale), width = (9+13*speed)*scale;
-  flame(p,LAVA,x,y-4*scale,length,width,time,seed%7,alpha);
+  flame(p,LAVA,x,y-4*scale,length,width,time,seed%7,alpha,true);
   if (reduced) return;
-  for (const side of [-1,1]) flame(p,LAVA,x+side*11*scale,y-22*scale,length*.72,width*.52,time*1.13,side*2+seed%5,alpha*.92);
+  for (const side of [-1,1]) flame(p,LAVA,x+side*11*scale,y-22*scale,length*.72,width*.52,time*1.13,side*2+seed%5,alpha*.92,true);
   p.glowLine(x,y,x,y-length*.8,(15+9*speed)*scale,LAVA[2],.5*alpha);
 }
 

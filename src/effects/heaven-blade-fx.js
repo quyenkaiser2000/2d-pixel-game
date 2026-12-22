@@ -12,7 +12,6 @@ import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
 import {bake, place} from './pixel-fx/bake.js';
-import {flame} from './pixel-fx/flame.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
 
@@ -337,11 +336,28 @@ function paintGiant(p) {
 
 const builders = {
   giant:() => bake(210, 70, 30, 35, paintGiant),
-  pillars:() => [0, 1, 2, 3].map(i => bake(80, 128, 40, 120, p => {
-    flame(p, GOLD.slice(1), 0, 0, 104, 13, i * .131, i * 1.7, 1);
-    p.glowLine(0, 0, 0, -70, 22, GOLD[3], .5);
-    p.ellipseRing(0, 0, 17, 7, 3, GOLD[5]);
+  // Lưỡi kiếm khí đâm từ đất lên: lõi trắng, mặt vàng, rìa ngọc, gốc nằm ở mặt đất.
+  spikes:() => [[84, 7], [70, 6], [58, 5]].map(([height, width], i) => bake(40, 100, 20, 92, p => {
+    const lean = (i - 1) * 2, belly = height * .34;
+    p.glowLine(0, 0, lean, -height * .8, 15, GOLD[3], .5);
+    p.poly([[-width * .62, 2], [-width - 1.4, -belly], [lean, -height - 3], [width + 1.4, -belly], [width * .62, 2]], JADE[1]);
+    p.poly([[-width * .5, 1], [-width, -belly], [lean, -height], [0, -belly * .8]], JADE[5]);
+    p.poly([[width * .5, 1], [width, -belly], [lean, -height], [0, -belly * .8]], GOLD[3]);
+    p.poly([[-width * .42, 0], [-width * .55, -belly], [lean, -height + 4], [width * .55, -belly], [width * .42, 0]], GOLD[5]);
+    p.beam(0, 0, lean, -height + 6, 1.8, WHITE);
+    p.line(-width, -belly, lean, -height, WHITE);
+    p.line(width, -belly, lean, -height, GOLD[4]);
   })),
+  burst:() => bake(60, 34, 30, 20, p => {
+    p.ellipse(0, 0, 17, 7, GOLD[1], .85);
+    p.ellipse(0, 0, 12, 4.6, GOLD[4]);
+    p.ellipse(0, 0, 6, 2.4, WHITE);
+    for (let i = 0; i < 11; i++) {
+      const a = i * TAU / 11, r = 19 + (i * 5 % 4) * 2;
+      p.line(Math.cos(a) * 11, Math.sin(a) * 5, Math.cos(a) * r, Math.sin(a) * r * .5 - 2, i % 2 ? GOLD[5] : WHITE);
+    }
+    p.glow(0, -2, 24, GOLD[4], .7);
+  }),
   wave:() => bake(170, 114, 85, 57, p => {
     for (let i = 0; i < 130; i++) {
       const a = i * TAU / 130, b = (i + 1) * TAU / 130, r = 80;
@@ -396,7 +412,24 @@ function drawGiant(ctx, x, y, cast, reduced) {
   stampGiant(ctx, x, y, cast, Math.min(t, strike), formed * (1 - broken), reduced ? 0 : formed * (1 - broken) * (.45 + .4 * charge + .5 * hit));
 }
 
-// Cột lửa vàng phun nối tiếp dọc dải chém, từ gần ra xa, so le hai bên.
+function stampSpike(ctx, sprite, x, y, tilt, size, grow, alpha, light) {
+  if (alpha <= 0 || grow <= .02) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(tilt);
+  ctx.scale(size, size * grow);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(sprite.color, -sprite.ox, -sprite.oy);
+  if (sprite.light && light > 0) {
+    ctx.globalAlpha = Math.min(1, light);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(sprite.light, -sprite.ox, -sprite.oy);
+  }
+  ctx.restore();
+}
+
+// Kiếm khí đâm lên từng chùm ba lưỡi nối tiếp dọc dải chém, từ gần ra xa, so le hai bên.
 const eruptions = Array.from({length:9}, (_, i) => ({s:16 + i * 18.5, w:(i % 2 ? 1 : -1) * (3 + i * 5 % 7), size:.62 + (i * 7 % 5) * .1}));
 function drawEruptions(ctx, x, y, cast, reduced) {
   const {strike, ripple} = heavenBladeTiming, {length} = heavenBladeEffect, q = cast.t - strike;
@@ -408,10 +441,15 @@ function drawEruptions(ctx, x, y, cast, reduced) {
   }
   const list = eruptions.map(e => ({...e, at:groundAt(cast.aim, e.s, e.w)})).sort((a, b) => a.at[1] - b.at[1]);
   for (const {s, size, at} of list) {
-    const local = q - s / length * ripple, u = local / .46;
+    const local = q - s / length * ripple, u = local / .5;
     if (u <= 0 || u >= 1) continue;
-    const grow = ease.outCubic(seg(u, 0, .24)) * (1 - .35 * u), alpha = 1 - smooth(.45, 1, u);
-    place(ctx, art.pillars[Math.floor(cast.t * 14 + s) % 4], x + at[0], y + at[1] + 3, {alpha, glow:light * alpha * .9, scale:size * grow * 1.12});
+    // Vọt lên trong chớp mắt, đứng một nhịp rồi thụt xuống và tan.
+    const grow = ease.outBack(seg(u, 0, .16)) * (1 - ease.inCubic(seg(u, .55, 1))), alpha = 1 - smooth(.62, 1, u);
+    const px = x + at[0], py = y + at[1] + 2, pop = 1 - seg(u, 0, .42);
+    place(ctx, art.burst, px, py, {alpha:pop, glow:light * pop, scale:.7 + size * .6});
+    for (const [k, tilt, offset, tall] of [[1, -.42, -6, .74], [2, .40, 6, .66], [0, .05 * Math.sin(s), 0, 1]]) {
+      stampSpike(ctx, art.spikes[k], px + offset, py + (k ? 1 : 2), tilt, size * tall * 1.12, grow, alpha, light * alpha * (.55 + pop));
+    }
   }
 }
 

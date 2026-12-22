@@ -193,8 +193,17 @@
           <button type="button" id="fold-quest" aria-label="Thu gọn hoặc mở nhiệm vụ" aria-expanded="true" hidden>−</button>
         </h2>
         <div id="party-summary" hidden>
-          <strong>Tổ đội săn yêu</strong>
-          <p id="party-state">Đăng nhập để lập đội cùng đạo hữu.</p>
+          <strong>Tổ đội săn yêu <span id="party-count"></span></strong>
+          <div id="party-state">Đăng nhập để lập đội cùng đạo hữu.</div>
+          <template id="party-row">
+            <div class="party-row">
+              <span class="party-face" aria-hidden="true"></span>
+              <div class="party-info">
+                <div><b></b><small></small><em></em></div>
+                <div class="party-life"><i></i><span></span></div>
+              </div>
+            </div>
+          </template>
           <button type="button" id="party-open" hidden>Quản lý đội</button>
         </div>
         <p id="journey-zone"></p>

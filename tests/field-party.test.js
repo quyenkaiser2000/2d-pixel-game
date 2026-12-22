@@ -69,6 +69,26 @@ test('invites are bound to the recipient, single use, limited to three and prese
   assert.equal(b.fieldTeam,null);
 });
 
+test('party HUD follows appearance and health across maps and clears stale health offline',async t=>{
+  const {actors,run,invite,party}=setup(t);
+  const [a,b]=actors;
+  Object.assign(b,{appearance:'female',skin:'nguyet-hoa',map:'other'});
+  await run(b,'join',null,await invite(b));
+  const latest=()=>a.events.findLast(e=>e.team)?.team.members.find(m=>m.id===b.accountId);
+  assert.equal(latest().appearance,'female');
+  assert.equal(latest().skin,'nguyet-hoa');
+  assert.equal(latest().max,200);
+  b.skin='truc-anh';
+  b.health.hp=36;
+  party.tick(9000);
+  assert.equal(latest().skin,'truc-anh');
+  assert.equal(latest().hp,36);
+  actors.splice(1,1);
+  party.tick(10000);
+  assert.equal(latest().online,false);
+  assert.equal(latest().hp,undefined);
+});
+
 test('only nearby living teammates with sufficient contribution can earn shared loot',async t=>{
   const {actors:[a,b,c],run,invite}=setup(t);
   await run(b,'join',null,await invite(b));

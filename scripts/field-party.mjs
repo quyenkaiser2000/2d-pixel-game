@@ -77,7 +77,7 @@ export function createFieldParty(online,tell,store,roomKey) {
       const a=all.get(m.id);
       if (!a) return {...m,online:false};
       const same=roomKey(p)===roomKey(a);
-      return {...m,name:a.name,online:true,map:a.map,hp:Math.ceil(a.health.hp),max:a.stats.maxHp,
+      return {...m,name:a.name,appearance:a.appearance,skin:a.skin,online:true,map:a.map,hp:Math.ceil(a.health.hp),max:a.stats.maxHp,
         actor:same?a.id:undefined,...(same && a.state && {inDungeon:!!a.dungeonRoom,x:Math.round(a.state.x),y:Math.round(a.state.y)})};
     })};
   }

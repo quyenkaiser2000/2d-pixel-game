@@ -6,6 +6,51 @@ import {showItemImage} from './equipment-panel.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 import {socialScene} from './social-scene.js';
 
+function bindPartyRoster() {
+  const state=document.querySelector('#party-state');
+  const count=document.querySelector('#party-count');
+  const template=document.querySelector('#party-row');
+  const numbers=new Intl.NumberFormat('vi-VN');
+  let previous;
+  return (team,self,message)=>{
+    // Movement also publishes party snapshots. Keep existing rows on position changes.
+    const signature=JSON.stringify([message,self,team?.leader,team?.members.map(
+      c=>[c.id,c.name,c.appearance,c.skin,c.online,c.hp,c.max])]);
+    if (signature===previous) return;
+    previous=signature;
+    count.textContent=team ? team.members.length+'/3' : '';
+    state.parentElement.classList.toggle('has-party',!!team);
+    if (!team) {
+      state.textContent=message;
+      return;
+    }
+    const rows=team.members.map(c=>{
+      const row=template.content.firstElementChild.cloneNode(true);
+      const face=row.querySelector('.party-face');
+      const leader=c.id===team.leader;
+      row.classList.toggle('is-leader',leader);
+      if (c.appearance==='male' || c.appearance==='female') {
+        face.style.backgroundImage='url("'+wardrobePreview(c).portrait+'")';
+      } else face.textContent=Array.from(c.name)[0] ?? '';
+      row.querySelector('b').textContent=c.name;
+      row.title=c.name+(leader?' · Đội trưởng':'');
+      row.querySelector('small').textContent=[leader && 'Đội trưởng',c.id===self && 'Bạn'].filter(Boolean).join(' · ');
+      row.querySelector('small').dataset.short=(leader?'◆ ':'')+(c.id===self?'Bạn':'');
+      const known=c.online && c.max>0 && Number.isFinite(c.hp);
+      const max=Math.ceil(c.max);
+      const hp=known ? Math.min(max,Math.max(0,Math.ceil(c.hp))) : 0;
+      const percent=known ? Math.ceil(100*hp/max) : 0;
+      row.dataset.health=!known?'off':percent<=25?'low':'ok';
+      row.querySelector('em').textContent=known ? percent+'%' : '';
+      row.querySelector('i').style.width=percent+'%';
+      row.querySelector('.party-life span').textContent=known ? numbers.format(hp)+' / '+numbers.format(max)
+        : c.online?'Đang cập nhật':'Ngoại tuyến';
+      return row;
+    });
+    state.replaceChildren(...rows);
+  };
+}
+
 const channels={map:'Khu vực',world:'Thế giới',party:'Tổ đội',dm:'Tin riêng',friends:'Hảo hữu',news:'Thiên hạ'};
 const stats={attack:'Tấn công',maxHp:'Máu',defense:'Phòng ngự',maxQi:'Chân khí',maxStamina:'Thể lực'};
 function el(tag,cls='',text='') {
@@ -157,35 +202,11 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
   const partner=m=>m.from===self?{id:m.to,name:m.recipient}:{id:m.from,name:m.name};
   const sync=()=>{ if (presence.social({op:'sync'})) lastSync=Date.now(); };
   let team,canParty=false,markers=[];
-  const strip=el('section','party-vitals');
-  strip.hidden=true;
-  strip.setAttribute('aria-label','Máu đồng đội');
-  document.querySelector('#player-panel').after(strip);
   function updatePartyHud() {
     const others=self && team ? team.members.filter(c=>c.id!==self) : [];
     markers=others.filter(c=>c.online && c.x!=null && c.y!=null)
       .map(c=>({kind:'ally',map:c.map,x:c.x,y:c.y,leader:c.id===team.leader}));
     refreshMap();
-    while (strip.childElementCount>others.length) strip.lastChild.remove();
-    others.forEach((c,i)=>{
-      let card=strip.children[i];
-      if (!card) {
-        card=el('div');
-        card.append(el('span'),el('b'),el('i'));
-        strip.append(card);
-      }
-      const percent=c.max?Math.max(0,Math.min(100,Math.ceil(c.hp*100/c.max))):0;
-      const state=c.online?percent+'%':'Vắng';
-      const label=c.name;
-      card.classList.toggle('party-lead',c.id===team.leader);
-      if (card.firstChild.textContent!==label) card.firstChild.textContent=label;
-      if (card.children[1].textContent!==state) {
-        card.children[1].textContent=state;
-        card.dataset.health=!c.online?'off':percent<=25?'low':'ok';
-        card.lastChild.style.setProperty('--hp',percent+'%');
-      }
-    });
-    strip.hidden=!others.length || !presence.me()?.id || !enabled() || isDialogOpen();
   }
   let invites=[];
   const member=id=>team?.members.find(m=>m.id===id);
@@ -195,6 +216,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
   function inviteButton(c) {
     return button('Mời đội',()=>field('invite',{target:c.id}),'s-primary');
   }
+  const renderRoster = bindPartyRoster();
   const partyOpen = document.querySelector('#party-open');
   const partyState = document.querySelector('#party-state');
   const partyTab = document.querySelector('#party-tab');
@@ -210,9 +232,9 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     if (partyState.parentElement.hidden) return;
     const message = !connected ? 'Đăng nhập để lập đội cùng đạo hữu.'
       : invites.length ? invites[0].name + ' mời bạn vào đội.'
-      : team ? team.members.map(c => (c.id === team.leader ? '◆ ' : '') + c.name + (c.online ? (c.max ? ' · '+Math.ceil(100*c.hp/c.max)+'%' : '') : ' · Vắng')).join('\n')
+      : team ? ''
       : canParty ? 'Chưa có đội · Tối đa 3 người' : 'Mở từ Luyện Khí tầng 5.';
-    if (partyState.textContent !== message) partyState.textContent = message;
+    renderRoster(message ? null : team, self, message);
     partyOpen.hidden = !connected;
     partyOpen.disabled = fighting() || !enabled();
     const label = fighting() ? 'Đang chiến đấu' : invites.length ? 'Xem lời mời' : team ? 'Quản lý đội' : 'Mở tổ đội';
@@ -292,6 +314,7 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
       team=data.team;canParty=data.canParty;
       updatePartyHud();
       if (team) invites=[];
+      refreshPartySummary();
       if (!invites.length) nav.children[2]?.replaceChildren(channels.party);
       socialScene.allies=new Set(team?.members.map(c=>c.actor).filter(Boolean));
       if (panel.open && channel==='party' && mode==='chat' && changed) render(false);
@@ -623,7 +646,6 @@ export function bindSocial({presence,openLobby,player,getHero,openDialog,isDialo
     socialScene.muted=fighting();
     selection.tick(key && enabled() && !fighting(),isDialogOpen());
     if (panel.open && (!enabled() || fighting())) panel.close();
-    strip.hidden=!key || !strip.childElementCount || !enabled() || isDialogOpen();
     hud.hidden=!key || !enabled() || isDialogOpen() || fighting();
     if (pendingPulse && !hud.hidden) {
       pendingPulse=false;

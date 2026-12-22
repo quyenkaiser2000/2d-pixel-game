@@ -9,6 +9,8 @@ import { swordIntent, swordIntentMax } from '../skills/sword-intent.js';
 import { dailyTrainingLimit } from '../skills/sword-archive.js';
 import { swordMastery, swordPassives, swordStudy, swordStudyOrder } from '../skills/sword-study.js';
 import { formatNumber, setText } from './hud.js';
+import { keyBindings } from '../engine/key-bindings.js';
+import { bindKeyEditor } from './key-editor.js';
 import { bindTalismanPanel } from './talisman-panel.js';
 import { bindSkillDrag } from './skill-drag.js';
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
@@ -231,7 +233,7 @@ export function bindSkillsPanel(panel, {
           <div class="dao-loadout" data-dao-loadout></div>
           <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
             ${slots.map(slot => `
-              <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong><kbd>${slot}</kbd></button></li>
+              <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong><kbd data-key-for="slot${slot}">${slot}</kbd></button></li>
             `).join('')}
           </ol>
           <h3 class="skills-passive-title">Tâm pháp</h3>
@@ -328,6 +330,14 @@ export function bindSkillsPanel(panel, {
     },
     onOpen() { showPage('book'); }
   });
+  const keyEditor = bindKeyEditor(panel, {
+    slotName:slot => player?.skillBook.skillAt(slot)?.name,
+    onToggle() {
+      assigning = false;
+      targetSlot = null;
+      if (player) render();
+    }
+  });
   const categoryOf = id => isFoundationSkill(id) ? 'foundation' : 'active';
   const dao = bindSwordDao(find('[data-dao-loadout]'), {
     selectSwordDao, canEditSword, practicePath,
@@ -358,6 +368,7 @@ export function bindSkillsPanel(panel, {
   let activeEntries = [];
 
   function showPage(next, chooseSlot = false) {
+    keyEditor.close();
     page = next;
     assigning = chooseSlot;
     targetSlot = null;
@@ -629,7 +640,8 @@ export function bindSkillsPanel(panel, {
       } else if (slot) {
         const charge = skill.action === 'rift-slash';
         const toggle = skill.action === 'ban-thach-kiem-the';
-        setText(keys, charge ? `Giữ phím ${slot}` : toggle ? `${slot} · Nhấn lại để hạ thế` : skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
+        const key = keyBindings.slotLabel(slot);
+        setText(keys, charge ? `Giữ phím ${key}` : toggle ? `${key} · Nhấn lại để hạ thế` : key);
         setText(touchKeys, charge ? `Giữ ô ${slot}` : toggle ? `Ô ${slot} · Chạm lại để hạ thế` : `Chạm ô ${slot}`);
       }
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
@@ -676,10 +688,10 @@ export function bindSkillsPanel(panel, {
       button.toggleAttribute('data-dao-blocked', Boolean(requirement));
       button.dataset.slotState = isFixed ? 'fixed' : equipped ? 'filled' : 'empty';
       button.dataset.assignable = String(available);
-      button.dataset.skillDraggable = String(!assigning && equipped?.kind === 'active' && !isFixed);
+      button.dataset.skillDraggable = String(!assigning && !keyEditor.active() && equipped?.kind === 'active' && !isFixed);
       button.querySelector('.skills-art').dataset.skillIcon = equipped?.icon ?? '';
       setText(button.querySelector('strong'), equipped?.name ?? 'Trống');
-      button.disabled = assigning ? !available : isFixed;
+      button.disabled = assigning ? !available : isFixed && !keyEditor.active();
       button.setAttribute('aria-pressed', String(!passive && (targetSlot ? number === targetSlot : equipped?.id === selectedId)));
       button.setAttribute('aria-label', `Ô ${number}, ${label}${isFixed ? ', cố định' : ''}${requirement ? ', ' + requirement : ''}`);
       const action = slot ? 'Đổi chỗ với' : 'Thay';
@@ -737,7 +749,7 @@ export function bindSkillsPanel(panel, {
   function getSource(button) {
     const skillId = button.dataset.skillEntry ?? player.skillBook.skillAt(Number(button.dataset.skillSlot))?.id;
     const entry = activeEntries.find(({skill}) => skill.id === skillId);
-    if (!canMoveSkill(entry)) return null;
+    if (keyEditor.active() || !canMoveSkill(entry)) return null;
     const {id, icon, name} = entry.skill;
     return {id, icon, name};
   }

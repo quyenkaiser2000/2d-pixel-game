@@ -1,3 +1,4 @@
+import {keyBindings} from '../engine/key-bindings.js';
 import {totalCombatPower} from '../characters/character-power.js';
 import {activeArtifact} from '../characters/artifact-catalog.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
@@ -377,7 +378,7 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
     else link.style.removeProperty('--bao-color');
     link.querySelector('strong').textContent=relic ? relic.name+' · Tầng '+['','I','II','III','IV','V'][relic.level] : 'Chưa mang pháp bảo';
     const art=relic && artifactSkill(relic.id,relic.level);
-    link.querySelector('small').textContent=art ? 'Ô 9 · '+art.name+' · hồi '+art.cooldown+' giây' : 'Mở Pháp Bảo để luyện và mang';
+    link.querySelector('small').textContent=art ? 'Phím '+keyBindings.label('artifact')+' · '+art.name+' · hồi '+art.cooldown+' giây' : 'Mở Pháp Bảo để luyện và mang';
     const wornId = equipped[selectedSlot];
     renderCharacterWeapon(characterImage, heldSword, swordGrip, player, getEquipmentItem(equipped.weapon));
     panel.querySelector('[data-equipment-realm]').textContent = player.tier.label;

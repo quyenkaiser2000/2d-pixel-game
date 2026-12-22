@@ -1263,3 +1263,16 @@
 @media (max-height: 350px) {
   .skills-tree-legend { display: none }
 }
+
+/* Đổi phím ngay dưới thanh chiêu. */
+.skills-keys { display: grid; gap: 10px; justify-items: start }
+.skills-keys [data-keys-editor] { display: grid; gap: 10px; width: 100% }
+.skills-keys [data-keys-editor][hidden] { display: none }
+.skills-keys button { min-height: 36px; padding: 6px 12px; border: 1px solid #a48a56; background: #102633; color: #f4e6d3; font: inherit; cursor: pointer }
+.skills-keys-help { margin: 0; color: #ffe3a2 }
+.skills-keys-other, .skills-keys-sets { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none }
+.skills-keys-other kbd { margin-right: 8px; padding: 1px 6px; border: 1px solid #6b8176; background: #10232e; color: #ffe3a2; font: 600 13px var(--ui-font) }
+[data-editing-keys] [data-key-waiting] { outline: 2px solid #ffe3a2; outline-offset: 2px }
+[data-editing-keys] .skills-hotbar kbd { font-size: 16px; color: #ffe3a2 }
+[data-editing-keys] .skills-hotbar [data-slot-state="fixed"] kbd::after { content: '' }
+@media (pointer: coarse) and (hover: none) { .skills-keys { display: none } }

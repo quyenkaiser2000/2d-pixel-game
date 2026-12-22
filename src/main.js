@@ -59,6 +59,7 @@ import { loadGameFont } from './engine/game-font.js';
 import { createGame } from './engine/game.js?v=practice-path';
 import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
+import {keyBindings, showKeyLabels} from './engine/key-bindings.js';
 import { createCameraZoom } from './engine/camera-zoom.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
@@ -1277,8 +1278,8 @@ function allowTrainingInteraction(event, target) {
   if (event.type === 'keydown') {
     if (event.code === 'Escape') return true;
     if (dialog) return dialog === quietSeatDialog && event.target instanceof Element && event.target.matches('[data-practice-stone-count]');
-    if (event.code === 'KeyE') return target.id === 'interact';
-    if (lesson?.step === 'lesson-sword' && target.matches(lesson.hint)) return ['KeyJ','Digit1'].includes(event.code);
+    if (keyBindings.actionFor(event.code) === 'interact') return target.id === 'interact';
+    if (lesson?.step === 'lesson-sword' && target.matches(lesson.hint)) return keyBindings.actionFor(event.code) === 'slot1';
     if (lesson?.step === 'lesson-dash' && target.id === 'dash') return event.code.startsWith('Shift');
     if (lesson?.step === 'lesson-jump' && target.id === 'jump') return event.code === 'Space';
     return false;
@@ -1616,6 +1617,10 @@ function castSwordSlot(state,aim) {
   }
   return session.swordActions?.queue(skill.action,cast,cooldown,aim);
 }
+
+// Đổi phím hoặc đổi kiểu điều khiển thì mọi nhãn phím trên màn hình đổi theo.
+keyBindings.onChange(()=>showKeyLabels(document));
+showKeyLabels(document);
 
 const swordAim=bindSwordAim({
   view,hint:aimHint,canvasPixels,mousePixels:()=>mousePoint,
@@ -3198,7 +3203,7 @@ function tryLootInteract() {
   else {
     const nearby=nearbyWildMountName();
     if (!nearby) return false;
-    hud.showStatus(`Nhấn Q hoặc chạm vào ${nearby} để khóa mục tiêu, rồi đến gần và nhấn E.`);
+    hud.showStatus(`Nhấn ${keyBindings.label('target')} hoặc chạm vào ${nearby} để khóa mục tiêu, rồi đến gần và nhấn ${keyBindings.label('interact')}.`);
   }
   return true;
 }
@@ -3285,7 +3290,7 @@ craneSupportButton.addEventListener('click',()=>{
   if (craneSupportButton.getAttribute('aria-disabled')!=='true') useMountSupport();
 });
 window.addEventListener('keydown',event=>{
-  if (event.code!=='KeyG' || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+  if (keyBindings.actionFor(event.code)!=='support' || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
       event.target?.matches?.('input,textarea,[contenteditable]')) return;
   useMountSupport();
 });

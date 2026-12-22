@@ -1,4 +1,5 @@
 import {bindJoystick} from './joystick.js';
+import {keyBindings} from './key-bindings.js';
 
 const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
@@ -7,6 +8,10 @@ const movementKeys = new Set([
 export function createInput({dashButton, jumpButton, meditateButton, skillBar, primarySkillButton, pad, joystick}, actions) {
   const keys = new Set();
   const touches = new Map();
+  const bindingActions = {
+    artifact:() => actions.castArtifact?.(), target:() => actions.target?.(),
+    interact:() => actions.interact?.(), meditate:() => actions.meditate?.()
+  };
   const movementStick = joystick && bindJoystick(joystick, actions.isBlocked);
 
   const pressed = (letter, arrow) =>
@@ -37,22 +42,20 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
       return;
     }
     if (actions.isBlocked?.()) return;
-    if (movementKeys.has(event.code)) {
+    const moves = movementKeys.has(event.code), canMove = moves && actions.canMoveWithKeys?.() !== false;
+    // Đi bằng chuột thì WASD không còn là phím đi, có thể gán cho chiêu.
+    const bound = canMove ? undefined : keyBindings.actionFor(event.code);
+    if (bound) {
+      const run = bindingActions[bound] ?? (() => actions.useSkill(Number(bound.slice(4)),event));
+      if ((bound === 'target' || bound === 'interact') && (event.repeat || !actions[bound])) return;
+      if (bound === 'support') return;      // main.js tự nghe phím linh thú
       event.preventDefault();
-      if (actions.canMoveWithKeys?.() !== false) keys.add(event.code);
+      if (!event.repeat) run();
+    } else if (moves) {
+      event.preventDefault();
+      if (canMove) keys.add(event.code);
     } else if (event.code === 'Escape') {
       actions.cancelMovement?.();
-    } else if (event.code === 'KeyQ') {
-      if (event.repeat || !actions.target) return;
-      event.preventDefault();
-      actions.target();
-    } else if (event.code === 'KeyE') {
-      if (event.repeat || !actions.interact) return;
-      event.preventDefault();
-      actions.interact();
-    } else if (event.code === 'KeyV') {
-      event.preventDefault();
-      if (!event.repeat) actions.meditate?.();
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();
@@ -60,16 +63,6 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
       if (event.target instanceof HTMLButtonElement) return;
       event.preventDefault();
       if (!event.repeat) actions.jump();
-    } else if (event.code === 'KeyJ') {
-      event.preventDefault();
-      if (!event.repeat) actions.useSkill(1,event);
-    } else if (event.code === 'Digit9') {
-      // Ô 9 là ô riêng của pháp bảo, không thuộc thanh kỹ năng chung.
-      event.preventDefault();
-      if (!event.repeat) actions.castArtifact?.();
-    } else if (/^Digit[1-8]$/.test(event.code)) {
-      event.preventDefault();
-      if (!event.repeat) actions.useSkill(Number(event.code.at(-1)),event);
     }
   });
   window.addEventListener('keyup', event => keys.delete(event.code));

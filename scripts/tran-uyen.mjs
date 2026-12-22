@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {tideId,battlefield,gatheringMs,battleMs,resetMs} from '../src/maps/tran-uyen/event.js';
-import {createTide,strike} from '../src/maps/tran-uyen/tide.js';
+import {createTide,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
@@ -161,7 +161,7 @@ export function createInvasion({hurt,reward,bonus=()=>{},announce=()=>{},multipl
       apply(artifactStrike(player,m,now,damage,defense,m.maxHp),now,offense.critical);
       return true;
     }
-    return {key,hit,target:()=>m.hp?{x:m.x,y:m.y,radius:r}:undefined,
+    return {key,hit,stun:(now,ms)=>{frame=undefined;return stunEnemy(m,ms/1000);},target:()=>m.hp?{x:m.x,y:m.y,radius:r}:undefined,
       melee(player,from,axis,technique,now){
         const edge=Math.min(.8,r/(distance(m,from)||1));
         return inStrikeArea(from,axis,technique,m.x+(from.x-m.x)*edge,m.y+(from.y-m.y)*edge,5)

@@ -29,8 +29,8 @@ function setup(options={},terrain={}) {
 test('Đúng mười ba kiếm kỹ hỗ trợ ngắm, bấm nhanh vẫn dùng dữ liệu kỹ năng gốc',()=>{
   const book=getSkillCatalog('kiem-tu');
   assert.deepEqual(book.filter(skill=>swordAimProfile(skill.action)).map(s=>s.action).sort(),
-    ['flying-sword','golden-wolf','heaven-blade','heaven-sword','kinh-hong-nhat-thuan','luu-tinh-kiem',
-      'myriad-swords','phong-loi-bo-kiem','rift-slash','star-vortex','sword-lunge','thien-ha-dao-quyen','truy-tinh-kiem']);
+    ['flying-sword','heaven-blade','heaven-sword','kinh-hong-nhat-thuan','luu-tinh-kiem',
+      'myriad-swords','phong-loi-bo-kiem','rift-slash','star-vortex','sword-lunge','sword-sweep','thien-ha-dao-quyen','truy-tinh-kiem']);
   const {controls,combat,hero,casting,skill}=setup();
   assert.ok(casting.castSkill(hero,skill('sword-lunge'),controls.castSwordLunge));
   assert.equal(combat.dash.swordTravel,phaPhongKiemEffect.distance);
@@ -119,14 +119,14 @@ test('Đường Phá Phong dừng tại vật cản, điểm xuất phát bị c
   assert.ok(hero.x<548 && Math.abs(hero.x-aim.end.x)<2.5);
 });
 
-test('Thiên Kiếm và Kim Lang giữ nguyên tâm đánh khi người chơi đổi Q trong lúc đệm',()=>{
-  for (const action of ['heaven-sword','golden-wolf']) {
+test('Thiên Kiếm giữ nguyên tâm đánh khi người chơi đổi Q trong lúc đệm',()=>{
+  for (const action of ['heaven-sword']) {
     const sends=[];
     const {controls,preview,hero,axes,use,skill}=setup({
       flyingSwordLock:()=>assert.fail('Q không được đổi đích của lệnh kéo'),
-      announceHeavenSword:c=>sends.push(c),announceGoldenWolf:c=>sends.push(c)
+      announceHeavenSword:c=>sends.push(c)
     });
-    const cast=action==='heaven-sword'?controls.castHeavenSword:controls.castGoldenWolf;
+    const cast=controls.castHeavenSword;
     const start=hero.qi;
     controls.attack();
     controls.advanceCombat(.08);
@@ -146,14 +146,29 @@ test('Thiên Kiếm và Kim Lang giữ nguyên tâm đánh khi người chơi đ
   }
 });
 
+test('Hoành Tảo quét theo hướng kéo, bấm nhanh thì quét về mục tiêu khóa và báo khi ngoài tầm',()=>{
+  const sends=[], lock={key:'wolf',x:580,y:500,radius:12};
+  const {controls,hero,casting,skill}=setup({flyingSwordLock:()=>lock,announceSwordSweep:c=>sends.push(c)});
+  const cost=hero.qi, sweep=skill('sword-sweep');
+  lock.x=700;
+  assert.equal(casting.castSkill(hero,sweep,()=>controls.castSwordSweep()),false);
+  assert.equal(hero.qi,cost);
+  lock.x=580;
+  assert.ok(casting.castSkill(hero,sweep,()=>controls.castSwordSweep()));
+  assert.deepEqual(sends[0].axis,{x:1,y:0});
+  const other=setup({announceSwordSweep:c=>sends.push(c)});
+  assert.ok(other.use(other.preview('sword-sweep',{x:500,y:400}),other.controls.castSwordSweep));
+  assert.deepEqual(sends[1].axis,{x:0,y:-1});
+});
+
 test('Tâm ngoài bản đồ, ra khỏi tầm lúc nhả và vùng cấm không tiêu hao hoặc chờ chiêu',()=>{
-  for (const action of ['heaven-sword','golden-wolf']) {
+  for (const action of ['heaven-sword']) {
     let zone=true;
     const {hero,controls,preview,casting,skill,use}=setup({
-      inSwordCastZone:()=>zone,announceHeavenSword:()=>assert.fail(),announceGoldenWolf:()=>assert.fail()
+      inSwordCastZone:()=>zone,announceHeavenSword:()=>assert.fail()
     }, {mapHeight:525});
     const qi=hero.qi;
-    const cast=action==='heaven-sword'?controls.castHeavenSword:controls.castGoldenWolf;
+    const cast=controls.castHeavenSword;
     const far=preview(action,{x:670,y:500});
     assert.equal(far.valid,false);
     assert.equal(preview(action,{x:500,y:526}).valid,false);
@@ -203,7 +218,7 @@ test('Phi Hồng không đổi đích, không tiêu hao khi mục tiêu bị m�
   assert.equal(quick('heaven-sword').target.key,'wolf');
   targets=[{...wolf,key:'p:2'}];
   assert.equal(quick(action),undefined);
-  assert.equal(quick('golden-wolf'),undefined);
+  assert.equal(quick('sword-sweep'),undefined);
   assert.equal(use(aim,controls.castFlyingSword),false);
   for (const changes of [{hp:0},{ko:true},{x:680},{protected:true}]) {
     targets=[{...wolf,...changes}];

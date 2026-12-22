@@ -8,7 +8,7 @@ import {moonSwordSkill} from './moon-sword.js';
 import {heavenSwordSkill} from './heaven-sword.js';
 import {guardianSwordSkill} from './guardian-sword.js';
 import {phaPhongKiemSkill} from './pha-phong-kiem.js';
-import {goldenWolfSkill} from './golden-wolf.js';
+import {swordSweepSkill} from './sword-sweep.js';
 import {swordArts} from './sword-arts.js';
 import {daoSkills} from './dao-catalog.js';
 import {foundationSkills} from './foundation-skills.js';
@@ -104,7 +104,7 @@ const swordCultivatorSkills = Object.freeze([
   heavenSwordSkill,
   guardianSwordSkill,
   phaPhongKiemSkill,
-  goldenWolfSkill,
+  swordSweepSkill,
   ...Object.values(swordArts),
   ...daoSkills,
   // Căn Cơ dùng chung cho mọi loại tu, xếp sau võ kỹ của đạo thống.

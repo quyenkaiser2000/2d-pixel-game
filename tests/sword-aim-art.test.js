@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawSwordAim} from '../src/effects/sword-aim.js';
 import {createSwordAim,swordAimProfile} from '../src/skills/sword-aim.js';
-import {goldenWolfEffect} from '../src/skills/golden-wolf.js';
+import {swordSweepEffect} from '../src/skills/sword-sweep.js';
 import {getHeavenSwordProfile} from '../src/skills/heaven-sword.js';
 import {heavenBladeEffect} from '../src/skills/heaven-blade.js';
 import {swordArts} from '../src/skills/sword-arts.js';
@@ -29,7 +29,7 @@ function preview(action,point,targets=[]) {
 }
 
 test('Giữ ô chiêu khi chưa chọn điểm chỉ hiện tầm, không vẽ đích giả',()=>{
-  for (const action of ['heaven-sword','golden-wolf','flying-sword','myriad-swords','star-vortex']) {
+  for (const action of ['heaven-sword','flying-sword','myriad-swords','star-vortex']) {
     const {aim,fills,marks,strokes}=preview(action);
     assert.equal(fills.length,0);
     assert.equal(marks.length,0);
@@ -41,7 +41,7 @@ test('Giữ ô chiêu khi chưa chọn điểm chỉ hiện tầm, không vẽ �
 test('Vòng ngắm Kiếm Tu lấy đúng bán kính sát thương và cao độ mặt đất',()=>{
   const center={x:270,y:250};
   const {radius,innerRadius,tilt}=getHeavenSwordProfile();
-  for (const [action,radii] of [['heaven-sword',[radius*tilt,innerRadius*tilt]],['golden-wolf',[goldenWolfEffect.radius]],
+  for (const [action,radii] of [['heaven-sword',[radius*tilt,innerRadius*tilt]],
       ['myriad-swords',[swordArts['myriad-swords'].effect.radius]],['star-vortex',[swordArts['star-vortex'].effect.radius]]]) {
     const {fills,aim,strokes}=preview(action,center);
     assert.ok(aim.valid);
@@ -50,6 +50,16 @@ test('Vòng ngắm Kiếm Tu lấy đúng bán kính sát thương và cao độ
     assert.equal(invalid.aim.valid,false);
     assert.notEqual(invalid.strokes.at(-1).color,strokes.at(-1).color);
   }
+});
+
+test('Vùng ngắm Hoành Tảo là hình quạt đúng bằng vùng trúng đòn',()=>{
+  const {radius,halfAngle}=swordSweepEffect;
+  const {fills,aim}=preview('sword-sweep',{x:300,y:250});
+  assert.ok(aim.valid);
+  assert.deepEqual(fills[0][0],project(hero.x,hero.y));
+  const middle=fills[0][13], tip=project(hero.x+radius,hero.y);
+  assert.ok(Math.hypot(middle[0]-tip[0],middle[1]-tip[1])<1e-6);
+  assert.ok(Math.abs(fills[0][1][0]-project(hero.x+radius*Math.cos(halfAngle),hero.y)[0])<1e-6);
 });
 
 test('Vệt ngắm Nhất Kiếm có đủ bề rộng sát thương và không vượt tường',()=>{

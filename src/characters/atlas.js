@@ -11,9 +11,6 @@ export const swordsmanFiles = {
   daoCuong: new URL('../../assets/effects/kiem-tu/dao-cuong.webp?v=2',import.meta.url).href,
   swordImpactAtlas: new URL('../../assets/effects/kiem-tu/kiem-tran.webp',import.meta.url).href,
   swordArtAtlas: new URL('../../assets/effects/kiem-tu/tuyet-ky.webp',import.meta.url).href,
-  goldenWolfArt: new URL('../../assets/effects/kim-lang-phe/wolf.webp',import.meta.url).href,
-  goldenWolfSeal: new URL('../../assets/effects/kim-lang-phe/seal.png',import.meta.url).href,
-  goldenWolfImpact: new URL('../../assets/effects/kim-lang-phe/impact.png',import.meta.url).href,
   ...Object.fromEntries(Object.keys(costumeSwordVisuals).map(id =>
     [id,new URL(`../../assets/characters/costume-swords/${id.slice(5)}.png`,import.meta.url).href])),
   hitPoses: new URL('../../assets/characters/pvp-hit-poses.webp', import.meta.url).href,

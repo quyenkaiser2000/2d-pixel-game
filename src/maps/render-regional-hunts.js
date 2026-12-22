@@ -3,6 +3,7 @@ import {lightningImpact} from './thien-loi/impact.js';
 import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
+import {drawStunMark} from '../effects/stun-mark.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
 import {traceSkillArea} from '../skills/ground-aim.js';
@@ -219,6 +220,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if(swim)wake(ctx,now,size,true);
       if(attack && (species.skin==='dang-ngu'||species.skin==='loi-ngu') && hunt.phase==='recovery')spray(ctx,hunt,attack);
       if (!hunt.hp) { ctx.restore(); continue; }
+      if (hunt.phase==='stunned') drawStunMark(ctx,0,-Math.round(size*(existing ? .62 : .95))-9+dip,now,Math.max(16,size*.4));
       if(dragon){
         dragonTitle(ctx,hunt,attack,size,species.name);
         ctx.restore();

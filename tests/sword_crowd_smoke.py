@@ -52,7 +52,7 @@ SETUP = """async () => {
   const looks=[['male','default'],['male','lam-phong'],['female','default'],
     ['female','nguyet-hoa'],['female','truc-anh']];
   // The second sweep keeps all counts below the old client's per-skill caps.
-  const actions=['moon-sword','flying-sword','sword-domain','heaven-blade','golden-wolf','heaven-sword','moon-sword'];
+  const actions=['moon-sword','flying-sword','sword-domain','heaven-blade','sword-sweep','heaven-sword','moon-sword'];
   const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 
   function launch(combat,{id,x,y,d,action}) {
@@ -61,7 +61,7 @@ SETUP = """async () => {
         return combat.addRemoteFlyingSword({id,x,y,direction:d,caster:id,target:()=>undefined});
       case 'sword-domain': return combat.addRemoteSwordDomain({id,x,y});
       case 'moon-sword': return combat.addRemoteMoonSword(x,y);
-      case 'golden-wolf': return combat.syncGoldenWolf({x,y,d},false);
+      case 'sword-sweep': return combat.syncSwordSweep({x,y,d},false);
       case 'heaven-sword': return combat.addRemoteHeavenSword(x,y,id,1);
       case 'heaven-blade': return combat.addRemoteHeavenBlade({id,x,y,aim:{x:d,y:0},caster:id});
     }

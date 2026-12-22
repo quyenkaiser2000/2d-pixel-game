@@ -74,7 +74,7 @@ test('Bước chém tại chỗ chạm cùng vị trí ở 30, 60 và 120 Hz',()
 
 test('Chốt tâm khi vận chiêu, trả bước chân độc lập với quyền tung chiêu tiếp',()=>{
   for (const [method,action] of [['castMoonSword','moon-sword'],['castFlyingSword','flying-sword'],
-      ['castGoldenWolf','golden-wolf'],['castHeavenSword','heaven-sword'],['castSwordDomain','sword-domain'],
+      ['castSwordSweep','sword-sweep'],['castHeavenSword','heaven-sword'],['castSwordDomain','sword-domain'],
       ['castHeavenBlade','heaven-blade']]) {
     const {hero,combat,controls,advance,axes}=rig();
     axes.x=1;

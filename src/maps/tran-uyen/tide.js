@@ -290,10 +290,19 @@ function advanceBasic(m,players,damage,canWalk){
   return m.timer>1e-6&&m.cooldown>1e-6;
 }
 
+// Choáng cắt đòn đang vận và giữ quái đứng yên. Boss không bị choáng.
+export function stunEnemy(m,seconds){
+  if(!m.hp||roster[m.kind].boss)return false;
+  m.zones=[];m.basic=null;m.follow=false;m.state='idle';m.timer=0;
+  m.stun=Math.max(m.stun??0,seconds);
+  return true;
+}
+
 export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   const spec=roster[m.kind];
   m.timer=Math.max(0,m.timer-dt);m.cooldown=Math.max(0,m.cooldown-dt);m.flash=Math.max(0,m.flash-dt);
   if(!m.hp)return;
+  if(m.stun>0){m.stun=Math.max(0,m.stun-dt);return;}
   if(m.state==='basic'){
     if(advanceBasic(m,players,damage,canWalk))return;
     m.basic=null;

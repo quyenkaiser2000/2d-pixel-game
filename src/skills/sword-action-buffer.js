@@ -77,7 +77,7 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
     castGuardianSword:combat.castGuardianSword,
     castSwordDomain:cast(combat.castSwordDomain),
     castHeavenBlade:cast(combat.castHeavenBlade),
-    castGoldenWolf:cast(combat.castGoldenWolf),
+    castSwordSweep:cast(combat.castSwordSweep),
     castHeavenSword:cast(combat.castHeavenSword),
     castMoonSword:cast(combat.castMoonSword),
     castSwordLunge:cast(combat.castSwordLunge,true),

@@ -1,3 +1,4 @@
+import {drawStunMark} from '../../effects/stun-mark.js';
 import {walkFrame} from './locomotion.js';
 import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
@@ -108,6 +109,7 @@ export function createEnemyArt(art){
       g.drawImage(frame.image,left,top,w,h);
     }
     g.restore();
+    if(hp>0&&m.stun>0)drawStunMark(g,0,-size-(hover?20:6),time*1000,size*.4);
     if(hp>0){
       const w=spec.boss?170:spec.elite?130:64,top=-size-(spec.boss?43:hover?32:18);
       g.fillStyle=spec.elite||spec.boss?'#cca467':'#171224';g.fillRect(-w/2-1,top-1,w+2,8);

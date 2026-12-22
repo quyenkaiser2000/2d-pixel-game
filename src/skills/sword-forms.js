@@ -29,8 +29,8 @@ const forms = new Map([
     ['Truy Ảnh', 'Phi kiếm đầu tiên trúng đích nhận thêm 8 Kiếm Ý.', 'first', 8],
     ['Tán Hoa', 'Cả tràng trúng hai mục tiêu khác nhau hoàn 8 chân khí.', 'multiple', 8])],
   ['kim-lang-phe', pair(
-    ['Lang Nha', 'Kim Lang đớp trúng nhận thêm 9 Kiếm Ý.', 'first', 9],
-    ['Quần Lang', 'Đớp trúng hai mục tiêu hoàn 9 chân khí.', 'multiple', 9])],
+    ['Phá Quân', 'Quét trúng đích nhận thêm 9 Kiếm Ý.', 'first', 9],
+    ['Tảo Trận', 'Quét trúng hai mục tiêu hoàn 9 chân khí.', 'multiple', 9])],
   ['kiem-vuc', pair(
     ['Vạn Ảnh', 'Ghim trúng hai mục tiêu khác nhau nhận thêm 15 Kiếm Ý.', 'multiple', 15],
     ['Trận Nhãn', 'Nhịp trúng đầu tiên hoàn 6 chân khí.', 'first', 6])],

@@ -110,7 +110,7 @@ export const swordTree = Object.freeze([
     ...designsFor('trong-kiem')
   ]),
   branch('ky-ngo', 'Kỳ Ngộ', 'Chiêu từ thủ lĩnh và khám phá', [
-    node('kim-lang-phe', 'Kim Lang Phệ'),
+    node('kim-lang-phe', 'Hoành Tảo Thiên Quân'),
     planned('bang-phach-kiem', 'Băng Phách Kiếm', 5),
     planned('hoa-lien-kiem', 'Hỏa Liên Kiếm', 7),
     ...designsFor('ky-ngo')

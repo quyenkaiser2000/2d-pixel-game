@@ -1,5 +1,5 @@
 import {flyingSwordEffect, flyingSwordTiming} from './flying-sword.js';
-import {goldenWolfEffect} from './golden-wolf.js';
+import {swordSweepEffect} from './sword-sweep.js';
 import {heavenBladeTiming} from './heaven-blade.js';
 import {getHeavenSwordProfile} from './heaven-sword.js';
 import {moonSwordSweepStages} from './moon-sword.js';
@@ -26,7 +26,7 @@ const draw=[0,0], twist=[0,1], cut=[0,2], low=[0,3];
 
 // Each key directs the torso, knee, blade arm (degrees from the drawing)
 // and the trailing silk separately. Projectiles remain on the simulation clock.
-const wolf=goldenWolfEffect, domain=swordDomainTiming, blade=heavenBladeTiming;
+const sweeping=swordSweepEffect, domain=swordDomainTiming, blade=heavenBladeTiming;
 const summon=flyingSwordEffect.summon;
 const myriad=swordArts['myriad-swords'].effect;
 const rift=swordArts['rift-slash'].effect;
@@ -58,13 +58,12 @@ const gestures = {
     [sweep,cut,.95,.22,0,9],[sweep+.045,cut,.82,.23,16,11],
     [sweep+.09,low,.38,.12,9,8],[sweep+.135,low,.07,.03,0,5]
   ],
-  'golden-wolf':[
-    [0,ready,0,0,0,1],[.05,brace,-.08,.16,6,2],[.10,brace,-.25,.3,14,3],
-    [.16,crouch,.06,.68,-12,5],[wolf.riseAt,crouch,.52,1,0,7],
-    [.32,crouch,.26,.84,10,6],[.44,load,-.26,.7,4,4],
-    [wolf.openAt,load,-.55,.62,-8,3],[.65,load,-.72,.44,-16,4],
-    [wolf.biteAt-.05,lift,.1,.25,22,6],[wolf.biteAt,lift,.8,0,0,10],
-    [wolf.biteAt+.055,lift,.48,.08,-10,11],[.85,high,.28,.1,-6,8],[.89,high,.1,.04,0,5]
+  'sword-sweep':[
+    [0,ready,0,0,0,1],[.05,brace,-.12,.2,6,2],[.12,twist,-.42,.42,10,3],
+    [.22,twist,-.66,.6,14,5],[.34,load,-.78,.72,4,4],[sweeping.swingAt-.03,load,-.84,.7,-10,3],
+    [sweeping.swingAt+.03,twist,-.25,.6,-22,6],[sweeping.strikeAt-.02,cut,.55,.42,-30,8],
+    [sweeping.strikeAt+.02,cut,.95,.3,0,11],[sweeping.swingEnd,cut,.86,.34,14,10],
+    [.70,low,.42,.3,8,7],[.76,recover,.12,.12,2,4]
   ],
   'heaven-sword':[
     [0,crouch,0,.2,0,1],[.06,load,-.35,.55,-6,3],[.11,lift,-.15,0,17,5],

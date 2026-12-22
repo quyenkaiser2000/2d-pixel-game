@@ -66,7 +66,7 @@ test('Mẫu PvP đến muộn chỉ tăng đệm hiển thị, không tua vị t
 
 test('Nhân vật từ xa vừa đi ngang vừa tung chiêu, giữ hướng kiếm và nhịp chân riêng',t=>{
   const timeline=createPresenceTimeline();
-  const state={x:0,y:0,d:2,sc:['golden-wolf',2,.1]};
+  const state={x:0,y:0,d:2,sc:['sword-sweep',2,.1]};
   timeline.push(state,100,100);
   timeline.push({...state,x:20},160,160);
   presence.remotes().set('remote',{timeline,state,shown:{x:0,y:0}});
@@ -75,7 +75,7 @@ test('Nhân vật từ xa vừa đi ngang vừa tung chiêu, giữ hướng ki�
   const renderer=createRemoteRenderer({},images,{reducedEffects:{matches:true}},.225);
   renderer.update(.016,220);
   const [actor]=renderer.actors();
-  assert.equal(actor.castingPose.action,'golden-wolf');
+  assert.equal(actor.castingPose.action,'sword-sweep');
   assert.equal(actor.castingPose.direction,2);
   assert.equal(actor.hero.moveDirection,1);
   assert.equal(actor.hero.stride,10);
@@ -113,7 +113,7 @@ test('Máy chủ chỉ truyền tư thế chiêu đã duyệt, Hộ Thể không
   t.after(()=>{ caster.ws.close();observer.ws.close();service.close();server.close(); });
   const m='sa-mac';
   observer.send({t:'s',m,x:300,y:300,d:1});
-  caster.send({t:'s',m,x:500,y:500,d:2,sc:['golden-wolf',-1,.1]});
+  caster.send({t:'s',m,x:500,y:500,d:2,sc:['sword-sweep',-1,.1]});
   const initial=await observer.next(e=>e.t==='w' && e.p.length);
   assert.equal(initial.p[0].sc,undefined);
   caster.send({t:'heaven-sword',m,x:600,y:500});

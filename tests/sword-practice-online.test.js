@@ -10,7 +10,7 @@ import {creditSwordHit, pendingSwordXP, verifiedSwordXP} from '../scripts/sword-
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import {flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
-import {goldenWolfSkill, goldenWolfEffect} from '../src/skills/golden-wolf.js';
+import {swordSweepSkill, swordSweepEffect} from '../src/skills/sword-sweep.js';
 import {moonSwordSkill, moonSwordLife} from '../src/skills/moon-sword.js';
 import {phaPhongKiemSkill} from '../src/skills/pha-phong-kiem.js';
 import {guardianSwordSkill} from '../src/skills/guardian-sword.js';
@@ -166,21 +166,23 @@ test('Kích hoạt đúng chiêu cho kiếm xoay, kiếm giáng, phi kiếm, lin
   assert.equal(peer.inbox.some(practice),false);
 });
 
-test('Kim Lang Phệ trượt không được điểm, trúng Tuyết Lang nhận điểm máy chủ', async t => {
+test('Hoành Tảo quét trượt không được điểm, trúng Tuyết Lang nhận điểm máy chủ', async t => {
   const {players:[hero,peer],advance,ready} = await scene(t,'rung-tuyet',[[8,855,172],[10,ratCamp.x,ratCamp.y]]);
-  // The southern shore now contains the patrol beetles. Aim the same
-  // distance north of the caster, away from the wolf and the other pack.
-  hero.send({t:'golden-wolf',x:855,y:44,c:1});
-  await peer.next(e => e.t === 'golden-wolf' && e.c === 1);
-  const end = advance(goldenWolfSkill.cooldown*1000 + 20);
+  // Quét về phía ngược với sói.
+  const toWolf = Math.atan2(ready.wolf.y-172,ready.wolf.x-855);
+  const sweep = (c,angle) => hero.send({t:'sword-sweep',c,ax:Math.round(Math.cos(angle)*1000),ay:Math.round(Math.sin(angle)*1000)});
+  assert.ok(Math.hypot(ready.wolf.x-855,ready.wolf.y-172) < swordSweepEffect.radius);
+  sweep(1,toWolf+Math.PI);
+  await peer.next(e => e.t === 'sword-sweep' && e.c === 1);
+  const end = advance(swordSweepSkill.cooldown*1000 + 20);
   const frame = await hero.next(e => e.t === 'w' && e.at === end);
   assert.equal(frame.wolf.hp,ready.wolf.hp);
   assert.equal(hero.inbox.some(practice),false);
-  hero.send({t:'golden-wolf',x:frame.wolf.x,y:frame.wolf.y,c:2});
-  await peer.next(e => e.t === 'golden-wolf' && e.c === 2);
-  advance(goldenWolfEffect.biteAt * 1000 + 20);
+  sweep(2,Math.atan2(frame.wolf.y-172,frame.wolf.x-855));
+  await peer.next(e => e.t === 'sword-sweep' && e.c === 2);
+  advance(swordSweepEffect.strikeAt * 1000 + 20);
   const hit = await hero.next(practice);
-  assert.equal(hit.skill,goldenWolfSkill.id);
+  assert.equal(hit.skill,swordSweepSkill.id);
   assert.equal(hit.points,3);
   await hero.next(e => e.t === 'w' && e.wolf.hp < ready.wolf.hp);
 });

@@ -29,7 +29,7 @@ const cues={
   'sword-hit':[350,95,.11,.047,'sawtooth'],
   'sword-heavy':[195,46,.18,.072,'triangle'],
   'sword-guard':[920,375,.18,.047,'triangle'],
-  'golden-wolf-bite':[185,46,.22,.065,'sawtooth'],
+  'sword-sweep':[540,70,.26,.062,'sawtooth'],
   'myriad-swords':[145,780,.72,.037,'triangle'],
   'sword-wave':[960,208,.15,.03,'triangle'],
   'myriad-swords-hit':[152,28,.54,.105,'sawtooth'],

@@ -28,7 +28,7 @@ const silent={update:noop,burst:noop,beginSwordWind:noop,scatterPowder:noop,impa
 const zero={x:0,y:0};
 const actions={
   'basic-attack':'attack','sword-guard':'castSwordGuard','guardian-sword':'castGuardianSword',
-  'sword-domain':'castSwordDomain','heaven-blade':'castHeavenBlade','golden-wolf':'castGoldenWolf',
+  'sword-domain':'castSwordDomain','heaven-blade':'castHeavenBlade','sword-sweep':'castSwordSweep',
   'heaven-sword':'castHeavenSword','moon-sword':'castMoonSword','sword-lunge':'castSwordLunge',
   'flying-sword':'castFlyingSword',dash:'dash',jump:'jump',charge:'beginRiftCharge',cancel:'cancelRiftCharge'
 };
@@ -168,6 +168,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     if(!e) return;
     return {...e,key:e.id,
       hitSkill:(cast,multi,direct,opening,crit)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening,crit)),
+      stun:seconds=>{ if(!send && !e.boss) battle.stun(e.id,seconds); },
       bind:duration=>!send && battle.bind(e.id,duration)};
   }
   const targets=()=>available().map(target);

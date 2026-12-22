@@ -45,11 +45,11 @@ const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
 const artifactListeners = new Set();
 const artifactCastListeners = new Set();
-const goldenWolfListeners = new Set();
+const swordSweepListeners = new Set();
 const daoListeners = new Set();
 const swordArtListeners = new Set();
 let swordArtCast = 0, pendingPull, pullAck;
-let swordDomainCast = 0, heavenBladeCast = 0, goldenWolfCast = 0;
+let swordDomainCast = 0, heavenBladeCast = 0, swordSweepCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
 let playIdentity, playState, playBlocked;
@@ -198,8 +198,8 @@ function connect() {
       for (const listener of artifactCastListeners) listener(data);
       return;
     }
-    if (data.t === 'golden-wolf') {
-      for (const listener of goldenWolfListeners) listener(data);
+    if (data.t === 'sword-sweep') {
+      for (const listener of swordSweepListeners) listener(data);
       return;
     }
     if (data.t === 'dao' || data.t === 'dao-status') {
@@ -573,14 +573,14 @@ export const presence = {
       x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
     return c;
   },
-  sendGoldenWolf({x,y}) {
+  sendSwordSweep({axis}) {
     if (!ready()) return undefined;
-    const c=++goldenWolfCast;
-    socket.send(JSON.stringify({t:'golden-wolf',m:mapId,c,x,y}));
+    const c=++swordSweepCast;
+    socket.send(JSON.stringify({t:'sword-sweep',m:mapId,c,ax:Math.round(axis.x*1000),ay:Math.round(axis.y*1000)}));
     return c;
   },
   onArtifactSkill(listener) { artifactListeners.add(listener); return () => artifactListeners.delete(listener); },
-  onGoldenWolf(listener) { goldenWolfListeners.add(listener); return () => goldenWolfListeners.delete(listener); },
+  onSwordSweep(listener) { swordSweepListeners.add(listener); return () => swordSweepListeners.delete(listener); },
   sendRiftCharge(phase) {
     if (ready()) socket.send(JSON.stringify({t:'sword-art',m:mapId,action:'rift-slash',phase}));
   },

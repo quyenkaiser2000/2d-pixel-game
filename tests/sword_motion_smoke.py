@@ -141,7 +141,7 @@ CHECK_SPRITES = """async () => {
     heading = direction;
     step(40);
     for (const [method,frames] of [['castSwordLunge',9],['castMoonSword',14],['castHeavenSword',11],
-         ['castHeavenBlade',20],['castFlyingSword',36],['castGoldenWolf',21],['castSwordDomain',31],
+         ['castHeavenBlade',20],['castFlyingSword',36],['castSwordSweep',21],['castSwordDomain',31],
          ['castGuardianSword',8],['castSwordGuard',5]]) {
       if (!combat[method]()) throw Error('Rejected '+method);
       step(frames);

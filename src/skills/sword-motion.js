@@ -4,7 +4,7 @@ import {techniques} from './sword-combo.js';
 import {flyingSwordTiming} from './flying-sword.js';
 import {getHeavenSwordProfile} from './heaven-sword.js';
 import {moonSwordSweepStages} from './moon-sword.js';
-import {goldenWolfEffect} from './golden-wolf.js';
+import {swordSweepEffect} from './sword-sweep.js';
 import {swordDomainTiming} from './sword-domain.js';
 import {heavenBladeTiming} from './heaven-blade.js';
 import {swordArts} from './sword-arts.js';
@@ -16,7 +16,7 @@ export const castLockDuration = Object.freeze({
   ...Object.fromEntries(Object.entries(swordArts).map(([action,{effect}])=>[action,effect.recoveryAt])),
   'heaven-sword': getHeavenSwordProfile().releaseAt,
   'moon-sword': moonSwordSweepStages[0].at,
-  'golden-wolf': goldenWolfEffect.recoveryAt,
+  'sword-sweep': swordSweepEffect.recoveryAt,
   'flying-sword': flyingSwordTiming.busy,
   'sword-domain': swordDomainTiming.busy,
   'heaven-blade': heavenBladeTiming.busy
@@ -46,7 +46,7 @@ export function castMoveRate(action, age) {
     case 'flying-sword': return .45 + .55*ramp(age, .38, .68);
     case 'moon-sword': return .7 + .3*ramp(age, .16, end);
     case 'heaven-sword': return .5 + .5*ramp(age, .12, .36);
-    case 'golden-wolf': return .45 + .55*ramp(age, .10, goldenWolfEffect.riseAt);
+    case 'sword-sweep': return age<swordSweepEffect.swingEnd ? .3*(1-ramp(age,0,.16)) : ramp(age,swordSweepEffect.swingEnd,end);
     // The domain and its floating blade stay at the take-off point.
     case 'sword-domain': return ramp(age, swordDomainTiming.firstPulse, end);
     case 'heaven-blade':

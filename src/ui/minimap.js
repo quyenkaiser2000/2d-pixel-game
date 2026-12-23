@@ -239,13 +239,12 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   function drawView(view, hero, showWholeMap) {
     const {ctx, previous} = view;
     const {width, height} = ctx.canvas;
-    const fogRevision=world.fog?.revision;
     const markers=getMarkers();
     const markerKey=markers.map(item=>`${item.kind}:${item.rank??''}:${item.leader?1:0}:${item.x|0},${item.y|0}`).join(';');
     if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
       previous.width === width && previous.height === height && previous.destination === hero.destination &&
-      previous.fogRevision === fogRevision && previous.markerKey === markerKey) return;
-    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination,fogRevision,markerKey};
+      previous.markerKey === markerKey) return;
+    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination,markerKey};
 
     const {mapWidth, mapHeight} = world;
     const span = Math.max(360, Math.min(520, Math.min(mapWidth, mapHeight) / 4));
@@ -259,8 +258,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     ctx.imageSmoothingQuality=showWholeMap&&detailed?'medium':'low';
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.drawOverviewOverlay?.(ctx,x,y,scale,showWholeMap);
-    world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
-    const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
+    const visibleLandmarks=landmarks;
     const player=showWholeMap && (mapId==='rung-tuyet'||detailed)?{x:x+hero.x*scale,y:y+hero.y*scale}:undefined;
     // Anchor label clearance to the initial patrols instead of letting a
     // moving monster continually displace a clickable destination.
@@ -356,7 +354,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   }
 
   function isExplored({x,y}) {
-    return !world?.fog || world.fog.isExplored(x,y);
+    return !!world && x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight;
   }
 
   return {setWorld, draw, pointOnOverview, overviewPosition, isExplored};

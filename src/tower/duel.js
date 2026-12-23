@@ -281,6 +281,10 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     }
     if(over() || dt<=0) return;
     clock+=dt;
+    if(send){
+      trail.push({at:clock,x:hero.x,y:hero.y});
+      while(trail.length>1 && clock-trail[0].at>1.1) trail.shift();
+    }
     if(send && clock-lastPacket>=.055) packet();
     const steps=Math.ceil(dt*60);
     for(let i=0;i<steps && hero.hp>0 && !state().won && elapsed()<seconds;i++){
@@ -328,7 +332,29 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     return {...battle.snapshot(),...(intro>0 && {intro}),
       hero:{hp,qi,stamina,x,y,direction,spiritPet:hero.spiritPet,petSpeed:pets.speed(actor,elementTime()),artifactCast,artifactStatus,intent:swordIntent(player),...elements(),...(dao && {dao})}};
   }
+  /* Vị trí trong gói tin là vị trí cũ, trễ đúng bằng đường truyền. Nếu nó nằm trên quãng vừa đi qua thì hai bên
+     vẫn khớp, không được kéo nhân vật lùi lại. Chỉ sửa phần lệch thật, và sửa êm. */
+  const trail=[];
+  function reconcile(x,y){
+    let gap=Infinity,dx=0,dy=0;
+    for(let i=0;i<trail.length;i++){
+      const a=trail[i],b=trail[i+1]??hero;
+      const u=b.x-a.x,v=b.y-a.y,l=u*u+v*v;
+      const t=l?Math.max(0,Math.min(1,((x-a.x)*u+(y-a.y)*v)/l)):0;
+      const ex=x-a.x-u*t,ey=y-a.y-v*t,d=Math.hypot(ex,ey);
+      if(d<gap){gap=d;dx=ex;dy=ey;}
+    }
+    if(!trail.length || gap>130) {trail.length=0;Object.assign(hero,{x,y});return;}
+    if(gap<4) return;
+    const pull=gap>45?.35:.16;
+    const next={x:hero.x+dx*pull,y:hero.y+dy*pull};
+    if(!world.canWalk(next.x,next.y)) return;
+    // Dời cả vệt theo, nếu không lần sau lại sửa trùng phần đã sửa.
+    for(const p of trail){p.x+=dx*pull;p.y+=dy*pull;}
+    Object.assign(hero,next);
+  }
   function accept(data){
+    if(data.hero.hp<hero.hp) combat.markCombat(true);
     if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
     remote=data;
     updatePet(data.hero.spiritPet);
@@ -338,7 +364,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     Object.assign(hero,{hp,qi,stamina,artifactCast,artifactStatus});
     syncPlayerElements(hero,data.hero,performance.now());
     syncSwordIntent(player,intent);
-    if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});
+    reconcile(x,y);
   }
   // Chiêu đang có trong bộ, để bộ não của bóng chọn.
   const arsenal=()=>Array.from({length:8},(_,i)=>player.skillBook.skillAt(i+1)).concat(mirror?.bonus??[])

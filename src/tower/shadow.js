@@ -26,7 +26,7 @@ export function shadowOf(player,rank) {
 
 // Một phía của trận. Có đúng giao diện của createTowerBattle nên khung đấu không cần biết đối thủ là người.
 function side(label,shared) {
-  const status = {stun:0,root:0,armorBreak:0};
+  const status = {stun:0,root:0,armorBreak:0,slow:0};
   const view = {id:label,name:'',kind:'shadow',boss:false,hidden:false,shield:false,moving:false,lift:0,hurt:0,
     windup:0,skill:'',bound:0,radius:9,phase:1,hp:1,maxHp:1,x:0,y:0,defense:0};
   let elapsed = 0, foe;
@@ -55,7 +55,11 @@ function side(label,shared) {
       foe.battle.status.stun = Math.max(foe.battle.status.stun,seconds);
       foe.combat.applyStatus({stun:seconds});
     },
-    slow(id,seconds,fraction) { foe.combat.applyStatus({slow:seconds,fraction}); },
+    slow(id,seconds,fraction) {
+      Object.assign(foe.battle.status,{slow:Math.max(foe.battle.status.slow,seconds)});
+      foe.battle.slowFraction = fraction;
+      foe.combat.applyStatus({slow:seconds,fraction});
+    },
     artifactHeal(hero,amount) { shared.note(label,elapsed,{type:'heal',x:hero.x,y:hero.y,amount,skill:'artifact'}); },
     update(dt) {
       elapsed += dt;
@@ -65,7 +69,7 @@ function side(label,shared) {
       while (events.length && elapsed-events[0].at>.5) events.shift();
       battle.sync();
     },
-    snapshot:() => ({enemies:[{...view}],attacks:[],elapsed,status:{...status},won:battle.won,events:battle.events.slice()}),
+    snapshot:() => ({enemies:[{...view}],attacks:[],elapsed,status:{...status},slowFraction:battle.slowFraction,won:battle.won,events:battle.events.slice()}),
     get won() { return !(foe?.hero.hp>0); },
     get elapsed() { return elapsed; }
   };
@@ -98,9 +102,13 @@ export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,
     mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:[domainSkill],replay:true}});
   heroSide.face(shadow,twin);
   shadowSide.face(duel,player);
+  // Bị làm chậm thì trình duyệt cũng phải đi chậm, nếu không sẽ chạy vượt máy chủ.
+  let slowed = 0;
   let latest = 0, target, move = {x:0,y:0}, guarded = false, shadowGuarded = false;
   function accept(data) {
     const s = data.shadow, {hero} = shadow;
+    if (data.status.slow>slowed+.05) duel.combat.applyStatus({slow:data.status.slow,fraction:data.slowFraction});
+    slowed = data.status.slow ?? 0;
     duel.accept(data);
     if (guarded && !data.guard) duel.combat.guardBroken(duel.hero,hero);
     guarded = data.guard;

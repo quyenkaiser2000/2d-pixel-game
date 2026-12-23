@@ -346,7 +346,8 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     }
     if(!trail.length || gap>130) {trail.length=0;Object.assign(hero,{x,y});return;}
     if(gap<4) return;
-    const pull=gap>45?.35:.16;
+    // Mỗi gói tin sửa tối đa 7 px, để mắt không thấy bị kéo.
+    const pull=Math.min(gap>45?.35:.16,7/gap);
     const next={x:hero.x+dx*pull,y:hero.y+dy*pull};
     if(!world.canWalk(next.x,next.y)) return;
     // Dời cả vệt theo, nếu không lần sau lại sửa trùng phần đã sửa.

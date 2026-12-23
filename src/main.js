@@ -74,6 +74,7 @@ import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
 import { awakenConvergence, createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
 import {createTowerClient} from './tower/client.js';
+import {domainTrial} from './skills/tuyet-hoc.js';
 import {towerKeeper,towerSiteAt} from './tower/site.js';
 import { defaultMap, maps } from './maps/index.js';
 import {geography} from './maps/trials.js';
@@ -975,14 +976,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   canEditSword,
   openTrial:()=>tower?.openTrial() ?? {ok:false,message:'Hãy vào game trước.'},
-  async startTrial(rank) {
-    if (!tower || tower.active || pendingMap || !liveHero?.hp) return {ok:false,message:'Chưa thể vào truyền thừa lúc này.'};
-    if (!isNearItemPoint(relicCounter,activeMap,liveHero,100)) return {ok:false,message:'Hãy đến Tàng Vân Các ở Tông Môn.'};
-    autoCombat.interrupt();
-    game.cancelRun();
-    game.stopMeditation();
-    return tower.startTrial(rank);
-  },
+  goToTrial:()=>void guideToItemPoint(relicCounter),
   assignPassive(slot, id) {
     return canEditSword() && updateSwordBook(player.skillBook.sword.assignPassive(slot, id));
   },
@@ -2102,6 +2096,7 @@ view.addEventListener('pointerdown', async event => {
   if (event.button===0 && point && activeMap==='tong-mon' && !tower?.active) {
     const site=towerSiteAt(point.x,point.y);
     if(site){event.preventDefault();void approachTower(site);return;}
+    if(!pendingMap && !isDialogOpen() && clickLibrarian(point)){event.preventDefault();return;}
   }
   if (event.button === 0 && point && game.world.touchSpiritStone?.(point.x, point.y)) {
     event.preventDefault();
@@ -2874,6 +2869,10 @@ function tick(now, simulationOnly = false) {
       }
       if (activeMap==='tong-mon' && !pendingMap && liveHero) {
         tower?.update();
+        if (trialApproach && !liveHero.destination && !isDialogOpen()) {
+          trialApproach=false;
+          if (isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange)) talkToLibrarian();
+        }
         if(towerApproach && !liveHero.destination && !isDialogOpen()){
           const item=towerApproach;
           towerApproach=undefined;
@@ -3134,9 +3133,43 @@ function craneMissionIssue(site) {
   }
 }
 
+// Truyền thừa Kiếm Vực: đã ghép bí tịch và đủ tu vi thì bấm Thủ các ở Tàng Vân Các là vào trận.
+const trialReady=()=>activeMap===relicCounter.map && player && domainTrial(player)?.ready ? domainTrial(player) : undefined;
+let trialApproach=false;
+async function enterTrial() {
+  const trial=trialReady();
+  if (!trial || !tower || tower.active || pendingMap || isDialogOpen() || !liveHero?.hp) return;
+  trialApproach=false;
+  autoCombat.interrupt();
+  game.cancelRun();
+  game.stopMeditation();
+  const result=await tower.startTrial(trial.rank);
+  if (!result.ok) hud.showStatus(result.message);
+}
+// Thủ các giữ cả hai việc: truyền thừa và bộ sưu tầm di vật.
+function talkToLibrarian() {
+  const trial=trialReady();
+  if (!trial) return itemWorkspace.open('relics');
+  itemWorkspace.chooseInteraction([
+    {label:'Vào truyền thừa Kiếm Vực · Bậc '+trial.name, run:()=>void enterTrial()},
+    {label:'Sưu tầm di vật', run:()=>itemWorkspace.open('relics')}
+  ],'Thủ các Kỷ Tàng');
+}
+// Bấm vào Thủ các: đang ở xa thì đi tới rồi mới mở bảng chọn.
+function clickLibrarian(point) {
+  if (!trialReady() || Math.abs(point.x-relicCounter.x)>26 || point.y<relicCounter.y-72 || point.y>relicCounter.y+10) return false;
+  if (isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange)) talkToLibrarian();
+  else {
+    autoCombat.interrupt();
+    const current=game;
+    void game.goTo(relicCounter.x,relicCounter.y+20,{arrivalRadius:12}).then(found=>{ trialApproach=Boolean(found) && game===current; });
+  }
+  return true;
+}
+
 function itemPointLabel(site) {
   if (site===tideExchange) return 'Đổi thưởng Bắc Minh';
-  if (site===relicCounter) return 'Sưu tầm di vật';
+  if (site===relicCounter) return trialReady() ? 'Truyền thừa · Sưu tầm di vật' : 'Sưu tầm di vật';
   return craneInteractionLabels[site.id]??site.name;
 }
 
@@ -3327,7 +3360,7 @@ function interactWithItemPoint(site) {
     return;
   }
   if (site===tideExchange) { itemWorkspace.open('exchange','tide'); return; }
-  if (site===relicCounter) { itemWorkspace.open('relics'); return; }
+  if (site===relicCounter) { talkToLibrarian(); return; }
   if (site===kheDrillHarvest && presence.me()?.kheDrill?.phase!=='complete') {
     presence.startKheDrill();
     return;

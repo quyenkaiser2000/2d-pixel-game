@@ -2909,6 +2909,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const entry = {id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,adornment:player.adornment,
         flightLevel:player.flightLevel||undefined,flightId:player.flightId||undefined,flightLook:player.flightLook,
         artifact:player.artifact ?? undefined,
+        // Lượng khiên pháp bảo còn lại, để người khác thấy khiên còn, trúng đòn hay vỡ.
+        ward:Math.ceil(artifactStatus(player.health.artifactState,now)?.[1] ?? 0) || undefined,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, lg:lag, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),

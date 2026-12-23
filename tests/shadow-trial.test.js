@@ -454,3 +454,20 @@ test('Khung hình trùng thời điểm không làm mất vị trí Kiếm Ảnh
   duel.client.advance(0);
   assert.ok(Number.isFinite(duel.client.shadow.hero.x));
 });
+
+test('Người chơi thấy pháp bảo của Kiếm Ảnh: lúc bấm, lượng khiên còn lại, và lúc khiên bị phá',t=>{
+  const player=hero();
+  Object.assign(player.equipment.artifacts,{levels:{'huyen-chung':5},active:'huyen-chung'});
+  player.stats=playerStats(player);
+  const duel=online(clock(t),player);
+  duel.run(trialIntro+.3);
+  duel.server.shadow.buttons.castArtifact();
+  duel.run(.3);
+  const {hero:seen}=duel.client.shadow;
+  assert.equal(seen.artifactCast.id,'huyen-chung');
+  assert.ok(seen.artifactStatus[1]>0);
+  duel.server.shadow.struck(4000,{x:0,y:0});
+  duel.server.shadow.hero.hp=2000;
+  duel.run(.3);
+  assert.ok(!seen.artifactStatus?.[1]);
+});

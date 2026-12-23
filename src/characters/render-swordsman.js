@@ -18,6 +18,7 @@ import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
 import {drawArtifactOrbit} from '../effects/artifact-orbit.js';
+import {drawBellWard} from '../effects/bell-fx.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {craneMounts,isCrane,isDeer,isTiger,isMounted} from './mounts.js';
@@ -492,6 +493,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
+    drawBellWard(ctx,hero,project,now,reducedEffects.matches);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
     drawPetReadout(ctx,pet,project,now,reducedEffects.matches);
   }

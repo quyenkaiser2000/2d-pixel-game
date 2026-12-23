@@ -757,6 +757,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
         hero.player.equipment.artifacts=getArtifact(active) && Number.isInteger(level) && level>0 && level<=maxArtifactLevel
           ? {active,levels:{[active]:level}} : undefined;
       }
+      hero.artifactWard=state.ward??0;
       hero.actorId=id;
       hero.name = state.n;
       hero.achievement = state.achievement;

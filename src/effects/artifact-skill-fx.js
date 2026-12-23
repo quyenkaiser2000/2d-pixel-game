@@ -1,4 +1,5 @@
 import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
+import {drawBellCast} from './bell-fx.js';
 
 const {sin,cos,PI}=Math;
 const turn=PI*2;
@@ -124,53 +125,6 @@ function lotus(g,t,{color,light,level,reduced}) {
     g.fillRect(x-1,y-3,2,7);
   }
   sparks(g,t,36,62,light,level,reduced);
-}
-
-function bell(g,t,{color,light,level,reduced}) {
-  const open=out(span(t,0,.49));
-  const chime=sin(15*t)*(1-span(t,.5,1.3));
-  seal(g,t,49,color,light,level,reduced);
-  g.save();
-  g.translate(0,-22*(1-open)-4);
-  g.scale(.45+.55*open,1.08);
-  const shell=g.createLinearGradient(-32,0,32,0);
-  for (const [p,c] of [[0,'#fff19bd9'],[.13,'#e7892a74'],[.35,'#ffbc420d'],
-    [.65,'#ffbc420d'],[.87,'#e7892a74'],[1,'#fff19bd9']]) shell.addColorStop(p,c);
-  g.beginPath();
-  g.moveTo(-33,1);
-  g.bezierCurveTo(-18,-12,-34,-55,0,-55);
-  g.bezierCurveTo(34,-55,18,-12,33,1);
-  g.closePath();
-  paint(g,shell);
-  paint(g,color,5,.45);
-  paint(g,light,1.4);
-  ring(g,0,-60,5,6,gold,2.5);
-  glow(g,0,-61,17,gold,.7);
-  spark(g,0,-61,7,light);
-  for(const [y,r] of [[-52,13],[-47,20],[-44,21],[-5,30],[0,34]]) {
-    ring(g,0,y,r,r*.15,'#bb6a16',3.4,.75);
-    ring(g,0,y,r,r*.15,light,1.3);
-  }
-  for(const side of [-1,1]) {
-    g.save();
-    g.scale(side,1);
-    path(g,[21,-41,26,-29,21,-15,16,-29,21,-41]);
-    paint(g,'#a55513',0,.81);
-    paint(g,gold,1.4);
-    spark(g,21,-29,4,pearl);
-    const x=35+chime*3;
-    path(g,[20,-44,32,-35,x,-16]);
-    paint(g,gold,1.3);
-    ring(g,x,-16,3,4,gold,0);
-    spark(g,x,-16,3,white);
-    if(level>=3) {
-      path(g,[x,-12,x+chime-3,-2,x,-5,x+chime+3,-2]);
-      paint(g,'#ff993d');
-    }
-    g.restore();
-  }
-  g.restore();
-  sparks(g,t,51,70,light,level,reduced);
 }
 
 function dragonHead(g) {
@@ -439,18 +393,17 @@ function eclipse(g,t,{color,light,level,reduced}) {
 }
 
 const spells=new Map([
-  ['thanh-lien',lotus], ['huyen-chung',bell], ['xich-ho-lo',dragon],
+  ['thanh-lien',lotus], ['huyen-chung',drawBellCast], ['xich-ho-lo',dragon],
   ['bang-kinh',mirror], ['loi-an',thunder], ['nhat-nguyet',eclipse]
 ]);
 
-// All coordinates are projected foot positions. No timers, sprite loads or
-// random samples: a late network frame can start directly in the current pose.
-export function drawArtifactSkill(ctx,{id,level=1,x,y,tx=x,ty=y,age},reduced=false) {
+// All coordinates are projected foot positions. No timers or random samples: a late network frame can start directly in the current pose.
+export function drawArtifactSkill(ctx,{id,level=1,x,y,tx=x,ty=y,age,alone},reduced=false) {
   const draw=spells.get(id);
   if (!draw || !(age>=0 && age<1.6) || ![x,y,tx,ty].every(Number.isFinite)) return;
   const rank=Number.isInteger(level) ? Math.max(1,Math.min(maxArtifactLevel,level)) : 1;
   const scale=.80+.04*rank;
-  const self=draw===lotus || draw===bell;
+  const self=draw===lotus || draw===drawBellCast;
   ctx.save();
   ctx.translate(self?x:tx,self?y:ty);
   ctx.scale(scale,scale);
@@ -458,6 +411,6 @@ export function drawArtifactSkill(ctx,{id,level=1,x,y,tx=x,ty=y,age},reduced=fal
   ctx.lineCap='round';
   ctx.globalAlpha*=span(age,0,.13)*(1-span(age,1.02,1.6))*(reduced ? .72:1);
   const {color,light}=getArtifact(id);
-  draw(ctx,reduced ? .68:age,{level:rank,color,light,reduced,sx:(x-tx)/scale,sy:(y-ty)/scale});
+  draw(ctx,reduced ? .68:age,{level:rank,color,light,reduced,alone,sx:(x-tx)/scale,sy:(y-ty)/scale});
   ctx.restore();
 }

@@ -165,7 +165,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       if (age>=1.6 || !stage.getClientRects().length) return stopPreview();
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.setTransform(2,0,0,2,0,0);
-      drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
+      drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age,alone:true},reduced);
       ctx.resetTransform();
       previewFrame=requestAnimationFrame(animate);
     }

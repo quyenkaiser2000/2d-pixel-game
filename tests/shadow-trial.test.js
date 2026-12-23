@@ -9,6 +9,7 @@ import {createAccountApi} from '../scripts/accounts.mjs';
 import {createPlayer} from '../src/characters/player.js';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
+import {createShadowMind} from '../src/tower/shadow-mind.js';
 import {createShadowMirror,createShadowTrial,trialIntro} from '../src/tower/shadow.js';
 import {domainRank,domainScroll,domainTrial,openDomainTrial,tuyetHocJourney,winDomainTrial,drawScrolls,scrollOdds} from '../src/skills/tuyet-hoc.js';
 import {swordStudy,comprehendSwordSkill} from '../src/skills/sword-study.js';
@@ -225,4 +226,30 @@ test('Danh hiệu Truyền Nhân Kiếm Vực chỉ trưng bày được khi đ�
   assert.equal((await find()).locked,undefined);
   assert.equal((await call('achievements','PUT',{id:title})).status,200);
   assert.equal((await call('achievements')).data.equipped.name,'Truyền Nhân Kiếm Vực');
+});
+
+test('Kiếm Ảnh né xong phải lấy hơi, không né liền hai đòn',()=>{
+  const threat=center=>({kind:'blade',age:1,start:.4,end:.45,power:4,center,inside:()=>true});
+  let threats=[];
+  const actor=(x,extra)=>({hero:{x,y:320,hp:100,stamina:100,player:{stats:{maxHp:100}}},guarding:()=>false,arsenal:()=>[],artifactReady:()=>false,
+    battle:{status:{stun:0}},combat:{threats:()=>[],statusLeft:()=>0,castLockLeft:()=>0,dash:{active:false,cooldown:0,requested:0},fight:{index:-1}},...extra});
+  const dashes=[];
+  const self=actor(400,{receive:({act})=>{ if (act==='dash') dashes.push(clock); return true; }});
+  self.combat.dash={cooldown:0,active:false,get requested(){ return 1; }};
+  const foe=actor(500);
+  foe.combat.threats=()=>threats;
+  let clock=0;
+  const mind=createShadowMind(self,foe,{rank:3,random:()=>.99});
+  const run=seconds=>{ for (let i=0;i<seconds*60;i++) { clock+=1/60; mind.think(1/60); } };
+  threats=[threat({x:1,y:1})]; threats[0].start=.1;
+  run(.3);
+  assert.ok(dashes.length>0);
+  threats=[];
+  run(.2);
+  const first=dashes.length;
+  threats=[{...threat({x:2,y:2}),start:.1}];
+  run(.8);
+  assert.equal(dashes.length,first);
+  run(.8);
+  assert.ok(dashes.length>first);
 });

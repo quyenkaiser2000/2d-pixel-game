@@ -2,6 +2,7 @@ import {restorePlayer,snapshotPlayer} from '../characters/player-save.js';
 import {playerCharacter} from '../characters/player.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
 import {domainGrade,tuyetHocJourney} from '../skills/tuyet-hoc.js';
+import {swordDomainPvpControl} from '../skills/sword-domain.js';
 import {createTowerDuel} from './duel.js';
 import {createShadowMind} from './shadow-mind.js';
 
@@ -48,6 +49,10 @@ function side(label,shared) {
       return dealt;
     },
     bind(id,seconds) { foe.battle.status.root = Math.max(foe.battle.status.root,Math.min(seconds,1)); },
+    dodgesDomain() {
+      const {dash} = foe.combat, ms = dash.age*1000;
+      return dash.active && !dash.swordLunge && ms>=swordDomainPvpControl.dodgeStartMs && ms<=swordDomainPvpControl.dodgeEndMs;
+    },
     stun(id,seconds) {
       if (!(seconds>0)) return;
       foe.battle.status.stun = Math.max(foe.battle.status.stun,seconds);

@@ -127,9 +127,9 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     return true;
   }
   /* Trúng đòn của một người chơi khác trong trận truyền thừa. amount đã trừ phòng ngự.
-     Như PK: lướt thì né được, chém thường không làm vỡ hộ thể. */
+     Theo luật PK: lướt chỉ là di chuyển nhanh, còn trong vùng thì vẫn trúng. Chém thường không làm vỡ hộ thể. */
   function struck(amount,attack){
-    if (!(hero.hp>0) || combat.dash.active && !combat.dash.swordLunge) return 0;
+    if (!(hero.hp>0)) return 0;
     if (attack.cast && !attack.basic && parry(attack.cast)) return 0;
     return wound(amount,attack);
   }
@@ -182,6 +182,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       hitSkill:(cast,multi,direct,opening,crit)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening,crit,cast)),
       stun:seconds=>{ if(!send && !e.boss) battle.stun(e.id,seconds); },
       slow:(seconds,fraction)=>{ if(!send && !e.boss) battle.slow(e.id,seconds,fraction); },
+      dodgesDomain:()=>battle.dodgesDomain?.()===true,
       bind:duration=>!send && battle.bind(e.id,duration)};
   }
   const targets=()=>available().map(target);

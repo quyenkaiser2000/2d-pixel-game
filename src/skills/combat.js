@@ -1274,7 +1274,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
           // Pulses use only the cuts. Reserve camera motion for opening and collapse.
           const hit = hitSwordTarget(swordDomainSkillId,cast,target,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier*(cast.grade?.damage ?? 1),
             {direct:false,args:[first,true,cast.grade?.stunSeconds]});
-          if (hit && first) {
+          // Đối thủ lướt đúng nhịp đầu thì vẫn mất máu nhưng không bị giữ chân, như PK.
+          if (hit && first && !target.dodgesDomain?.()) {
             const stun = (cast.grade ?? domainGrade(3)).stunSeconds;
             if (stun) target.stun?.(stun);
             target.slow?.(stun+swordDomainEffect.slowSeconds,swordDomainEffect.slowFraction);

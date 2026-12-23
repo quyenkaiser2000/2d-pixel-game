@@ -253,3 +253,45 @@ test('Kiếm Ảnh né xong phải lấy hơi, không né liền hai đòn',()=>
   run(.8);
   assert.ok(dashes.length>first);
 });
+
+test('Mạng trễ không kéo nhân vật lùi về chỗ cũ, lệch thật thì vẫn sửa',t=>{
+  let now=0;
+  t.mock.method(performance,'now',()=>now*1000);
+  const delay=.15, up=[], down=[];
+  let axes={x:1,y:0}, tick=0;
+  const server=createShadowTrial(hero(),{rank:1});
+  server.shadow.hero.hp=1e9;
+  const view=createShadowMirror(hero(),{rank:1,input:{axes:()=>axes},send:message=>up.push([now+delay,{...message}])});
+  const step=()=>{
+    now+=1/60;
+    while (up[0]?.[0]<=now) server.receive(up.shift()[1]);
+    if (now>=tick) {
+      tick=now+.066;
+      server.hero.hp=server.twin.stats.maxHp;
+      server.advance(.066);
+      down.push([now+delay,JSON.parse(JSON.stringify(server.snapshot()))]);
+    }
+    view.advance(1/60);
+    let jump=0;
+    while (down[0]?.[0]<=now) {
+      const {x,y}=view.hero;
+      view.accept(down.shift()[1]);
+      jump=Math.max(jump,Math.hypot(view.hero.x-x,view.hero.y-y));
+    }
+    return jump;
+  };
+  for (let i=0;i<150;i++) step();
+  let worst=0;
+  for (let i=0;i<600;i++) {
+    if (i%40===0) axes=[{x:1,y:0},{x:0,y:1},{x:-1,y:0},{x:0,y:-1}][i/40%4];
+    worst=Math.max(worst,step());
+  }
+  assert.ok(worst<9,'kéo '+worst.toFixed(1));
+  axes={x:0,y:0};
+  for (let i=0;i<150;i++) step();
+  assert.ok(Math.hypot(view.hero.x-server.hero.x,view.hero.y-server.hero.y)<6);
+  // Lệch hẳn thì đặt lại đúng chỗ.
+  Object.assign(server.hero,{x:200,y:200});
+  for (let i=0;i<40;i++) step();
+  assert.ok(Math.hypot(view.hero.x-server.hero.x,view.hero.y-server.hero.y)<12);
+});

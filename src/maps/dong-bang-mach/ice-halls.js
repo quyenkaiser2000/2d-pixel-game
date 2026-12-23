@@ -2,7 +2,8 @@ import {iceCrystal,campFire,tentSites,temple,shrineSite,pillars,projectY,rooms} 
 import {entrance,supportAt,lamp,shrine} from './halls-temple.js';
 import {entranceFloor,threshold} from './frost-court.js';
 import {sentinel} from './frost-wardens.js';
-import {fire,tent} from './halls-camp.js';
+import {fire,fireGround} from './halls-camp.js';
+import {campTents} from './camp-tents.js';
 import {crystal,createMineCharge,makeGate,obeliskAt} from './halls-seals.js';
 import {vault,vaultFloor} from './vault.js';
 import {jade} from './halls-stone.js';
@@ -37,8 +38,8 @@ export function createIceHalls() {
     ...[-1,1].map(s=>prop(shrineSite.x+s*158,shrineSite.y+77,104,147,lamp)),
     prop(iceCrystal.x,iceCrystal.y,275,186,crystal),
     ...makeGate('mine',prop),...makeGate('bats',prop),
-    prop(campFire.x,campFire.y,190,153,fire),
-    ...tentSites.map(({x,y})=>prop(x,y,316,209,tent)),
+    prop(campFire.x,campFire.y,154,175,fire),
+    ...tentSites.map(({x,y},i)=>prop(x,y,294,203,campTents[i].draw)),
     ...pillars.map(({x,y},i)=>prop(x,y,165,256,(g,{time,reduced,boss})=>
       obeliskAt(g,reduced?0:time+i,jade,boss?.hp===0?.2:1,1.2)))
   ];
@@ -51,6 +52,15 @@ export function createIceHalls() {
         threshold(g,temple.x,gateY,env);
       }
       if(top<altar+210&&env.bounds.bottom>altar-210&&left<3478&&right>2682)vaultFloor(g,chamber.x,altar);
+      const fireY=projectY(campFire.x,campFire.y);
+      if(campFire.x+177>=left&&campFire.x-177<=right&&fireY+103>=top&&fireY-100<=env.bounds.bottom){
+        g.save();g.translate(campFire.x,fireY);fireGround(g,env);g.restore();
+      }
+      for(const [i,{x,y}] of tentSites.entries()){
+        const py=projectY(x,y);
+        if(x+160<left||x-160>right||py+95<top||py-105>env.bounds.bottom)continue;
+        g.save();g.translate(x,py);campTents[i].ground(g,env);g.restore();
+      }
       falls(g,env);
       charge(g,env);
       if(atLake(env))lakeFloor(g,env);

@@ -1,20 +1,31 @@
 import {activeAudio} from '../../effects/combat-sound.js';
 import {iceStageAt} from './layout.js';
+import {createDripSound} from './drip-sound.js';
 
 const source=new URL('../../../assets/maps/dong-bang-mach/bang-mach.mp3',import.meta.url);
-export function createCaveSound(){
-  let loop,bus,buffer,retry=0,opened=false,unsealed=false,arrived=false,known=false,disposed=false;
+export function createCaveSound(pools){
+  const drops=createDripSound(pools);
+  let loop,bus,buffer,listening=false,retry=0,opened=false,unsealed=false,arrived=false,known=false,disposed=false;
   function stop(){
-    if(!loop)return;
+    if(!listening)return;
+    listening=false;
     document.removeEventListener('visibilitychange',stop);
+    drops.stop();
+    if(!loop)return;
     loop?.stop();
     bus?.disconnect();
     loop=bus=null;
   }
-  function tick({hero,progress,boss,entryAge}){
+  function tick(env,clock){
     if(disposed)return;
+    const {hero,progress,boss,entryAge}=env;
     const ctx=activeAudio();
-    if(!ctx){if(loop)stop();return;}
+    if(!ctx){stop();return;}
+    if(!listening){
+      document.addEventListener('visibilitychange',stop);
+      listening=true;
+    }
+    drops.tick(ctx,env,clock);
     if(!buffer){
       if(ctx.currentTime<retry)return;
       retry=ctx.currentTime+45;
@@ -38,7 +49,6 @@ export function createCaveSound(){
         for(let i=0;i<n;i++)out[out.length-n+i]+=a[i];
       }
       loop.buffer=bed;loop.loop=true;loop.connect(bus);bus.gain.value=0;loop.start();
-      document.addEventListener('visibilitychange',stop);
     }
     const stage=iceStageAt(hero.x,hero.y),quiet=boss?.hp===0;
     bus.gain.setTargetAtTime(quiet?.11:[0,.42,.21,.18,.24,.12,.54,.33][stage],now,.6);
@@ -57,5 +67,5 @@ export function createCaveSound(){
     }
     known=true;arrived=atLake;unsealed=release;opened=!!progress.crystal;
   }
-  return {tick,dispose(){disposed=true;stop();buffer=null;}};
+  return {tick,dispose(){disposed=true;stop();drops.dispose();buffer=null;}};
 }

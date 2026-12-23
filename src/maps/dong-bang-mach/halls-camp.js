@@ -1,124 +1,143 @@
-import {ellipse,pixel,polygon} from '../../engine/pixels.js';
-import {diamond,wash,TAU} from '../tong-mon/inlay-art.js';
-import {jewel,mirrored} from '../tong-mon/seal-stone-art.js';
-import {carve,gold,ink,line,pearl,sample,shape,star,tint} from './halls-stone.js';
+import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {graphics} from '../../engine/graphics.js';
+import {arc,outline,TAU,wash} from '../tong-mon/inlay-art.js';
+import {carve,ink,line,sample,shape,tint} from './halls-stone.js';
+import {campHeat,drawCampFlame} from './camp-flame.js';
 
-const canvasTent=carve(316,209,71,g=>{
-  wash(g,6,4,149,65,'#0c1c36b7');
-  ellipse(g,'#0b1429a3',0,8,105,49);
-  shape(g,[[-95,23],[-37,-44],[52,-57],[102,21],[52,52],[-55,52]],'#261f31');
-  const peak=[0,-115];
-  for(const s of [-1,1]){
-    wash(g,s*92,30,61,23,'#030f23b0');
-    ellipse(g,'#0e1e32c2',s*132,40,14,5);
-    const cloth=tint(g,0,-115,s*100,52,'#6b3536','#c77249','#8f4743','#ffcb78','#9d4640');
-    const shade=tint(g,s*31,0,s*101,0,'#5d3040','#623541','#ac5d46','#522b3b');
-    const side=[peak,[4,-151],[52,-101],[74,-61],[103,23],[60,50]];
-    shape(g,side.map(([x,y])=>[x*s,y]),shade);
-    for(let j=0;j<4;j++){
-      const pleat=sample(13,f=>[s*(32+(29+j*13)*f+7*Math.sin(f*3.14)), -98+(143-j*7)*f]);
-      line(g,pleat,'#381d3375',4.2);
-      line(g,pleat.map(([x,y])=>[x-s*2,y]),'#ffbd777d',1.2);
-    }
-    line(g,[[s*65,37],[s*96,17],[s*78,-38]],'#f1be81',1.6);
-    for(let j=0;j<=5;j++){
-      const x=s*(60+j*9),y=50-j*5+Math.sin(3*j)*2;
-      ellipse(g,'#5b7b93',x,y,9,4);
-      ellipse(g,'#c2dfec',x-1,y-2,8,3);
-    }
-    const at=(f,v)=>[s*(f*(55+v*5)+23*Math.sin(f*Math.PI)*(.72+v*.15)), -115+162*f+v*(3+Math.sin(f*Math.PI)*8)];
-    shape(g,[peak,[59*s,53],...sample(15,f=>at(1-f,0))],cloth);
-    line(g,sample(16,f=>at(f,.24)),'#ffca877a',1.3);
-    line(g,[peak,[57*s,52]],gold,3);
-    line(g,[[44*s,-13],[135*s,34]],'#2b1d24',3);line(g,[[44*s,-14],[135*s,33]],'#ddae6d');
-    line(g,[[134*s,22],[135*s,42]],ink,6);line(g,[[133*s,22],[134*s,42]],'#c48e5f',2);
-    line(g,[[s*2,-145],[s*54,-79],[s*78,-20],[s*95,26],[s*64,41]],'#db975d',2);
-    line(g,[[s*16,-15],[s*52,-20]],'#381d2c',3);
-    line(g,[[s*19,-15],[s*53,-20]],gold,1);
-    line(g,[[s*52,-20],[s*62,4]],ink,2);
-    diamond(g,s*62,4,3,6,gold);
+// A rough fire scar on the ice. A dark wet edge separates the thawed
+// hollow from the dry snow. Cinders settle between, not on top of, the logs.
+const scar=carve(202,66,68,g=>{
+  const rng=randomFrom(802);
+  const edge=[];
+  for(let j=0;j<64;j++){
+    const a=j*TAU/64,k=51+3*Math.sin(a*5)+rng()*6;
+    edge.push([k*Math.cos(a),k*.54*Math.sin(a)]);
   }
-  polygon(g,tint(g,0,-60,0,49,'#150e21','#743034','#e88649'),[[0,-102],[34,42],[-34,42]]);
-  for(let i=-3;i<=3;i++){
-    pixel(g,-35,31+4*i,70,3,i%2?'#9c5848':'#cd8654');
+  wash(g,0,2,94,48,'#0b1027c0');
+  outline(g,edge,'#20314bbe',6);
+  polygon(g,'#192034ca',edge);
+  for(let i=0;i<159;i++){
+    const a=rng()*TAU,r=38+35*rng()**2;
+    const x=Math.cos(a)*r,y=Math.sin(a)*r*.55;
+    const w=.6+3*rng()**3;
+    ellipse(g,i%3?'#232334ac':'#101729aa',x,y,w,w*.56);
+    if(i%3===0)line(g,[[x-w,y-.5],[x,y-w*.49],[x+w*.76,y]],r>55?'#adc4cf84':'#d7844dba',.86);
+    if(i%7===0)pixel(g,x,y,1,1,'#f19756');
   }
-  line(g,[[-51,53],[0,-109],[51,53]],ink,5);
-  line(g,[[-51,53],[0,-109],[51,53]],gold,2);
-  const lip=v=>sample(32,t=>[(t-.5)*176,-72+v-28*(t*2-1)**4-9*(t*2-1)**2]);
-  shape(g,[[0,-159],...lip(0)],tint(g,0,-153,0,-75,'#735367','#b5735c','#8d4141'));
-  for(let u=2;u<32;u+=4){
-    const [x,y]=lip(0)[u];
-    const seam=sample(10,f=>[f*x, -159+f*(y+159)+6*Math.sin(Math.PI*f)]);
-    line(g,seam,'#522e426e',4);
-    line(g,seam.map(([a,b])=>[a-1.7,b]),'#ffe5ada1',1.2);
+  for(let i=0;i<29;i++){
+    const x=(rng()-.5)*64,y=26+rng()**1.7*24-.005*x*x;
+    pixel(g,x,y,rng()*8+2,.8,i%4?'#fac98d46':'#fab28184');
   }
-  shape(g,lip(0).concat(lip(11).reverse()),'#35435c');
-  line(g,lip(10),gold,2.2);
-  line(g,lip(-2).map(([x,y],i)=>[x,y-2*Math.sin(i*.7)]),'#d8f4fa',5);
-  mirrored(g,()=>line(g,[[0,-159],[28,-135],[66,-120],[88,-109]],pearl,2));
-  for(let u=2;u<32;u+=3)diamond(g,...lip(5)[u],3,3,gold);
-  for(const s of [-1,1]){
-    const x=64*s;
-    line(g,[[x,-79],[x,-44]],ink,2);
-    line(g,[[x,-79],[x,-45]],gold,1);
-    shape(g,[[x-5,-67],[x+5,-67],[x+6,-55],[x,-51],[x-6,-55]],
-      tint(g,x-6,0,x+6,0,'#a94c33','#fff3b4','#ec924a'));
-    wash(g,x,-59,24,26,'#ffbd567e');
-    diamond(g,x,-45,2,5,pearl);
-  }
-  star(g,0,-103,20,pearl);jewel(g,0,-103,5,7,'#ffec98');
-  line(g,[[0,-173],[0,-156]],ink,6);
-  jewel(g,0,-170,5,10,'#f6c46e');
-});
+},1.5);
 
-export function tent(g,{time,reduced}) {
-  canvasTent(g,0,0);
-  wash(g,0,18,52,52,'#ff8f495c');
-  wash(g,0,42,reduced?54:54+Math.sin(time*4)*4,21,'#ffbf556b');
+const spill=carve(354,100,102,g=>{
+  wash(g,0,0,174,97,'#ff883460');
+  wash(g,0,0,106,57,'#ff8b347a');
+  wash(g,0,6,62,29,'#ffc155a3');
+  wash(g,0,33,29,16,'#ffac4373');
+},1);
+
+export function fireGround(g,{time,reduced}){
+  scar(g,0,0);
+  if(!graphics.light)return;
+  const strength=campHeat(time,reduced);
+  g.save();
+  g.globalCompositeOperation='screen';g.globalAlpha*=.69*strength;
+  g.scale(.5+.5*strength,.7+.3*strength);
+  spill(g,0,0);
+  g.restore();
 }
 
-function ring(g,front) {
-  for(let i=0;i<8;i++){
-    const a=(front?0:Math.PI)+(i+.5)*Math.PI/8;
-    const x=Math.cos(a)*35,y=Math.sin(a)*16;
-    const w=i%2?6:8,h=6+(i*7)%5;
-    shape(g,[[x-w,y],[x-w,y-h],[x+w*.66,y-h-2],[x+w,y],[x+1,y+2]],'#443849');
-    polygon(g,front?'#a55f42':'#927272',[[x-w,y-h],[x,y-h-3],[x+w*.66,y-h-2],[x,y-h+3]]);
+// Each stone occupies a wedge of the same projected ring. The tall
+// back stones expose their orange inner faces. The front faces stay cool.
+function stones(g,near){
+  const rng=randomFrom(near?8107:1235);
+  const angles=Array.from({length:10},(_,i)=>Math.PI*((i===0||i===9?i:i+rng()*.36-.18)/9+(near?0:1)));
+  for(const j of [0,8,1,7,2,6,3,5,4]){
+    const a=angles[j],b=angles[j+1],mid=(a+b)/2;
+    const r=29+rng()*2.6,R=40+rng()*3,h=6.5+rng()*5.8;
+    const corner=(t,d)=>[Math.cos(t)*d,.55*Math.sin(t)*d];
+    const base=[corner(a,r+2),corner(a+.04,r),corner(b-.025,r-.8),corner(b,R-2),
+      corner(b-.071,R),corner(mid,R+1.6*rng()),corner(a+.041,R-1.5),corner(a,R-4)];
+    const top=base.map(([x,y])=>[x*.955+rng()*.82,y-h+1.9*rng()]);
+    const crown=top.map(([x,y])=>[x*.98+Math.cos(mid)*.3,y-1-rng()*1.9]);
+    polygon(g,ink,base);
+    for(let k=0;k<base.length;k++){
+      const n=(k+1)%base.length;
+      if(base[k][0]>=base[n][0])continue;
+      const face=[base[k],base[n],top[n],top[k]];
+      const lit=k<3;
+      shape(g,face,lit?(near?'#88402c':'#f07d34'):['#423948','#393340','#575166'][(j+k)%3],.94);
+      polygon(g,lit?'#ffb84cbf':'#aaa3ac6c',[top[k],top[n],[(top[n][0]+top[k][0])*.5,top[n][1]+h*.33]]);
+      line(g,[top[n],base[n]],'#14172885',.84);
+    }
+    polygon(g,near?'#6b5661':'#99513b',top);
+    const [x,y]=corner(mid,r),[u,v]=corner(mid,R);
+    const face=tint(g,x,y-h,u,v-h,near?'#ff9b43':'#f7ae53','#ae6643',j%2?'#736474':'#77828e');
+    shape(g,crown,face,.9);
+    line(g,crown.slice(0,3),j%2?'#ffbe5c':'#ffe495',1.32);
+    line(g,crown.slice(4,7),'#bec5caa1',.74);
+    for(let k=0;k<4;k++)pixel(g,u*.45+x*.55+rng()*6-3,(v+y)*.5-h-1+rng()*1.2,1,1,'#4933408c');
   }
 }
 
-const logs=carve(100,48,24,g=>{
-  ellipse(g,'#191825',0,0,40,18);
-  ring(g,false);
-  for(const v of [-1,1]){
-    line(g,[[-23,v*-10],[23,v*10]],ink,9);
-    line(g,[[-23,v*-10],[23,v*10]],'#853f2e',6);
-    line(g,[[-23,v*-10-2],[23,v*10-2]],'#f27e39',2);
-    ellipse(g,'#ed8b4c',23*v,10,3,4);
+function timber(g,from,to,r,seed){
+  const rng=randomFrom(seed);
+  const [x,y]=from,dx=to[0]-x,dy=to[1]-y,len=Math.hypot(dx,dy);
+  g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));
+  const bark=tint(g,0,-r,0,r,'#ffe595','#d8652c','#77312a','#371f2a','#201c2d');
+  const rim=[[0,-r],[len,-r],[len,r],[0,r]];
+  shape(g,rim,bark,1.2);
+  for(let j=0;j<16;j++){
+    const u=rng()*(len-5),v=r*(rng()*1.6-.8);
+    line(g,[[u,v],[u+3,v-.28],[Math.min(len,u+4+rng()*11),v+.5]],j%3?'#32182bd6':'#fdac526e',.84);
   }
-});
-const stones=carve(100,26,24,g=>ring(g,true));
+  for(let j=0;j<4;j++){
+    const u=len*(j+rng())/4;
+    line(g,[[u,r],[u+.56,0],[u+2,-r*.37]],'#1b192a',1.43);
+    line(g,[[u+.5,r*.19],[u+1,0],[u+2.4,-r*.37]],'#fa5423',.71);
+  }
+  line(g,[[0,-r],[len,-r]],'#ffcd71',1.12);
+  ellipse(g,'#201d2a',len,0,r*.63,r*1.11);
+  ellipse(g,'#c77442',len,0,r*.49,r*.87);
+  arc(g,len,0,r*.29,r*.59,.4,5.65,'#633232',.89);
+  line(g,[[len-1,0],[len+1,1],[len+1.3,r*.79]],'#472130',1);
+  g.restore();
+}
 
-export function fire(g,{time,reduced}) {
-  const t=time*(reduced?.8:3.4);
-  wash(g,0,2,147,77,'#fa7e2f78');
-  logs(g,0,0);
-  wash(g,0,-17,81+Math.sin(t)*5,81,'#ff8329b5');
-  for(let i=-3;i<=3;i++) {
-    const a=i*4.23+t*1.46;
-    const x=i*6,y=3-Math.abs(i)*1.7;
-    const h=54+8*Math.sin(a)+7*Math.sin(t*2+i)-Math.abs(i)*9;
-    const strand=(f,s,k)=>[x+(5*Math.sin(6*f-a)+6*Math.sin(t*.8+i))*f+9*s*(1-f*f)*k,y-h*f];
-    for(const [c,k] of [['#ef4c24cd',1],['#ffad32',.74],['#fff6a4',.48]]){
-      polygon(g,c,sample(9,f=>strand(f,-1,k)).concat(sample(9,f=>strand(1-f,1,k))).map(([u,v])=>[u,k*v]));
-    }
+const pit=carve(110,46,32,g=>{
+  const rng=randomFrom(580);
+  ellipse(g,'#110e19',0,0,39,21);
+  stones(g,false);
+  ellipse(g,'#a52e21',0,0,31,14);
+  for(let i=0;i<115;i++){
+    const a=rng()*TAU,r=Math.sqrt(rng())*30;
+    const x=r*Math.cos(a),y=r*.48*Math.sin(a),w=1+rng()*3;
+    ellipse(g,i%5?'#431e29':'#ff822a',x,y,w,w*.67);
+    pixel(g,x-w*.68,y-1,w,1,i%3?'#e74320':'#ffcb50');
   }
-  if(!reduced)for(let i=0;i<17;i++){
-    const f=(i*.317+time*(.45+.08*(i%5)))%1;
-    const x=15*Math.sin(i*17)+7*f*Math.sin(i+time*3)+16*f*f;
-    const y=-8-(67+i%4*12)*f;
-    if(i%4===0) wash(g,x,y-39,12+f*17,19+f*17,'#b0856840');
-    pixel(g,x,y,2*(1-f),3*(1-f),i%2?'#ffbc49':'#fff198');
+  timber(g,[-20,-7],[22,-5],4.4,92);
+  timber(g,[18,-11],[-21,4],4.8,43);
+});
+const cross=carve(86,28,26,g=>{
+  timber(g,[-16,-3],[23,6],5.6,193);
+  timber(g,[19,-7],[-21,9],5.5,176);
+});
+const front=carve(106,36,32,g=>{
+  timber(g,[-15,4],[16,9],4.3,39);
+  stones(g,true);
+});
+const firelight=carve(106,39,30,g=>wash(g,0,-5,53,29,'#ff8b259f'),1);
+
+export function fire(g,env){
+  pit(g,0,0);
+  drawCampFlame(g,env,false);
+  cross(g,0,-8);
+  drawCampFlame(g,env,true);
+  front(g,0,0);
+  if(graphics.light){
+    g.save();g.globalCompositeOperation='screen';
+    g.globalAlpha*=campHeat(env.time,env.reduced)*.68;
+    firelight(g,0,0);g.restore();
   }
-  stones(g,0,0);
 }

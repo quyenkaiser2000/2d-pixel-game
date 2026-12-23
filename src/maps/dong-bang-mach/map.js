@@ -8,6 +8,8 @@ import {createGroves} from './groves.js';
 import {createIceHalls} from './ice-halls.js';
 import {eaves} from './halls-temple.js';
 import {createCaveDrips} from './lake-drips.js';
+import {createColdBreath} from './cold-breath.js';
+import {createIceFissures} from './ice-fissures.js';
 import {createFireflies} from './cave-fireflies.js';
 import {createCaveAtmosphere} from './atmosphere.js';
 import {createCaveSound} from './cave-sound.js';
@@ -53,10 +55,10 @@ export function createMap(ctx,atlases,player){
   const exploration=explorationByPlayer.get(player)??createExploration();
   if(player)explorationByPlayer.set(player,exploration);
   const fog=createFog(exploration),terrain=createTerrain(),halls=createIceHalls();
-  const air=createCaveAtmosphere(),sound=createCaveSound(),drawBats=createCaveBats(atlases.caveBat);
+  const air=createCaveAtmosphere(),drawBats=createCaveBats(atlases.caveBat);
   const snow=createLakeSnow(),victory=createVictoryPortal();
   const groves=createGroves(),drips=createCaveDrips(groves,eaves);
-  const fireflies=createFireflies(drips.pools);
+  const fireflies=createFireflies(drips.pools),sound=createCaveSound(drips.pools);
   const props=[...halls.objects,...mineProps(),...groves,...drips.hangers].map(o=>({...o,foot:projectY(o.x,o.y),fade:0}));
   const {lake}=rooms;
   // The entire lake is one level. Draw ground-space combat shapes and the
@@ -66,6 +68,7 @@ export function createMap(ctx,atlases,player){
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1){
     const camera=createIceCamera();
+    const breath=createColdBreath(),fissures=createIceFissures(drips.pools);
     const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects,atlases.crystals,hero);
     const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects);
     let entryAge=-1;
@@ -82,11 +85,12 @@ export function createMap(ctx,atlases,player){
       const atLake=bounds.top<lakeFoot+lake.ry+260;
       const opening=defeat>=0&&reduced?portalReadyAge:defeat;
       const portal=atLake&&defeat>=0&&fog.isExplored(lake.x,lake.y);
-      sound.tick(env);
+      sound.tick(env,time);
       ctx.save();
       ctx.setTransform(density,0,0,density,-Math.round(left*density),-Math.round(top*density));
       ctx.imageSmoothingEnabled=false;
       terrain.draw(ctx,bounds);
+      fissures(ctx,env);
       drips.ground(ctx,env);
       drawBeds(ctx,bounds,beds);
       air.ground(ctx,env);
@@ -106,7 +110,7 @@ export function createMap(ctx,atlases,player){
       const layers=[];
       actor.drawDashGhosts(layers);
       for(const layer of layers)if(layer.x!==undefined)layer.y=projectY(layer.x,layer.y);
-      layers.push({y:foot,draw(){actor.drawAfterimages();actor.drawHero();terrain.drawFront(ctx,hero);}});
+      layers.push({y:foot,draw(){actor.drawAfterimages();actor.drawHero();breath(ctx,env);terrain.drawFront(ctx,hero);}});
       if(atLake&&boss.y!==undefined&&(entryAge>=0||state?.phase!=='idle')){
         layers.push({y:boss.y-lakeHeight,draw(){
           ctx.save();ctx.translate(0,-lakeHeight);boss.draw(ctx,time,entryAge);ctx.restore();

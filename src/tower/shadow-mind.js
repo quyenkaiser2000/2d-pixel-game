@@ -10,12 +10,15 @@ import {daoAim} from '../skills/dao-combat.js';
    2. đối thủ đang hở (choáng, đang kẹt trong chiêu, vừa hết thể lực) thì tung chiêu nặng nhất kịp trúng;
    3. đối thủ đang bật hộ thể thì dùng chiêu rẻ để phá, giữ chiêu nặng lại;
    4. không có gì thì giữ khoảng cách, đi vòng, áp sát chém thường khi có cơ hội.
+   Nó chỉ thấy thứ người chơi thấy: vùng đòn trên đất, dáng ra chiêu, đối thủ đang choáng hay bật hộ thể. Lúc đòn trúng và
+   mép vùng nó phải ước chừng, có sai số. Nó không biết thể lực, hồi chiêu hay đối thủ còn kẹt bao lâu.
    Nó chỉ gửi lệnh như bàn phím. Bậc càng cao thì phản xạ càng nhanh, ngắm càng chuẩn và càng ít bỏ sót.
-   react: giây từ lúc thấy đòn tới lúc phản ứng. miss: tỷ lệ bỏ sót một đòn. breath: né xong bao lâu mới né tiếp được. */
+   react: giây từ lúc thấy đòn tới lúc phản ứng. miss: tỷ lệ bỏ sót một đòn. breath: né xong bao lâu mới né tiếp được.
+   timing, edge: sai số khi ước lúc đòn trúng (giây) và mép vùng (px). */
 const levels = [
-  {react:.33,think:.20,aimError:18,miss:.42,breath:2,patience:.40,press:.65},
-  {react:.28,think:.16,aimError:15,miss:.31,breath:1.5,patience:.43,press:.76},
-  {react:.24,think:.13,aimError:12,miss:.22,breath:1.2,patience:.45,press:.85}
+  {react:.33,think:.20,aimError:18,miss:.42,breath:2,timing:.18,edge:22,patience:.40,press:.65},
+  {react:.28,think:.16,aimError:15,miss:.31,breath:1.5,timing:.13,edge:16,patience:.43,press:.76},
+  {react:.24,think:.13,aimError:12,miss:.22,breath:1.2,timing:.09,edge:11,patience:.45,press:.85}
 ];
 const arena = {left:112,right:848,top:90,bottom:550};
 const inside = p => p.x>=arena.left && p.x<=arena.right && p.y>=arena.top && p.y<=arena.bottom;
@@ -56,9 +59,34 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
     return {x:Math.min(arena.right,Math.max(arena.left,p.x)),y:Math.min(arena.bottom,Math.max(arena.top,p.y))};
   };
 
+  /* Đôi mắt: thứ duy nhất đọc từ đối thủ. Mỗi đòn được ước một lần, sai số giữ nguyên tới khi đòn qua. */
+  const guesses = new WeakMap();
+  const spread = () => random()+random()-1;
+  function seenThreats() {
+    return foe.combat.threats().filter(t=>t.age>=skill.react).map(t=>{
+      if (!guesses.has(t.center)) guesses.set(t.center,{late:spread()*skill.timing*1.5,wide:spread()*skill.edge*1.5});
+      const {late,wide} = guesses.get(t.center);
+      return {...t,start:Math.max(0,t.start+late),end:t.end+late,inside(p,slack=0) {
+        const margin = slack+wide;
+        if (margin>=0) return t.inside(p,margin);
+        // Ước vùng nhỏ hơn thật: chỗ sát mép tưởng là đã thoát.
+        const dx = p.x-t.center.x, dy = p.y-t.center.y, d = Math.hypot(dx,dy) || 1;
+        return t.inside({x:p.x-dx/d*margin,y:p.y-dy/d*margin},0);
+      }};
+    });
+  }
+  // Trạng thái nhìn thấy được, nhận ra sau một nhịp phản xạ. since: nó đã thấy trạng thái đó bao lâu.
+  const sight = {stunned:-1,casting:-1,guard:-1};
+  function look(dt) {
+    const shown = {stunned:Boolean(you.stunned),casting:Boolean(foe.combat.spiritCasterPose()),guard:foe.guarding()};
+    for (const key in sight) sight[key] = shown[key] ? Math.max(0,sight[key])+dt : -1;
+  }
+  const sees = key => sight[key]>=skill.react;
+  // Choáng thường khoảng một giây, dáng ra chiêu khoảng nửa giây: đoán phần còn lại, không biết chính xác.
+  const stuckFor = () => Math.max(sees('stunned') ? Math.max(.12,1-sight.stunned) : 0,sees('casting') ? Math.max(.08,.5-sight.casting) : 0);
+
   // Mỗi đòn chỉ được "bỏ sót" một lần, theo xác suất của bậc.
   function noticed(threat) {
-    if (threat.age<skill.react) return false;
     const key = threat.center;
     if (!ignored.has(key)) {
       ignored.set(key,random()<skill.miss);
@@ -84,7 +112,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
   // Né xong phải lấy lại nhịp mới né đòn khác được. Đây là chỗ hở để người chơi nhử rồi đánh tiếp.
   let dodging, breathUntil = 0;
   function defend() {
-    const seen = foe.combat.threats().filter(t=>noticed(t));
+    const seen = seenThreats().filter(t=>noticed(t));
     if (dodging && !seen.some(t=>t.center===dodging)) { dodging = undefined; breathUntil = clock+skill.breath; }
     const threats = clock<breathUntil ? [] : seen;
     const mine = threats.filter(t=>t.homing ? t.start<.9 : t.inside(me,6));
@@ -126,12 +154,11 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
 
   // Khả năng trúng: đối thủ kẹt càng lâu so với độ trễ của chiêu thì càng chắc.
   function odds(delay,radius) {
-    const stuck = Math.max(foe.combat.statusLeft(),foe.battle.status.stun,foe.combat.castLockLeft()*.8);
+    const stuck = stuckFor();
     if (stuck>=delay-.08) return 1;
     const speed = Math.max(70,Math.hypot(drift.x,drift.y));
     const free = delay-stuck-.22;
-    const tired = foe.hero.stamina<20 || foe.combat.dash.cooldown>delay ? .18 : 0;
-    return Math.max(.08,Math.min(.95,radius/(Math.max(.05,free)*speed+24)+tired));
+    return Math.max(.08,Math.min(.95,radius/(Math.max(.05,free)*speed+24)));
   }
 
   function options(distance) {
@@ -142,7 +169,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
       const aim = seconds => { const p = ahead(seconds*.55), e = skill.aimError; return {x:p.x+(random()-.5)*2*e,y:p.y+(random()-.5)*2*e}; };
       switch (item.action) {
         case 'sword-domain':
-          if (distance<domainRadius*.62) add(item,8*domain.damage+4,.78,Math.min(.95,.5+.5*(1-distance/domainRadius)+(foe.combat.castLockLeft()>.3 ? .2 : 0)));
+          if (distance<domainRadius*.62) add(item,8*domain.damage+4,.78,Math.min(.95,.5+.5*(1-distance/domainRadius)+(sees('casting') ? .2 : 0)));
           break;
         case 'sword-sweep':
           if (distance<swordSweepEffect.radius*.86) add(item,5.2,swordSweepEffect.strikeAt,odds(swordSweepEffect.strikeAt,58),{center:aim(.5)});
@@ -190,9 +217,9 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
   function attack(distance) {
     const {combat} = self;
     if (combat.castLockLeft()>0 || combat.dash.active || me.jumpProgress!==undefined) return false;
-    const shielded = foe.guarding(), stunned = foe.combat.statusLeft()>.15;
+    const shielded = sees('guard'), stunned = sees('stunned');
     // Đang có đòn sắp rơi vào mình thì đừng tự khóa chân bằng chiêu chậm.
-    const danger = foe.combat.threats().filter(t=>!t.homing && t.age>=skill.react && t.inside(me,8)).reduce((s,t)=>Math.min(s,t.start),9);
+    const danger = seenThreats().filter(t=>!t.homing && t.inside(me,8)).reduce((s,t)=>Math.min(s,t.start),9);
     const pool = options(distance).filter(o=>o.delay<danger || o.own);
     if (self.artifactReady() && (me.hp<me.player.stats.maxHp*.55 || stunned)) send('artifact');
     if (shielded) {
@@ -227,7 +254,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
     const dx = (you.x-me.x)/(distance||1), dy = (you.y-me.y)/(distance||1);
     const own = self.combat.threats().find(t=>t.kind==='domain');
     const heavy = self.arsenal().some(s=>s.action!=='basic-attack' && s.action!=='sword-guard' && self.canCast(s));
-    let want = foe.combat.statusLeft()>.1 ? 48 : foe.guarding() ? 150 : clock<retreatUntil ? 165 : heavy ? 78 : 60;
+    let want = sees('stunned') ? 48 : sees('guard') ? 150 : clock<retreatUntil ? 165 : heavy ? 78 : 60;
     // Kiếm Vực của mình đang mở: đứng về phía lối thoát để giữ đối thủ trong trận.
     if (own) want = 45;
     else if (self.arsenal().some(s=>s.action==='sword-domain' && self.canCast(s))) want = Math.min(want,domainRadius*.45);
@@ -242,7 +269,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
     const n = Math.hypot(x,y) || 1;
     move = {x:x/n,y:y/n};
     // Đừng đi vào vùng đòn đang mở.
-    const zones = foe.combat.threats().filter(t=>!t.homing && t.kind!=='melee' && t.age>=skill.react);
+    const zones = seenThreats().filter(t=>!t.homing && t.kind!=='melee');
     if (zones.length) {
       const next = {x:me.x+move.x*30,y:me.y+move.y*22};
       if (zones.some(t=>t.inside(next,8) && !t.inside(me,0))) move = {x:-move.x*.3,y:-move.y*.3};
@@ -251,6 +278,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
 
   function think(dt) {
     observe(dt);
+    look(dt);
     clock += dt;
     if (!(me.hp>0) || !(you.hp>0)) return;
     if (self.battle.status.stun>0 || self.combat.statusLeft()>0) { move = rest; self.receive({...rest,lock:'shadow'}); return; }
@@ -266,12 +294,12 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
     if (chargeUntil===undefined && random()<=skill.press) {
       if (attack(distance)) return;
       const {fight} = self.combat;
-      const reachable = distance<82 && !foe.guarding() || foe.guarding() && distance<74;
+      const reachable = distance<(sees('guard') ? 74 : 82);
       if (reachable && clock>=swinging && !self.combat.castLockLeft()) {
         send('basic-attack');
         // Hết chuỗi ba thức thì lùi một nhịp, tránh bị bắt bài.
         if (fight.index===2) { swinging = clock+.3+random()*.5; if (random()<.4) retreatUntil = clock+.5+random()*.6; }
-      } else if (distance>190 && me.stamina>=70 && !foe.combat.threats().length && random()<.25) send('dash');
+      } else if (distance>190 && me.stamina>=70 && !seenThreats().length && random()<.25) send('dash');
     }
     self.receive({x:move.x,y:move.y,lock:'shadow'});
   }

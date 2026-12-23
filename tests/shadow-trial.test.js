@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -232,14 +232,14 @@ test('Kiếm Ảnh né xong phải lấy hơi, không né liền hai đòn',()=>
   const threat=center=>({kind:'blade',age:1,start:.4,end:.45,power:4,center,inside:()=>true});
   let threats=[];
   const actor=(x,extra)=>({hero:{x,y:320,hp:100,stamina:100,player:{stats:{maxHp:100}}},guarding:()=>false,arsenal:()=>[],artifactReady:()=>false,
-    battle:{status:{stun:0}},combat:{threats:()=>[],statusLeft:()=>0,castLockLeft:()=>0,dash:{active:false,cooldown:0,requested:0},fight:{index:-1}},...extra});
+    battle:{status:{stun:0}},combat:{threats:()=>[],spiritCasterPose:()=>undefined,statusLeft:()=>0,castLockLeft:()=>0,dash:{active:false,cooldown:0,requested:0},fight:{index:-1}},...extra});
   const dashes=[];
   const self=actor(400,{receive:({act})=>{ if (act==='dash') dashes.push(clock); return true; }});
   self.combat.dash={cooldown:0,active:false,get requested(){ return 1; }};
   const foe=actor(500);
   foe.combat.threats=()=>threats;
   let clock=0;
-  const mind=createShadowMind(self,foe,{rank:3,random:()=>.99});
+  const mind=createShadowMind(self,foe,{rank:3,random:()=>.5});
   const run=seconds=>{ for (let i=0;i<seconds*60;i++) { clock+=1/60; mind.think(1/60); } };
   threats=[threat({x:1,y:1})]; threats[0].start=.1;
   run(.3);
@@ -327,4 +327,50 @@ test('Kiếm Ảnh là bản chép nguyên vẹn: cùng máu, cùng pháp bảo,
   const before=[duel.hero.hp,duel.shadow.hero.hp];
   for (const side of [duel,duel.shadow]) side.combat.update(.5);
   assert.equal(Math.round(duel.hero.hp-before[0]),Math.round(duel.shadow.hero.hp-before[1]));
+});
+
+test('Lướt theo luật PK: còn trong vùng thì vẫn trúng, lướt đúng nhịp đầu Kiếm Vực thì khỏi choáng',()=>{
+  const duel=createShadowTrial(hero(),{rank:3});
+  for (const [attacker,victim] of [[duel,duel.shadow],[duel.shadow,duel]]) {
+    const {dash}=victim.combat;
+    Object.assign(dash,{active:true,swordLunge:false,age:.1});
+    const before=victim.hero.hp;
+    assert.ok(attacker.battle.hit(attacker.battle.enemies[0].id,300)>0);
+    assert.ok(victim.hero.hp<before);
+    assert.equal(attacker.battle.dodgesDomain(),true);
+    dash.age=.2;
+    assert.equal(attacker.battle.dodgesDomain(),false);
+    Object.assign(dash,{active:false,age:.1});
+    assert.equal(attacker.battle.dodgesDomain(),false);
+  }
+});
+
+test('Kiếm Ảnh không đọc được thể lực, hồi chiêu, thời gian kẹt hay thời gian choáng của người chơi',t=>{
+  const run=clock(t);
+  const duel=createShadowTrial(hero(),{rank:3});
+  const hidden=(target,open)=>new Proxy(target,{get(object,key){
+    if (typeof key==='string' && !open.includes(key)) assert.fail('đọc '+key);
+    return object[key];
+  }});
+  const visible={hero:hidden(duel.hero,['x','y','hp','stunned']),guarding:duel.guarding,
+    combat:hidden(duel.combat,['threats','spiritCasterPose'])};
+  const mind=createShadowMind(duel.shadow,hidden(visible,['hero','guarding','combat']),{rank:3});
+  run(trialIntro+.1,dt=>duel.advance(dt));
+  let i=0;
+  run(12,dt=>{
+    if (++i%30===0) duel.receive({x:0,y:0,act:['basic-attack','moon-sword','sword-sweep','sword-guard'][i/30%4]});
+    duel.hero.hp=1e6;
+    mind.think(dt);
+    duel.advance(dt);
+  });
+});
+
+test('Kiếm Ảnh ước lúc đòn trúng và mép vùng có sai số, bậc cao thì lệch ít hơn',()=>{
+  const source=readFileSync(new URL('../src/tower/shadow-mind.js',import.meta.url),'utf8');
+  const read=key=>[...source.matchAll(new RegExp(key+':([\\d.]+)','g'))].map(match=>Number(match[1]));
+  for (const key of ['timing','edge','react','miss']) {
+    const values=read(key);
+    assert.equal(values.length,3,key);
+    assert.ok(values[0]>values[1] && values[1]>values[2] && values[2]>0,key);
+  }
 });

@@ -529,6 +529,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
       node('h2','',won?'Lĩnh ngộ Kiếm Vực · '+grade:'Truyền thừa chưa thành'));
     if(Number.isFinite(ms)) body.append(node('time','',towerTime(ms)));
     body.append(node('p','',won?'Kiếm Ảnh tan vào thân. Mở bộ chiêu để gán Kiếm Vực vào ô.':reason??''));
+    if(won && grade==='Thượng') body.append(node('p','tt-note','Mở danh hiệu Truyền Nhân Kiếm Vực trong mục Thành tựu.'));
     if(!won) body.append(node('p','tt-muted','Bí tịch vẫn còn, có thể vào lại ngay.'));
     const controls=node('div','tt-tools');
     controls.append(button('Rời truyền thừa',leave));

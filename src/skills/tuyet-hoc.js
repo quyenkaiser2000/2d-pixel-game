@@ -84,3 +84,9 @@ export function drawScrolls(ranked, roll = Math.random) {
   }
   return winners;
 }
+
+// Danh hiệu cho người thắng truyền thừa bậc Thượng.
+export const domainTitle = Object.freeze({id:'truyen-nhan-kiem-vuc', hint:'Thắng truyền thừa Kiếm Vực bậc Thượng để mở.'});
+/** Điều kiện SQL: danh hiệu a dùng được với tài khoản account. Bậc lưu dạng JSON gọn trong quest_progress. */
+export const titleEarned = (progress, account) => `(a.id='${domainTitle.id}' and exists (select 1 from ${progress} p
+  where p.account_id=${account} and p.map='${tuyetHocJourney}' and p.objective like '%"${domainSkillId}":3%'))`;

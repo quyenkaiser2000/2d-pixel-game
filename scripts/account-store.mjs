@@ -9,7 +9,7 @@ import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/ch
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
-import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
+import {domainTitle,titleEarned,tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
 import {registerSearch} from './chat-tools.mjs';
 import {sqliteSocialSchema,socialQuery} from './social.mjs';
@@ -131,7 +131,8 @@ const schema = `
     ('do-kiep-tien-ton','Độ Kiếp Tiên Tôn','epic',3,1),
     ('phuong-hoa-chien-than','Phượng Hỏa Chiến Thần','legendary',4,1),
     ('song-long-chi-ton','Song Long Chí Tôn','mythic',5,1),
-    ('nguyet-ha-kinh-hong','Nguyệt Hạ Kinh Hồng','limited',6,1);
+    ('nguyet-ha-kinh-hong','Nguyệt Hạ Kinh Hồng','limited',6,1),
+    ('truyen-nhan-kiem-vuc','Truyền Nhân Kiếm Vực','mythic',7,0);
   CREATE TABLE IF NOT EXISTS character_health (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     hp REAL NOT NULL CHECK (hp >= 0 AND hp < 1e308),
@@ -257,6 +258,9 @@ export function readSkills(rows, quests) {
   return skills;
 }
 
+// Danh hiệu chưa mở vẫn hiện, kèm cách mở.
+export const titleList = rows => rows.map(({usable, ...item}) => usable ? item : {...item, locked:domainTitle.hint});
+
 export function readQuests(rows) {
   const journeys = {};
   for (const {map, objective} of rows) {
@@ -363,10 +367,11 @@ export async function openAccountStore(file, legacyFile, trialName) {
     const appearanceFor = db.prepare('SELECT name, appearance, skin FROM character_appearances WHERE account_id = ?');
     const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance, skin) VALUES (?, ?, ?, ?)');
     const updateSkin = db.prepare('UPDATE character_appearances SET skin = ? WHERE account_id = ?');
-    const publicAchievements = db.prepare('SELECT id, name, rarity FROM achievements WHERE public_equip = 1 ORDER BY display_order');
-    const eligibleAchievement = db.prepare('SELECT id, name, rarity FROM achievements WHERE id = ? AND public_equip = 1');
+    const publicAchievements = db.prepare(`SELECT a.id, a.name, a.rarity, (a.public_equip=1 or ${titleEarned('quest_progress','?')}) AS usable
+      FROM achievements a WHERE a.public_equip = 1 OR a.id = '${domainTitle.id}' ORDER BY a.display_order`);
+    const eligibleAchievement = db.prepare(`SELECT a.id, a.name, a.rarity FROM achievements a WHERE a.id = ? AND (a.public_equip = 1 OR ${titleEarned('quest_progress','?')})`);
     const chosenAchievement = db.prepare(`SELECT a.id, a.name, a.rarity FROM character_achievements c
-      JOIN achievements a ON a.id = c.achievement_id WHERE c.account_id = ? AND a.public_equip = 1`);
+      JOIN achievements a ON a.id = c.achievement_id WHERE c.account_id = ? AND (a.public_equip = 1 OR ${titleEarned('quest_progress','c.account_id')})`);
     const setAchievement = db.prepare(`INSERT INTO character_achievements VALUES (?, ?)
       ON CONFLICT(account_id) DO UPDATE SET achievement_id = excluded.achievement_id`);
     const clearAchievement = db.prepare('DELETE FROM character_achievements WHERE account_id = ?');
@@ -707,8 +712,8 @@ export async function openAccountStore(file, legacyFile, trialName) {
           if (!account) return {status:401};
           if (!allowed(account.id, hash, tab)) return {status:423};
           if (!appearanceFor.get(account.id) && !revisionFor.get(account.id)) return {status:409};
-          if (id === undefined) return {status:200, items:publicAchievements.all(), equipped:chosenAchievement.get(account.id) ?? null};
-          const equipped = id === null ? null : eligibleAchievement.get(id);
+          if (id === undefined) return {status:200, items:titleList(publicAchievements.all(account.id)), equipped:chosenAchievement.get(account.id) ?? null};
+          const equipped = id === null ? null : eligibleAchievement.get(id, account.id);
           if (id !== null && !equipped) return {status:400};
           if (equipped) setAchievement.run(account.id, equipped.id);
           else clearAchievement.run(account.id);

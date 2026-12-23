@@ -1,5 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createAccountApi} from '../scripts/accounts.mjs';
 import {createPlayer} from '../src/characters/player.js';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
@@ -181,4 +187,42 @@ test('Mỗi người chỉ tính 3 trận mỗi ngày, một trận không quay 
   assert.ok(run([50],'solo',()=>0).every(r=>r.gifts===null));
   const {min,max,daily}=marketItem(domainScroll);
   assert.deepEqual([min,max,daily],[150,600,2]);
+});
+
+test('Danh hiệu Truyền Nhân Kiếm Vực chỉ trưng bày được khi đạt bậc Thượng',async t=>{
+  const folder=mkdtempSync(join(tmpdir(),'danh-hieu-'));
+  const file=join(folder,'game.sqlite');
+  const api=await createAccountApi(file);
+  const server=createServer((req,res)=>api(req,res,req.url));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await new Promise(resolve=>server.close(resolve)); api.close?.(); rmSync(folder,{recursive:true,force:true}); });
+  let token, session;
+  const tab='a'.repeat(36);
+  const call=async(path,method='GET',body)=>{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{method,body:body && JSON.stringify(body),
+      headers:{...(body && {'Content-Type':'application/json'}),...(token && {Cookie:token}),...(session && {'X-Game-Tab':tab,'X-Game-Session':session})}});
+    token??=response.headers.get('set-cookie')?.split(';')[0];
+    return {status:response.status,data:await response.json()};
+  };
+  await call('register','POST',{username:'kiem_vuc',password:'mat-khau-thu-1'});
+  await call('character','POST',{name:'Linh Vũ',appearance:'female'});
+  session=(await call('account')).data.account.session;
+  assert.equal((await call('play','POST',{action:'claim'})).status,200);
+  const progress=snapshotPlayer(hero('truc-co-1',['kiem-khi']));
+  assert.equal((await call('progress','PUT',{revision:0,progress})).status,200);
+  const title='truyen-nhan-kiem-vuc', find=async()=>(await call('achievements')).data.items.find(item=>item.id===title);
+  const db=new DatabaseSync(file);
+  t.after(()=>db.close());
+  const id=db.prepare('select id from accounts').get().id;
+  const reach=rank=>{
+    db.prepare("delete from quest_progress where account_id=? and map='tuyet-hoc'").run(id);
+    db.prepare('insert into quest_progress(account_id,map,objective) values(?,?,?)').run(id,'tuyet-hoc',JSON.stringify({'kiem-vuc':rank,mo:rank}));
+  };
+  assert.ok((await find()).locked);
+  reach(2);
+  assert.equal((await call('achievements','PUT',{id:title})).status,400);
+  reach(3);
+  assert.equal((await find()).locked,undefined);
+  assert.equal((await call('achievements','PUT',{id:title})).status,200);
+  assert.equal((await call('achievements')).data.equipped.name,'Truyền Nhân Kiếm Vực');
 });

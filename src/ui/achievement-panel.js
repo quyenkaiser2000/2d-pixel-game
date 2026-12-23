@@ -60,8 +60,8 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
     frame.dataset.rarity = selected?.rarity ?? '';
     frame.firstElementChild.textContent = selected?.name ?? '';
     rarity.textContent = rarityNames[selected?.rarity] ?? '';
-    equip.disabled = !selected || loading || Boolean(pending);
-    equip.textContent = pending ? 'Đang lưu…' : selected && selected.id === equipped?.id ? 'Bỏ trưng bày' : 'Trưng bày';
+    equip.disabled = !selected || Boolean(selected.locked) || loading || Boolean(pending);
+    equip.textContent = pending ? 'Đang lưu…' : selected?.locked ? 'Chưa mở' : selected && selected.id === equipped?.id ? 'Bỏ trưng bày' : 'Trưng bày';
     fitTitles();
   }
 
@@ -81,10 +81,11 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
       const worn = document.createElement('small');
       worn.className = 'appearance-worn';
       worn.textContent = 'Đang trưng bày';
+      button.toggleAttribute('data-locked', Boolean(item.locked));
       button.append(sample, worn);
       button.addEventListener('click', () => {
         selected = item;
-        status.textContent = '';
+        status.textContent = item.locked ?? '';
         refresh();
       });
       row.append(button);

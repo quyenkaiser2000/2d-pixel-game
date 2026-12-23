@@ -6,12 +6,10 @@ import {createTowerDuel} from './duel.js';
 import {createShadowMind} from './shadow-mind.js';
 
 /* Trận truyền thừa: người khiêu chiến đấu với bóng của chính mình.
-   Bóng là một người chơi thứ hai đầy đủ: cùng chỉ số, trang bị, bảo vật, linh thú và bộ chiêu, thêm Kiếm Vực của bậc đang thử.
+   Bóng là một người chơi thứ hai đầy đủ: cùng chỉ số, trang bị, pháp bảo, linh thú và bộ chiêu, thêm Kiếm Vực của bậc đang thử.
    Bộ não chỉ gửi lệnh như bàn phím, nên bóng cũng tốn chân khí, chờ hồi chiêu và bị choáng như người. */
 export const trialSpawns = Object.freeze({hero:[640,320],shadow:[320,320]});
 export const trialIntro = 2.2;
-// Hai bên cùng chịu một hệ số, để trận đủ dài cho việc né và phản đòn.
-export const trialDamage = .5;
 
 const domainSkill = getSkillCatalog('kiem-tu').find(skill=>skill.id==='kiem-vuc');
 
@@ -41,7 +39,7 @@ function side(label,shared) {
     hit(id,amount,critical=false,cast) {
       if (battle.won || shared.over || !(amount>0)) return 0;
       const attack = cast?.basic ? {basic:true,x:view.x,y:view.y} : {cast:cast && typeof cast==='object' ? cast : undefined,x:view.x,y:view.y};
-      const dealt = foe.struck(Math.max(1,Math.round(amount*trialDamage)),attack);
+      const dealt = foe.struck(Math.max(1,Math.round(amount)),attack);
       if (dealt>0) {
         view.hurt = .15;
         shared.note(label,elapsed,{x:view.x,y:view.y,amount:Math.max(1,Math.round(dealt)),critical});

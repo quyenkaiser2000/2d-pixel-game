@@ -1,13 +1,20 @@
-import {dragon} from '../tong-mon/citadel-portal.js';
+import {hallAt,hallActive} from './hall-circuit.js';
+import {isArena} from './arena-plan.js';
+import {paintArenaFloor,lightArenaFloor} from './arena-floor.js';
+import {isRuin} from './eastern-plan.js';
+import {paintRuinFloor,lightRuinFloor} from './ruin-floor.js';
+import {bellEcho} from './bell-ruins.js';
+import {paintHallFloor,lightHallFloor} from './hall-floor.js';
 import {canvas,randomFrom,ellipse,polygon} from '../../engine/pixels.js';
 import {graphics} from '../../engine/graphics.js';
 import {wash,outline,beveled,diamond,arc,path,TAU} from '../tong-mon/inlay-art.js';
 import {courts} from './layout.js';
 import {cutFor,plinth,run,project} from './elevation.js';
+import {paintThunderFloor,lightThunderFloor} from './thunder-floor.js';
 
-const pad=86;
+const padding=(x,y)=>isArena(x,y)?100:86;
 const line=(g,points,c,w=1)=>outline(g,points,c,w,false);
-function stairs(g,w,h,cut){
+function stairs(g,w,h,cut,hall){
   // Offset each chamfer along its normal. Each tread joins the same
   // outline as the riser above it, including the two front corners.
   const rim=(d,z)=>beveled(0,z,w+d,h+d,cut+d*(2-Math.SQRT2));
@@ -17,9 +24,11 @@ function stairs(g,w,h,cut){
     const d=k*run/3,z=k*plinth/3;
     const lower=rim(d,z),upper=rim(d,z-plinth/3);
     polygon(g,'#191930',lower);
-    for(let i=2;i<=6;i++){
+    for(let i=3;i<=5;i++){
       const j=(i+1)%8;
-      polygon(g,i===5?'#42415b':'#21223e',[lower[i],lower[j],upper[j],upper[i]]);
+      const face=hall?['#171a36','#293354','#3f496a'][i-3]:i===5?'#42415b':'#21223e';
+      polygon(g,face,[lower[i],lower[j],upper[j],upper[i]]);
+      if(hall)line(g,[lower[i],lower[j]],'#0c1028',2);
     }
     polygon(g,'#515875',upper);outline(g,upper,'#14162b',2);
     outline(g,rim(d-2,z-plinth/3),'#a3b0c7',1.3);
@@ -36,15 +45,27 @@ function stairs(g,w,h,cut){
       }
     }
     outline(g,inner,'#20223b97',6);
-    if(k===3)outline(g,rim(d-6,z-plinth/3),'#c5a16e',1.2);
+    if(k===3)outline(g,rim(d-6,z-plinth/3),hall?.metal??'#c5a16e',1.2);
+    if(hall){
+      // An inlaid approach crosses each horizontal tread, ending at
+      // the actual nosing instead of covering the upright stone face.
+      const y=h+d+z-plinth/3,half=51;
+      const top=y-run/3;
+      // Continue the centreline of each oblique road across the three
+      // horizontal treads. The vertical faces stay plumb.
+      g.save();
+      g.translate(hall.entry+hall.skew*(d-run/3),top);
+      g.transform(1,0,hall.skew,1,-hall.skew*top,-top);
+      g.fillStyle=hall.stone;g.fillRect(-half,top,2*half,run/3);
+      for(const s of [-1,1]){
+        for(const x of [half,half-6])line(g,[[s*x,top],[s*x,y]],hall.metal,1.6);
+        diamond(g,s*24,y-9,3,2,hall.light);
+      }
+      diamond(g,0,y-9,13,5,hall.metal);diamond(g,0,y-9,7,3,hall.gem);
+      line(g,[[-half,y],[half,y]],'#869aba',1.5);
+      g.restore();
+    }
   }
-}
-function well(g,x,y){
-  for(const [r,v,c] of [[8,2,'#25233e'],[6,0,'#b29372'],[4,0,'#666584'],[1,0,'#161b3d'],[-1,3,'#244c74'],[-5,4,'#247a99']])
-    ellipse(g,c,x,y+v,70+r,26+r*.54);
-  arc(g,x,y,69,25,0,Math.PI,'#b5e8ff',1.3);
-  wash(g,x,y,57,19,'#9ff6ff85');
-  for(const s of [-1,1])diamond(g,x+s*74,y,6,4,'#c6e9ff');
 }
 function shatteredSeal(g,r,rand){
   // Fragments of the original ring survived between radiating fractures.
@@ -69,11 +90,21 @@ function shatteredSeal(g,r,rand){
   }
 }
 export function paintCourt(x,y,w,h,surface=canvas){
+  const pad=padding(x,y);
   const img=surface(4*(w+pad),4*(h+pad)),g=img.getContext('2d'),rng=randomFrom(x+y);
   g.scale(2,2);
   g.translate(w+pad,h+pad);
+  if(isRuin(x,y)){
+    paintRuinFloor(g,rng);
+    return img;
+  }
+  if(isArena(x,y)){
+    paintArenaFloor(g,rng);
+    return img;
+  }
   const cut=cutFor(h),rim=r=>beveled(0,0,w-r,h-r,cut-r*.5);
-  stairs(g,w,h,cut);
+  const hall=hallAt(x,y);
+  stairs(g,w,h,cut,hall);
   polygon(g,'#222942',rim(-6));
   g.save();path(g,rim(0));g.clip();
   for(let j=-h;j<h;j+=21)for(let i=-w-55;i<w;i+=56){
@@ -83,6 +114,10 @@ export function paintCourt(x,y,w,h,surface=canvas){
     for(let n=0;n<6;n++){g.fillStyle=n%2?'#201b2626':'#d4a87613';g.fillRect(a+rng()*48,j+rng()*18,rng()*8+1,2);}
   }
   g.restore();
+  if(hall){
+    paintHallFloor(g,hall,w,h,cut,rng);
+    return img;
+  }
   for(const r of [0,4,13,17]){
     outline(g,rim(r),'#241c26',4);outline(g,rim(r),r===4?'#e5a45f':'#b08b60',1.5);
   }
@@ -99,15 +134,18 @@ export function paintCourt(x,y,w,h,surface=canvas){
       diamond(g,u-cut-51,b-8,11,6,'#dbb47c');diamond(g,u-cut-51,b-8,7,4,'#305275');
       g.restore();
     }
-    if(x===6296)well(g,s*224,-160);
+  }
+  if(y===3168){
+    paintThunderFloor(g,rng);
+    return img;
   }
   g.scale(1,.59);
-  const r=Math.min(w*.7,h*1.29),boss=y===672,central=y===3168;
+  const r=Math.min(w*.7,h*1.29);
   if(y===4736){
     shatteredSeal(g,r*.84,rng);
     return img;
   }
-  const gold='#deb779',ink='#232942',light=central?'#80e8ff':boss?'#c5afff':'#accbe9';
+  const gold='#deb779',ink='#232942',light='#accbe9';
   ellipse(g,'#1f2a47c9',0,0,r,r);
   for(const k of [1,.98,.93,.7,.67,.39,.36]){
     arc(g,0,0,k*r,k*r,0,TAU,ink,6);
@@ -119,19 +157,15 @@ export function paintCourt(x,y,w,h,surface=canvas){
     g.fillStyle=j%4?'#778ba7':'#ffe4a4';
     g.fillRect(.943*r,-1,r*(j%4?.014:.029),2);
   }
-  if(!central&&!boss&&y!==1688&&y!==5864){
-    const count=x===2096?12:x===6296?6:16;
+  if(y!==1688&&y!==5864){
+    const count=16;
     for(let i=0;i<count;i++){
       g.rotate(TAU/count);
       const a=TAU/count;
       const petal=[[.21,0],[.53,-a*.23],[.91,0],[.53,a*.23]].map(([u,v])=>[u*r,v*r]);
       polygon(g,i%2?'#425479':'#273653',petal);
       outline(g,petal,gold,2);
-      diamond(g,.54*r,0,.15*r,a*r*.077,x===2096?'#cc9dff':'#7edbf5');
-      if(x===6296){
-        const fork=[[r*.27,0],[r*.52,-r*.046],[r*.49,r*.03],[r*.82,0]];
-        line(g,fork,'#302452',6);line(g,fork,'#eadcff',2);
-      }
+      diamond(g,.54*r,0,.15*r,a*r*.077,'#7edbf5');
     }
     ellipse(g,gold,0,0,.235*r,.235*r);
     ellipse(g,'#22334d',0,0,.215*r,.215*r);
@@ -154,15 +188,6 @@ export function paintCourt(x,y,w,h,surface=canvas){
     diamond(g,.815*r,0,.072*r,.046*r,light);
     g.restore();
   }
-  if(boss){
-    ellipse(g,'#192940',0,0,r*.69,r*.69);
-    for(const s of [-1,1]){
-      g.save();g.rotate(s<0?Math.PI:0);g.scale(4.3,4.3);g.translate(-4,44);
-      dragon(g);g.restore();
-    }
-    arc(g,0,0,r*.67,r*.67,0,TAU,gold,3);
-    return img;
-  }
   const R=.32*r;
   ellipse(g,light,0,0,R,R);
   g.fillStyle=ink;g.beginPath();g.arc(0,0,R,0,Math.PI);g.arc(-R/2,0,R/2,Math.PI,0);
@@ -172,29 +197,36 @@ export function paintCourt(x,y,w,h,surface=canvas){
 }
 
 export function createCourts(getCourt){
-  return (g,t,b,open,reduced)=>{
+  return (g,t,b,open,reduced,storm,combat,state)=>{
     courts.forEach(([x,y,w,h],i)=>{
-      const [,v]=project(x,y);
+      const [,v]=project(x,y),pad=padding(x,y);
       if(x+w+pad<b.x||x-w-pad>b.x+b.width||v+h+pad<b.y||v-h-pad>b.y+b.height)return;
       const img=getCourt(x,y,w,h,paintCourt);
       g.save();g.imageSmoothingEnabled=true;
       g.drawImage(img,x-w-pad,v-h-pad,2*(w+pad),2*(h+pad));
-      g.translate(x,v);g.scale(1,.59);
-      if(i===3){
-        for(let j=0;j<8;j++){
-          const a=(j+.5)*Math.PI/4;
-          g.save();g.rotate(a);
-          line(g,[[330,0],[420,0]],'#151830',9);
-          for(const s of [-1,1])line(g,[[330,4*s],[420,4*s]],'#bd9867',1);
-          line(g,[[330,0],[420,0]],'#89bcfd',1.5);
-          if(graphics.light&&!reduced){
-            const phase=(t*.56+j*.125)%1;
-            g.globalAlpha=Math.sin(Math.PI*phase);
-            diamond(g,410-phase*75,0,9,3,'#cdffff');
-          }
-          g.restore();
-        }
+      g.translate(x,v);
+      if(isRuin(x,y)){
+        lightRuinFloor(g,t,reduced,bellEcho(t,reduced));
+        g.restore();
+        return;
       }
+      if(isArena(x,y)){
+        if(state)lightArenaFloor(g,t,state,reduced);
+        g.restore();
+        return;
+      }
+      const hall=hallAt(x,y);
+      if(hall){
+        lightHallFloor(g,hall,t,w,h,reduced,hallActive(hall,combat));
+        g.restore();
+        return;
+      }
+      if(y===3168){
+        lightThunderFloor(g,t,storm);
+        g.restore();
+        return;
+      }
+      g.scale(1,.59);
       if(i!==1&&graphics.light){
         const r=Math.min(w*.7,h*1.29);
         const pulse=reduced?.6:.5+.5*Math.cos(t*1.65+i*3);
@@ -205,7 +237,7 @@ export function createCourts(getCourt){
           g.rotate(TAU/8);
           arc(g,0,0,r*.98,r*.98,0,.24,'#a3edff',1.45);
           diamond(g,r*.98,0,4,7,'#f4ffff');
-          if(i===3||i===7||!i)wash(g,r*.98,0,33,33,'#7bdbffab');
+          if(!i)wash(g,r*.98,0,33,33,'#7bdbffab');
         }
       }
       g.restore();

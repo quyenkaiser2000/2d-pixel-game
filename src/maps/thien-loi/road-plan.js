@@ -1,11 +1,12 @@
 import {clamp} from '../../engine/pixels.js';
 import {bridgeOffset} from '../tong-mon/bridges.js';
+import {arena} from './arena-plan.js';
 
 // Measure masonry on the horizontal plane, then apply the slope once,
 // together with the ground tile. The roundels share the courts' pitch.
 export const pitch=.62;
 // The axial flights sit between two existing palace staircases.
-export const apronLength=b=>b.width>120?50:76;
+export const apronLength=b=>b.width>120?(b.stations.at(-1).y===arena.y?44:50):76;
 export const forks=[[1760,4440,108],[1280,2960,103],[6856,2976,90]];
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
 

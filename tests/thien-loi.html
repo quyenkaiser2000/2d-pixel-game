@@ -2,12 +2,19 @@
 <html lang="vi"><meta charset="utf-8"><title>Thiên Lôi Cổ Điện · Thử địa hình</title>
 <style>body{background:#120f19;color:#ffcf93;text-align:center;margin:0}canvas{width:min(100vw,160vh)}footer{padding:10px}</style>
 <canvas width="1920" height="1080"></canvas>
-<footer>Di chuyển bằng phím mũi tên · Phím 1–9, 0, B chuyển khu vực · N đến đầu cầu tiếp theo · <strong></strong></footer>
+<footer>Phím mũi tên di chuyển · 4 Lôi Chung · 6 Lôi Trì · M hiện quái · B Lôi Long · R cuồng nộ · T thử chiêu · K hạ/hồi sinh · <strong></strong></footer>
 <script type="module">
 import {createMap,assets} from '../src/maps/thien-loi/map.js';
-import {sites,landscape} from '../src/maps/thien-loi/layout.js';
+import {sites,landscape,waterAt} from '../src/maps/thien-loi/layout.js';
+import {trialSpawns,trialById} from '../src/maps/trials.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {robeSheets,drawRobe} from '../src/characters/robe-poses.js';
+import {unlockCombatAudio} from '../src/effects/combat-sound.js';
+import {createHuntRenderer} from '../src/maps/render-regional-hunts.js';
+import {huntSpecies} from '../src/maps/regional-hunts.js';
+import {arena} from '../src/maps/thien-loi/arena-plan.js';
+window.addEventListener('keydown',unlockCombatAudio,{once:true});
+window.addEventListener('pointerdown',unlockCombatAudio,{once:true});
 const ctx=document.querySelector('canvas').getContext('2d'),keys=new Set();
 const art={};
 for(const [key,path] of Object.entries({...assets,azureIdle:'dung-288.webp',azureMotion:'walk-288.webp'})){
@@ -16,13 +23,37 @@ for(const [key,path] of Object.entries({...assets,azureIdle:'dung-288.webp',azur
   await img.decode();art[key]=img;
 }
 ctx.scale(1.2,1.2);
-const world=createMap(ctx,art,{explore:true});
+const boss={species:'thien-loi-boss-0',x:arena.x,y:arena.y,hp:100,maxHp:100,phase:'idle',dx:-1,dy:0};
+const trial={open:true,boss};
+const world=createMap(ctx,art,{explore:trial});
 const {hero,move}=createSwordsman(world.spawn,world,world.leavesFootprint,{
   axes:()=>({x:keys.has('ArrowRight')-keys.has('ArrowLeft'),y:keys.has('ArrowDown')-keys.has('ArrowUp')})
 });
 hero.player.skin='lam-phong';
 const robe=robeSheets(art,hero.player),noop=()=>{},reducedEffects=matchMedia('(prefers-reduced-motion: reduce)');
-const render=world.createRenderer({hero},{drawDashGhosts:noop,drawAfterimages:noop,drawHero(){
+const drawBoss=createHuntRenderer(ctx,hero,reducedEffects);
+const east=trialSpawns(trialById.get('thien-loi')).filter(p=>p.x>5800&&p.y>2300).map((p,id)=>({
+  ...p,id,hp:100,maxHp:100,dx:p.x>7304?-1:1,dy:0,phase:'idle',swimming:waterAt(p.x,p.y)
+}));
+let showHunts=false;
+const skill=huntSpecies.get(boss.species).attacks[3];
+const zones=Array.from({length:skill.rays},(_,i)=>{
+  const a=i*Math.PI*2/skill.rays;
+  return {x:boss.x,y:boss.y,dx:Math.cos(a),dy:Math.sin(a)};
+});
+let cast=-Infinity;
+const render=world.createRenderer({hero},{drawDashGhosts(layers){
+  if(showHunts)for(const hunt of east){
+    if(Math.abs(hero.x-hunt.x)>1450||Math.abs(hero.y-hunt.y)>860)continue;
+    layers.push({x:hunt.x,y:hunt.y,draw:()=>drawBoss([hunt],world.project,null,performance.now())});
+  }
+  if(trial.cleared||Math.abs(hero.x-boss.x)>1700||hero.y>2200)return;
+  const now=performance.now(),age=now-cast,charging=age<skill.windup;
+  boss.phase=charging?'windup':age<skill.windup+skill.recovery?'recovery':'idle';
+  boss.attack=boss.phase==='idle'?null:{index:3,zones,duration:charging?skill.windup:skill.recovery,
+    remaining:skill.windup+(charging?0:skill.recovery)-age};
+  layers.push({x:boss.x,y:boss.y,draw:()=>drawBoss([boss],world.project,null,now)});
+},drawAfterimages:noop,drawHero(){
   ctx.save();ctx.translate(...world.project(hero.x,hero.y));
   ctx.fillStyle='#130e1ba8';ctx.beginPath();ctx.ellipse(0,0,15,4,0,0,Math.PI*2);ctx.fill();
   if(!reducedEffects.matches)ctx.translate(0,-world.stepLift(hero));
@@ -30,11 +61,17 @@ const render=world.createRenderer({hero},{drawDashGhosts:noop,drawAfterimages:no
   drawRobe(ctx,robe,hero.direction,'walk',hero.stride?1+Math.floor(hero.stride/7)%8:0);ctx.restore();
 }},{reducedEffects,drawCombatMotes:noop,drawPowder:noop});
 function visit(i){
-  const [,x,y]=sites[i];Object.assign(hero,{x,y,direction:2,stride:0});render(0,1);
+  const [,x,y]=sites[i];
+  Object.assign(hero,{x,y:y+(i===10?186:i===3?119:i===5?100:0),direction:2,stride:0});
+  render(0,performance.now()/1000);
 }
 let stop=0;
 onkeydown=e=>{
   if(e.key.startsWith('Arrow'))e.preventDefault();
+  if(!e.repeat&&e.code==='KeyM')showHunts=!showHunts;
+  if(!e.repeat&&e.code==='KeyR')boss.hp=boss.hp>50?40:100;
+  if(!e.repeat&&e.code==='KeyK'){trial.cleared=!trial.cleared;cast=-Infinity;}
+  if(!e.repeat&&e.code==='KeyT'){boss.hp=40;cast=performance.now();}
   if(e.code==='KeyN'&&!e.repeat){
     const {bridges}=landscape(),i=stop++%(bridges.length*2),b=bridges[i>>1];
     const {x,y}=b.along(i%2?b.end+30:b.start-30);
@@ -51,4 +88,10 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 visit(0);window.preview={world,hero,visit};requestAnimationFrame(tick);
+if(location.hash==='#arena')visit(10);
+function eastView(){
+  if(location.hash==='#lake')visit(5);
+  if(location.hash==='#bell')visit(3);
+}
+eastView();window.addEventListener('hashchange',eastView);
 </script></html>

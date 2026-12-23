@@ -3,9 +3,11 @@ import {graphics} from '../../engine/graphics.js';
 import {drawCliffWater} from '../tong-mon/cliff-waterfall.js';
 import {drawMoonLotus} from '../tong-mon/moon-lotus.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
-import {arc,diamond,wash} from '../tong-mon/inlay-art.js';
+import {arc,diamond,outline,wash} from '../tong-mon/inlay-art.js';
 import {landscape,POOL,cell} from './layout.js';
 import {project} from './elevation.js';
+import {pool} from './eastern-plan.js';
+import {createStormLotus,lotusPhase} from './storm-lotus.js';
 
 const {sin,cos,PI}=Math;
 const visible=(b,x,y,w,h)=>x+w>b.x&&x-w<b.x+b.width&&y+h>b.y&&y-h<b.y+b.height;
@@ -43,31 +45,48 @@ function mote(g,x,y,t,seed){
   g.fillStyle='#fff1be';g.fillRect(u-2,y+(y-v)*.68,5,1);
 }
 
-// Refracted afterglow of the storm. Break each stroke into wavelets,
-// sharing a travelling phase rather than jumping between random offsets.
 const sheen=smallSprite(334,130,130,g=>{
   wash(g,0,0,164,126,'#9184ff64');
   wash(g,-24,-27,101,62,'#69d8ff46');
 },{density:1});
-function reflection(g,x,y,t){
-  const power=.38+.18*sin(.9*t)+.4*Math.max(0,cos(t*1.57))**9;
-  g.globalAlpha=power;sheen(g,x,y);
-  for(let i=0;i<78;i++){
-    const f=i/78;
-    const u=f<.3?18-f*180:f<.38?-36+(f-.3)*600:12-110*(f-.38);
-    const wave=sin(i*.94-t*1.5)+.5*cos(i*.25+t*2.2);
-    const dx=wave*6+sin(i*4.7)*3;
-    g.globalAlpha=power*(.43+.28*wave)*sin(f*PI);
-    g.fillStyle='#a5baff';g.fillRect(x+u+dx-7,y-115+3*i,14,1);
-    g.fillStyle='#eff9ff';g.fillRect(x+u+dx-2,y-115+3*i,5+wave*2,1.5);
-  }
-}
 
+// Short streaks accelerate into the two surveyed lips. Their end points
+// use the actual crest columns rather than a horizontal cut at the cliff.
+function outlet(falls){
+  const rand=randomFrom(77812),lanes=[];
+  const start=project(7360,3276)[1];
+  for(const f of falls){
+    for(let i=0;i<29;i++){
+      const [x,y]=f.mouth[2+Math.floor(rand()*(f.width-4))];
+      lanes.push({x,y,spread:(x-7386)*1.26-24,speed:.24+rand()*.13,offset:rand(),len:.011+.021*rand()});
+    }
+  }
+  return (g,b,t)=>{
+    if(!visible(b,7376,start+220,139,225))return;
+    const {age}=lotusPhase(t);
+    g.save();g.lineCap='round';g.globalCompositeOperation='lighter';
+    for(const {x,y,spread,speed,offset,len} of lanes){
+      const f=(t*speed+offset)%1,points=[];
+      for(let j=0;j<=4;j++){
+        const k=Math.max(0,f-j*len*.25),d=k*(.45+.55*k);
+        const dx=(1-d)**2*spread+(1-d)*sin(x*13+11*d+t)*7;
+        points.push([x+dx,start+(y-start)*d]);
+      }
+      const pulse=Math.max(0,1-Math.abs(age-1.55-f*2.16)*3);
+      g.globalAlpha=sin(f*PI)*(.14+.18*f+.33*pulse);
+      outline(g,points,pulse>.3?'#a490fe':'#65bde2',1+len*29,false);
+      const [u,v]=points[0];
+      g.fillStyle='#e4f9ff';g.fillRect(u-1,v,2,1.5);
+    }
+    g.restore();
+  };
+}
 export function createPond(){
   const {bank,at}=landscape(),rand=randomFrom(4718);
   const falls=[spill(bank,7367,38,370),spill(bank,7407,42,337)];
+  const drawCurrent=outlet(falls);
   const pools=[6072,6520].map(x=>project(x,1320));
-  const center=project(7304,3032),flowers=[],glints=[],motes=[];
+  const center=project(pool.x,pool.y),lotus=createStormLotus(),flowers=[],glints=[],motes=[];
   for(let i=0;i<810;i++){
     const u=6960+rand()*688,v=2720+rand()*940;
     if(at(u,v)!==POOL)continue;
@@ -76,7 +95,8 @@ export function createPond(){
       glints.push([x,y,rand()*9,rand()*7+2,v>3430]);
     if(v>3390||[0,1,2,3,4,5,6,7].some(k=>at(u+34*cos(k*PI/4),v+23*sin(k*PI/4))!==POOL))continue;
     if(motes.length<23)motes.push([x,y,rand()*12]);
-    if(Math.hypot(x-center[0],y-center[1])<158||flowers.length>=15)continue;
+    const d=Math.hypot(x-center[0],(y-center[1])/.8);
+    if(d<264||flowers.length>=8)continue;
     if(flowers.every(([a,b])=>Math.hypot(a-x,b-y)>85))flowers.push([x,y,.86+rand()*.53,i%4]);
   }
   return (g,b,t,reduced)=>{
@@ -97,8 +117,9 @@ export function createPond(){
       g.globalAlpha=1;
       drawMoonLotus(g,x+21,y+.7*sin(t+x),1.08,x%3);
     }
-    if(visible(b,...center,370,647)){
-      if(graphics.light)reflection(g,...center,t);
+    if(visible(b,...center,370,760)){
+      if(visible(b,...center,307,760))lotus(g,...center,t,quiet);
+      if(!quiet)drawCurrent(g,b,t);
       for(const [x,y,p,w,flow] of glints){
         if(!visible(b,x,y,20,12))continue;
         g.globalAlpha=.18+.15*sin(t*1.49+p);

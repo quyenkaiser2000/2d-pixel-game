@@ -12,10 +12,30 @@ import {arc,TAU,diamond,outline,beveled} from '../tong-mon/inlay-art.js';
 import {surveyWays,wayField,forks,pitch} from './road-plan.js';
 import {pave} from './pilgrim-road.js';
 import {landscape,courts,cols,rows,cell,LAND,ROAD,POOL} from './layout.js';
+import {hallAt} from './hall-circuit.js';
+import {isArena,arena,sockets} from './arena-plan.js';
+import {pool as lake,bell,isRuin} from './eastern-plan.js';
 
 const span=320;
-const pool=[19,56,104];
 const blend=(a,b,t)=>a+(b-a)*t;
+
+// Refracted light on mineral shelves. The outlet picks up the blue
+// shallows as the same sheet of water flows towards the falls.
+function basin(d,i,x,y){
+  const u=x-lake.x,v=y-lake.y;
+  const swirl=field(x/103,y/63,89),silt=field(x/34,y/14,43);
+  const r=Math.hypot(u/lake.rx,v/lake.ry)+.17*(swirl-.5)+.05*(silt-.5);
+  const shelf=clamp((r-.47)*1.78,0,1);
+  const vein=field((u+swirl*40)/47,v/25,42);
+  const shine=field(x/33,y/4.2,175);
+  const ray=Math.max(0,1-11*Math.abs(vein+.16*shine-.58))**2;
+  const caustic=ray*shelf*(7+20*silt);
+  const ripple=Math.round(5*shine)*1.7+13*(silt-.5)+14*(swirl-.5);
+  const band=clamp(1-4*Math.abs(r-.48),0,1);
+  d[i]=14+ripple+11*shelf+17*band+caustic;
+  d[i+1]=18+ripple+71*shelf+18*band+caustic*1.26;
+  d[i+2]=57+ripple+75*shelf+52*band+17*vein+caustic*1.63;
+}
 
 // Use the native pixel grid at the coast, including the last land pixel
 // underneath a bridge. The field farther inland keeps its 2px brush.
@@ -36,18 +56,15 @@ function paintPlanTile(left,top,surface=canvas){
       const a0=blend(nw,ne,fx),a1=blend(sw,se,fx),m=blend(a0,a1,fy);
       if(m<0&&Math.max(nw,ne,sw,se)<0)continue;
       const k=at(x,y),a=(j*span+i)*8;
-      if(k===POOL){
-        // The inner bank casts shade on its northern face, with a narrow
-        // illuminated undercut opposite. The depth tint follows both bowls.
+      if(k===POOL&&y>2600)basin(d,a,x,y);
+      else if(k===POOL){
         const shore=(dx,dy)=>at(x+dx,y+dy)===LAND;
         const shade=shore(0,-16)?-23:shore(0,12)?26:0;
         const rim=shore(-6,0)||shore(6,0)||shore(0,-6)||shore(0,6);
-        const depth=clamp(Math.hypot((x-7304)/340,(y-3032)/304),0,1);
-        const caustic=field(x/42,y/6,19);
-        const glint=(field(x/105,y/68,238)-.5)*22+shade+Math.floor(caustic*5)*4;
-        d[a]=pool[0]+glint+(rim?39:0);
-        d[a+1]=pool[1]+glint+depth**3*58+(rim?45:0);
-        d[a+2]=pool[2]+glint+depth*39+(rim?27:0);
+        const glint=(field(x/105,y/68,238)-.5)*22+shade+Math.floor(field(x/42,y/6,19)*5)*4;
+        d[a]=19+glint+(rim?39:0);
+        d[a+1]=114+glint+(rim?45:0);
+        d[a+2]=143+glint+(rim?27:0);
       }else profile(d,a,x,y);
       d[a+3]=255;
       for(let c=0;c<4;c++)d[a+c+4]=d[a+c+4*span]=d[a+c+4*span+4]=d[a+c];
@@ -112,6 +129,8 @@ export function overview(){
     d[i*4+3]=255;
   }
   g.putImageData(pixels,0,0);g.scale(1/cell,1/cell);
+  for(const r of [218,146,82])arc(g,lake.x,lake.y,r,r*.57,0,TAU,'#7a67d5',15);
+  diamond(g,lake.x,lake.y-9,40,57,'#caf5ff');
   for(const b of bridges){
     const path=Array.from({length:24},(_,i)=>{
       const {x,y}=b.along(b.start+(b.end-b.start)*i/23);
@@ -127,7 +146,30 @@ export function overview(){
     diamond(g,x,y,r*.43,r*.26,'#9de3ee');
   }
   for(const [x,y,w,h] of courts){
-    const rim=beveled(x,y,w,h,h*.42);
+    const rim=beveled(x,y,w,h,isArena(x,y)?arena.cut:h*.42);
+    if(isRuin(x,y)){
+      polygon(g,'#39384a',rim);outline(g,rim,'#b7a177',11);
+      for(let j=0;j<3;j++)arc(g,x,y,239,142,j*2,j*2+1.61,'#9e8f87',11);
+      continue;
+    }
+    if(isArena(x,y)){
+      polygon(g,'#1d233f',rim);outline(g,rim,'#deb477',15);
+      for(const r of [540,400])arc(g,x,y,r,r*.611,0,TAU,'#9987d9',13);
+      diamond(g,x,y,82,55,'#e6cd97');
+      for(const [u,v] of sockets){
+        ellipse(g,'#161128',x+u,y+v,68,37);
+        diamond(g,x+u,y+v-26,39,56,'#a1eaff');
+      }
+      continue;
+    }
+    const hall=hallAt(x,y);
+    if(hall){
+      const {radius,offset,stone,gem,metal}=hall;
+      polygon(g,stone,rim);outline(g,rim,metal,11);
+      arc(g,x,y+offset,radius,radius*.56,0,TAU,gem,11);
+      diamond(g,x,y+offset,49,31,gem);
+      continue;
+    }
     polygon(g,'#363755',rim);outline(g,rim,'#c3a678',10);
     arc(g,x,y,h*.95,h*.65,0,TAU,'#a3cfef',9);
     diamond(g,x,y,51,42,'#ffe2ac');
@@ -141,10 +183,19 @@ export function overview(){
         ellipse(g,kind==='maple'?'#83588b':'#194652',x,y-18,r,r*.8);
         ellipse(g,kind==='maple'?'#cdabe5':'#578585',x-8,y-33,r*.78,r*.46);
       }
-    }else if(['gate','seal','dragon','tower','hall','drum'].includes(kind)){
-      const r=kind==='dragon'?w*.9:w*.51;
-      for(let i=0;i<(kind==='gate'?1:2);i++){
-        const u=r*(1-i*.26),v=y-36-i*61;
+    }else if(kind==='bell'){
+      polygon(g,'#17192e',[[x-131,y+32],[x-81,y-115],[x,y-149],[x+86,y-106],[x+122,y+40]]);
+      arc(g,x,y-69,95,80,Math.PI,TAU,'#c29d6a',22);
+      ellipse(g,'#9b7456',x,y+3,bell.rx*.88,36);
+      ellipse(g,'#15153a',x,y+11,bell.rx*.76,21);
+      outline(g,[[x+25,y-128],[x-16,y-68],[x+12,y-66],[x-6,y+1]],'#d4c6ff',16,false);
+    }else if(kind==='remnant'){
+      diamond(g,x,y,31,22,'#ac997d');
+    }else if(['gate','seal','tower','drum'].includes(kind)){
+      const r=kind==='tower'?162:kind==='drum'?198:w*.51;
+      const tiers=kind==='tower'?4:kind==='gate'||kind==='drum'?1:2;
+      for(let i=0;i<tiers;i++){
+        const u=r*(1-i*(tiers>3?.17:.26)),v=y-36-i*61;
         const roof=[[x-u,v-35],[x-u*.56,v-19],[x,v-70],[x+u*.56,v-19],[x+u,v-35],
           [x+u*.83,v+21],[x-u*.83,v+21]];
         polygon(g,'#191d46',roof);outline(g,roof,'#ebb983',9);

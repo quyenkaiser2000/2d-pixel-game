@@ -8,7 +8,7 @@ import {smallSprite} from '../tong-mon/static-sprite.js';
 export const receiver={x:1096,y:2856,rise:188,period:7.1,phase:1.5};
 const charged=[
   receiver, {x:1688,y:2800},{x:648,y:3136},{x:1504,y:3336},
-  {x:3692,y:2752},{x:4708,y:2752},{x:3781,y:302},{x:4870,y:784},
+  {x:3692,y:2752},{x:4708,y:2752},{x:3380,y:644},{x:5108,y:691},
   {x:744,y:2816},{x:1832,y:2720},{x:3742,y:4616},{x:2096,y:4712}
 ];
 

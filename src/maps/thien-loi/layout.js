@@ -1,4 +1,6 @@
 import {plantGardens} from './gardens.js';
+import {arena,sockets,apronDistance,isArena} from './arena-plan.js';
+import {bell,remnants,ruin,isRuin,pool} from './eastern-plan.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {buildBridge,bridgeOffset,fitBridgeToBanks} from '../tong-mon/bridges.js';
 import {pathPoint} from './road-plan.js';
@@ -15,14 +17,14 @@ export const sites=[
   ['Thiên Môn Khẩu',...spawn,604,367],
   ['Cổ Điện Phế Tích',4200,4736,958,563],
   ['Đoạn Vân Nhai',1760,4440,1050,568],
-  ['Phù Không Các',6560,4584,933,550],
+  [ruin.name,ruin.x,ruin.y,933,550],
   ['Lôi Kích Thạch Lâm',1280,2960,867,760],
-  ['Tử Điện Linh Trì',6904,2976,1000,712],
+  [pool.name,6904,2976,1000,712],
   ['Vạn Lôi Đài',4200,3168,920,740],
   ['Tây Lôi Điện',2096,1480,815,528],
   ['Đông Lôi Điện',6296,1480,791,519],
   ['Thiên Lôi Môn',4200,1744,698,432],
-  ['Cửu Thiên Lôi Điện',4200,672,891,525]
+  [arena.name,arena.x,arena.y,891,525]
 ];
 export const markers=sites.map(([name,x,y])=>({name,x,y,kind:'site'}));
 export function zoneAt(x,y){
@@ -33,8 +35,9 @@ export function zoneAt(x,y){
   }
   return label;
 }
-export const courts=[[4200,5864,263,208],[4200,4736,350,182],[6560,4584,346,191],
-  [4200,3168,471,284],[2096,1480,366,209],[6296,1480,365,210],[4200,1688,288,190],[4200,672,515,301]];
+export const courts=[[4200,5864,263,208],[4200,4736,350,182],[ruin.x,ruin.y,ruin.w,ruin.h],
+  [4200,3168,471,284],[2096,1480,366,209],[6296,1480,365,210],[4200,1688,288,190],
+  [arena.x,arena.y,arena.w,arena.h]];
 const routes=[
   [0,1,0],[1,2,-270],[1,3,182],[2,4,-250],[3,5,218],
   [4,7,-178],[5,8,205],[7,9,170],[8,9,-139],[9,10,0],
@@ -100,6 +103,21 @@ export function landscape(){
       if(margin[k]>=0)grid[k]=LAND;
     });
   }
+  // Continuous rock beneath all eight facets. Keep the southern bridge
+  // landing fixed and leave an irregular ledge beyond the last tread.
+  for(let v=0;v<=arena.y+arena.h+200;v+=cell){
+    for(let u=arena.x-896;u<=arena.x+896;u+=cell){
+      const dx=u-arena.x,dy=v-arena.y;
+      const edge=apronDistance(dx,dy);
+      if(edge>188)continue;
+      const shelter=Math.min(1,Math.abs(dx)/260);
+      const rough=(field(u/127,v/83,517)-.5)*86+(field(u/31,v/25,49)-.5)*22;
+      const base=arena.run+36+(dy>0?shelter:1)*(31+rough);
+      const k=index(u,v);
+      margin[k]=Math.max(margin[k],Math.round(base-edge));
+      if(margin[k]>=0)grid[k]=LAND;
+    }
+  }
   // Remove isolated slivers that would otherwise project into detached cliffs.
   const raw=margin.slice();
   for(let k=cols+1;k<margin.length-cols-1;k++){
@@ -109,7 +127,7 @@ export function landscape(){
   }
   // The pool has an outlet over the southern lip and a dry bank to the west.
   // The paired sockets of the eastern court are recessed within its rim.
-  for(const [x,y,w,h] of [[7304,3032,337,303],[7376,3264,154,198],[7384,3464,65,300],[6072,1320,70,26],[6520,1320,70,26]]){
+  for(const [x,y,w,h] of [[pool.x,pool.y,pool.rx,pool.ry],[7376,3264,154,198],[7384,3464,65,300],[6072,1320,70,26],[6520,1320,70,26]]){
     oval(x,y,w,h,(k,d,u,v)=>{if(grid[k]&&d<.94+.06*Math.sin(u/27+v/18))grid[k]=POOL;});
   }
   const bridges=[],paths=[];
@@ -132,8 +150,10 @@ export function landscape(){
   }
   const props=[];
   function add(kind,x,y,w,r=0,flip=false,text){
-    props.push({kind,x,y,w,flip,text});
+    const prop={kind,x,y,w,flip,text};
+    props.push(prop);
     if(r)oval(x,y,r,Math.max(10,r*.34),k=>solid[k]=1);
+    return prop;
   }
   for(const [x,y,w,kind] of [[4200,5680,305,'gate'],[4200,sealY,387,'seal']]){
     add(kind,x,y,w);
@@ -151,27 +171,40 @@ export function landscape(){
       }
     }
   }
-  add('hall',6560,4488,317,145);
+  add('bell',bell.x,bell.y,bell.rx*2);
+  oval(bell.x,bell.y,bell.rx,bell.ry,k=>solid[k]=1);
+  remnants.forEach(([dx,dy],i)=>{
+    const x=ruin.x+dx,y=ruin.y+dy;
+    add('remnant',x,y,64).fragment=i;
+    oval(x,y,32,15,k=>solid[k]=1);
+  });
   add('drum',2096,1376,286,134);
   add('tower',6296,1376,211,89);
-  add('dragon',4200,489,362,157);
-  add('orb',4200,3168,143);
+  sockets.forEach(([dx,dy],socket)=>{
+    const x=arena.x+dx,y=arena.y+dy;
+    add('receiver',x,y,132).socket=socket;
+    // Chamfered stoneCourse footprint, 132 by 62 with half-pitch cuts.
+    for(let v=Math.ceil((y-31)/cell)*cell;v<=y+31;v+=cell){
+      const reach=66-Math.max(0,2*Math.abs(y-v)-31);
+      for(let u=Math.ceil((x-reach)/cell)*cell;u<=x+reach;u+=cell)solid[index(u,v)]=1;
+    }
+  });
+  add('orb',4200,3168,222);
   for(let i=0;i<8;i++){
     const a=(i+.5)*Math.PI/4;
-    add('pillar',Math.round(4200+420*Math.cos(a)),Math.round(3168+253*Math.sin(a)),80,30);
+    add('pillar',Math.round(4200+420*Math.cos(a)),Math.round(3168+253*Math.sin(a)),80,30).spire=i;
   }
   for(const s of [-1,1]){
-    oval(4200+s*260,428,121,31,k=>solid[k]=1);
     add('ruin',4200+s*205,4624,256,118,s>0);
     add('hammer',2096+s*233,1440,144,58,s>0);
     add('spear',6296+s*233,1440,149,55,s>0);
-    for(const [x,y,d] of [[4200,517,388],[4200,880,391],[4200,4872,308],[6560,4752,257],[4200,1808,224]])
+    for(const [x,y,d] of [[4200,4872,308],[4200,1808,224]])
       add('pillar',x+s*d,y,80,31);
-    for(const [x,y,w,h] of courts)if(x!==4200||y!==3168)add('lamp',x+s*w*.59,y+h*.75,48,12);
+    for(const [x,y,w,h] of courts)if(!isArena(x,y)&&!isRuin(x,y)&&y!==3168)add('lamp',x+s*w*.59,y+h*.75,48,12);
   }
   plantGardens(add);
-  for(const [x,y,text] of [[3864,5616,'Cổ Điện ↑'],[3976,4992,'← Đoạn Vân Nhai'],[4424,4992,'Phù Không Các →'],
-    [1904,4632,'Thạch Lâm ↑'],[6744,4832,'Linh Trì ↑'],[4064,1944,'Lôi Long ↑']])add('sign',x,y,116,9,false,text);
+  for(const [x,y,text] of [[3864,5616,'Cổ Điện ↑'],[3976,4992,'← Đoạn Vân Nhai'],[4424,4992,'Lôi Chung →'],
+    [1904,4632,'Thạch Lâm ↑'],[6744,4832,'Lôi Trì ↑'],[4064,1944,'Lôi Long ↑']])add('sign',x,y,116,9,false,text);
   retainPaths(grid,solid,margin);
   props.sort((a,b)=>a.y-b.y);
   return cache={at,bank,grid,solid,props,paths,bridges,bridgeAt:bridgeIndex(bridges)};
@@ -227,7 +260,7 @@ export function encounters(){
   });
   lake.forEach(([x,y],i)=>units.push({rank:'normal',type:0,x,y,pack:camps.length+Math.floor(i/2)}));
   for(const [i,x] of [2096,6296].entries())units.push({rank:'mini',type:0,x,y:1544,pack:30+i});
-  units.push({rank:'boss',type:0,x:4200,y:752,pack:32});
+  units.push({rank:'boss',type:0,x:arena.x,y:arena.y,pack:32});
   return units;
 }
 export const waterAt=(x,y)=>landscape().at(x,y)===POOL;

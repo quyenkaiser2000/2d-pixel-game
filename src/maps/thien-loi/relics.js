@@ -5,12 +5,13 @@ import {drawStill,fontKey} from '../../engine/art-cache.js';
 import {arc,beveled,diamond,outline,TAU,wash} from '../tong-mon/inlay-art.js';
 import {jewel,mirrored,stoneCourse,etch,scroll} from '../tong-mon/seal-stone-art.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
+import {halls,strikeAge} from './hall-circuit.js';
 
 const ink='#151329',gilt='#dbb574',ivory='#ffefba',ice='#79f5ff',lilac='#c89bff';
 const slate=['#394361','#647194','#242337','#657896','#b8ceed'];
 const obsidian=['#1f223d','#43476f','#18142f','#343859','#938cb5'];
 const bronze=['#9d6741','#d6a35f','#56323d','#daa862','#ffeab1'];
-const {sin,cos,PI}=Math;
+const {sin}=Math;
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 function face(g,p,c,edge=ink,w=1.4){
   polygon(g,c,p);outline(g,p,edge,w);
@@ -94,42 +95,6 @@ function lamp(g){
   diamond(g,0,-45,3,8,'#ffffff');
 }
 
-function weapon(g,spear){
-  plinth(g,54,26);
-  block(g,31,18,29,36,bronze);
-  block(g,25,16,36,43,obsidian);
-  g.save();g.translate(0,-40);g.rotate(-.17);
-  block(g,7,6,0,104,obsidian);
-  for(let i=0;i<12;i++)line(g,[[-6,-24-4*i],[6,-19-4*i]],i%3?slate[1]:gilt,2);
-  for(const y of [13,18,75,82])block(g,10,9,y,y+4,bronze);
-  g.translate(0,-84);
-  if(spear){
-    mirrored(g,()=>{
-      face(g,[[0,1],[19,-26],[10,-35],[0,-86]],slate[2]);
-      polygon(g,slate[4],[[0,-3],[17,-27],[9,-32],[0,-85],[4,-32]]);
-      line(g,[[2,-6],[10,-26],[5,-32],[0,-73]],ice,1.5);
-      claw(g,4,3,1.85);
-      scroll(g,12,3,1);
-    });
-    facets(g,0,-29,5,28,ice);
-  }else{
-    block(g,44,19,1,44,obsidian);
-    block(g,24,22,-4,48);
-    mirrored(g,()=>{
-      g.save();g.translate(40,0);
-      block(g,12,23,-3,47,bronze);
-      block(g,9,25,-1,46,obsidian);
-      jewel(g,0,-10,4,11,lilac);
-      g.restore();
-      scroll(g,13,-26,1);
-      etch(g,[[6,-4],[14,-1],[27,-7],[27,-22]]);
-    });
-    jewel(g,0,-13,13,19,lilac);
-  }
-  jewel(g,0,2,6,10,ice);
-  g.restore();
-}
-
 function sign(g,text){
   g.font=gameFont(12);
   const w=Math.ceil(g.measureText(text).width*.5)+16;
@@ -141,20 +106,40 @@ function sign(g,text){
   g.fillStyle=ivory;g.textAlign='center';g.fillText(text,0,-24);
 }
 
-const pearl=smallSprite(94,47,47,g=>{
-  const glass=g.createRadialGradient(-13,-18,3,0,0,41);
-  for(const [f,c] of [[0,'#beeeff'],[.31,'#7f9cf6'],[.62,'#453193'],[.84,'#191b59'],[.96,'#835cd4'],[1,'#beffff']])
-    glass.addColorStop(f,c);
-  ellipse(g,glass,0,0,41,41);
-  arc(g,0,0,40,40,0,TAU,'#cbe7ff',1.5);
-  arc(g,0,0,36,36,3.52,4.57,'#eeffffa8',2.5);
-  arc(g,0,0,37,37,.52,1.72,'#b69bff',1.7);
-  ellipse(g,'#faffffbc',-19,-23,4,3);
-  wash(g,3,3,32,32,'#7edfffed');
-  const rune=[[4,-31],[-14,4],[-2,3],[-6,30],[15,-7],[2,-5]];
-  face(g,rune,'#eaffff','#79eeff',3);
-  polygon(g,'#ffffff',rune);
-},{density:2});
+const courtLamps=new Map(halls.map(hall=>[hall,smallSprite(66,99,16,g=>{
+  g.lineJoin=g.lineCap='round';
+  block(g,18,13,0,5,obsidian);
+  block(g,16,12,5,9);
+  block(g,13,11,9,12,bronze);
+  block(g,10,9,12,35,obsidian);
+  mirrored(g,()=>line(g,[[6,-9],[6,-32]],hall.metal,1.4));
+  jewel(g,0,-19,4,9,hall.gem);
+  block(g,15,14,32,36,bronze);
+  block(g,18,14,36,40);
+  block(g,16,14,40,43,obsidian);
+  block(g,13,13,43,68,[hall.gem,hall.light,'#6567af',ivory,ivory]);
+  const lens=g.createLinearGradient(-7,0,7,0);
+  lens.addColorStop(0,hall.gem);lens.addColorStop(.45,'#ffffed');lens.addColorStop(1,hall.light);
+  g.fillStyle=lens;g.fillRect(-7,-64,14,27);
+  mirrored(g,()=>{
+    for(const x of [7,13]){
+      const off=x===7?0:5;
+      line(g,[[x,-37-off],[x,-64-off]],ink,3.1);
+      line(g,[[x-1,-37-off],[x-1,-64-off]],gilt,1.1);
+    }
+    line(g,[[0,-39],[6,-47],[6,-54],[0,-62]],'#694d5d',1);
+  });
+  diamond(g,0,-51,2,6,ivory);
+  block(g,17,13,65,69,bronze);
+  mirrored(g,()=>{
+    face(g,[[0,-84],[12,-76],[24,-74],[28,-80],[26,-70],[15,-62],[0,-60]],obsidian[0]);
+    for(let j=1;j<=5;j++)line(g,[[j*1.3,-83+j],[3.9*j,-64-1.1*j]],slate[4],.9);
+    line(g,[[0,-61],[14,-63],[24,-69],[28,-80]],hall.metal,2);
+    line(g,[[0,-84],[12,-76],[24,-74]],gilt,1.7);
+    jewel(g,23,-72,2,3,hall.gem);
+  });
+  facets(g,0,-84,5,9,hall.gem);
+},{density:2.5})]));
 
 const halo=smallSprite(128,64,64,g=>{
   wash(g,0,0,64,64,'#6754dcb8');
@@ -168,61 +153,9 @@ function glow(g,x,y,w,h,power){
   halo(g,0,0);g.restore();
 }
 
-// The trailing and leading halves meet at the same projected diameter.
-// The two great circles precess independently; each pearl threads both layers.
-function orbit(g,t,i,front){
-  const spin=t*(i?-.71:.53)+i*PI,azimuth=(i?-.71:.25)+.44*sin(spin);
-  const r=i?64:73,h=r*(.42+.14*cos(spin*1.45));
-  const start=front?0:PI;
-  g.save();g.rotate(azimuth);
-  arc(g,0,0,r,h,start,start+PI,ink,6);
-  arc(g,0,0,r,h,start,start+PI,front?gilt:bronze[0],4);
-  arc(g,0,-1,r,h,start,start+PI,front?ivory:gilt);
-  for(let k=0;k<8;k++){
-    const a=spin+k*TAU/8;
-    if((sin(a)>=0)!==front)continue;
-    const x=r*cos(a),y=h*sin(a);
-    if(k%2)diamond(g,x,y,2,2,ivory);
-    else{
-      jewel(g,x,y,4,5,i?ice:lilac);
-      if(front)glow(g,x,y,17,17,.75);
-    }
-  }
-  g.restore();
-}
-
-function orb(g,t,reduced,open){
-  const y=-119+sin(t*1.44)*5;
-  glow(g,0,0,112,52,.48+.1*cos(t*1.44));
-  g.translate(0,y);
-  glow(g,0,0,148,133,open?.82:.62);
-  for(let i=0;i<2;i++)orbit(g,t,i,false);
-  pearl(g,0,0);
-  if(!reduced && graphics.particles){
-    for(let i=0;i<5;i++){
-      const a=t*.6+TAU*i/5,points=[];
-      for(let j=0;j<=14;j++){
-        const f=j/14,r=7+32*f;
-        const theta=a+f*.51+.21*sin(j*8+t*6+i*5)*sin(PI*f)+.08*cos(j*16-t*11);
-        points.push([cos(theta)*r,sin(theta)*r]);
-      }
-      line(g,points,'#987dff91',3.4);
-      line(g,points,i%2?'#aaf8ff':'#f6dfff',1);
-    }
-  }
-  for(let i=0;i<2;i++)orbit(g,t,i,true);
-  if(!reduced)for(let j=0;j<graphics.particles*.16;j++){
-    const f=(t*.3+j*.382)%1,a=j*2.4+t;
-    const r=48+20*cos(f*PI),x=cos(a)*r,v=96-176*f+sin(a)*13;
-    diamond(g,x,v,1.6*sin(PI*f),4*sin(PI*f),j%2?ice:ivory);
-  }
-}
-
 const designs={
   lamp:[lamp,15,0,-45,47],
-  pillar:[pillar,31,0,-131,51],
-  hammer:[g=>weapon(g,false),54,-17,-135,43],
-  spear:[g=>weapon(g,true),54,-19,-150,44]
+  pillar:[pillar,31,0,-131,51]
 };
 const sprites={};
 for(const [kind,[paint,r]] of Object.entries(designs)){
@@ -235,18 +168,26 @@ const footprint=smallSprite(128,48,48,g=>{
   ellipse(g,'#0c10286b',5,4,36,11);
 },{density:1});
 
-export function drawRelic(g,p,t,reduced,open){
+export function drawRelic(g,p,t,reduced,open,hero,age,power=1){
   if(reduced)t=0;
   g.save();g.translate(p.x,p.y);
   const kind=p.kind;
   if(graphics.shadows){
-    const r=kind==='orb'?47:kind==='sign'?12:designs[kind][1];
+    const r=kind==='sign'?12:designs[kind][1];
     g.save();g.scale(r/32,r/32);footprint(g,0,0);g.restore();
   }
-  if(kind==='sign'){
+  if(p.hall){
+    courtLamps.get(p.hall)(g,0,0);
+    if(graphics.light&&power){
+      const beat=reduced?0:Math.exp(-Math.abs(strikeAge(p.hall,t)-.8)*7);
+      g.globalAlpha*=.57+.09*sin(t*2+p.x)+.31*beat;
+      g.globalCompositeOperation='lighter';
+      wash(g,0,-51,51,60,p.hall.glow+'b5');
+      wash(g,0,-51,22,28,p.hall.light+'87');
+      wash(g,0,2,49,19,p.hall.glow+'a0');
+    }
+  }else if(kind==='sign'){
     drawStill(g,p,{left:-94,top:-50,width:188,height:62},ctx=>sign(ctx,p.text),fontKey(gameFont(12)));
-  }else if(kind==='orb'){
-    orb(g,t,reduced,open);
   }else{
     if(p.flip)g.scale(-1,1);
     const [,r,x,y,reach]=designs[kind],pulse=.57+.09*sin(t*2.2+p.x);

@@ -5,16 +5,18 @@ import {canWalk,courts,landscape,railOffset,railPosts,sites} from '../src/maps/t
 import {surfaceHeightAt,terrainHeightAt,project,groundPointAt,run,plinth,visiblePlan,stormView} from '../src/maps/thien-loi/elevation.js';
 import {station} from '../src/maps/thien-loi/crossings.js';
 import {lightningImpact} from '../src/maps/thien-loi/impact.js';
+import {arena,isArena} from '../src/maps/thien-loi/arena-plan.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<.0002,a+' != '+b);
 test('Thiên Lôi · năm tầng đá, tám sân phẳng và các lối lên không đảo chiều phép chiếu',()=>{
   assert.deepEqual(sites.map(([,x,y])=>terrainHeightAt(x,y)),[0,92,92,92,210,210,210,340,340,340,484]);
   for(const [x,y,w,h] of courts){
     const z=terrainHeightAt(x,y);
+    const {rise,run:length}=isArena(x,y)?arena:{rise:plinth,run};
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      for(let d=-10;d<=run;d++){
+      for(let d=-10;d<=length;d++){
         const u=x+dx*(w+d),v=y+dy*(h+d);
-        near(surfaceHeightAt(u,v),z+plinth*(1-Math.max(0,d)/run));
+        near(surfaceHeightAt(u,v),z+rise*(1-Math.max(0,d)/length));
         near(groundPointAt(...project(u,v)).y,v);
         assert.ok(project(u,v+1)[1]>project(u,v)[1]);
       }

@@ -3,7 +3,6 @@ import {graphics} from '../../engine/graphics.js';
 import {arc,beveled,diamond,outline,wash,TAU} from '../tong-mon/inlay-art.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
 import {etch,mirrored,scroll,stoneCourse} from '../tong-mon/seal-stone-art.js';
-import {dragon} from '../tong-mon/citadel-portal.js';
 
 const black='#12122b',night='#232344',slate='#414665',edge='#a1bad6';
 const bronze='#90563d',gold='#e6b76a',ivory='#fff3cb',ice='#86f3ff',violet='#d8b2ff';
@@ -47,7 +46,7 @@ function slab(g,x,y,w,d,h){
   polygon(g,'#7885a1',lid);outline(g,lid,black,1.4);
   line(g,lid.slice(3,7),edge,1.6);
 }
-function plinth(g,w,steps=true){
+function plinth(g,w){
   slab(g,0,-19,w,24,6);
   slab(g,0,-25,w-4,21,16);
   slab(g,0,-41,w,24,5);
@@ -59,17 +58,6 @@ function plinth(g,w,steps=true){
     });
   }
   line(g,[[22-w,-21],[w-22,-21]],gold);
-  if(!steps)return;
-  for(let i=0;i<4;i++){
-    const b=w*.31+i*3,y=-19+i*9;
-    slab(g,0,y,b,2.6,4);
-    both(g,()=>{
-      const x=b*(i%2?.32:.58);
-      line(g,[[x,-6+y],[x+1,y+1]],night);
-      slab(g,b,y-2,5,5,9);
-      if(i===3)diamond(g,b,y-6,3,2,gold);
-    });
-  }
 }
 
 function column(g,x,b,t,r){
@@ -89,7 +77,7 @@ function column(g,x,b,t,r){
 
 // Each row follows the same curved eave. Ribs converge toward the ridge and
 // thicken as they turn over the lip. Return hips sit behind the front plane.
-function roof(g,y,w,h,top=.58){
+export function roof(g,y,w,h,top=.58){
   g.save();g.translate(0,y);
   const at=(u,v)=>[u*w*(top+(1-top)*v*v),-h*(1-v+.36*u**6*(.42+.58*v))];
   const course=v=>sample(48,f=>at(f*2-1,v));
@@ -152,17 +140,7 @@ function finial(g,x,y,k=1){
   g.restore();
 }
 
-function hanging(g,x,y){
-  line(g,[[x,y],[x,y+40]],black,2.5);
-  const p=beveled(x,y+19,7,11,4);
-  polygon(g,fade(g,x-7,0,x+7,0,'#b95845','#ffe696',ivory,'#ed8a50'),p);
-  outline(g,p,black,1.6);
-  for(const v of [8,30])gilt(g,[[x-6,y+v],[x+6,y+v]],1.6);
-  diamond(g,x,y+37,2,6,gold);
-  wash(g,x,y+18,28,35,'#ffc4665c');
-}
-
-function storey(g,x,y,w,h,entrance=false){
+function storey(g,x,y,w,h){
   g.save();g.translate(x,y);
   slab(g,0,0,w,7,7);
   g.fillStyle=fade(g,0,-h,0,0,black,night,'#886d99',night);
@@ -188,45 +166,9 @@ function storey(g,x,y,w,h,entrance=false){
       for(let i=1;i<4;i++)column(g,(w-13)*i/3,0,-h+4,Math.min(w/16,10));
     }
   });
-  if(entrance){
-    const a=w*.31;
-    g.fillStyle=fade(g,0,top,0,-5,night,'#353067','#1c2042');
-    g.fillRect(-a,top,a*2,-top);
-    both(g,()=>{
-      gilt(g,[[a,-3],[a,top+16],[a-16,top],[0,top]],4);
-      line(g,[[2,top],[2,0]],gold,2);
-      g.save();g.scale(a/43,(-top-1)/86);dragon(g);g.restore();
-    });
-    jewel(g,0,top*.5,5,10);
-  }
   g.fillStyle=fade(g,0,-h,0,top+19,'#070821e8','#0a0b2100');
   g.fillRect(-w,-h,w*2,37);
   g.restore();
-}
-
-function hall(g,boss){
-  if(boss){
-    // Recess the wings one bay behind the entrance stairs.
-    both(g,()=>{
-      g.translate(263,-43);
-      plinth(g,120,false);
-      storey(g,0,-34,109,106);roof(g,-140,135,62);
-      storey(g,30,-195,62,50);g.translate(30,-245);
-      roof(g,0,88,59,.28);finial(g,0,-59,.69);
-    });
-  }
-  const w=boss?192:145;
-  plinth(g,w);
-  storey(g,0,-34,w-5,110,true);
-  both(g,()=>hanging(g,w*.68,-134));
-  roof(g,-144,w+39,72);
-  storey(g,0,-208,w*.65,55);
-  roof(g,-263,w*.8,54,.51);
-  if(boss){
-    storey(g,0,-308,85,54);
-    roof(g,-362,111,66,.36);
-  }
-  finial(g,0,boss?-428:-317,boss?1.35:1);
 }
 
 const basalt=['#384165','#68769c','#20203f','#667997','#afcae2'];
@@ -408,45 +350,8 @@ function gateLights(g,w,seal,t,reduced,open){
   }
 }
 
-function drum(g){
-  plinth(g,136);
-  both(g,()=>{
-    column(g,99,-34,-201,12);
-    gilt(g,[[96,-176],[57,-148],[47,-118]],5);
-  });
-  g.save();g.translate(0,-110);g.scale(1,.89);
-  ellipse(g,fade(g,0,-82,0,82,'#705383',black,'#442452'),0,-9,79,83);
-  for(let i=0;i<10;i++){
-    const a=i*Math.PI/10;
-    line(g,[[78*Math.cos(a),-9-82*Math.sin(a)],[74*Math.cos(a),-74*Math.sin(a)]],bronze,3);
-  }
-  ellipse(g,fade(g,0,-72,0,72,night,'#65468e','#312256'),0,0,73,73);
-  for(const r of [76,73,64,60,40,35])arc(g,0,0,r,r,0,TAU,r===76?black:gold,r===76?4:2);
-  for(let i=0;i<24;i++){
-    g.rotate(TAU/24);
-    diamond(g,68,0,2,2,ivory);
-    if(i%3===0){
-      line(g,[[42,-13],[49,-15],[55,-10],[55,7],[51,12],[44,12],[44,7]],gold,1);
-      jewel(g,49,0,6,4,violet);
-    }
-  }
-  gilt(g,[[13,-30],[-12,4],[6,0],[-10,28]],4);
-  g.restore();
-  roof(g,-201,151,64);finial(g,0,-265);
-}
-
-function tower(g){
-  plinth(g,94);
-  for(let i=0;i<4;i++){
-    const w=84-i*13,y=-34-i*86;
-    storey(g,0,y,w,49);
-    roof(g,y-49,w+27,i===3?56:46,i===3?.2:.62);
-  }
-  finial(g,0,-397,.82);
-}
-
 function ruin(g){
-  plinth(g,119,false);
+  plinth(g,119);
   column(g,-75,-33,-178,15);
   column(g,0,-33,-178,13);
   slab(g,77,-30,20,11,51);
@@ -480,13 +385,9 @@ const sprite=(w,h,paint)=>smallSprite(w,h,28,g=>{
 const models={
   gate:sprite(356,280,g=>gateway(g,305,false)),
   seal:sprite(438,406,g=>gateway(g,387,true)),
-  dragon:sprite(820,506,g=>hall(g,true)),
-  hall:sprite(410,381,g=>hall(g,false)),
-  drum:sprite(332,328,drum),
-  tower:sprite(256,454,tower),
   ruin:sprite(316,286,ruin)
 };
-const tips={dragon:456,hall:338,tower:414,gate:238,seal:363,drum:286};
+const tips={gate:238,seal:363};
 export function drawPalace(g,{x,y,kind,flip,w},t,reduced,open){
   g.save();g.translate(x,y);
   if(flip)g.scale(-1,1);
@@ -498,8 +399,6 @@ export function drawPalace(g,{x,y,kind,flip,w},t,reduced,open){
     const r=34+Math.sin(phase)*5;
     wash(g,0,-h,r,r*1.4,'#50cfff9d');
     diamond(g,0,-h,2,7,'#eaffff');
-    if(kind==='drum')wash(g,0,-110,65,65,'#ca71ff85');
-    if(kind==='dragon'||kind==='hall')wash(g,0,-80,58,83,'#58e4ff61');
   }
   g.restore();
 }

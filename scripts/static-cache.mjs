@@ -20,12 +20,12 @@ export function isUnchanged(headers, {etag, lastModified}) {
   return Number.isFinite(since) && Date.parse(lastModified) <= since;
 }
 
-// Images and fonts change rarely and are large, so the browser keeps them for a
+// Media and fonts change rarely and are large, so the browser keeps them for a
 // day without asking again. A changed image shows at once when its URL gets a new
 // ?v= (as the mount sheets already do); otherwise within a day. Code and the
 // page itself stay no-cache so a deploy shows at once.
 const assetMaxAge = 24 * 60 * 60;
-const longLived = new Set(['.png', '.webp', '.woff2']);
+const longLived = new Set(['.png', '.webp', '.woff2', '.mp3']);
 
 export function cacheControl(pathname) {
   const extension = pathname.slice(pathname.lastIndexOf('.')).toLowerCase();

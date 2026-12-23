@@ -3,6 +3,7 @@ import {clamp} from '../../engine/pixels.js';
 import {courts,mapHeight,landscape} from './layout.js';
 import {locate} from './bridge-contact.js';
 import {apronLength} from './road-plan.js';
+import {arena,apronDistance,isArena} from './arena-plan.js';
 
 // Each flight ends on level rock. Keep the pond, its lip and the two
 // guardian arenas horizontal. The gaps between shelves carry the rise.
@@ -14,7 +15,7 @@ export function terrainHeightAt(x,y){
   // laterally over the cloud gaps, well outside all three court aprons.
   if(y<1440){
     const spine=smooth(clamp((1450-Math.abs(x-4200))/430,0,1));
-    return 340+144*spine*smooth(Math.min(1,(1440-y)/344));
+    return 340+144*spine*smooth(Math.min(1,(1440-y)/296));
   }
   for(const [top,foot,high,low] of flights){
     if(y<=top)return high;
@@ -35,6 +36,10 @@ export function rockBounds(x,y,width,height){
 export const cutFor=h=>Math.round(h*.42);
 export function courtLift(x,y){
   for(const [u,v,w,h] of courts){
+    if(isArena(u,v)){
+      const d=apronDistance(x-u,y-v);
+      return arena.rise*clamp(1-d/arena.run,0,1);
+    }
     const a=Math.abs(x-u)-w,b=Math.abs(y-v)-h;
     if(a>=run||b>=run)continue;
     const d=Math.max(a,b,(a+b+cutFor(h))*Math.SQRT1_2);
@@ -59,7 +64,7 @@ export function surfaceHeightAt(x,y){
   const weight=smooth(1-off/approach)*smooth(1-edge/72);
   return ground+(terrainHeightAt(p.x,p.y)+deckRise-ground)*weight;
 }
-export const {project,groundPointAt,tangentAt}=createElevation(surfaceHeightAt,terrainRise+plinth);
+export const {project,groundPointAt,tangentAt}=createElevation(surfaceHeightAt,terrainRise+arena.rise);
 
 // The map edge and the middle of the spine bound every rise inside the view.
 // Invert rock only since the stepped courts are independent overlays.
@@ -80,11 +85,14 @@ export function stormView(){
     u=x;v=y;
     const near=(a,b,r)=>smooth(clamp((r-Math.hypot(x-a,y-b))/(r*.75),0,1));
     const grade=clamp((terrainHeightAt(x,y-100)-terrainHeightAt(x,y+100))/95,0,1);
-    const summit=near(4200,720,700);
+    const summit=near(arena.x,arena.y,1040);
+    // Open the sightline over the southern stairs. On the far side of
+    // the fight, ease the view back to the dragon instead of the horizon.
+    const approach=smooth(clamp((y-arena.y+180)/560,0,1));
     const gate=Math.max(near(4200,5760,480),near(4200,1720,500));
     const hall=Math.max(near(2096,1512,500),near(6296,1512,500),near(6560,4584,510));
     const lake=near(7304,3530,520),altar=near(4200,3168,490);
-    return {y:y-lift,scale:.795-.155*summit-.106*gate-.086*hall-.055*grade-.092*lake-.08*altar,
-      look:.056+.204*summit+.14*gate+.131*hall+.044*grade-.16*lake+.054*altar};
+    return {y:y-lift,scale:.795-.194*summit-.106*gate-.086*hall-.055*grade-.092*lake-.08*altar,
+      look:.056+(.025+.125*approach)*summit+.14*gate+.131*hall+.044*grade-.16*lake+.054*altar};
   };
 }

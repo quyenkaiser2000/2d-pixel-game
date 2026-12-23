@@ -9,6 +9,8 @@ import {project,terrainHeightAt,rockBounds} from './elevation.js';
 import {drawIsle} from './islets.js';
 import {createPond} from './pond.js';
 import {receiver} from './discharge.js';
+import {hallActive,halls,strikeAge} from './hall-circuit.js';
+import {skyStrike} from './thunderstroke.js';
 
 const {cos,sin,PI}=Math;
 const visible=(b,x,y,w,h)=>x+w>b.x&&x-w<b.x+b.width&&y+h>b.y&&y-h<b.y+b.height;
@@ -30,7 +32,7 @@ const shaft=smallSprite(532,640,96,g=>{
   wash(g,25,0,180,84,'#8ecfff6a');
 },{density:.5});
 const windows=[[4010,5790],[4350,4756],[1540,4390],[6570,4640],[1144,3080],[7072,3136],
-  [4464,3280],[1880,1524],[6464,1552],[4080,1796],[3968,784],[4450,632]].map(([x,y])=>project(x,y));
+  [4464,3280],[1880,1524],[6464,1552],[4080,1796]].map(([x,y])=>project(x,y));
 
 // Subdivide a seeded discharge, preserving the endpoints across its afterglow.
 // Branches inherit the channel's direction; never point a bolt at the hero.
@@ -147,7 +149,7 @@ export function drawSeal(g,b,t,age,open){
 }
 
 export function createStorm(){
-  const {at,props,bank}=landscape();
+  const {at,bank}=landscape();
   const mask=skyMask(bank,true);
   const low=cloudDeck(9123,1672,766),high=cloudDeck(2357,963,419);
   const rand=randomFrom(4718),islets=[];
@@ -171,27 +173,31 @@ export function createStorm(){
     high(g,b,14*t,2*t,.54);
     g.restore();
   }
-  const pylons=props.filter(p=>p.kind==='pillar'&&Math.hypot(p.x-4200,p.y-3168)<550);
   const strikes=[[receiver.x,receiver.y,receiver.rise,receiver.period,receiver.phase],
-    [6296,1376,414,8.2,2.6],[2096,1376,286,9.1,.9],
-    [4200,489,456,5.9,1.3],[4200,1576,363,8,4.2]];
-  function charge(g,b,t,reduced,room){
+    [4200,1576,363,8,4.2]];
+  const crowns=halls.map(hall=>({hall,tip:project(hall.x,hall.base,hall.rise)[1],cache:{}}));
+  function charge(g,b,t,reduced,room,combat){
     if(!graphics.light||reduced)return;
-    const [,cy]=project(4200,3168);
-    if(visible(b,4200,cy-110,520,360)){
-      const i=Math.floor(t/1.9),p=pylons[(i*3)%8];
-      const f=t/1.9-i;
-      if(f<.35)bolt(g,...project(p.x,p.y,131),4200,cy-119+sin(t*1.44)*5,i+47,sin(f*PI/.35)**2*.82);
-    }
     for(const [x,y,h,period,phase] of strikes){
       const [,tip]=project(x,y,h);
-      if(!visible(b,x,tip-218,236,370)||(y===sealY&&room?.open)||(y===489&&room?.cleared))continue;
+      if(!visible(b,x,tip-218,236,370)||(y===sealY&&room?.open))continue;
       const age=(t+phase)%period;
       if(age>.85)continue;
       const seed=Math.floor((t+phase)/period)+x;
       const intensity=Math.exp(-age*4)*(.8+.2*cos(age*26));
       bolt(g,x+172*cos(seed),tip-607,x,tip,seed,intensity);
       wash(g,x,tip+63,230,240,'rgba(125,159,255,'+intensity*.41+')');
+    }
+    for(const {hall,tip,cache} of crowns){
+      const {x,period,phase}=hall;
+      if(!visible(b,x,tip-250,396,469)||!hallActive(hall,combat))continue;
+      const f=strikeAge(hall,t),age=f>period-.15?f-period:f;
+      if(age>.84)continue;
+      const seed=x+Math.round((t+phase-age)/period);
+      skyStrike(g,x,tip,age,seed,cache,b.y<tip-579);
+      g.save();g.globalAlpha=age<0?.16*(1+age/.15):.48*Math.exp(-age*4.4);
+      wash(g,x,tip+77,222,266,hall.glow);
+      g.restore();
     }
   }
   const shadows=createCloudLight(758,0);

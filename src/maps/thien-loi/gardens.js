@@ -22,12 +22,15 @@ export function plantGardens(add){
     pair('pine',391,1648,129);
     pair('pine',365,1904,160);
     // Exposed quartz ridges frame the arena while leaving its six exits open.
-    for(const [dx,y,w] of [[508,2752,195],[632,2844,161],[479,2828,111],[696,2942,92],
-      [246,284,151],[419,302,202],[646,484,136],[670,784,181],[644,860,116]]){
+    for(const [dx,y,w] of [[508,2752,195],[632,2844,161],[479,2828,111],[696,2942,92]]){
       pair('peak',dx,y,w);
       pair('gem',dx-48,y+18,51);
     }
   }
+  // Leave the platform and its five courses bare. A broken basalt ridge
+  // catches the lightning just outside the side landings.
+  group('peak',[[3380,644,184],[3412,708,93],[5010,542,-156],[5108,691,-208],[5042,854,119]]);
+  group('gem',[[3426,663,54],[5014,581,-47],[5074,727,-62]]);
   // The western escarpment bends around the fork and opens onto the chains.
   group('pine',[[1000,4224,-173],[1152,4272,241],[958,4368,-203],[1296,4360,162],
     [808,4456,150],[1480,4416,-224],[1288,4496,136],[904,4600,-224],[1096,4664,202],

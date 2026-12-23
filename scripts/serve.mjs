@@ -34,6 +34,7 @@ const contentTypes = new Map([
   ['.webmanifest', 'application/manifest+json; charset=utf-8'],
   ['.png', 'image/png'],
   ['.webp', 'image/webp'],
+  ['.mp3', 'audio/mpeg'],
   ['.woff2', 'font/woff2']
 ]);
 

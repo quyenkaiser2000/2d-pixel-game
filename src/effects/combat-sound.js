@@ -63,9 +63,14 @@ export function unlockCombatAudio() {
   }
 }
 
+// Map sounds share the context unlocked by the player's first gesture.
+export function activeAudio() {
+  return audio?.state==='running' && !document.hidden ? audio : null;
+}
+
 export function playCombatCue(kind) {
   const cue=cues[kind];
-  if (!cue || audio?.state!=='running' || document.hidden) return;
+  if (!cue || !activeAudio()) return;
   const [start,end,life,volume,type]=cue, now=audio.currentTime;
   const contact=kind==='sword-hit' || kind==='sword-heavy' || kind==='sword-critical';
   if (contact) {

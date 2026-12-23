@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {landscape,spawn,sites,cols,cell,canWalk,LAND,POOL,VOID,DECK} from '../src/maps/thien-loi/layout.js';
 
 test('Thiên Lôi · đi từ Thiên Môn Khẩu đến hai điện và cả 11 điểm tham quan',()=>{
+  const plan=trialById.get('thien-loi');
   const index=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
   for(const open of [false,true]){
     const seen=new Set([index(...spawn)]);
@@ -16,11 +17,11 @@ test('Thiên Lôi · đi từ Thiên Môn Khẩu đến hai điện và cả 11 
         if(!seen.has(j)&&canWalk(j%cols*cell,Math.floor(j/cols)*cell,open))seen.add(j);
       }
     }
-    for(const {rank,x,y} of trialSpawns(trialById.get('thien-loi'))){
+    for(const {rank,x,y} of trialSpawns(plan)){
       const bank=waterAt(x,y)?shorePoint(x,y):{x,y};
       assert.equal(seen.has(index(bank.x,bank.y)),open||rank!=='boss',[rank,x,y].join());
     }
-    for(const [name,x,y] of sites)assert.equal(seen.has(index(x,y)),open||name!=='Cửu Thiên Lôi Điện',name);
+    for(const [name,x,y] of sites)assert.equal(seen.has(index(x,y)),open||name!==plan.bossArea,name);
   }
 });
 

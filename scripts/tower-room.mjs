@@ -3,7 +3,7 @@ import {restorePlayer} from '../src/characters/player-save.js';
 import {createTowerDuel} from '../src/tower/duel.js';
 import {towerTimeLimit,weekKey} from '../src/tower/progress.js';
 import {towerKeeper} from '../src/tower/site.js';
-import {createShadowTrial} from '../src/tower/shadow.js';
+import {createShadowTrial,trialTimeLimit} from '../src/tower/shadow.js';
 import {playerCharacter} from '../src/characters/player.js';
 import {relicCounter} from '../src/maps/harvest-sites.js';
 import {clearElements} from './five-elements.mjs';
@@ -80,7 +80,7 @@ export function createTowerRooms({players,send,store,resetWorldSkills,createTria
   async function finish(ws,room,now,reason){
     room.finished=true;
     const {duel,runId,weekly,floor,week,player,id}=room;
-    const ms=Math.min(towerTimeLimit,Math.max(1,Math.round(duel.elapsed()*1000)));
+    const ms=Math.min(room.trial?trialTimeLimit:towerTimeLimit,Math.max(1,Math.round(duel.elapsed()*1000)));
     let result={ok:false,message:reason};
     try{
       if(!reason && duel.state().won && room.trial) {
@@ -113,11 +113,11 @@ export function createTowerRooms({players,send,store,resetWorldSkills,createTria
         room.last=now;
         if(dt>3) {void finish(ws,room,now,'Kết nối bị gián đoạn. Hãy thử lại.');continue;}
         duel.advance(dt);
-        if(duel.state().won || !duel.hero.hp || duel.elapsed()>=towerTimeLimit/1000) {
+        if(duel.state().won || !duel.hero.hp || duel.elapsed()>=(room.trial?trialTimeLimit:towerTimeLimit)/1000) {
           // Deliver the decisive hit (including HP and lotus effects) before
           // settling rewards. Never skip this frame due to backpressure.
           send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
-          void finish(ws,room,now,duel.state().won?'':duel.hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
+          void finish(ws,room,now,duel.state().won?'':duel.hero.hp?(room.trial?'Đã hết 5 phút.':'Đã hết 180 giây.'):'Bạn đã bị đánh bại.');
         } else if(ws.bufferedAmount<65536) send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
       }catch(error){
         console.error('Lỗi phòng Thông Thiên Tháp',error);

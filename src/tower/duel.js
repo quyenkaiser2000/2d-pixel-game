@@ -33,7 +33,6 @@ const actions={
   'flying-sword':'castFlyingSword',dash:'dash',jump:'jump',charge:'beginRiftCharge',cancel:'cancelRiftCharge'
 };
 const arts=['rift-slash','star-vortex','myriad-swords'];
-const seconds=towerTimeLimit/1000;
 
 // The raised hood, neck and wider coils share a single target. Leave the
 // combat radius alone so clicking the silhouette doesn't extend melee reach.
@@ -55,6 +54,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
     environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
+  const seconds=(mirror?.limit??towerTimeLimit)/1000;
   let remote,move=zero,destination,lock,guardUntil=0,chargeAt,lastPacket=-1,clock=0;
   const blocked=new WeakSet();
   const battle=mirror?.battle??createTowerBattle(guardian,{level:floor,modifier,onDamage});

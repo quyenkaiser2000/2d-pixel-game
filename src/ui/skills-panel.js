@@ -506,7 +506,7 @@ export function bindSkillsPanel(panel, {
     const note = !trial ? 'Đã đạt bậc cao nhất.'
       : !trial.opened ? `Cần ${trial.scrolls} Tàn Quyển Kiếm Vực để mở truyền thừa bậc ${trial.name}. Đang có ${trial.held}. Tàn quyển rơi cho top 30 khi thắng Thú Triều ở Ma Uyên.`
       : !trial.gate ? `Bí tịch đã ghép. Cần ${trial.gateLabel} để vào truyền thừa.`
-      : 'Kiếm Ảnh mang đúng chỉ số, trang bị và bộ chiêu của bạn, thêm Kiếm Vực. Có 3 phút. Đến Tàng Vân Các, bấm Thủ các Kỷ Tàng để vào trận.';
+      : 'Kiếm Ảnh mang đúng chỉ số, trang bị và bộ chiêu của bạn, thêm Kiếm Vực, nhưng không hồi máu được. Có 5 phút. Đến Tàng Vân Các, bấm Thủ các Kỷ Tàng để vào trận.';
     setText(find('[data-skills-trial-note]'), note);
     if (!trial) return;
     setText(trialGo, trialBusy ? 'Đang mở…' : trial.opened ? `Đến truyền thừa · Bậc ${trial.name}` : `Ghép bí tịch · ${trial.scrolls} mảnh`);

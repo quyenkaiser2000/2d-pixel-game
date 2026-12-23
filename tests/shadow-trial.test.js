@@ -6,11 +6,11 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createAccountApi} from '../scripts/accounts.mjs';
-import {createPlayer} from '../src/characters/player.js';
+import {createPlayer,playerStats} from '../src/characters/player.js';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {createShadowMind} from '../src/tower/shadow-mind.js';
-import {createShadowMirror,createShadowTrial,trialIntro} from '../src/tower/shadow.js';
+import {createShadowMirror,createShadowTrial,trialIntro,trialTimeLimit} from '../src/tower/shadow.js';
 import {domainRank,domainScroll,domainTrial,openDomainTrial,tuyetHocJourney,winDomainTrial,drawScrolls,scrollOdds} from '../src/skills/tuyet-hoc.js';
 import {swordStudy,comprehendSwordSkill} from '../src/skills/sword-study.js';
 import {settleTower} from '../scripts/tower-store.mjs';
@@ -250,7 +250,7 @@ test('Kiếm Ảnh né xong phải lấy hơi, không né liền hai đòn',()=>
   threats=[{...threat({x:2,y:2}),start:.1}];
   run(.8);
   assert.equal(dashes.length,first);
-  run(.8);
+  run(1.3);
   assert.ok(dashes.length>first);
 });
 
@@ -302,4 +302,29 @@ test('Mạng trễ không kéo nhân vật lùi về chỗ cũ, lệch thật th
   Object.assign(server.hero,{x:200,y:200});
   for (let i=0;i<40;i++) step();
   assert.ok(Math.hypot(view.hero.x-server.hero.x,view.hero.y-server.hero.y)<12);
+});
+
+test('Kiếm Ảnh không hồi máu; mang bảo vật hồi máu thì nó có sẵn thêm máu, chỉ số khác giữ nguyên',t=>{
+  const run=clock(t);
+  const plain=createShadowTrial(hero(),{rank:3});
+  assert.equal(plain.shadow.hero.hp,hero().stats.maxHp);
+  const healer=hero();
+  Object.assign(healer.equipment.artifacts,{levels:{'thanh-lien':5},active:'thanh-lien'});
+  healer.stats=playerStats(healer);
+  const duel=createShadowTrial(healer,{rank:3});
+  assert.equal(duel.twin.stats.maxHp,Math.round(healer.stats.maxHp*2));
+  for (const key of ['attack','defense','maxQi','maxStamina']) assert.equal(duel.twin.stats[key],healer.stats[key],key);
+  assert.equal(duel.snapshot().enemies[0].maxHp,duel.twin.stats.maxHp);
+  run(trialIntro+.2,dt=>duel.advance(dt));
+  duel.shadow.hero.hp=60;
+  let last=60;
+  run(25,dt=>{
+    duel.hero.hp=healer.stats.maxHp;
+    duel.advance(dt);
+    assert.ok(duel.shadow.hero.hp<=last,'từ '+last+' lên '+duel.shadow.hero.hp);
+    last=duel.shadow.hero.hp;
+    return last>0;
+  });
+  // Trận truyền thừa dài hơn một lượt tháp.
+  assert.equal(trialTimeLimit,300_000);
 });

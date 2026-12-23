@@ -8,10 +8,9 @@ import {drawConvergence} from '../effects/five-elements-fx.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {swordDomainEffect} from '../skills/sword-domain.js';
 import {courtView,drawCourt} from './bamboo-court.js';
-import {createShadowMirror,createShadowTrial} from './shadow.js';
-import {towerTimeLimit} from './progress.js';
+import {createShadowMirror,createShadowTrial,trialTimeLimit} from './shadow.js';
 
-const noop=()=>{}, limit=towerTimeLimit/1000;
+const noop=()=>{}, limit=trialTimeLimit/1000;
 const project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)];
 const bodyBox={w:300,h:260,x:150,y:190};
 
@@ -188,7 +187,7 @@ export function createShadowSession(player,options) {
     const state=duel.state();
     events(state);
     if (!send && (state.won || !hero.hp || state.elapsed>=limit)) {
-      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp ? 'Đã hết 180 giây.' : 'Kiếm Ảnh đã thắng.');
+      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp ? 'Đã hết 5 phút.' : 'Kiếm Ảnh đã thắng.');
     }
     combat.updateHUD();
     if (skipPaint) return false;

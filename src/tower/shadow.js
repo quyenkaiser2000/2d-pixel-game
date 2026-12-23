@@ -1,5 +1,6 @@
 import {restorePlayer,snapshotPlayer} from '../characters/player-save.js';
-import {playerCharacter} from '../characters/player.js';
+import {playerCharacter,playerStats} from '../characters/player.js';
+import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
 import {domainGrade,tuyetHocJourney} from '../skills/tuyet-hoc.js';
 import {createTowerDuel} from './duel.js';
@@ -12,8 +13,17 @@ export const trialSpawns = Object.freeze({hero:[640,320],shadow:[320,320]});
 export const trialIntro = 2.2;
 // Hai bên cùng chịu một hệ số, để trận đủ dài cho việc né và phản đòn.
 export const trialDamage = .5;
+export const trialTimeLimit = 300_000;
 
 const domainSkill = getSkillCatalog('kiem-tu').find(skill=>skill.id==='kiem-vuc');
+
+/* Bóng không hồi máu. Người khiêu chiến mang bảo vật hồi máu thì bóng có sẵn thêm máu từ đầu,
+   để trận không lệch hẳn về một bên mà đánh mất bao nhiêu vẫn mất hẳn bấy nhiêu. */
+const healingPools = [.3,.6,1];
+function healingPool(player,rank) {
+  const treasure = activeArtifact(player.equipment);
+  return treasure && ['thanh-lien','nhat-nguyet'].includes(treasure.id) && canUseArtifact(player.tier,treasure) ? healingPools[rank-1] : 0;
+}
 
 export function shadowOf(player,rank) {
   const {player:copy} = restorePlayer(JSON.parse(JSON.stringify(snapshotPlayer(player))),undefined,{character:playerCharacter(player)});
@@ -21,6 +31,8 @@ export function shadowOf(player,rank) {
   copy.name = player.name;
   copy.appearance = player.appearance;
   copy.skin = player.skin;
+  const stats = playerStats(copy);
+  copy.stats = {...stats,maxHp:Math.round(stats.maxHp*(1+healingPool(copy,rank)))};
   return copy;
 }
 
@@ -97,9 +109,9 @@ export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,
   };
   const heroSide = still('hero'), shadowSide = still('shadow');
   const duel = createTowerDuel(player,{floor:1,now,send,input,ctx,atlases,hud,reducedEffects,
-    mirror:{battle:heroSide,spawn:trialSpawns.hero,direction:-1,intro:trialIntro}});
+    mirror:{battle:heroSide,spawn:trialSpawns.hero,direction:-1,intro:trialIntro,limit:trialTimeLimit}});
   const shadow = createTowerDuel(twin,{floor:1,now,send(){},ctx,atlases,reducedEffects,
-    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:[domainSkill],replay:true}});
+    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,limit:trialTimeLimit,bonus:[domainSkill],replay:true}});
   heroSide.face(shadow,twin);
   shadowSide.face(duel,player);
   // Bị làm chậm thì trình duyệt cũng phải đi chậm, nếu không sẽ chạy vượt máy chủ.
@@ -149,9 +161,9 @@ export function createShadowTrial(player,{rank=1,now=Date.now(),accountId='guest
   const casts = [];
   let serial = 0;
   const duel = createTowerDuel(player,{floor:1,now,accountId,input,ctx,atlases,hud,reducedEffects,
-    mirror:{battle:heroSide,spawn:trialSpawns.hero,direction:-1,intro:trialIntro}});
+    mirror:{battle:heroSide,spawn:trialSpawns.hero,direction:-1,intro:trialIntro,limit:trialTimeLimit}});
   const shadow = createTowerDuel(twin,{floor:1,now,accountId:'bong:'+accountId,ctx,atlases,reducedEffects,
-    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:[domainSkill],
+    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,limit:trialTimeLimit,bonus:[domainSkill],
       onCast(act,aim) { record(act,aim?.center); }}});
   // Lệnh của bóng, để trình duyệt của người chơi diễn lại đúng động tác.
   function record(act,center) {
@@ -166,13 +178,19 @@ export function createShadowTrial(player,{rank=1,now=Date.now(),accountId='guest
 
   const {advance:advanceHero,snapshot:heroSnapshot} = duel;
   const step = 1/60;
+  // Sát thương hai bên đã giảm nửa, nên bóng không được hồi máu từ bất cứ nguồn nào: bảo vật, linh thú hay ngũ hành.
+  let wounds = shadow.hero.hp;
   function advance(dt) {
     while (dt>1e-9) {
       const slice = Math.min(step,dt);
       dt -= slice;
       advanceHero(slice);
+      // Ghi vết thương ngay, trước khi bóng kịp bấm bảo vật.
+      wounds = Math.min(wounds,shadow.hero.hp);
       if (duel.introLeft()<=0 && !heroSide.won && duel.hero.hp>0) mind.think(slice);
+      shadow.hero.hp = Math.min(wounds,shadow.hero.hp);
       shadow.advance(slice);
+      wounds = shadow.hero.hp = Math.min(wounds,shadow.hero.hp);
       heroSide.sync();
       while (casts.length && shadowSide.elapsed-casts[0].at>.6) casts.shift();
     }

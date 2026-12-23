@@ -197,7 +197,7 @@ export function createMap(ctx,art,{explore=false}={}){
     project,surfaceHeightAt,groundPointAt,stepLift,resolveStep,
     canWalk:(x,y)=>canWalk(x,y,!!current()?.open),get minimapMarkers(){return landmarks(current());},
     minimapPatrols:encounters(),dispose(){prison.dispose();thunder.dispose();ground.dispose();},
-    createOverview:()=>raster??=overview(),createRenderer,drawLandscape,
+    createOverview:()=>art?.thunderOverview??(raster??=overview()),createRenderer,drawLandscape,
     overviewRevision(){
       const room=current();
       if(room?.open)return room.cleared?'cleared':'open';

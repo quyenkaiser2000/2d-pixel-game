@@ -1,5 +1,6 @@
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {applyTower,restoreTower,setTowerChampion,towerProfile,weekKey} from '../src/tower/progress.js';
+import {domainTrial,openDomainTrial,tuyetHocJourney,winDomainTrial} from '../src/skills/tuyet-hoc.js';
 import {recordDaily} from './daily-store.mjs';
 
 export const sqliteTowerSchema=`
@@ -48,6 +49,18 @@ export function* settleTower(accountId,saved,command,now) {
     player.name=profile.legacy?saved.username:profile.name;
     player.appearance=profile.appearance;
     player.skin=profile.skin;
+  }
+  // Truyền thừa Kiếm Vực dùng chung khóa nhân vật và phòng đấu với tháp, không đụng tới bảng xếp hạng.
+  if(type==='trial-open' || type==='trial' || type==='trial-win') {
+    const trial=domainTrial(player);
+    const refuse=message=>({ok:false,message,progress:saved.progress,revision:saved.revision});
+    if(!trial) return refuse('Kiếm Vực đã đạt bậc Thượng.');
+    if(type==='trial') return trial.ready && trial.rank===command.rank
+      ? {ok:true,progress:saved.progress,revision:saved.revision}
+      : refuse(trial.opened?'Cần '+trial.gateLabel+' mới được vào truyền thừa.':'Cần ghép bí tịch trước.');
+    if(type==='trial-open' && !openDomainTrial(player)) return refuse('Chưa đủ tàn quyển.');
+    if(type==='trial-win' && !winDomainTrial(player,command.rank)) return refuse('Trận truyền thừa này không còn hiệu lực.');
+    return {ok:true,rank:command.rank,arts:player.journeys[tuyetHocJourney],progress:snapshotPlayer(player,location),revision:saved.revision+1};
   }
   // Serialize record announcements across accounts, including a simultaneous first clear.
   const lock=type==='clear'?' @lock':'';

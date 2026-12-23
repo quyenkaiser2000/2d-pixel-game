@@ -129,6 +129,7 @@ export function createTowerHud(shell,onExit) {
       return;
     }
     const {floor,weekly,remaining,enemies}=state;
+    text(exit,state.title?'Rời trận':'Rời tháp');
     hud.toggleAttribute('data-finished',!!state.finished);
     const bosses=enemies.filter(enemy=>enemy.boss);
     const lead=bosses[0];
@@ -136,8 +137,8 @@ export function createTowerHud(shell,onExit) {
     hud.toggleAttribute('data-beast',kind==='king' && lead.phase>=3 && (lead.phase===4 || lead.changing<=kingChangeSeconds[3]/2));
     hud.toggleAttribute('data-rage',kind==='king' && lead.phase===4);
     const featured=hasGuardianArt(kind);
-    if(hud.hidden || previousFloor!==floor) {
-      previousFloor=floor;
+    if(hud.hidden || previousFloor!==(state.label??floor)) {
+      previousFloor=state.label??floor;
       previousPhase=1;
       warningUntil=0;
       hud.hidden=false;
@@ -146,9 +147,9 @@ export function createTowerHud(shell,onExit) {
         icons=skillIcons(row,kind);
       } else delete shell.dataset.guardian;
       introduction.hidden=featured;
-      const label=(weekly?'Tuần · ':'')+'Tầng '+floor;
+      const label=state.label??(weekly?'Tuần · ':'')+'Tầng '+floor;
       text(floorLabel,label);
-      text(introduction.querySelector('span'),'Thanh Mộc Cảnh · '+label);
+      text(introduction.querySelector('span'),(state.title??'Thanh Mộc Cảnh')+' · '+label);
       text(introduction.querySelector('b'),bosses.map(enemy=>enemy.name).join(' – ')||towerBosses[floor-1].name);
       introduction.getAnimations().forEach(animation=>{
         animation.currentTime=0;

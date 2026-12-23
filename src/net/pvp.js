@@ -236,7 +236,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   });
 
   const offSwordDomain = presence.onSwordDomain(event => {
-    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y,pvp:event.pvp});
+    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y,pvp:event.pvp,scale:Number.isFinite(event.sc) ? event.sc : undefined});
   });
   const offHeavenBlade = presence.onHeavenBlade(event => {
     if (event.t === 'tkc-result') {

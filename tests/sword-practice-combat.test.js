@@ -6,6 +6,7 @@ import {createTrainingTargets} from '../src/npcs/training-target.js';
 import {createCombat} from '../src/skills/combat.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {swordDomainEffect} from '../src/skills/sword-domain.js';
+import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 
 const learned=getSkillCatalog('kiem-tu').map(skill=>skill.id);
 
@@ -227,9 +228,20 @@ test('Kiếm Vực choáng rồi làm chậm quái đúng một lần, ở nhị
   let accepted=true;
   const mob={key:'camp',x:580,y:500,hit:()=>accepted,
     stun:seconds=>calls.push(['stun',seconds]),slow:(seconds,fraction)=>calls.push(['slow',seconds,fraction])};
-  const {combat,advance}=setup([],{domainTargets:()=>[mob]});
-  assert.ok(combat.castSwordDomain());
-  advance(5);
-  const {stunSeconds,slowSeconds,slowFraction}=swordDomainEffect;
-  assert.deepEqual(calls,[['stun',stunSeconds],['slow',stunSeconds+slowSeconds,slowFraction]]);
+  const {combat,advance,hero}=setup([],{domainTargets:()=>[mob]});
+  const {slowSeconds,slowFraction}=swordDomainEffect;
+  for (const [rank,stun] of [[1,0],[2,1],[3,2]]) {
+    calls.length=0;
+    (hero.player.journeys??={})[tuyetHocJourney]={'kiem-vuc':rank};
+    mob.x=500+280*rank/3-6;
+    assert.ok(combat.castSwordDomain());
+    advance(6);
+    assert.deepEqual(calls,[...(stun ? [['stun',stun]] : []),['slow',stun+slowSeconds,slowFraction]]);
+    // Ngoài phạm vi của bậc thì không trúng.
+    calls.length=0;
+    mob.x=500+280*rank/3+6;
+    assert.ok(combat.castSwordDomain());
+    advance(6);
+    assert.deepEqual(calls,[]);
+  }
 });

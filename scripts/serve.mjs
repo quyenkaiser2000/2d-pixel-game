@@ -129,6 +129,7 @@ const presence = attachPresence(server, accounts.identify, {
   saveDungeonPosition:accounts.saveDungeonPosition,
   awardWolf:accounts.awardWolf,
   rewardHuntDefeat:accounts.rewardHuntDefeat,
+  rewardTideScrolls:accounts.rewardTideScrolls,
   readCranePending:accounts.readCranePending,
   recordCraneLanding:accounts.recordCraneLanding,
   rewardPvpVictory:accounts.rewardPvpVictory,

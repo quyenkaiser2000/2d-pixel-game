@@ -974,6 +974,15 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return outcome;
   },
   canEditSword,
+  openTrial:()=>tower?.openTrial() ?? {ok:false,message:'Hãy vào game trước.'},
+  async startTrial(rank) {
+    if (!tower || tower.active || pendingMap || !liveHero?.hp) return {ok:false,message:'Chưa thể vào truyền thừa lúc này.'};
+    if (!isNearItemPoint(relicCounter,activeMap,liveHero,100)) return {ok:false,message:'Hãy đến Tàng Vân Các ở Tông Môn.'};
+    autoCombat.interrupt();
+    game.cancelRun();
+    game.stopMeditation();
+    return tower.startTrial(rank);
+  },
   assignPassive(slot, id) {
     return canEditSword() && updateSwordBook(player.skillBook.sword.assignPassive(slot, id));
   },
@@ -3814,7 +3823,8 @@ function initTower(){
         ' · Tầng '+floor+' · '+(ms/1000).toFixed(2)+' giây'});
       showNextForgeNews();
     },
-    enter(session){
+    onTrialChange:()=>updateSwordBook(true),
+    enter(session,{auto=true,title='Thanh Mộc Cảnh'}={}){
       autoCombat.interrupt();
       input.clear();
       game.cancelRun();
@@ -3828,10 +3838,10 @@ function initTower(){
       presence.clearTowerEntryEffects();
       game=session;
       showPracticePath('sword');
-      autoAllowedHere=true;
+      autoAllowedHere=auto;
       syncAutoButton();
       shell.setAttribute('data-tower-battle','');
-      mapName.textContent='Thanh Mộc Cảnh';
+      mapName.textContent=title;
       resetFrameSampling();
     },
     leave(){

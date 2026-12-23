@@ -19,6 +19,8 @@ import { bindSwordDao, daoCastRequirement, renderDaoTip } from './sword-dao-pane
 import { foundationPathId, isFoundationSkill } from '../skills/foundation-skills.js';
 import { cultivationPoints, pointsLabel } from '../skills/skill-grades.js';
 import { backlashLeft, comprehensionInsight, comprehensionRules, comprehensionWit, witText } from '../skills/comprehension.js';
+import { domainGrades, domainRank, domainSkillId } from '../skills/tuyet-hoc.js';
+import { swordDomainEffect } from '../skills/sword-domain.js';
 import { getSpiritStones } from '../characters/currency.js';
 
 const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
@@ -107,7 +109,7 @@ function rootPassiveChip(profile, id, primaryId, modifiers) {
 }
 
 export function bindSkillsPanel(panel, {
-  assignSkill, learnSkill, assignPassive, switchSwordPreset, selectSwordForm, selectSwordDao, canEditSword, practicePath, setPracticePath
+  assignSkill, learnSkill, assignPassive, openTrial, startTrial, switchSwordPreset, selectSwordForm, selectSwordDao, canEditSword, practicePath, setPracticePath
 }) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
@@ -156,6 +158,11 @@ export function bindSkillsPanel(panel, {
               <ul class="skills-chance-parts" data-skills-chance-parts></ul>
               <p class="skills-cost" data-skills-cost></p>
               <p class="skills-risk" data-skills-risk hidden></p>
+            </section>
+            <section class="skills-trial" data-skills-trial hidden aria-label="Truyền thừa">
+              <ol data-skills-grades></ol>
+              <p data-skills-trial-note></p>
+              <button type="button" class="skills-primary" data-skills-trial-go></button>
             </section>
             <div class="skills-mastery" data-skills-mastery hidden>
               <div class="skills-rank"><strong data-skills-rank></strong><span data-skills-xp></span></div>
@@ -478,6 +485,57 @@ export function bindSkillsPanel(panel, {
     setText(riskText, entry.risky ? 'Tỷ lệ dưới 15%: thất bại có thể tẩu hỏa nhập ma, phải tĩnh dưỡng 5 phút mới thử lại được.' : '');
   }
 
+  // Tuyệt học: ba bậc, và việc cần làm để lên bậc kế tiếp.
+  const trialBox = find('[data-skills-trial]'), trialGo = find('[data-skills-trial-go]');
+  let trialBusy = false;
+  function renderTrial(entry) {
+    trialBox.hidden = entry.skill.id !== domainSkillId;
+    if (trialBox.hidden) return;
+    const rank = domainRank(player), {trial} = entry;
+    find('[data-skills-grades]').replaceChildren(...domainGrades.map((grade, index) => {
+      const item = document.createElement('li'), title = document.createElement('strong'), text = document.createElement('span');
+      item.dataset.state = index < rank ? 'done' : index === rank ? 'next' : 'later';
+      title.textContent = 'Bậc '+grade.name+(index+1 === rank ? ' · Đang dùng' : '');
+      const total = Math.round((swordDomainEffect.pulseMultiplier*10+swordDomainEffect.explosionMultiplier)*grade.damage*100);
+      text.textContent = `Bán kính ${Math.round(swordDomainEffect.radius*grade.scale)} · ${total}% · chậm ${swordDomainEffect.slowSeconds} giây`+
+        (grade.stunSeconds ? ` · choáng quái ${grade.stunSeconds} giây, người chơi 0,65 giây` : ' · không choáng');
+      item.append(title, text);
+      return item;
+    }));
+    trialGo.hidden = !trial;
+    const note = !trial ? 'Đã đạt bậc cao nhất.'
+      : !trial.opened ? `Cần ${trial.scrolls} Tàn Quyển Kiếm Vực để mở truyền thừa bậc ${trial.name}. Đang có ${trial.held}. Tàn quyển rơi cho top 30 khi thắng Thú Triều ở Ma Uyên.`
+      : !trial.gate ? `Bí tịch đã ghép. Cần ${trial.gateLabel} để vào truyền thừa.`
+      : 'Kiếm Ảnh mang đúng chỉ số, trang bị và bộ chiêu của bạn, thêm Kiếm Vực. Có 3 phút. Thua thì vào lại được ngay.';
+    setText(find('[data-skills-trial-note]'), note);
+    if (!trial) return;
+    setText(trialGo, trialBusy ? 'Đang mở…' : trial.opened ? `Vào truyền thừa · Bậc ${trial.name}` : `Ghép bí tịch · ${trial.scrolls} mảnh`);
+    trialGo.disabled = trialBusy || (trial.opened ? !trial.ready : trial.held < trial.scrolls);
+  }
+  trialGo.addEventListener('click', async () => {
+    const trial = selected?.trial;
+    if (trialBusy || !trial) return;
+    trialBusy = true;
+    render();
+    let outcome;
+    try {
+      if (trial.opened) {
+        panel.closest('dialog')?.close();
+        outcome = await startTrial(trial.rank);
+        if (!outcome.ok) panel.closest('dialog')?.showModal();
+      } else outcome = await openTrial();
+    } finally { trialBusy = false; }
+    render();
+    setText(status, outcome?.ok ? (trial.opened ? '' : 'Đã ghép bí tịch Kiếm Vực.') : outcome?.message ?? 'Chưa thể mở truyền thừa.');
+  });
+
+  // Số liệu trong sổ theo đúng bậc đang có, chưa học thì xem bậc Hạ.
+  function gradedSkill(skill) {
+    if (skill.id !== domainSkillId) return skill;
+    const {damage} = domainGrades[Math.max(1, domainRank(player))-1];
+    return {...skill, damageStages:skill.damageStages.map(stage => ({...stage, damageMultiplier:stage.damageMultiplier*damage}))};
+  }
+
   function renderStudy(entry, mastery) {
     const {skill, learned, grade, rank:gradeRank, source, practice, canLearn, canComprehend} = entry;
     const kindLabel = skill.kind === 'passive' ? 'Bị động' : skill.kind === 'foundation' ? 'Căn Cơ · Luôn bật' :
@@ -491,6 +549,7 @@ export function bindSkillsPanel(panel, {
     outgrown.hidden = !weak;
     setText(outgrown, weak ? `Lực bất tòng tâm: uy lực còn ${Math.round(entry.power * 100)}%, tốn Chân khí hơn. Phát huy đủ ở ${entry.fullAt}.` : '');
     renderComprehension(entry);
+    renderTrial(entry);
     setText(find('[data-skills-source]'), source);
     renderDaoTip(find('[data-dao-tip]'), player, skill);
     tip.hidden = Boolean(mastery) || !practice;
@@ -631,7 +690,7 @@ export function bindSkillsPanel(panel, {
         : skill.description ?? '';
       setText(description, summary);
       description.hidden = !skill.description;
-      renderDamage(skill);
+      renderDamage(gradedSkill(skill));
       keysRow.hidden = !passive && !slot;
       if (passive) {
         const state = slot ? `Tự động · Ô ${slot}` : 'Khi trang bị';

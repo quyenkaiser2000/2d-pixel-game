@@ -764,6 +764,16 @@
   background: #132b37;
 }
 .skills-comprehend[hidden] { display: none }
+.skills-trial { display: grid; gap: 8px; margin: 8px 0; padding: 9px 11px; border: 1px solid #6fb2f055; background: #0b2733a8 }
+.skills-trial[hidden] { display: none }
+.skills-trial ol { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none }
+.skills-trial li { display: grid; padding-left: 9px; border-left: 3px solid #4b6470 }
+.skills-trial li span { font-size: .84em; color: var(--skills-muted) }
+.skills-trial li[data-state="done"] { border-color: #74dcb6 }
+.skills-trial li[data-state="next"] { border-color: #ffd37a }
+.skills-trial p { margin: 0; font-size: .88em }
+.skills-trial button { justify-self: start; min-height: 38px; padding: 7px 18px; border: 1px solid #ffe0a0; border-radius: 3px; color: #2b1a08; background: linear-gradient(#ffe3a6, #d79a48); font-weight: 700; cursor: pointer }
+.skills-trial button:disabled { border-color: #6d7f86; color: #a9b8bc; background: #203a43; cursor: default }
 .skills-chance { display: flex; gap: 8px; align-items: baseline }
 .skills-chance span { color: var(--skills-muted) }
 .skills-chance strong { color: var(--band, #ffe4ab); font-size: 1.25em }

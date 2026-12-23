@@ -33,7 +33,9 @@ import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
 import { createFlyingSwordCast, flyingSwordEffect, flyingSwordSkillId, pickFlyingSwordTarget } from './flying-sword.js';
-import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainSkillId, swordDomainTiming } from './sword-domain.js';
+import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainPvpControl, swordDomainSkillId, swordDomainTiming } from './sword-domain.js';
+import { domainGrade, domainRank } from './tuyet-hoc.js';
+import { combatThreats } from './combat-threats.js';
 import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
 import { createSwordGuardFx, guardSwordScale } from '../effects/sword-guard-fx.js';
@@ -1197,7 +1199,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function castSwordDomain() {
     if (!canStartCast()) return false;
     hero.direction = aimedFacing();
-    const cast = createSwordDomainCast({x:hero.x, y:hero.y, scale:dao.scale(), direction:hero.direction, id:++localDomainId});
+    const grade = domainGrade(domainRank(hero.player));
+    const cast = createSwordDomainCast({x:hero.x, y:hero.y, scale:dao.scale()*grade.scale, grade, direction:hero.direction, id:++localDomainId});
     cast.pvp = fluidSwordMovement() && hasPvpOpponent(swordDomainEffect.radius+65);
     domainCasts.push(cast);
     markCombat();
@@ -1250,8 +1253,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     }
   }
 
-  function addRemoteSwordDomain({id, x, y, pvp}) {
-    appendRemoteCast(domainCasts,Object.assign(createSwordDomainCast({x, y, id, owner:'remote'}), {pvp, startedAt:performance.now()}));
+  function addRemoteSwordDomain({id, x, y, pvp, scale}) {
+    appendRemoteCast(domainCasts,Object.assign(createSwordDomainCast({x, y, scale, id, owner:'remote'}), {pvp, startedAt:performance.now()}));
   }
 
   function domainTargetsFor(includeMonsters = true) {
@@ -1269,17 +1272,19 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       cast.update(elapsed, local ? domainTargetsFor() : [], {
         pulse(target, index, first) {
           // Pulses use only the cuts. Reserve camera motion for opening and collapse.
-          const hit = hitSwordTarget(swordDomainSkillId,cast,target,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier,
-            {direct:false,args:[first]});
+          const hit = hitSwordTarget(swordDomainSkillId,cast,target,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier*(cast.grade?.damage ?? 1),
+            {direct:false,args:[first,true,cast.grade?.stunSeconds]});
           if (hit && first) {
-            const {stunSeconds,slowSeconds,slowFraction} = swordDomainEffect;
-            target.stun?.(stunSeconds);
-            target.slow?.(stunSeconds+slowSeconds,slowFraction);
+            const {slowMs,fraction} = swordDomainPvpControl, grade = cast.grade ?? domainGrade(3);
+            const stun = target.duelist ? grade.pvpStunMs/1000 : grade.stunSeconds;
+            if (stun) target.stun?.(stun);
+            if (target.duelist) target.slow?.(stun+slowMs/1000,fraction);
+            else target.slow?.(stun+swordDomainEffect.slowSeconds,swordDomainEffect.slowFraction);
           }
         },
         explode(caught) {
           for (const target of caught) {
-            hitSwordTarget(swordDomainSkillId,cast,target,{x:0,y:-1},swordDomainEffect.explosionMultiplier,
+            hitSwordTarget(swordDomainSkillId,cast,target,{x:0,y:-1},swordDomainEffect.explosionMultiplier*(cast.grade?.damage ?? 1),
               {direct:false,args:[false,false]});
           }
         }
@@ -1661,7 +1666,11 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     }
   }
 
-  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
+  // Đòn đang bay của người này, để đối thủ do máy điều khiển đọc và né.
+  const threats = () => combatThreats({hero,fight,dash,domainCasts,bladeCasts,heavenCasts,swordSweeps,artCasts,moonCasts,swordCasts});
+  const guarding = () => guardUntil>clock();
+
+  return {threats,guarding,castLockLeft,statusLeft:()=>Math.max(0,heroStatus.status.stunUntil-clock()),fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     // A cast can outlive its gesture. Wait for projectiles and the last
     // explosion, but never for a shield or an idle hovering sword to expire.
     hasAttackAnimation() {

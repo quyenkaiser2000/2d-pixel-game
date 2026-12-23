@@ -46,22 +46,22 @@ function pickCobra(x,y) {
 // The browser predicts movement and sword animations. In a network room only the
 // server advances the monsters, checks the equipped skills and awards a clear.
 export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',
-  input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
+  input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects,mirror}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
   const guardian=challenge?challenge.order[floor-1]:floor;
   // Keep the opening clear of the HUD, with the twins on opposite sides of the player.
-  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:towerStart(guardian),
+  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:mirror?.spawn??towerStart(guardian),
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
     environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
   let remote,move=zero,destination,lock,guardUntil=0,chargeAt,lastPacket=-1,clock=0;
   const blocked=new WeakSet();
-  const battle=createTowerBattle(guardian,{level:floor,modifier,onDamage});
+  const battle=mirror?.battle??createTowerBattle(guardian,{level:floor,modifier,onDamage});
   const state=()=>remote??battle;
   // The authoritative clock also drives the cinematic. Do not tick combat,
   // auto, elemental effects or the leaderboard timer until the reveal ends.
-  let intro=guardian===10?kingIntroSeconds:0;
+  let intro=mirror?.intro??(guardian===10?kingIntroSeconds:0);
   const introLeft=()=>intro;
   const elapsed=()=>state().elapsed;
   const status=()=>state().status;
@@ -81,7 +81,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const controlsInput={axes,isBlocked:()=>over() || (input?.isBlocked?.()??false)};
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
   const {hero}=character;
-  hero.direction=-1;
+  hero.direction=mirror?.direction??-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
   // Every attempt gets a new actor, skill book and combat clock. Even the
   // lotus cooldown is local to this floor, including retries and weekly runs.
@@ -113,15 +113,27 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     return e;
   }
   function onDamage(raw,attack){
-    if (blocked.has(attack)) return 0;
-    if (elapsed()<guardUntil) {
-      guardUntil=0;
-      blocked.add(attack);
-      combat.guardBroken(hero,attack);
-      return 0;
-    }
+    if (parry(attack)) return 0;
     const defense=player.stats.defense*(status().armorBreak?.5:1);
-    const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
+    return wound(calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots}),attack);
+  }
+  // Hộ thể đỡ trọn một lần ra chiêu rồi vỡ.
+  function parry(attack){
+    if (blocked.has(attack)) return true;
+    if (elapsed()>=guardUntil) return false;
+    guardUntil=0;
+    blocked.add(attack);
+    combat.guardBroken(hero,attack);
+    return true;
+  }
+  /* Trúng đòn của một người chơi khác trong trận truyền thừa. amount đã trừ phòng ngự.
+     Như PK: lướt thì né được, chém thường không làm vỡ hộ thể. */
+  function struck(amount,attack){
+    if (!(hero.hp>0) || combat.dash.active && !combat.dash.swordLunge) return 0;
+    if (attack.cast && !attack.basic && parry(attack.cast)) return 0;
+    return wound(amount,attack);
+  }
+  function wound(hit,attack){
     const remaining=absorbElementShield(actor,hit,elementTime());
     hero.lastCombatAt=elementTime();
     const covered=pets.absorb(actor,remaining,elementTime());
@@ -140,7 +152,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       if(battle.hit(e.id,damage) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
     }
   }
-  function damage(e,multiplier,direct=false,opening=direct,daoCrit=false){
+  function damage(e,multiplier,direct=false,opening=direct,daoCrit=false,cast){
     if (send) return true;
     if(!e.hp || e.hidden || e.shield || e.changing) return false;
     const critical=!daoCrit && Math.random()<(modifier==='crit'?.35:.15);
@@ -154,10 +166,10 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       remainder-=tick;
       if(tick>0) battle.hit(e.id,tick);
     },pierce=>calculateHitDamage(multiplier*petAttackRate(actor,elementTime())*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
-      {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp}));
+      {direct,opening,attackerRoots:player.spiritRoots,defenderRoots:e.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp}));
     // Resolve once per confirmed strike, never on delayed elemental burn ticks.
     const strike=artifactHit(artifactState,artifact,elementTime(),hero,player.stats,e,raw);
-    const dealt=battle.hit(e.id,strike.damage,critical);
+    const dealt=battle.hit(e.id,strike.damage,critical,cast);
     if(strike.heal>0) battle.artifactHeal(hero,strike.heal);
     if(dealt) hero.lastCombatAt=elementTime();
     if(dealt && strike.cast) hero.artifactCast={...strike.cast,at:elapsed(),tx:e.x,ty:e.y-e.lift};
@@ -167,7 +179,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   function target(e){
     if(!e) return;
     return {...e,key:e.id,
-      hitSkill:(cast,multi,direct,opening,crit)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening,crit)),
+      hitSkill:(cast,multi,direct,opening,crit)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening,crit,cast)),
       stun:seconds=>{ if(!send && !e.boss) battle.stun(e.id,seconds); },
       slow:(seconds,fraction)=>{ if(!send && !e.boss) battle.slow(e.id,seconds,fraction); },
       bind:duration=>!send && battle.bind(e.id,duration)};
@@ -179,6 +191,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       casting.reduce(player,'tang-phong-bo',ms/1000);
       hud.reduceSwordDash?.(player,ms);
     },
+    ...(mirror && !send && {clock:elapsed}),
     ...atlases,canAct:()=>!introLeft() && !status().stun && hero.hp>0,
     targetDirection(){const e=focus();return e?directionFromVector(e.x-hero.x,e.y-hero.y):0;},
     domainTargets:targets,flyingSwordTargets:targets,flyingSwordLock:()=>target(focus()),
@@ -189,7 +202,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
         if(along < -e.radius || along>technique.reach*directionReach(axis)+e.radius ||
             Math.abs(dx*axis.lx+dy*axis.ly)>technique.lane+e.radius) return false;
         const hit=impact(e);
-        return damage(e,hit.multiplier,true,true,hit.critical);
+        return damage(e,hit.multiplier,true,true,hit.critical,{basic:true});
       }).map(e=>e.id),{accumulates:false});
     }
   });
@@ -237,7 +250,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       return perform(act);
     }
     const skill=Array.from({length:8},(_,i)=>player.skillBook.skillAt(i+1))
-      .find(s=>s?.action===(act==='charge'?'rift-slash':act));
+      .concat(mirror?.bonus??[]).find(s=>s?.action===(act==='charge'?'rift-slash':act));
     if(!skill) return false;
     if (act==='charge') {
       if(!perform(act)) return false;
@@ -253,8 +266,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       if(!aim?.valid) aim=undefined;
     }
     if(act==='rift-slash') chargeAt=undefined;
-    return casting.castSkill(hero,skill,()=>arts.includes(act)
+    // Trình duyệt chỉ diễn lại chiêu của bóng, máy chủ đã trừ chân khí và hồi chiêu.
+    if (mirror?.replay) return perform(act,aim);
+    const done=casting.castSkill(hero,skill,()=>arts.includes(act)
       ?castWithSwordIntent(player,skill,empowered===true,powered=>perform(act,aim,powered)):perform(act,aim));
+    if (done) mirror?.onCast?.(act,aim);
+    return done;
   }
   function advance(dt){
     if(!send && intro>0) {
@@ -323,7 +340,11 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     syncSwordIntent(player,intent);
     if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});
   }
-  return {hero,world,combat,effects,advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,introLeft,buttons,cancelRun,
+  // Chiêu đang có trong bộ, để bộ não của bóng chọn.
+  const arsenal=()=>Array.from({length:8},(_,i)=>player.skillBook.skillAt(i+1)).concat(mirror?.bonus??[])
+    .filter((skill,i,all)=>skill && all.indexOf(skill)===i);
+  return {hero,world,combat,effects,arsenal,struck,canCast:skill=>casting.canCast(hero,skill),chargeAge:()=>chargeAt===undefined?0:elapsed()-chargeAt,
+    guarding:()=>elapsed()<guardUntil,artifactReady:()=>Boolean(artifact) && !artifactStatus(artifactState,elementTime()),advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,introLeft,buttons,cancelRun,
     pick(x,y){
       const hit=available().sort((a,b)=>b.y-a.y).find(e=>{
         if(e.kind==='alpha' || e.kind==='rhino' || e.kind==='panther') return ((e.x-x)/57)**2+((e.y-43-y)/57)**2<=1;

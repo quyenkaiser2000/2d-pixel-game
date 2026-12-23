@@ -182,18 +182,18 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       hitDirect:(multiplier,opening,axis,control)=>strike(multiplier,axis,control,true,opening)};
   }
 
-  // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng 3 giây rồi chậm.
+  // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng theo bậc chiêu rồi chậm.
   function domainTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
-    function strike(multiplier,first,direct = false,opening = direct) {
+    function strike(multiplier,first,direct = false,opening = direct,hold = swordDomainEffect.stunSeconds) {
       damageWolf(wolfDamage(multiplier,direct,opening));
       wolf.recoil=.12;
-      if (first) stun=Math.max(stun,swordDomainEffect.stunSeconds);
-      slow={remaining:Math.max(slow?.remaining ?? 0,(first?swordDomainEffect.stunSeconds:0)+swordDomainEffect.slowSeconds),
+      if (first) stun=Math.max(stun,hold);
+      slow={remaining:Math.max(slow?.remaining ?? 0,(first?hold:0)+swordDomainEffect.slowSeconds),
         multiplier:1-swordDomainEffect.slowFraction};
     }
     return {key:'wolf', x:wolf.x, y:wolf.y,
-      hit(multiplier,first,pulse=true) { strike(multiplier,first,pulse && Boolean(first)); },
+      hit(multiplier,first,pulse=true,hold) { const direct=pulse && Boolean(first); strike(multiplier,first,direct,direct,hold); },
       hitDirect(multiplier,opening=true) { strike(multiplier,false,true,opening); }};
   }
 

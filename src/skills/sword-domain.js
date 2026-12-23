@@ -1,5 +1,5 @@
 /* Kiếm Vực mở quanh vị trí xuất chiêu. Trận kiếm lơ lửng ở tâm cho tới khi kiếm khí hội tụ và nổ.
-   Nhịp đầu mỗi mục tiêu trúng sẽ choáng 2 giây, sau đó chậm 2 giây. */
+   Nhịp đầu mỗi mục tiêu trúng sẽ choáng rồi chậm. Số liệu ở đây là bậc Thượng, các bậc khác xem tuyet-hoc.js. */
 
 export const swordDomainSkillId = 'kiem-vuc';
 
@@ -13,8 +13,8 @@ export const swordDomainEffect = Object.freeze({
   duration:3,
   pulse:.3,
   swordHeight:132,
-  pulseMultiplier:.18,
-  explosionMultiplier:2.6,
+  pulseMultiplier:.24,
+  explosionMultiplier:3.6,
   stunSeconds:2,
   slowSeconds:2,
   slowFraction:.4
@@ -73,8 +73,8 @@ export function elementBurstContains(center, target) {
  * update(dt, targets, hooks): targets là {key, x, y}; hooks.pulse(target, index, first) mỗi nhịp chém trúng
  * (first là lần đầu người đó bị chém trong lần thi triển này: choáng), hooks.explode(caught) một lần khi nổ.
  */
-export function createSwordDomainCast({x, y, scale=1, direction = 2, id = 0, owner = 'local'}) {
-  const cast = {id, owner, direction, x, y, point:{x,y,scale}, t:0, pulsed:0, struck:new Set(), exploded:false};
+export function createSwordDomainCast({x, y, scale=1, grade, direction = 2, id = 0, owner = 'local'}) {
+  const cast = {id, grade, owner, direction, x, y, point:{x,y,scale}, t:0, pulsed:0, struck:new Set(), exploded:false};
   const inside = candidate => swordDomainContains(cast.point,candidate);
 
   cast.update = (dt, targets = [], hooks = {}) => {

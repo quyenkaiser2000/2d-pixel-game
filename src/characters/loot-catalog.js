@@ -128,6 +128,8 @@ export const lootSources=Object.freeze({
     name:'Trấn uyên · Đợt '+(i+1),limit:1,guaranteed:[reward('linh-thach','Linh Thạch',2)]
   }])),
   'tide-top':{name:'Trấn uyên · Top 10',limit:1,guaranteed:[reward('trieu-ngoc','Triều Ngọc',2)]},
+  // Ai trúng do drawScrolls quyết định theo hạng. limit là số trận mỗi ngày được tính.
+  'tide-scroll':{name:'Ma Uyên · Tàn quyển',limit:3,guaranteed:[]},
   'tran-uyen-thu-trieu':{
     name:'Trấn uyên',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',30),reward('trieu-ngoc','Triều Ngọc',3)]

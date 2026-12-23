@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {tideId,battlefield,gatheringMs,battleMs,resetMs} from '../src/maps/tran-uyen/event.js';
+import {scrollRules} from '../src/skills/tuyet-hoc.js';
 import {createTide,slowEnemy,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
@@ -14,7 +15,7 @@ import {kunHit} from './mount-combat.mjs';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const keyOf=m=>'uyen:'+m.id;
 const radius=m=>Math.round(roster[m.kind].size*.28);
-export function createInvasion({hurt,reward,bonus=()=>{},announce=()=>{},multiplier=()=>1,wait=gatheringMs}){
+export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce=()=>{},multiplier=()=>1,wait=gatheringMs}){
   let run,status='ready',deadline=0,event,count=0,emptySince;
   const fighters=new Map(),scores=new Map(),units=new WeakMap();
   const kills=new Map(),names=new Map(),contributors=new Set();
@@ -29,7 +30,7 @@ export function createInvasion({hurt,reward,bonus=()=>{},announce=()=>{},multipl
       if(!book.has(id))book.set(id,{});
       book.get(id)[source]='pending';
     }
-    const payment=source===tideId?reward(event,ids,now):
+    const payment=source==='tide-scroll'?scrolls(event+':scroll',ids,now):source===tideId?reward(event,ids,now):
       bonus(source,event+':'+source.replace('tide-wave-','').replace('tide-top','top'),ids,now);
     Promise.resolve(payment).then(rows=>{
       const result=new Map((rows??[]).map(r=>[Number(r.accountId),r.gifts??'limited']));
@@ -73,6 +74,8 @@ export function createInvasion({hurt,reward,bonus=()=>{},announce=()=>{},multipl
       if(ids.length)grant(tideId,ids,now);
       const winners=ranks().filter(row=>row.rank<=10).map(row=>row.id);
       if(winners.length)grant('tide-top',winners,now);
+      const hunters=ranks().filter(row=>row.kills>=scrollRules.kills).map(row=>row.id);
+      if(hunters.length)grant('tide-scroll',hunters,now);
     }
   }
   function tick(dt,now,visitors){

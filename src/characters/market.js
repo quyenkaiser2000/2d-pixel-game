@@ -22,6 +22,7 @@ band(6,25,5,'phoi-tai-ren bang-toi-thach hoa-toi-thach tung-moc-chi-tuy sa-giap-
 band(10,40,3,'lien-tam-chau thanh-phong-linh-phan hai-linh-chau an-chuyen-ren phu-ho-ren');
 band(16,64,2,'bang-mach-tinh-hach dung-hoa-tam han-suong-bang-tam cuc-linh-tuy');
 band(25,90,1,'nguyet-hoa-linh-lo vay-con-to');
+band(150,600,2,'tan-quyen-kiem-vuc');
 band(2,6,12,'alchemy:herb');
 band(4,14,6,'alchemy:core alchemy:frost');
 band(4,16,8,'hoi-xuan-tan hoi-khi-tan duong-tuc-tan chi-huyet-tan on-mach-dan thanh-nhiet-dan ti-doc-dan');

@@ -1,7 +1,7 @@
 import {market,marketMail,marketNotice,syncMarketLocks} from './market-store.mjs';
 import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
-import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardTideScrolls,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
@@ -244,6 +244,7 @@ export function openPostgresAccountStore(db) {
     purgeLoot:now=>runPostgres(db.query,purgeLoot(now)),
     rewardPvpVictory:(...args)=>db.transaction(q=>runPostgres(q,rewardPvpVictory(...args))),
     rewardHuntDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardHuntDefeat(...args))),
+    rewardTideScrolls: (...args) => db.transaction(q=>runPostgres(q,rewardTideScrolls(...args))),
     readCranePending: (id,birdId) => runPostgres(db.query,readCranePending(id,birdId)),
     recordCraneLanding: (...args) => db.transaction(q=>runPostgres(q,recordCraneLanding(...args))),
     rewardBatDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardBatDefeat(...args))),

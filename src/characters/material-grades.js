@@ -25,7 +25,7 @@ const groups = {
     'an-chuyen-ren','han-suong-bang-tam','tan-trang-kiem-pho','hac-tien-vu','loc-ngoc-bach',
     'ho-an-huyen','ngoc-linh-kinh'
   ],
-  thien: ['cuc-linh-tuy','nguyet-hoa-linh-lo','vay-con-to','loc-an-tien','ho-an-than','an-hai-kinh']
+  thien: ['tan-quyen-kiem-vuc','cuc-linh-tuy','nguyet-hoa-linh-lo','vay-con-to','loc-an-tien','ho-an-than','an-hai-kinh']
 };
 const grades = new Map(Object.entries(groups).flatMap(([grade,ids])=>ids.map(id=>[id,grade])));
 export function materialGrade(id) {

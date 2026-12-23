@@ -3,12 +3,13 @@ import {saveRank} from './realm-ranking.mjs';
 import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
-import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardTideScrolls,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
+import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
 import {registerSearch} from './chat-tools.mjs';
 import {sqliteSocialSchema,socialQuery} from './social.mjs';
@@ -193,7 +194,7 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
   if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
-  for (const key of [...journeyKeys,'realm']) {
+  for (const key of [...journeyKeys,tuyetHocJourney,'realm']) {
     if (journeys[key]) rows.push([key,JSON.stringify(journeys[key])]);
   }
   if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
@@ -280,7 +281,7 @@ export function readQuests(rows) {
       if (objective !== 'started') desert.explored.push(objective);
     } else if (map === 'vong-trieu') {
       journeys[map] = {stage:objective};
-    } else if (map==='realm' || journeyKeys.includes(map)) {
+    } else if (map==='realm' || map===tuyetHocJourney || journeyKeys.includes(map)) {
       try { journeys[map] = JSON.parse(objective); } catch {}
     } else if (map === wolfRewardKey) {
       try { journeys[wolfRewardKey] = JSON.parse(objective); } catch {}
@@ -615,6 +616,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
       purgeLoot:now=>transaction(()=>runSqlite(db,purgeLoot(now))),
       rewardPvpVictory:(...args)=>transaction(()=>runSqlite(db,rewardPvpVictory(...args))),
       rewardHuntDefeat: (...args) => transaction(()=>runSqlite(db,rewardHuntDefeat(...args))),
+      rewardTideScrolls: (...args) => transaction(()=>runSqlite(db,rewardTideScrolls(...args))),
       readCranePending: (id,birdId) => runSqlite(db,readCranePending(id,birdId)),
       recordCraneLanding: (...args) => transaction(()=>runSqlite(db,recordCraneLanding(...args))),
       rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),

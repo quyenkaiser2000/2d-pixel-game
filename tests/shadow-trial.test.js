@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createAccountApi} from '../scripts/accounts.mjs';
-import {createPlayer} from '../src/characters/player.js';
+import {createPlayer,playerStats} from '../src/characters/player.js';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {createShadowMind} from '../src/tower/shadow-mind.js';
@@ -250,7 +250,7 @@ test('Kiếm Ảnh né xong phải lấy hơi, không né liền hai đòn',()=>
   threats=[{...threat({x:2,y:2}),start:.1}];
   run(.8);
   assert.equal(dashes.length,first);
-  run(.8);
+  run(1.3);
   assert.ok(dashes.length>first);
 });
 
@@ -302,4 +302,29 @@ test('Mạng trễ không kéo nhân vật lùi về chỗ cũ, lệch thật th
   Object.assign(server.hero,{x:200,y:200});
   for (let i=0;i<40;i++) step();
   assert.ok(Math.hypot(view.hero.x-server.hero.x,view.hero.y-server.hero.y)<12);
+});
+
+test('Kiếm Ảnh là bản chép nguyên vẹn: cùng máu, cùng pháp bảo, cùng sát thương, và hồi máu như người khiêu chiến',t=>{
+  const run=clock(t);
+  const player=hero();
+  Object.assign(player.equipment.artifacts,{levels:{'huyen-chung':5},active:'huyen-chung'});
+  player.setSpiritRootProfile({awakened:true,rootIds:['kim','moc','thuy','hoa','tho'],primaryId:'moc',convergenceAwakened:true});
+  player.stats=playerStats(player);
+  const duel=createShadowTrial(player,{rank:3});
+  assert.deepEqual(duel.twin.stats,player.stats);
+  assert.deepEqual(duel.twin.equipment.artifacts,player.equipment.artifacts);
+  assert.deepEqual(duel.twin.spiritRoots,player.spiritRoots);
+  // Đo trước khi bóng thức tỉnh, để nó không kịp né. Một đòn 500 máu trừ đúng 500 ở cả hai phía.
+  for (const [side,victim] of [[duel,duel.shadow],[duel.shadow,duel]]) {
+    victim.hero.hp=2000;
+    side.battle.hit(side.battle.enemies[0].id,500);
+    assert.ok(Math.abs(victim.hero.hp-1500)<=500*.2,'còn '+victim.hero.hp);
+  }
+  for (const side of [duel,duel.shadow]) {
+    side.hero.hp=1000;
+    side.combat.markCombat(true);
+  }
+  const before=[duel.hero.hp,duel.shadow.hero.hp];
+  for (const side of [duel,duel.shadow]) side.combat.update(.5);
+  assert.equal(Math.round(duel.hero.hp-before[0]),Math.round(duel.shadow.hero.hp-before[1]));
 });

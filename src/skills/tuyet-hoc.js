@@ -4,13 +4,12 @@ import {cultivationPoints, pointsLabel} from './skill-grades.js';
 
 export const tuyetHocJourney = 'tuyet-hoc';
 
-const grade = (name, scale, damage, stunSeconds, pvpStunMs) =>
-  Object.freeze({name, scale, damage, stunSeconds, pvpStunMs});
-// scale: phần bán kính. damage: phần sát thương. Hạ chỉ làm chậm.
+const grade = (name, scale, damage, stunSeconds) => Object.freeze({name, scale, damage, stunSeconds});
+// scale: phần bán kính. damage: phần sát thương. Hạ chỉ làm chậm. Choáng tính như nhau cho quái và người chơi.
 export const domainGrades = Object.freeze([
-  grade('Hạ', 1/3, .5, 0, 0),
-  grade('Trung', 2/3, .75, 1, 650),
-  grade('Thượng', 1, 1, 2, 650)
+  grade('Hạ', 1/3, .5, 0),
+  grade('Trung', 2/3, .75, 1),
+  grade('Thượng', 1, 1, 2)
 ]);
 
 export const domainGrade = rank => domainGrades[rank-1] ?? domainGrades[2];

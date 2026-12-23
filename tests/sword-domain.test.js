@@ -187,9 +187,9 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
   await victim.next(event => event.t === 'w' && event.p.some(other => other.id === casterId && other.y === 800));
   offset += swordDomainTiming.firstPulse * 1000 + 30;
   const status = await victim.next(event => event.t === 'status');
-  assert.equal(status.stun, 650);
-  assert.equal(status.slow, 1500);
-  assert.equal(status.fraction, .30);
+  assert.equal(status.stun, 2000);
+  assert.equal(status.slow, 4000);
+  assert.equal(status.fraction, .4);
   const firstHit = await victim.next(event => event.t === 'hit' && event.s === 'kv');
   assert.ok(firstHit.dmg > 0);
   assert.equal(bystander.inbox.some(event => event.t === 'status'), false);   // ngoài vùng
@@ -203,9 +203,9 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
   await wait(100);
   assert.equal(caster.inbox.some(event => event.t === 'hit' && event.v === casterId), false);
 
-  // Qua hai nhịp sát thương, cửa khống chế đã hết dù còn đứng giữa trận.
-  offset += swordDomainEffect.pulse * 2000;
-  await victim.next(event => event.t === 'hit' && event.s === 'kv' && event.b === 2);
+  // Qua 2 giây choáng, cửa khống chế đã hết dù còn đứng giữa trận.
+  offset += swordDomainEffect.pulse * 7000;
+  await victim.next(event => event.t === 'hit' && event.s === 'kv' && event.b === 7);
   victim.send({t:'s', m:map, x:550, y:500, d:-1, st:0, f:[0,-1,.16]});
   victim.send({t:'hit', v:casterId, i:0});
   await caster.next(event => event.t === 'hit' && event.v === casterId);
@@ -214,7 +214,7 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
   const blast = await victim.next(event => event.t === 'hit' && event.b === 'x');
   assert.ok(blast.dmg > firstHit.dmg);
   const laterPulses = victim.inbox.filter(event => event.t === 'hit' && event.s === 'kv' && Number.isInteger(event.b));
-  assert.deepEqual([firstHit,...laterPulses].map(event => event.b),[0,1,3,4,5,6,7,8,9]);
+  assert.deepEqual([firstHit,...laterPulses].map(event => event.b),[0,1,2,3,4,5,6,8,9]);
   assert.equal(bystander.inbox.some(event => event.t === 'hit' && event.v === bystanderId), false);
 
   caster.send({t:'sdc', m:map, c:3});                        // còn hồi chiêu
@@ -232,4 +232,33 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
   fixedTime += 185;
   assert.equal((await victim.next(event => event.t === 'status')).dodged, true);
   await victim.next(event => event.t === 'hit' && event.s === 'kv' && event.b === 0);
+});
+
+test('Ba bậc Kiếm Vực: máy chủ choáng và làm chậm người chơi đúng bằng quái', async t => {
+  let offset = 0;
+  const clock = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => clock() + offset);
+  const stats = {maxHp:9000, maxQi:60, maxStamina:100, attack:40, defense:5}, map = 'sa-mac';
+  for (const [rank, stun, radius] of [[1, 0, 93], [2, 1, 186], [3, 2, 280]]) {
+    const server = createServer();
+    const presence = attachPresence(server, async req => ({accountId:req.headers['x-test-account'], name:'k', stats, domainRank:rank,
+      learnedSkills:['kiem-khi', 'kiem-vuc']}), undefined, {movementLimit:false});
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const {port} = server.address();
+    const [caster, near, far] = await Promise.all([open(port, 'a'), open(port, 'b'), open(port, 'c')]);
+    caster.send({t:'s', m:map, x:500, y:500, d:1, st:0});
+    near.send({t:'s', m:map, x:500+radius-8, y:500, d:1, st:0});
+    far.send({t:'s', m:map, x:500+radius+12, y:500, d:1, st:0});
+    await caster.next(event => event.t === 'w' && event.p.length === 2);
+    offset += 3000;
+    caster.send({t:'sdc', m:map, c:1});
+    await near.next(event => event.t === 'sdc');
+    offset += swordDomainTiming.firstPulse * 1000 + 30;
+    const status = await near.next(event => event.t === 'status');
+    assert.deepEqual([status.stun, status.slow, status.fraction], [stun*1000, (stun+swordDomainEffect.slowSeconds)*1000, swordDomainEffect.slowFraction]);
+    assert.equal(far.inbox.some(event => event.t === 'status'), false);
+    for (const client of [caster, near, far]) client.ws.close();
+    await presence.close();
+    server.close();
+  }
 });

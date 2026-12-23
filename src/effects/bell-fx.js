@@ -49,16 +49,16 @@ function drawBell(g,t,front,{beat,shown=1,swell=size,lift=0,pulse=0,flash=0,redu
   // Chạm đất thì ngân: thân chuông rung nhẹ rồi lặng.
   if (after>0 && after<1.2 && !reduced) g.rotate(Math.sin(after*34)*.035*Math.exp(-after*4.5));
   if (after<0 && !reduced) for (const [step,opacity] of [[64,.18],[32,.36]]) cell(g,'than',beat,opacity,swell,high+step*fall);
-  cell(g,'than',beat,shown*(solid+calm*(.3+.06*pulse)),swell,high);
+  cell(g,'than',beat,shown*(solid+calm*(.13+.03*pulse)),swell,high);
   if (after>=0) {
     const cut=reduced ? 7 : Math.min(7,Math.floor(after/.055));
     cell(g,'van',cut,solid,swell,high);
     g.globalCompositeOperation='lighter';
-    cell(g,'van',cut,shown*(solid*.8+calm*(.2+.14*pulse)),swell,high);
+    cell(g,'van',cut,shown*solid*.8,swell,high);
     if (after<.12 && !reduced) cell(g,'than',beat,.7*(1-after/.12),swell,high);
     g.globalCompositeOperation='source-over';
   }
-  cell(g,'khien',beat,calm*shown*.8,swell,high);
+  cell(g,'khien',beat,calm*shown*(.85+.15*pulse),swell,high);
   if (flash>0) {
     g.globalCompositeOperation='lighter';
     cell(g,'khien',beat,flash,swell,high);

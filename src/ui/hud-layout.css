@@ -159,7 +159,9 @@
     align-items: flex-end;
     gap: 3px;
   }
-  .hud-root-passives { flex-direction: row }
+  /* Icon đếm nằm trên, năm hành xếp hàng ngay dưới. */
+  .hud-root-passives:not([hidden]) { display: grid; grid-template-columns: repeat(5, auto) }
+  .hud-root-passives > [data-convergence-passive="quy-nguyen"] { grid-column: 1 / -1; justify-self: center }
   .hud-mount-effects { display: flex; gap: 3px }
 
   /* Nút hủy ngắm kiếm không đè lên bảng tính năng. */

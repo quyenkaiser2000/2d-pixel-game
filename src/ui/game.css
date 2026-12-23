@@ -713,6 +713,27 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   border-color: var(--element);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--element) 40%, #071521);
 }
+/* Icon đếm Ngũ Hành: to hơn năm hành, số đã tích nằm giữa. */
+.hud-root-passives > [data-convergence-passive="quy-nguyen"] {
+  --counter-size: calc(var(--root-badge-size) * 1.45);
+  align-self: center;
+  width: var(--counter-size);
+  height: var(--counter-size);
+}
+.hud-convergence-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff6d2;
+  font-size: calc(var(--counter-size) * .62);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 3px #071521, 0 1px 4px #071521, 0 0 8px #071521;
+}
+.hud-root-passives > [data-count]:not([data-count="0"]) .hud-convergence-art { filter: brightness(.58) }
+.hud-root-passives > [data-count="5"] { box-shadow: 0 0 0 2px var(--element), 0 0 10px var(--element) }
 .hud-root-passives [data-state="waiting"] .hud-convergence-art { filter: brightness(.66) }
 .hud-root-passives [data-state="cooldown"] .hud-convergence-art { filter: brightness(.39) }
 .hud-passive-stack .hud-skill-timer {

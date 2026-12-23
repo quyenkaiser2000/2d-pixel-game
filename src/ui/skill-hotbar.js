@@ -143,8 +143,16 @@ export function bindHotbarPassives(list) {
     timer.hidden=true;
     timer.setAttribute('aria-hidden','true');
     item.append(art,timer);
-    return {item,timer};
+    return {item,timer,label};
   });
+  // Icon Quy Nguyên đếm số hành đã tích, đủ năm thì nổ.
+  const [{item:total,label:totalLabel}]=controls;
+  const counter=document.createElement('b');
+  counter.className='hud-convergence-count';
+  counter.hidden=true;
+  counter.setAttribute('aria-hidden','true');
+  total.append(counter);
+  let counted=0;
   list.replaceChildren(...controls.map(({item})=>item));
 
   return hero=>{
@@ -153,6 +161,15 @@ export function bindHotbarPassives(list) {
     if (!visible) return;
     const now=performance.now();
     const cooldown=(hero.ngCooldownUntil??0)-now;
+    const count=cooldown>0?0:Math.min(hero.ngCount??0,fiveElements.length);
+    if (count!==counted) {
+      counter.hidden=!count;
+      setText(counter,String(count));
+      total.dataset.count=count;
+      total.setAttribute('aria-label',count?`${totalLabel} · Đã tích ${count}/${fiveElements.length}`:totalLabel);
+      if (count>counted) counter.animate?.([{transform:'scale(1.7)'},{transform:'none'}],{duration:220,easing:'ease-out'});
+      counted=count;
+    }
     for (const [index,{item,timer}] of controls.entries()) {
       const active=index>0?(hero.ngEffectUntil?.[index-1]??0)-now:0;
       const time=active>0?active:cooldown;

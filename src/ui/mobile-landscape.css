@@ -182,6 +182,8 @@
   .hud-passive-stack {
     right: calc(var(--mobile-right) + var(--mobile-combat-width) + 6px);
   }
+  .hud-root-passives { align-items: center }
+  .hud-root-passives > [data-convergence-passive="quy-nguyen"] { --counter-size: calc(var(--root-badge-size) * 1.2) }
   .hud-hotbar { display: block }
   .hud-skill-bar::before, .hud-skill-bar::after, .hud-actions::before { content: none }
   .hud-dock :is(.hud-slot, .hud-actions > button) {

@@ -32,44 +32,46 @@ function cell(g,name,frame,opacity,scale=size,lift=0) {
 }
 const bellScale=level=>.80+.04*Math.max(1,Math.min(maxArtifactLevel,level));
 
-// Gốc toạ độ ở chân người thi triển. alone: màn xem trước, không có khiên thật vẽ tiếp theo.
-export function drawBellCast(g,t,{reduced,alone}) {
-  g.imageSmoothingEnabled=false;
-  if (reduced) {
-    cell(g,'than',0,.55);
-    cell(g,'van',7,1);
+/* Nhìn từ trên xuống nên chuông úp kín tới vành dưới, người ở bên trong: cả chuông vẽ sau khi vẽ người, úp xong thì thân
+   trong dần. front: false vẽ trước khi vẽ người (chỉ có sóng âm trên đất), true vẽ sau. */
+function drawBell(g,t,front,{beat,shown=1,swell=size,lift=0,pulse=0,flash=0,reduced}) {
+  const fall=reduced ? 1 : span(t,0,land)**2, after=t-land;
+  const high=lift+230*(1-fall), solid=reduced ? 0 : 1-ease(span(t,land+.14,shieldAt+.12)), calm=1-solid;
+  if (!front) {
+    // Sóng âm lan trên mặt đất, dưới chân nhân vật.
+    if (!reduced) for (const start of [land,land+.2]) {
+      const u=(t-start)/.8;
+      if (u>=0 && u<1) cell(g,'am',Math.min(9,Math.floor(u*10)),1,.62);
+    }
     return;
   }
-  for (const start of [land,land+.2]) {
-    const u=(t-start)/.8;
-    if (u>=0 && u<1) cell(g,'am',Math.min(9,Math.floor(u*10)),1,.62);
-  }
-  const fall=span(t,0,land)**2, lift=230*(1-fall), after=t-land;
-  const beat=Math.floor(t*12)%8, solid=1-ease(span(t,shieldAt,shieldAt+.4));
   g.save();
   // Chạm đất thì ngân: thân chuông rung nhẹ rồi lặng.
-  if (after>0) g.rotate(Math.sin(after*34)*.035*Math.exp(-after*4.5));
-  if (after<0) for (const [step,opacity] of [[64,.18],[32,.36]]) cell(g,'than',beat,opacity,size,lift+step*fall);
-  cell(g,'than',beat,solid,size,lift);
+  if (after>0 && after<1.2 && !reduced) g.rotate(Math.sin(after*34)*.035*Math.exp(-after*4.5));
+  if (after<0 && !reduced) for (const [step,opacity] of [[64,.18],[32,.36]]) cell(g,'than',beat,opacity,swell,high+step*fall);
+  cell(g,'than',beat,shown*(solid+calm*(.3+.06*pulse)),swell,high);
   if (after>=0) {
-    const cut=Math.min(7,Math.floor(after/.055)), shine=1-ease(span(t,1.05,1.4));
-    cell(g,'van',cut,shine);
+    const cut=reduced ? 7 : Math.min(7,Math.floor(after/.055));
+    cell(g,'van',cut,solid,swell,high);
     g.globalCompositeOperation='lighter';
-    cell(g,'van',cut,shine*.8*(1-span(after,.4,.75)));
-    if (after<.12) cell(g,'than',beat,.7*(1-after/.12));
+    cell(g,'van',cut,shown*(solid*.8+calm*(.2+.14*pulse)),swell,high);
+    if (after<.12 && !reduced) cell(g,'than',beat,.7*(1-after/.12),swell,high);
     g.globalCompositeOperation='source-over';
-    if (alone) drawLightBell(g,Math.floor(t*9)%8,span(t,shieldAt,shieldAt+.25),size);
+  }
+  cell(g,'khien',beat,calm*shown*.8,swell,high);
+  if (flash>0) {
+    g.globalCompositeOperation='lighter';
+    cell(g,'khien',beat,flash,swell,high);
+    g.globalCompositeOperation='source-over';
   }
   g.restore();
 }
 
-// Chuông ánh sáng: thân đồng mờ cho có khối, nét sáng chạy bên trên, vẫn thấy rõ người bên trong.
-function drawLightBell(g,beat,opacity,scale,lift=0,pulse=0) {
-  cell(g,'than',beat,opacity*(.25+.05*pulse),scale,lift);
-  g.globalCompositeOperation='lighter';
-  cell(g,'van',7,opacity*(.24+.16*pulse),scale,lift);
-  g.globalCompositeOperation='source-over';
-  cell(g,'khien',beat,opacity,scale,lift);
+// Trong trận, chuông do drawBellWard vẽ theo khiên thật. Ở đây chỉ vẽ cho màn xem trước.
+export function drawBellCast(g,t,{reduced,alone}) {
+  if (!alone) return;
+  g.imageSmoothingEnabled=false;
+  for (const front of [false,true]) drawBell(g,t,front,{beat:reduced ? 0 : Math.floor(t*9)%8,reduced});
 }
 
 // Lượng khiên đang còn: người khác lấy từ máy chủ, mình lấy từ trạng thái pháp bảo.
@@ -86,30 +88,31 @@ export function trackBellWard(hero,now) {
   return ward;
 }
 
-export function drawBellWard(g,hero,project,now,reduced) {
+// Gọi hai lần, trước và sau khi vẽ người. Gốc toạ độ x, y ở chân nhân vật.
+export function drawBellWard(g,hero,x,y,now,reduced,front) {
   const treasure=activeArtifact(hero.player?.equipment);
   if (treasure?.id!==bellId) { hero.wardFx=undefined; return; }
   loadBellArt();
   const ward=trackBellWard(hero,now), held=now-ward.since, gone=now-ward.end;
   const active=ward.amount>0;
   if (!active && !(gone<.8)) return;
-  const [x,y]=project(hero.x,hero.y), scale=bellScale(treasure.level);
+  const scale=bellScale(treasure.level), beat=reduced ? 0 : Math.floor(now*9)%8;
   g.save();
   g.translate(x,y);
   g.scale(scale,scale);
   g.imageSmoothingEnabled=false;
-  const beat=reduced ? 0 : Math.floor(now*9)%8;
   if (active) {
     // Sắp hết giờ thì nhấp nháy.
     const waning=reduced ? 0 : span(held,shieldSeconds-.9,shieldSeconds-.6)*(.35+.35*Math.sin(now*22));
-    const shown=span(held,shieldAt,shieldAt+.25)*(1-waning), hit=reduced ? 1 : span(now-ward.hit,0,.26);
-    drawLightBell(g,beat,shown,size*(1+.05*(1-hit)),0,reduced ? 0 : .5+.5*Math.sin(now*3));
-    if (hit<1) {
-      g.globalCompositeOperation='lighter';
-      cell(g,'khien',beat,1-hit,size*(1+.05*(1-hit)));
-      cell(g,'van',7,1-hit);
-    }
-  } else if (ward.broke && !reduced) cell(g,'vo',Math.min(11,Math.floor(gone/.065)),1);
-  else drawLightBell(g,beat,1-span(gone,0,.35),size,14*span(gone,0,.35));
+    const hit=reduced ? 1 : span(now-ward.hit,0,.26), swell=size*(1+.05*(1-hit));
+    drawBell(g,held,front,{beat,shown:1-waning,swell,flash:held>land ? 1-hit : 0,pulse:reduced ? 0 : .5+.5*Math.sin(now*3),reduced});
+  } else if (ward.broke && !reduced) {
+    // Vết nứt chạy trên thân trước, lúc vỡ tung thì lóe sau lưng để vẫn thấy người.
+    const frame=Math.min(11,Math.floor(gone/.065));
+    if (front===frame<3) cell(g,'vo',frame,1);
+  } else {
+    const fade=span(gone,0,.35);
+    drawBell(g,shieldSeconds,front,{beat,shown:1-fade,lift:14*fade,reduced});
+  }
   g.restore();
 }

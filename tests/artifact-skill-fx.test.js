@@ -32,9 +32,10 @@ function render(event,reduced=false) {
 
 const cast={x:10,y:30,tx:120,ty:75,level:maxArtifactLevel,age:.68};
 test('Six artifact effects project to the owner or target, with stable reduced-motion poses',()=>{
-  for(const {id} of artifacts) {
+  // Huyền Kim Chung vẽ bằng hình, theo khiên thật: xem bell-fx.test.js.
+  for(const {id} of artifacts.filter(({id})=>id!=='huyen-chung')) {
     const event={...cast,id};
-    const self=id==='thanh-lien'||id==='huyen-chung';
+    const self=id==='thanh-lien';
     const first=render(event);
     assert.deepEqual(first[0],['translate',...(self?[10,30]:[120,75])]);
     assert.deepEqual(first,render(event));

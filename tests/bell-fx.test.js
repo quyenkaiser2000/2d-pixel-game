@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {trackBellWard} from '../src/effects/bell-fx.js';
 
@@ -24,4 +25,11 @@ test('Người khác thấy khiên theo số máy chủ gửi, không lẫn vớ
   assert.equal(trackBellWard(hero,1).amount,120);
   hero.artifactWard=0;
   assert.equal(trackBellWard(hero,2).broke,true);
+});
+
+test('Người ở bên trong chuông: sóng âm vẽ trước người, chuông vẽ sau người',()=>{
+  const source=readFileSync(new URL('../src/characters/render-swordsman.js',import.meta.url),'utf8');
+  const wave=source.indexOf('drawBellWard(ctx,hero,0,floor'), body=source.indexOf('ctx.scale(spriteScale,spriteScale)'),
+    bell=source.indexOf('drawBellWard(ctx,hero,...project');
+  assert.ok(wave>0 && wave<body && body<bell);
 });

@@ -396,6 +396,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if(stepLift && !height && !dash.active && fight.index<0 && !reducedEffects.matches)
       walkLift=stepLift(hero);
     if (flying) hero.flightLift=height;
+    // Chuông úp trên mặt đất, không bay theo người.
+    let floor=0;
     if (height>0) {
       ctx.save();
       ctx.globalAlpha*=1-Math.min(.45,height/65);
@@ -403,6 +405,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
       const elevated=project(hero.x,hero.y,height);
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
+      floor=ground[1]-elevated[1];
     } else shadow();
     const flightDirection=hero.stride ? hero.moveDirection??hero.direction : hero.direction;
     if (flying && onMirror) drawMirror(ctx,flightDirection,t,look,hero.stride);
@@ -427,6 +430,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       !acting || (hit.heavy || !sword) && age < 105);
     drawBreakthrough(ctx,rite,atlases.swordArtAtlas,false);
     drawArtifactOrbit(ctx,hero,now,reducedEffects.matches,crowded());
+    drawBellWard(ctx,hero,0,floor,now,reducedEffects.matches,false);
     ctx.save();
     if (rite?.lift) ctx.translate(0,-rite.lift);
     // Keep input and ground position live while the posed sprite reacts to contact.
@@ -493,7 +497,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
-    drawBellWard(ctx,hero,project,now,reducedEffects.matches);
+    drawBellWard(ctx,hero,...project(hero.x,hero.y),now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
     drawPetReadout(ctx,pet,project,now,reducedEffects.matches);
   }

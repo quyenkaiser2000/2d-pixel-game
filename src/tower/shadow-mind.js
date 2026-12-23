@@ -10,11 +10,12 @@ import {daoAim} from '../skills/dao-combat.js';
    2. đối thủ đang hở (choáng, đang kẹt trong chiêu, vừa hết thể lực) thì tung chiêu nặng nhất kịp trúng;
    3. đối thủ đang bật hộ thể thì dùng chiêu rẻ để phá, giữ chiêu nặng lại;
    4. không có gì thì giữ khoảng cách, đi vòng, áp sát chém thường khi có cơ hội.
-   Nó chỉ gửi lệnh như bàn phím. Bậc càng cao thì phản xạ càng nhanh, ngắm càng chuẩn và càng ít bỏ sót. */
+   Nó chỉ gửi lệnh như bàn phím. Bậc càng cao thì phản xạ càng nhanh, ngắm càng chuẩn và càng ít bỏ sót.
+   react: giây từ lúc thấy đòn tới lúc phản ứng. miss: tỷ lệ bỏ sót một đòn. breath: né xong bao lâu mới né tiếp được. */
 const levels = [
-  {react:.26,think:.16,aimError:16,miss:.12,patience:.40,press:.75},
-  {react:.20,think:.12,aimError:9,miss:.05,patience:.45,press:.88},
-  {react:.14,think:.08,aimError:4,miss:.01,patience:.48,press:1}
+  {react:.33,think:.20,aimError:18,miss:.42,breath:2,patience:.40,press:.65},
+  {react:.28,think:.16,aimError:15,miss:.31,breath:1.5,patience:.43,press:.76},
+  {react:.24,think:.13,aimError:12,miss:.22,breath:1.2,patience:.45,press:.85}
 ];
 const arena = {left:112,right:848,top:90,bottom:550};
 const inside = p => p.x>=arena.left && p.x<=arena.right && p.y>=arena.top && p.y<=arena.bottom;
@@ -80,10 +81,15 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
     return best;
   }
 
+  // Né xong phải lấy lại nhịp mới né đòn khác được. Đây là chỗ hở để người chơi nhử rồi đánh tiếp.
+  let dodging, breathUntil = 0;
   function defend() {
-    const threats = foe.combat.threats().filter(t=>noticed(t));
+    const seen = foe.combat.threats().filter(t=>noticed(t));
+    if (dodging && !seen.some(t=>t.center===dodging)) { dodging = undefined; breathUntil = clock+skill.breath; }
+    const threats = clock<breathUntil ? [] : seen;
     const mine = threats.filter(t=>t.homing ? t.start<.9 : t.inside(me,6));
     if (!mine.length || self.guarding()) return false;
+    dodging ??= mine[0].center;
     const {combat} = self, dashReady = me.stamina>=20 && combat.dash.cooldown<=.02 && !combat.dash.active;
     const guard = self.arsenal().find(s=>s.action==='sword-guard' && self.canCast(s));
     const worst = mine.reduce((a,b)=>b.power>a.power ? b : a);

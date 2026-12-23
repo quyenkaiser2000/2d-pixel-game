@@ -912,6 +912,27 @@ const testDungeonRooms=positionFor=>({
     expiresAt:Date.now()+60_000,position:positionFor(account)})
 });
 
+test('Băng Mạch chỉ mở thẳng Hồ Lõi cho phòng thử boss của admin local',async t=>{
+  const {rooms,spawn,iceVeinMapId:m}=await import('../src/maps/dong-bang-mach/layout.js');
+  const server=createServer();
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {name,accountId:name,localAdmin:name==='admin',play:{}};
+  },testDungeonRooms(()=>undefined),{strictTravel:true});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await multiplayer.close();await new Promise(resolve=>server.close(resolve));});
+  for(const name of ['admin','member']){
+    const peer=await open(server.address().port,name);
+    peer.send({t:'map',m:'tong-mon',request:1});
+    await peer.next(e=>e.t==='travel-result' && e.position);
+    peer.send({t:'map',m,request:2,preview:'boss'});
+    const result=await peer.next(e=>e.t==='travel-result' && e.request===2);
+    const preview=name==='admin';
+    assert.deepEqual(result.position,preview?{x:rooms.lake.x,y:rooms.lake.y+170}:{x:spawn[0],y:spawn[1]});
+    assert.deepEqual(result.iceProgress,{crystal:preview,bats:preview?3:0,camp:preview});
+  }
+});
+
 test('Hồ Lõi: kéo hướng Phá Phong Kiếm giữ quãng cố định, bấm nhanh vẫn lao qua boss',async t=>{
   const m='dong-bang-mach';
   const {home}=(await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;
@@ -947,10 +968,11 @@ test('Hồ Lõi: kéo hướng Phá Phong Kiếm giữ quãng cố định, bấ
   }
 });
 
-test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gây chảy máu và không mở cổng Hồ Lõi', async t=>{
+test('Hang Dơi Hàn Dực: đòn chém làm mất máu dơi trong phòng, cú lao gây chảy máu và không mở cổng Hồ Lõi', async t=>{
   const map='dong-bang-mach';
-  const origin={x:2454,y:1777};
-  const positionFor=name=>name==='observer'?{x:2290,y:1834}:origin;
+  const {iceBatCampEntrance:{x,y}}=await import('../src/maps/dong-bang-mach/bat-rules.js');
+  const origin={x:x-42,y};
+  const positionFor=name=>name==='observer'?{x:x-206,y:y+57}:origin;
   const server=createServer();
   const multiplayer=attachPresence(server,req=>{
     const name=req.headers['x-test-account'];
@@ -976,6 +998,7 @@ test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gâ
     .catch(()=>assert.fail('Thiếu sát thương đòn chém trong gói bãi dơi'));
   assert.equal(local.iceBats[0].hp,shared.iceBats[0].hp);
   assert.equal(local.iceBoss.phase,'idle');
+  assert.deepEqual(local.me.iceProgress,{crystal:true,bats:0,camp:false});
   // Mỗi tổ đội có bãi dơi riêng: phòng khác không mất máu theo.
   const otherRun=await other.next(m=>m.iceBats && m.at>=local.at);
   assert.equal(otherRun.iceBats[0].hp,otherRun.iceBats[0].maxHp);
@@ -1043,10 +1066,50 @@ test('Hồ Lõi: mỗi tổ đội có boss riêng và bỏ sát thương client
   assert.ok((await fighter.next(m=>m.iceBoss && m.me.h<360,4000)).me.h<360);
 });
 
+test('Băng Mạch chia sẻ ba ấn dơi giữa đồng đội và giữ nguyên khi người chơi kết nối lại',async t=>{
+  const map='dong-bang-mach';
+  const {createIceBatCamp}=await import('../scripts/pve-ice-bats.mjs');
+  const homes=createIceBatCamp(()=>{}).map(bat=>bat.target());
+  const positionFor=name=>{
+    const home=homes[Number(name)];
+    return home && {x:home.x-42,y:home.y};
+  };
+  const server=createServer();
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {accountId:name,name,play:{},stats:{attack:5000,defense:12,maxHp:600,maxQi:120,maxStamina:120}};
+  },testDungeonRooms(positionFor));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await multiplayer.close();await new Promise(resolve=>server.close(resolve));});
+  const connect=async name=>{
+    const peer=await open(server.address().port,name);
+    peer.send({t:'map',m:map});
+    await peer.next(event=>event.iceBats);
+    peer.send({t:'s',m:map,q:1,move:[0,0],d:1});
+    return peer;
+  };
+  const [other,...team]=await Promise.all(['other','0','1','2'].map(connect));
+  await team[0].next(event=>event.p?.length===2);
+  for(const peer of team)peer.send({t:'s',m:map,q:2,move:[0,0],d:1,f:[0,1,.02]});
+  await new Promise(resolve=>setTimeout(resolve,95));
+  for(const peer of team){
+    peer.send({t:'s',m:map,q:3,move:[0,0],d:1,f:[0,1,.159]});
+    peer.send({t:'melee',m:map});
+  }
+  const finished=await Promise.all(team.map(peer=>peer.next(e=>e.me?.iceProgress?.bats===3)));
+  for(const msg of finished)assert.deepEqual(msg.me.iceProgress,{crystal:true,bats:3,camp:false});
+  const untouched=await other.next(e=>e.iceBats && e.at>=finished[0].at);
+  assert.deepEqual(untouched.me.iceProgress,{crystal:false,bats:0,camp:false});
+  await new Promise(resolve=>{team[0].ws.once('close',resolve);team[0].ws.close();});
+  const back=await connect('0');
+  assert.equal((await back.next(e=>e.iceBats)).me.iceProgress.bats,3);
+});
+
 test('Hồ Lõi: ba người cùng trận nhận đúng kết quả riêng của cùng một đòn', async t => {
   const map='dong-bang-mach';
   const server=createServer();
-  const spots={tank:{x:1565,y:660},guard:{x:1410,y:690},dodge:{x:1610,y:880}};
+  const {iceBoss:{home:{x,y}}}=await import('../src/maps/dong-bang-mach/boss-rules.js');
+  const spots={tank:{x:x-115,y},guard:{x:x-270,y:y+30},dodge:{x:x-70,y:y+220}};
   const multiplayer=attachPresence(server,req=>{
     const name=req.headers['x-test-account'];
     return {accountId:name,name,play:{},location:{map,...spots[name]},learnedSkills:['kiem-khi-ho-the'],

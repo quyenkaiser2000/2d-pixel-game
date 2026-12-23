@@ -126,7 +126,7 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
     ctx.restore();
   }
 
-  function draw(ctx,time) {
+  function draw(ctx,time,entryAge=-1) {
     if (!state || !image || (!state.hp && state.respawnMs<43_000)) return;
     const {x,y,lift,facing,phase,flash,hp}=state;
     const moving=phase==='chase'||phase==='charge';
@@ -140,6 +140,11 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
     ellipse(ctx,'#132d4749',x,y+7,110*shadow,27*shadow);
     drawBossLockRing(ctx,x,y,iceBoss.hitRadius,iceBoss.hitRadius,time);
     ctx.globalAlpha=hp?1:fall;
+    if(phase==='idle'&&!reducedEffects.matches&&entryAge>=0&&entryAge<1.15){
+      const rise=clamp((entryAge-.23)/.92,0,1);
+      ctx.beginPath();ctx.rect(x-220,y-236,440,246);ctx.clip();
+      ctx.translate(0,196*(1-rise)**2-23*Math.sin(Math.PI*rise));
+    }
     ctx.translate(Math.round(x),Math.round(y-lift));
     ctx.scale(facing,1);
     if (flash && !reducedEffects.matches) ctx.filter='brightness(1.34)';

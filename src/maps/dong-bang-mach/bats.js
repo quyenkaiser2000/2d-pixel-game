@@ -1,4 +1,4 @@
-import {mapWidth, rooms} from './layout.js';
+import {mapWidth, rooms,projectY} from './layout.js';
 
 const frames=7, tile=88;
 const tau=Math.PI*2;
@@ -17,7 +17,8 @@ const span=centerX+72; // Covers the sprite radius and lateral drift past both m
 export function createCaveBats(sheet) {
   if (!sheet) return () => {};
   return function drawBats(g,{left,top,right,bottom},time) {
-    for(const {y,arc,duration,gap,start,count,size} of roosts) {
+    for(const {y:ground,arc,duration,gap,start,count,size} of roosts) {
+      const y=projectY(centerX,ground);
       if(y+Math.max(arc,0)+70<top || y+Math.min(arc,0)-70>bottom) continue;
       const cycle=duration+gap, elapsed=time+start;
       const pass=Math.floor(elapsed/cycle);

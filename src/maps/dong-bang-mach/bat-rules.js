@@ -1,7 +1,11 @@
+import {rooms} from './layout.js';
+
 export const iceBatName='Hàn Dực Băng Bức';
 export const iceBatIds=['ice-bat-1','ice-bat-2','ice-bat-3'];
-export const iceBatCampEntrance={x:2496,y:1777};
+const {x,y,rx,ry}=rooms.bats;
+export const iceBatCampEntrance={x:x-210,y};
+export const iceScaleSite={x:x+450,y:y+190};
 
-export function inIceBatCamp(x,y) {
-  return ((x-2690)/530)**2+((y-1795)/365)**2<=1;
+export function inIceBatCamp(px,py) {
+  return ((px-x)/rx)**2+((py-y)/ry)**2<=1;
 }

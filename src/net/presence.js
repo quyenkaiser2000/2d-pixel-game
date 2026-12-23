@@ -117,6 +117,8 @@ function connect() {
         else if (data.message) reject(new Error(data.message));
         else {
           if(data.trial)trialState=data.trial;
+          // Gate checks also run while the map is loading, before the first world snapshot.
+          if (data.iceProgress) me={...me,iceProgress:data.iceProgress};
           resolve(data.position);
         }
       } else if (data.m===mapId && data.position) positionCorrection=data.position;

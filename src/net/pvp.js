@@ -566,16 +566,18 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const {hitRadius,bodyHalfLength}=bossRules();
       const worldX=presence.worldBoss().x;
       const pickX=bodyHalfLength?Math.max(worldX-bodyHalfLength,Math.min(worldX+bodyHalfLength,x)):boss.x;
-      if (Math.hypot(pickX-x,boss.y-55-y)<Math.max(108,hitRadius)) {
+      const pickY=presence.map()===iceVeinMapId && renderOptions.project
+        ? renderOptions.project(boss.x,boss.y)[1]-(boss.lift??0) : boss.y;
+      if (Math.hypot(pickX-x,pickY-55-y)<Math.max(108,hitRadius)) {
         setLock(bossRules().id);
         showLock();
         return true;
       }
     }
     // Mouse picks are in projected space. Only ground navigation reverses the lift.
-    const projectHunt=['van-moc','xich-diem','thien-loi'].includes(presence.map()) && renderOptions.project;
+    const projectHunt=['van-moc','xich-diem','thien-loi',iceVeinMapId].includes(presence.map()) && renderOptions.project;
     const bat=nearbyBats(batLockRange).concat(nearbyHunts()).find(bat=>{
-      const [px,py]=projectHunt && bat.huntTarget ? projectHunt(bat.x,bat.y) : [bat.x,bat.y];
+      const [px,py]=projectHunt ? projectHunt(bat.x,bat.y) : [bat.x,bat.y];
       return Math.hypot(px-x,py-(bat.lift ?? 0)-y)<=Math.max(30,bat.radius);
     });
     if (bat) {

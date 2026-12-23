@@ -1,9 +1,9 @@
 import {canvas} from '../../engine/pixels.js';
 import {floorAt, isBossRoom, mapWidth, mapHeight} from './layout.js';
 
-const step = 8;
+const step = 16;
 const columns = Math.ceil(mapWidth/step), rows = Math.ceil(mapHeight/step);
-const radius = 224;
+const radius = 436;
 const rim = 24;
 
 export function createExploration(terrainAt = floorAt) {

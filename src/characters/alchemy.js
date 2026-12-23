@@ -13,7 +13,7 @@ export const alchemyMaterials = {
   'tuyet-lien': 'Tuyết Liên Tử', 'bang-tam': 'Băng Tàm Dịch', 'tru-dam': 'Trư Vương Đởm'
 };
 export const alchemyMaterialSources = {
-  herb: 'Linh Dược Các · Tông Môn',
+  herb: 'Linh Dược Các · Tông Môn, Dược Cốc · Động Băng Mạch',
   core: 'Tuyết Lang · Rừng Tuyết',
   frost: 'Băng Tàm, Tuyết Đinh Tinh Anh · Động Băng Mạch',
   'tuyet-lien': 'Bạch Vĩ Thử · Hang Thử Sương, Rừng Tuyết',

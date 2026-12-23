@@ -1,6 +1,8 @@
 import {canvas, clamp, ellipse, pixel, randomFrom} from '../../engine/pixels.js';
 import {bossLock} from '../../net/boss-lock.js';
 
+import {projectY} from './layout.js';
+
 const tile=88, frameCount=7, tau=Math.PI*2;
 const windupLength=750, diveLength=420;
 const sprayColors=['#ff5555','#e53246','#c4213d','#fa6b64'];
@@ -17,21 +19,24 @@ function paintCaveBat(sheet) {
     const upper=clamp((71-y)/60,0,1);
     const side=clamp((x%tile-14)/61,0,1);
     const grain=((x+y)&1)*2;
+    // Carve a cold rim into the existing wing silhouette once, in atlas space.
+    // Alpha is unchanged throughout this pass, including on the folded frames.
+    const wing=Math.abs(x%tile-44)>8;
+    const top=y>0&&!pixels[i-art.width*4+3];
+    const edge=wing&&(x%tile>0&&!pixels[i-1] || x%tile<tile-1&&!pixels[i+7]);
+    const rim=(top?1:edge?.47:0)*(.48+upper*.52);
     if(r>200) {
       pixels[i]=255;
       pixels[i+1]=grain?133:68;
       pixels[i+2]=grain?148:104;
     } else if(r>80) {
-      // Only upward-facing wing edges pick up the pale light in the cave.
-      const rim=y>0 && pixels[i-art.width*4+3]===0 && (x%tile<37 || x%tile>55);
-      const light=rim ? 27*upper : 0;
-      pixels[i]=50+upper*38+side*12+grain+light;
-      pixels[i+1]=65+upper*46+side*12+grain+light*1.5;
-      pixels[i+2]=94+upper*51+side*16+grain+light*1.7;
+      pixels[i]=76+upper*46+side*12+grain+rim*60;
+      pixels[i+1]=102+upper*56+side*12+grain+rim*84;
+      pixels[i+2]=151+upper*64+side*16+grain+rim*64;
     } else {
-      pixels[i]=19+upper*17+grain;
-      pixels[i+1]=22+upper*17+grain;
-      pixels[i+2]=41+upper*23+grain;
+      pixels[i]=22+upper*21+grain+rim*82;
+      pixels[i+1]=24+upper*24+grain+rim*126;
+      pixels[i+2]=52+upper*43+grain+rim*148;
     }
   }
   g.putImageData(frame,0,0);
@@ -47,6 +52,20 @@ function visible(bounds,x,y,pad) {
 }
 
 const seen=()=>true;
+const projected=p=>({...p,y:projectY(p.x,p.y)});
+
+function projectBat(bat){
+  const shown=projected(bat);
+  if(bat.attack){
+    const a=bat.attack;
+    const end=projectY(a.x+a.dx*a.length,a.y+a.dy*a.length);
+    const y=projectY(a.x,a.y);
+    const length=Math.hypot(a.dx*a.length,end-y);
+    shown.attack={...a,y,landing:a.landing&&projected(a.landing),
+      ...(length>0?{length,dx:a.dx*a.length/length,dy:(end-y)/length}:{})};
+  }
+  return shown;
+}
 
 function batScale(bat) {
   return clamp(bat.radius/32,.85,1.35);
@@ -186,7 +205,8 @@ export function createBatCampArt(sheet,reducedEffects) {
   }
 
   function drawGround(g,bounds,time) {
-    for(const bat of bats.values()) {
+    for(const source of bats.values()) {
+      const bat=projectBat(source);
       const {x,y,phase,hp,attack}=bat;
       const scale=batScale(bat);
       const near=visible(bounds,x,y,138*scale);
@@ -207,10 +227,12 @@ export function createBatCampArt(sheet,reducedEffects) {
 
   function drawBats(g,bounds,time,minY=-Infinity,maxY=Infinity,canSee=seen) {
     if(!art) return;
-    for(const bat of bats.values()) {
+    for(const source of bats.values()) {
+      if(source.y<minY||source.y>=maxY||!canSee(source.x,source.y))continue;
+      const bat=projectBat(source);
       const {x,y,phase,hp,maxHp,attack}=bat;
       const batSize=batScale(bat);
-      if(y<minY || y>=maxY || !visible(bounds,x,y,160*batSize) || !canSee(x,y)) continue;
+      if(!visible(bounds,x,y,160*batSize))continue;
       const age=ageOf(bat,time);
       if(!hp && age>720) continue;
       const reduced=reducedEffects.matches;
@@ -267,6 +289,9 @@ export function createBatCampArt(sheet,reducedEffects) {
 
   function drawBleeding(g,hero,hit,bleed,time) {
     const reduced=reducedEffects.matches;
+    if(!hit&&!bleed)return;
+    hero=projected(hero);
+    if(hit&&Number.isFinite(hit.y))hit=projected(hit);
     const hipY=hero.y-(hero.jumpHeight??hero.lift??0)-16;
     g.save();
     if(hit) {

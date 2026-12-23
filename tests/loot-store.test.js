@@ -9,7 +9,8 @@ import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equipment.js';
 import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
 import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
-import {tideExchange} from '../src/maps/harvest-sites.js';
+import {harvestSites,tideExchange} from '../src/maps/harvest-sites.js';
+import {canCrossIce,zoneAt} from '../src/maps/dong-bang-mach/layout.js';
 import {craneBait,craneFeather,craneFeedPlan,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,
   craneXpThresholds,mountSlotCount,restoreCraneRoster} from '../src/characters/crane.js';
 import {deerFood,deerJourney,deerProfile,restoreDeerRoster} from '../src/characters/deer.js';
@@ -27,9 +28,9 @@ async function fixture(t) {
     return {id:account.id,hash,tab,save:async (rev,player)=>store.save(hash,rev,snapshotPlayer(player),rev?tab:undefined,{trusted:true}),
       read:()=>store.publicAccount(account)};
   }
-  async function playerAccount(hash,prepare) {
+  async function playerAccount(hash,prepare,save={}) {
     const result=await account(hash);
-    const {player}=restorePlayer({tier:'truc-co-1'});
+    const {player}=restorePlayer({tier:'truc-co-1',...save});
     prepare?.(player);
     assert.equal((await result.save(0,player)).status,200);
     assert.equal((await store.play(hash,tab,'claim')).status,200);
@@ -37,6 +38,27 @@ async function fixture(t) {
   }
   return {store,db,playerAccount};
 }
+
+test('Dược Cốc cho hái Linh thảo trước khi mở ấn, kiểm tra vị trí và thời gian mọc lại',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('hai-linh-thao',undefined,{
+    spiritRoots:{awakened:true,rootIds:['kim']},
+    cultivation:{initiation:{element:'kim',learned:true}}
+  });
+  const {map,x,y,id}=harvestSites.find(site=>site.id==='duoc-coc-linh-thao');
+  assert.equal(zoneAt(x,y),'Dược Cốc');
+  assert.ok(canCrossIce(x,y,{crystal:false,bats:0}));
+  const herbs=()=>restorePlayer(who.read().progress).player.cultivation.initiation.alchemy.materials.herb;
+  const gather=live=>store.loot(who.hash,who.tab,{action:'harvest',id,live,revision:who.read().revision});
+  const before=herbs();
+  const beginner=await playerAccount('chua-hoc-phap-quyet');
+  assert.equal((await store.loot(beginner.hash,beginner.tab,{action:'harvest',id,
+    live:{map,x,y},revision:beginner.read().revision})).status,409);
+  assert.equal((await gather({map,x:x-100,y})).status,409);
+  assert.equal((await gather({map,x,y})).status,200);
+  assert.equal((await gather({map,x,y})).status,409);
+  assert.equal(herbs(),before+1);
+});
 
 test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất qua nuôi cấp và tiến hóa',async t=>{
   const {store,playerAccount}=await fixture(t);

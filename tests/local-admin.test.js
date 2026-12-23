@@ -26,11 +26,11 @@ test('Admin local chỉ sửa bản sao và từ chối phiên ngoài quyền',a
   const claim=async()=>assert.equal((await trial.play(hash,tab,'claim')).status,200);
   await claim();
   assert.equal(act('stones',{amount:-1}).status,400);
-  const dungeon=action=>trial.partyDungeons(hash,tab,{action,id:'dong-bang-mach',mode:0});
+  const dungeon=action=>trial.partyDungeons(hash,tab,{action,id:'dong-bang-mach',mode:0,solo:action==='enter'});
   for(let i=0;i<5;i++){
     dungeon('create');
-    dungeon('ready');
     const view=dungeon('enter');
+    assert.equal(view.status,200,view.message);
     assert.ok(view.items.every(item=>item.unlimited && item.used===0));
     const run=trial.dungeonRun(account.id,'dong-bang-mach'),now=Date.now();
     assert.ok(trial.enterDungeonRun(run.id,account.id,now));

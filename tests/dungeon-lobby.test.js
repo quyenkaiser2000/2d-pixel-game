@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createSocial,sqliteSocialSchema,socialQuery} from '../scripts/social.mjs';
-import {runSqlite,sqlitePartySchema,managePartyDungeons} from '../scripts/party-dungeons.mjs';
+import {runSqlite,sqlitePartySchema,managePartyDungeons,findDungeonRun,saveDungeonPosition} from '../scripts/party-dungeons.mjs';
+import {createIcePassage} from '../scripts/pve-ice-passage.mjs';
+import {iceCheckpoint,spawn} from '../src/maps/dong-bang-mach/layout.js';
 
 const dungeon='dong-bang-mach';
 function setup(t){
@@ -26,6 +28,33 @@ function setup(t){
   };
   return {db,players,run,connect,party:(id,action,deadline)=>runSqlite(db,managePartyDungeons(id,{action,id:dungeon,deadline},now))};
 }
+
+test('Vị trí lượt cũ của Băng Mạch giữ đúng chặng sau khi đảo chiều, các bí cảnh khác giữ nguyên',t=>{
+  const {db}=setup(t);
+  const read=id=>runSqlite(db,findDungeonRun(1,id,100)).position;
+  const stored=id=>db.prepare('select y from dungeon_run_members where run_id=? and account_id=1').get(id).y;
+  for(const [id,run] of [[dungeon,'ice'],['thien-loi','storm']]){
+    db.prepare('insert into dungeon_runs(id,dungeon_id,expires_at) values(?,?,1000)').run(run,id);
+    db.prepare('insert into dungeon_run_members(run_id,account_id,entered_at) values(?,1,50)').run(run);
+    assert.equal(read(id),undefined);
+    db.prepare('update dungeon_run_members set x=2670,y=840 where run_id=?').run(run);
+  }
+  const passage=createIcePassage();
+  assert.deepEqual(read(dungeon),{x:spawn[0],y:spawn[1]});
+  passage.restore(read(dungeon));
+  assert.deepEqual(passage.progress,{crystal:false,bats:0,camp:false});
+  assert.deepEqual(read('thien-loi'),{x:2670,y:840});
+
+  const point={x:iceCheckpoint.x+.3,y:iceCheckpoint.y-.5};
+  runSqlite(db,saveDungeonPosition('ice',1,point));
+  assert.equal(stored('ice'),5870);
+  assert.deepEqual(read(dungeon),iceCheckpoint);
+  passage.restore(read(dungeon));
+  assert.deepEqual(passage.progress,{crystal:true,bats:3,camp:true});
+  runSqlite(db,saveDungeonPosition('storm',1,point));
+  assert.equal(stored('storm'),iceCheckpoint.y);
+  assert.deepEqual(read('thien-loi'),iceCheckpoint);
+});
 
 test('Sảnh bí cảnh: đăng tuyển, từ chối, duyệt, xác nhận lại, kết nối lại và chống vào phòng đang chạy',async t=>{
   const {run,db,players,connect,party}=setup(t);

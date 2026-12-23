@@ -1,21 +1,23 @@
-import {centeredView} from '../../engine/player-camera.js';
-import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
-import {gameFont} from '../../engine/game-font.js';
-import {mountZoomTarget} from '../mount-camera.js';
-import {createViewZoom} from '../../engine/view-zoom.js';
-import {beds, canWalk, iceVeinMapId, isBossRoom, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
-import {createTerrain, footingPalette} from './terrain.js';
-import {drawGardenWater, drawLakeIce, drawMineCart} from './branch-details.js';
+import {createIceCamera} from './ice-camera.js';
+import {canvasViewport,clamp} from '../../engine/pixels.js';
+import {canCrossIce,iceVeinMapId,isBossRoom,landmarks,beds,mapHeight,mapWidth,rooms,spawn,zoneAt,
+  project,projectY,groundPointAt,elevation,iceStageAt} from './layout.js';
+import {drawBeds,mineProps} from './branch-details.js';
+import {createTerrain} from './terrain.js';
+import {createGroves} from './groves.js';
+import {createIceHalls} from './ice-halls.js';
+import {eaves} from './halls-temple.js';
+import {createCaveDrips} from './lake-drips.js';
+import {createFireflies} from './cave-fireflies.js';
 import {createCaveAtmosphere} from './atmosphere.js';
+import {createCaveSound} from './cave-sound.js';
 import {createCaveBats} from './bats.js';
-import {createLakeDrips} from './lake-drips.js';
 import {createLakeSnow} from './lake-snow.js';
-import {createPropEffects} from './prop-effects.js';
+import {createIceOverview,iceMarkers,drawIceOverlay} from './ice-overview.js';
 import {createExploration, createFog} from './fog.js';
 import {createIceBossRenderer} from './boss-renderer.js';
 import {createVictoryPortal} from './victory-portal.js';
 import {createBatCampArt} from './bat-camp-art.js';
-import {iceBatCampEntrance} from './bat-rules.js';
 import {presence} from '../../net/presence.js';
 import {setText} from '../../ui/hud.js';
 
@@ -30,206 +32,148 @@ function portalAge() {
   return (boss.phaseAgeMs+Math.max(0,performance.now()-boss.receivedAt))/1000;
 }
 
-const plants=beds.flatMap(({x,y,w,h},bedIndex)=>{
-  const plants=[];
-  const columns=Math.floor((w-10)/25);
-  for (const row of [-1,1]) for (let column=0;column<columns;column++) {
-    const offset=(column-(columns-1)/2)*25+(row<0?4:-3);
-    const size=24+(bedIndex+column*3+(row+1)*2)%8;
-    plants.push({x:x+offset,y:y+row*h*.24+(column%2)*3,w:size,h:size+2,sprite:'herb'});
-  }
-  return plants;
-});
-const objects=[...obstacles,...plants].sort((a,b)=>a.y-b.y);
-const caveLandmarks=[...landmarks,{type:'cave',name:'Hang Dơi Hàn Dực',...iceBatCampEntrance}];
-const signs=[[840,1105,'Cửa Động'],[840,668,'Bãi Nghỉ'],[840,470,'Hồ Lõi']].map(([sx,sy,label])=>{
-  const [x,y]=toWorldPoint([sx,sy]);
-  return {x,y,label};
-});
 
-function drawSigns(g) {
-  g.save();
-  g.font=gameFont(15);
-  g.textAlign='center';
-  g.textBaseline='middle';
-  for (const {x,y,label} of signs) {
-    const half=Math.ceil(g.measureText(label).width/2)+12;
-    g.fillStyle='#141622';
-    g.fillRect(x-half-2,y-13,half*2+4,26);
-    g.fillStyle='#3b3440';
-    g.fillRect(x-half,y-11,half*2,22);
-    g.strokeStyle='#78666c';
-    g.strokeRect(x-half+.5,y-10.5,half*2-1,21);
-    g.fillStyle='#e6d4a6';
-    g.fillText(label,x,y);
-  }
-  g.restore();
+const closed={crystal:false,bats:0,camp:false};
+const current=()=>presence.me()?.iceProgress??closed;
+const stepText=[
+  'Theo mạch sáng lên Dược Cốc','Qua suối, tìm Mỏ Hàn Tinh',
+  'Đến gần tinh trụ giữa mỏ','Hạ Hàn Dực Băng Bức',
+  'Lên cầu phía bắc','Qua cầu đến Hồ Lõi','Hạ Hàn Băng Huyền Thú'
+];
+function direction(hero,p){
+  const n=iceStageAt(hero.x,hero.y);
+  const label=n===3&&p.crystal?'Phong ấn đã mở · Lên hang dơi':
+    n===4?p.bats>=3?'Đủ ba ấn · Đi về phía tây':stepText[3]+' · '+p.bats+'/3':
+    n===5?(p.camp?'Đã lưu mốc · Qua cầu phía bắc':'Tìm lửa trại phía tây'):
+    n===7&&portalAge()>=0?'Qua cổng giữa hồ':stepText[n-1];
+  return n+'/7 · '+label;
 }
 
-export function createMap(ctx, atlases, player) {
-  const exploration=explorationByPlayer.get(player) ?? createExploration();
-  if (player) explorationByPlayer.set(player,exploration);
-  const fog=createFog(exploration);
-  const ground=createTerrain(objects);
-  const props=createPropEffects(objects,atlases);
-  const drawAtmosphere=createCaveAtmosphere();
-  const drawBats=createCaveBats(atlases.caveBat);
-  const drawLakeDrips=createLakeDrips();
-  const drawLakeSnow=createLakeSnow();
-  const victory=createVictoryPortal();
-  const rockVariants=new Map();
-  for (const item of obstacles) {
-    if (item.sprite!=='boulder' && item.sprite!=='crystals') continue;
-    const source=atlases[item.sprite];
-    if (!source) continue;
-    const [shade,stone]=footingPalette(item);
-    const key=item.sprite+stone;
-    if (rockVariants.has(key)) continue;
-    const sprite=canvas(source.width,source.height), g=sprite.getContext('2d');
-    g.drawImage(source,0,0);
-    g.globalCompositeOperation='source-atop';
-    const grade=g.createLinearGradient(0,0,0,sprite.height);
-    grade.addColorStop(0,`${stone}24`);
-    grade.addColorStop(.57,`${stone}1c`);
-    grade.addColorStop(1,`${shade}4d`);
-    g.fillStyle=grade;
-    g.fillRect(0,0,sprite.width,sprite.height);
-    rockVariants.set(key,sprite);
-  }
+export function createMap(ctx,atlases,player){
+  const exploration=explorationByPlayer.get(player)??createExploration();
+  if(player)explorationByPlayer.set(player,exploration);
+  const fog=createFog(exploration),terrain=createTerrain(),halls=createIceHalls();
+  const air=createCaveAtmosphere(),sound=createCaveSound(),drawBats=createCaveBats(atlases.caveBat);
+  const snow=createLakeSnow(),victory=createVictoryPortal();
+  const groves=createGroves(),drips=createCaveDrips(groves,eaves);
+  const fireflies=createFireflies(drips.pools);
+  const props=[...halls.objects,...mineProps(),...groves,...drips.hangers].map(o=>({...o,foot:projectY(o.x,o.y),fade:0}));
+  const {lake}=rooms;
+  // The entire lake is one level. Draw ground-space combat shapes and the
+  // exit under the same translation to keep damage, targeting and art aligned.
+  const lakeHeight=elevation(lake.x,lake.y),lakeFoot=lake.y-lakeHeight;
+  let overview;
 
-  function drawProp(g,item,time) {
-    const {x,y,w,h,sprite}=item;
-    if (sprite==='mineCart') return drawMineCart(g,item);
-    const [,stone,highlight]=footingPalette(item);
-    const image=rockVariants.get(sprite+stone) ?? atlases[sprite];
-    if (!image) return;
-    if (!props.drawArtwork(g,item,time)) g.drawImage(image,Math.round(x-w/2),Math.round(y-h),w,h);
-    if (sprite==='boulder' || sprite==='crystals') {
-      pixel(g,x-w*.31,y-3,w*.13,2,stone);
-      pixel(g,x-w*.27,y-4,3,1,highlight);
-      pixel(g,x+w*.07,y-2,w*.16,2,stone);
-      pixel(g,x+w*.18,y-3,4,1,highlight);
-    }
-    props.drawProp(g,item,time);
-  }
-
-  function createOverview() {
-    const overview=canvas(mapWidth/2,mapHeight/2);
-    const g=overview.getContext('2d');
-    g.imageSmoothingEnabled=false;
-    g.scale(overview.width/mapWidth,overview.height/mapHeight);
-    g.drawImage(ground,0,0);
-    const bounds={left:0,top:0,right:mapWidth,bottom:mapHeight};
-    drawLakeIce(g,0);
-    drawLakeDrips(g,0,bounds);
-    drawGardenWater(g,0);
-    props.drawGround(g,bounds,0);
-    drawAtmosphere(g,bounds,0);
-    for (const item of objects) drawProp(g,item,0);
-    return overview;
-  }
-
-  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
-    const viewZoom=createViewZoom({response:5});
+  function createRenderer({hero},actor,effects,manualZoom=()=>1){
+    const camera=createIceCamera();
     const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects,atlases.crystals,hero);
     const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects);
-
+    let entryAge=-1;
     return (dt,time)=>{
       const view=canvasViewport(ctx);
-      const portrait=view.width<view.height;
-      const followZoom=Math.min(view.width/(portrait?442:752),view.height/(portrait?530:454));
-      const lake=rooms.lake;
-      const arenaFit=Math.min(view.width/(lake.rx*2+100),view.height/(lake.ry*2+112));
-      // In the arena the mount no longer widens the view; the arena fit is the frame.
+      const reduced=effects.reducedEffects.matches,anim=reduced?0:time;
       const inArena=isBossRoom(hero.x,hero.y);
-      const mount=mountZoomTarget(hero);
-      const zoom=viewZoom({scene:inArena?Math.min(followZoom*mount,arenaFit*1.46):followZoom,
-        mount:inArena?1:mount,user:manualZoom(),
-        fit:Math.max(view.width/mapWidth,view.height/mapHeight),dt,reduced:effects.reducedEffects.matches});
-      const width=view.width/zoom, height=view.height/zoom;
-      const density=ctx.canvas.width/width;
-      const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);
-      const right=left+width, bottom=top+height;
-      const bounds={left,top,right,bottom};
-      const reducedMotion=effects.reducedEffects.matches;
-      const animationTime=reducedMotion?0:time;
-      const defeat=portalAge();
-      const portalInView=defeat>=0 && fog.isExplored(lake.x,lake.y) && lake.x+160>left && lake.x-160<right &&
-        lake.y+90>top && lake.y-220<bottom;
-      const openingAge=portalInView && reducedMotion ? portalReadyAge : defeat;
-      const garden=rooms.garden;
-      const inView=item=>item.x+item.w>left && item.x-item.w<right && item.y>top &&
-        item.y-item.h-(item.sprite==='pillar'?70:0)<bottom;
-      const inFront=item=>item.y>hero.y && item.y-item.h<hero.y &&
-        Math.abs(item.x-hero.x)<item.w/2+130 && fog.isExplored(item.x,item.y);
-
+      const {foot,density,bounds}=camera(hero,view,ctx.canvas.width,manualZoom(),dt,reduced);
+      const {left,top}=bounds;
+      const progress=current(),state=presence.worldBoss(),defeat=portalAge();
+      if(inArena&&entryAge<0)entryAge=0;
+      if(entryAge>=0)entryAge+=dt;
+      const env={time:anim,dt,reduced,hero,bounds,progress,boss:state,bossImage:atlases.iceBoss,entryAge};
+      const atLake=bounds.top<lakeFoot+lake.ry+260;
+      const opening=defeat>=0&&reduced?portalReadyAge:defeat;
+      const portal=atLake&&defeat>=0&&fog.isExplored(lake.x,lake.y);
+      sound.tick(env);
       ctx.save();
-      ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(left*density),-Math.round(top*density));
-      ctx.fillStyle='#0e1727';
-      ctx.fillRect(left-2,top-2,right-left+4,bottom-top+4);
-      ctx.drawImage(ground,0,0);
-      drawLakeIce(ctx,animationTime,bounds);
-      drawLakeDrips(ctx,animationTime,bounds);
-      if (left<garden.x+garden.rx && right>garden.x-garden.rx &&
-          top<garden.y+garden.ry && bottom>garden.y-garden.ry-40) drawGardenWater(ctx,animationTime);
-      props.drawGround(ctx,bounds,animationTime);
-      drawAtmosphere(ctx,bounds,animationTime);
-      drawLakeSnow(ctx,animationTime,bounds);
-      if (portalInView) victory.drawFloor(ctx,animationTime,openingAge);
-      boss.update(dt);
-      boss.telegraph(ctx,time);
+      ctx.imageSmoothingEnabled=false;
+      terrain.draw(ctx,bounds);
+      drips.ground(ctx,env);
+      drawBeds(ctx,bounds,beds);
+      air.ground(ctx,env);
+      halls.ground(ctx,env);
+      for(const p of props){
+        if(p.shadow&&p.x+236>=left&&p.x-156<=bounds.right&&p.foot+160>=top&&p.foot-36<=bounds.bottom)p.shadow(ctx,env);
+      }
+      if(atLake){
+        ctx.save();ctx.translate(0,-lakeHeight);
+        snow(ctx,anim,{...bounds,top:top+lakeHeight,bottom:bounds.bottom+lakeHeight});
+        if(portal)victory.drawFloor(ctx,anim,opening);
+        boss.update(dt);boss.telegraph(ctx,time);ctx.restore();
+      }
       bats.update(presence.iceBats(),dt);
       bats.drawGround(ctx,bounds,time);
-      for (const item of objects) {
-        if (inView(item) && !inFront(item)) drawProp(ctx,item,animationTime);
+      if(!reduced)drawBats(ctx,bounds,anim);
+      const layers=[];
+      actor.drawDashGhosts(layers);
+      for(const layer of layers)if(layer.x!==undefined)layer.y=projectY(layer.x,layer.y);
+      layers.push({y:foot,draw(){actor.drawAfterimages();actor.drawHero();terrain.drawFront(ctx,hero);}});
+      if(atLake&&boss.y!==undefined&&(entryAge>=0||state?.phase!=='idle')){
+        layers.push({y:boss.y-lakeHeight,draw(){
+          ctx.save();ctx.translate(0,-lakeHeight);boss.draw(ctx,time,entryAge);ctx.restore();
+        }});
       }
-      drawBats(ctx,bounds,animationTime);
-      drawSigns(ctx);
-      fog.draw(ctx,0,0,mapWidth,mapHeight);
-      if (boss.y<=hero.y) boss.draw(ctx,time);
-      bats.drawBats(ctx,bounds,time,-Infinity,hero.y,fog.isExplored);
-      if (portalInView && lake.y<=hero.y) victory.drawPortal(ctx,animationTime,openingAge);
-      actor.drawDashGhosts();
-      actor.drawAfterimages();
-      actor.drawHero();
+      if(portal)layers.push({y:lakeFoot,draw(){
+        ctx.save();ctx.translate(0,-lakeHeight);victory.drawPortal(ctx,anim,opening);ctx.restore();
+      }});
+      for(const p of props){
+        if(p.x+p.w*.6<left||p.x-p.w*.6>bounds.right||p.foot+300<top||p.foot-p.h-60>bounds.bottom)continue;
+        const dy=p.foot-foot;
+        const screen=p.clearance?clamp((dy-p.clearance)/26,0,1):Number(dy>0);
+        const overlap=screen*clamp((p.h-dy-13)/65,0,1)*clamp((p.w*.41-Math.abs(p.x-hero.x))/34,0,1);
+        p.fade+=(overlap*.72-p.fade)*(reduced||!dt?1:-Math.expm1(-dt*21));
+        layers.push({y:p.foot,prop:p});
+      }
+      layers.sort((a,b)=>a.y-b.y);
+      let behind=true;
+      for(const layer of layers){
+        if(behind&&layer.y>=foot){
+          behind=false;bats.drawBats(ctx,bounds,time,-Infinity,hero.y,fog.isExplored);
+        }
+        if(layer.prop){
+          ctx.save();ctx.globalAlpha*=1-layer.prop.fade;
+          layer.prop.draw(ctx,env);ctx.restore();
+        }else layer.draw();
+      }
       bats.drawBats(ctx,bounds,time,hero.y,Infinity,fog.isExplored);
-      if (portalInView && lake.y>hero.y) victory.drawPortal(ctx,animationTime,openingAge);
-      if (boss.y>hero.y) boss.draw(ctx,time);
-      for (const item of objects) {
-        if (inView(item) && inFront(item)) drawProp(ctx,item,animationTime);
-      }
+      halls.air(ctx,env);
+      air.air(ctx,env);
+      fireflies(ctx,env);
       const me=presence.me();
       bats.drawBleeding(ctx,hero,me?.iceBatHit,me?.iceBatBleed,time);
-      for (const {state,shown,receivedAt} of presence.remotes().values()) {
-        if ((!state.iceBatHit && !state.iceBatBleed) || !fog.isExplored(shown.x,shown.y)) continue;
+      for(const {state,shown,receivedAt} of presence.remotes().values()){
+        if((!state.iceBatHit&&!state.iceBatBleed)||!fog.isExplored(shown.x,shown.y))continue;
         const remote={...shown,hp:state.h,ko:state.ko,jumpHeight:state.j?.[0]};
-        const hit=state.iceBatHit && {...state.iceBatHit,receivedAt};
-        const bleed=state.iceBatBleed && {...state.iceBatBleed,receivedAt};
+        const hit=state.iceBatHit&&{...state.iceBatHit,receivedAt};
+        const bleed=state.iceBatBleed&&{...state.iceBatBleed,receivedAt};
         bats.drawBleeding(ctx,remote,hit,bleed,time);
       }
-      effects.drawCombatMotes();
-      effects.drawPowder();
-      ctx.restore();
+      effects.drawCombatMotes();effects.drawPowder();ctx.restore();
     };
   }
 
+  function markerState(){return {...current(),cleared:portalAge()>=0};}
   return {
-    title:'Động Băng Mạch',id:iceVeinMapId,mapWidth,mapHeight,spawn,canWalk,zoneAt,
-    objects:caveLandmarks, trainingPosts:[], fog, createOverview,createRenderer,
-    createActivities({hero},hud) {
-      const {x,y}=rooms.lake;
-      const canUsePortal=()=>hero.hp>0 && !presence.me()?.ko && !(hero.jumpHeight>4) &&
-        portalAge()>=portalReadyAge && Math.hypot((hero.x-x)/93,(hero.y-y)/62)<=1;
+    title:'Động Băng Mạch',id:iceVeinMapId,mapWidth,mapHeight,spawn,
+    zoneAt:(x,y)=>zoneAt(x,y)+' · '+direction({x,y},current()),
+    project,groundPointAt,surfaceHeightAt:elevation,
+    canWalk:(x,y)=>canCrossIce(x,y,current()),
+    objects:landmarks,trainingPosts:[],fog,createRenderer,
+    get minimapMarkers(){return iceMarkers(markerState());},
+    overviewRevision(){const p=markerState();return [p.crystal,p.bats,p.camp,p.cleared].join('|');},
+    createOverview:()=>overview??=createIceOverview(),
+    drawOverviewOverlay(g,x,y,scale,whole){drawIceOverlay(g,x,y,scale,whole,markerState());},
+    dispose(){terrain.dispose();sound.dispose();},
+    createActivities({hero},hud){
+      const {x,y}=lake;
+      const canUsePortal=()=>hero.hp>0&&!presence.me()?.ko&&!(hero.jumpHeight>4)&&
+        portalAge()>=portalReadyAge&&Math.hypot((hero.x-x)/93,(hero.y-y)/62)<=1;
       return {
-        update() {
+        update(){
           const ready=canUsePortal();
           hud.interactButton.hidden=!ready;
-          if (ready) setText(hud.interactLabel,'Qua cổng truyền tống');
+          if(ready)setText(hud.interactLabel,'Qua cổng truyền tống');
         },
-        interact() {
-          if(canUsePortal()) void hud.leaveIceDungeon();
-        }
+        interact(){if(canUsePortal())void hud.leaveIceDungeon();}
       };
     },
     leavesFootprint:()=>false,emitsDashDust:()=>false,

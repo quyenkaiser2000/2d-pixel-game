@@ -337,6 +337,10 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
     const near=drill ? nearKheDrill(live?.map,live) :
       site && isNearItemPoint(site,live?.map,live);
     if (!near) return failure('Hãy đến gần điểm thu thập.');
+    // Alchemy inventory is persisted only after learning the introductory art.
+    if (!player.cultivation.initiation.learned && site.gifts.some(gift=>gift.id.startsWith('alchemy:'))) {
+      return failure('Hãy học pháp quyết trước khi hái dược liệu.');
+    }
     if (drill && !live.kheDrillPassed) {
       return failure('Hãy lướt né đường kiếm rồi chém phản kích vào bia.');
     }

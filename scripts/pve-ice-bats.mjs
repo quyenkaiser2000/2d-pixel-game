@@ -2,16 +2,17 @@ import {pveSwordOffense} from './sword-dao.mjs';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {canWalk,mapWidth,mapHeight} from '../src/maps/dong-bang-mach/layout.js';
-import {iceBatIds,inIceBatCamp} from '../src/maps/dong-bang-mach/bat-rules.js';
+import {iceBatCampEntrance,iceBatIds,inIceBatCamp} from '../src/maps/dong-bang-mach/bat-rules.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {findWalkingRoute} from '../src/engine/walking-route.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 
+const {x,y}=iceBatCampEntrance;
 const roosts=[
-  {x:2496,y:1777,maxHp:480,radius:43,attack:32},
-  {x:2764,y:1800,maxHp:320,radius:33,attack:24},
-  {x:2906,y:1820,maxHp:320,radius:33,attack:24}
+  {x,y,maxHp:480,radius:43,attack:32},
+  {x:x+268,y:y+23,maxHp:320,radius:33,attack:24},
+  {x:x+410,y:y+43,maxHp:320,radius:33,attack:24}
 ];
 const windupMs=750, diveMs=420, recoveryMs=720, respawnMs=28_000;
 const leash=440, aggro=325, keepTarget=395, chaseSpeed=162;

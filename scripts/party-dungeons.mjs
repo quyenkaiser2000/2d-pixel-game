@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {dungeons,difficultyModes,dailyChests} from '../src/maps/dungeons.js';
+import {iceVeinMapId,mapHeight as iceHeight} from '../src/maps/dong-bang-mach/layout.js';
 import {admissionDuration,dungeonView,dungeonDay} from './dungeon-admission.mjs';
 
 export const sqlitePartySchema = `
@@ -77,15 +78,21 @@ export function* consumeChest(accountId,now,used){
 
 const failure = message => ({status:409,message});
 
+// Active Băng Mạch runs store distance from the entry side. Keep the legacy
+// southbound coordinates on disk so reconnecting near the old entrance cannot
+// put a player beside the boss and cause the server to restore both seals.
 export function* findDungeonRun(accountId,id,now=Date.now()) {
   const [run]=yield activeRun(accountId,id,now);
   if (run) return {id:run.id,mode:run.mode??0,revives:run.revives??0,size:run.team_size??1,expiresAt:Number(run.expires_at),...(run.entered_at!=null && {enteredAt:Number(run.entered_at)}),
-    ...(run.x!=null && run.y!=null && {position:{x:run.x,y:run.y}})};
+    ...(run.x!=null && run.y!=null && {position:{x:run.x,y:run.dungeon_id===iceVeinMapId?iceHeight-run.y:run.y}})};
 }
 
 export function* saveDungeonPosition(id,accountId,{x,y}) {
-  yield query('update @dungeon_run_members set x=?, y=? where run_id=? and account_id=?',
-    Math.round(x),Math.round(y),id,accountId);
+  const groundY=Math.round(y);
+  yield query(`update @dungeon_run_members set x=?,
+    y=case when r.dungeon_id=? then cast(? as integer) else cast(? as integer) end
+    from @dungeon_runs r where r.id=? and run_id=r.id and account_id=?`,
+    Math.round(x),iceVeinMapId,iceHeight-groundY,groundY,id,accountId);
 }
 
 // Reserve on entry. Only a chest or an early voluntary exit consumes a daily slot.

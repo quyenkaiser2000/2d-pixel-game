@@ -1,6 +1,7 @@
 import {kheDrillSite,kheDrillMap,kheDrillTarget,nearKheDrill} from './khe-truc-drill.js';
 import {craneSites} from '../characters/crane.js';
 import {groundBranches} from '../characters/mount-stable.js';
+import {iceScaleSite} from './dong-bang-mach/bat-rules.js';
 const node=(id,name,map,x,y,gifts,cooldown=90_000)=>Object.freeze({id,name,map,x,y,gifts,cooldown});
 const item=(id,name,count=1)=>({id,name,count});
 const once=Infinity;
@@ -14,7 +15,8 @@ export const harvestSites=[
   node('hang-hai-diem','Giỏ hàng ven bến','vong-trieu',701,300,[item('hai-diem','Hải Diêm',2),item('day-hai-dang','Dây Hải Đằng')]),
   node('truc-vot','Hàng trục vớt','vong-trieu',768,325,[item('vo-hai-loa','Vỏ Hải Loa'),item('trieu-ngoc','Triều Ngọc')]),
   node('sa-thiet','Vỉa quặng lộ thiên','sa-mac',540,1040,[item('sa-thiet','Sa Thiết',2),item('xich-sa-thach','Xích Sa Thạch')]),
-  node('vay-han-tinh','Vảy hàn tinh bên vách hang','dong-bang-mach',2496,1777,[item('scale','Vảy Hàn Tinh')]),
+  node('duoc-coc-linh-thao','Linh thảo ven suối','dong-bang-mach',1630,7474,[item('alchemy:herb','Linh thảo')]),
+  node('vay-han-tinh','Vảy hàn tinh bên vách hang','dong-bang-mach',iceScaleSite.x,iceScaleSite.y,[item('scale','Vảy Hàn Tinh')]),
   node('hoa-tinh','Tinh thể Miệng Núi','dung-nham',306,522,[item('hoa-tinh','Hỏa Tinh',2),item('hac-dieu-thach','Hắc Diệu Thạch')]),
   node('lam-trieu','Bãi cát triều','bac-minh',606,1109,[item('lam-trieu-sa','Lam Triều Sa',2)]),
   node(kheDrillSite,'Bia luyện phản kích',kheDrillMap,kheDrillTarget.x,kheDrillTarget.y,[item('ban-ve-tung-moc-kiem','Bản Vẽ Tùng Mộc Kiếm'),item('kiem-truc-tap','Kiếm Trúc Tập')],once),

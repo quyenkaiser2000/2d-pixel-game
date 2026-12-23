@@ -81,33 +81,33 @@ test('Dơi khép khoảng cách và dùng đòn cắn khi cú lao còn hồi',()
   assert.equal(nextAttack.attack.kind,'bite');
 });
 
-test('Dơi phát hiện từ xa, giữ một mục tiêu khi có người chạy ngang và bỏ đuổi ngoài mỏ',()=>{
+test('Dơi phát hiện từ xa, giữ một mục tiêu khi có người chạy ngang và bỏ đuổi ngoài tầm',()=>{
   const [bat]=createIceBatCamp(()=>{});
   const {x,y}=bat.snapshot(0);
-  const runner=fighter(2250,1835), passing=fighter(x+18,y);
+  const runner=fighter(x-246,y+58), passing=fighter(x+18,y);
   bat.tick(.04,1000,[runner]);
   const start=bat.snapshot(1000);
   assert.equal(start.phase,'chase');
   assert.ok(start.x<x);
 
-  Object.assign(runner.state,{x:2161,y:1795});
+  Object.assign(runner.state,{x:x-335,y:y+18});
   assert.ok(inIceBatCamp(runner.state.x,runner.state.y));
   assert.ok(Math.hypot(runner.state.x-start.x,runner.state.y-start.y)>325);
   bat.tick(.066,1066,[passing,runner]);
   assert.ok(bat.snapshot(1066).x<start.x);
 
-  runner.state.x=2080;
+  runner.state.x=x-416;
   bat.tick(.066,1132,[passing,runner]);
   const switched=bat.snapshot(1132);
   assert.equal(switched.phase,'bite-windup');
   assert.ok(switched.attack.dx>0);
 });
 
-test('Dơi vòng qua bệ quặng để đuổi người chơi thay vì mắc kẹt sau vật cản',async()=>{
+test('Dơi vòng qua mỏm đá để đuổi người chơi thay vì mắc kẹt sau vật cản',async()=>{
   const struck=[];
   const [bat]=createIceBatCamp(player=>struck.push(player));
-  const hero=fighter(2530,1610);
   let previous=bat.snapshot(0);
+  const hero=fighter(previous.x+34,previous.y+167);
   assert.equal(traceWalk(canWalk,previous.x,previous.y,hero.state.x-previous.x,hero.state.y-previous.y).blocked,true);
   let signaled=false;
   for(let step=0;step<105 && !struck.length;step++) {

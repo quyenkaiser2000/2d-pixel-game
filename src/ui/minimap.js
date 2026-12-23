@@ -255,7 +255,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = true;
-    const detailed=mapId==='van-moc'||mapId==='xich-diem'||mapId==='thien-loi';
+    const detailed=mapId==='van-moc'||mapId==='xich-diem'||mapId==='thien-loi'||mapId==='dong-bang-mach';
     ctx.imageSmoothingQuality=showWholeMap&&detailed?'medium':'low';
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.drawOverviewOverlay?.(ctx,x,y,scale,showWholeMap);

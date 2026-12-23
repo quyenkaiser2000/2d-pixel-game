@@ -5,16 +5,18 @@ import {applyTower,getTower,grantTowerRewards,weekKey,weeklyChallenge} from './p
 import {loadWolfArt} from './wolf-art.js';
 import {hasGuardianSheet,loadGuardianArt} from './guardian-art.js';
 import {createTowerSession} from './arena.js';
+import {createShadowSession} from './shadow-session.js';
+import {domainGrades,openDomainTrial,tuyetHocJourney,winDomainTrial,domainTrial} from '../skills/tuyet-hoc.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
-  mapTransition,returnMapName}){
+  mapTransition,returnMapName,onTrialChange}){
   let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;
   const requests=new Map();
   const panel=createTowerPanel({player,openDialog,onRefresh:refresh,onStart:start,onAction:action,onExit:exit});
   function request(command){
-    if(!online) return Promise.resolve(applyTower(player,command));
+    if(!online) return Promise.resolve(command.type.startsWith('trial')?localTrial(command):applyTower(player,command));
     const request=++serial;
     return new Promise(resolve=>{
       const complete=result=>{
@@ -25,6 +27,84 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       const timer=setTimeout(()=>complete(fail('Máy chủ chưa phản hồi. Hãy thử lại.')),12000);
       requests.set(request,complete);
       if(!presence.sendTower({t:'tower',command,request})) complete(fail('Đang kết nối với máy chủ, hãy thử lại.'));
+    });
+  }
+  // Chơi một mình: trình duyệt tự giữ bí tịch và bậc.
+  function localTrial({type,rank}){
+    if(type==='trial-open') return openDomainTrial(player)?{ok:true}:fail('Chưa đủ tàn quyển.');
+    if(type==='trial-win') return winDomainTrial(player,rank)?{ok:true}:fail('Trận truyền thừa này không còn hiệu lực.');
+    const trial=domainTrial(player);
+    return trial?.ready && trial.rank===rank?{ok:true}:fail('Chưa đủ điều kiện vào truyền thừa.');
+  }
+  function applyTrial(result,opened){
+    if(!result.ok) return result;
+    if(online){
+      if(opened) player.equipment.materials['tan-quyen-kiem-vuc']-=opened;
+      if(result.arts) (player.journeys??={})[tuyetHocJourney]=result.arts;
+      if(result.arts?.['kiem-vuc']) player.skillBook.learn('kiem-vuc',player.tier);
+      accounts.acceptTower(result.revision);
+    } else saveGuest();
+    onTrialChange?.();
+    return result;
+  }
+  async function guarded(work){
+    if(writing || leaving) return fail('Đang xử lý. Hãy đợi một chút.');
+    writing=true;
+    try{
+      await viewing;
+      if(online && !await accounts.saveNow()) return fail('Chưa lưu được nhân vật.');
+      return await work();
+    }finally{writing=false;}
+  }
+  const openTrial=()=>{
+    const cost=domainTrial(player)?.scrolls;
+    return guarded(async()=>applyTrial(await request({type:'trial-open'}),cost));
+  };
+  async function startTrial(rank){
+    if(run && !run.settled) return fail('Đang khiêu chiến.');
+    const covered=mapTransition.startTimed('Truyền thừa Kiếm Vực','Kiếm Ảnh đang ngưng tụ…');
+    const audio=createTowerAudio();
+    let accepted;
+    try{
+      audio.start();
+      const court=await loadGuardianArt(5);
+      await covered;
+      accepted=await guarded(()=>request({type:'trial',rank}));
+      if(!accepted.ok) return accepted;
+      const {runId,now,snapshot}=accepted;
+      const {player:copy}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
+      copy.name=player.name;
+      const session=createShadowSession(copy,{...sessionOptions(),audio,panel,rank,now,court,
+        send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
+        onFinish(won,ms,reason){ void finishTrial(won,ms,won?localTrial({type:'trial-win',rank}):fail(reason)); }
+      });
+      if(snapshot) session.accept(snapshot);
+      run?.session.dispose();
+      run={runId,trial:rank,session};
+      panel.close();
+      enter(session,{auto:false,title:'Truyền thừa Kiếm Vực'});
+      session.start();
+      return accepted;
+    }catch(error){
+      console.error(error);
+      if(online && accepted?.runId) presence.sendTower({t:'tower-input',runId:accepted.runId,leave:true});
+      return fail('Không mở được truyền thừa.');
+    }finally{
+      if(!accepted?.ok) audio.dispose();
+      mapTransition.finish(Boolean(accepted?.ok));
+    }
+  }
+  function finishTrial(won,ms,data){
+    if(!run || run.finished || leaving) return;
+    const rank=run.trial;
+    run.finished=true;
+    if(won) applyTrial(data);
+    run.session.finish(won && data.ok,()=>{
+      run.settled=true;
+      panel.result({trial:rank,grade:domainGrades[rank-1].name,won:won && data.ok,ms,reason:data.message,retry(){
+        panel.close();
+        void startTrial(rank);
+      }});
     });
   }
   function apply(result,write=false){
@@ -72,6 +152,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     }
   }
   function result(won,ms,data){
+    if(run?.trial) return finishTrial(won,ms,data);
     if(!run || run.finished || leaving) return;
     const {floor,weekly}=run;
     run.finished=true;
@@ -161,7 +242,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   let nextRefresh=0;
   return {
     get active(){return Boolean(run);},
-    isOpen:()=>leaving || panel.isOpen(),previewingGuardian:panel.previewingGuardian,exit,
+    isOpen:()=>leaving || panel.isOpen(),previewingGuardian:panel.previewingGuardian,exit,openTrial,startTrial,
     update(){
       const now=Date.now();
       if(now<nextRefresh || now-lastUpdate<60000 || run || writing || viewing) return;

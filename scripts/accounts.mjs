@@ -25,6 +25,7 @@ import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {totalCombatPower} from '../src/characters/character-power.js';
 import {trialById} from '../src/maps/trials.js';
 import {cultivationPoints} from '../src/skills/skill-grades.js';
+import {domainRank} from '../src/skills/tuyet-hoc.js';
 import {comprehensionEarly} from '../src/skills/comprehension.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
 
@@ -39,7 +40,7 @@ export function publicProfile(progress) {
     realm:player.tier.label,
     realmId:player.tier.realmId,
     cultivationPoints:cultivationPoints(player.tier),
-    earlySkills:comprehensionEarly(player),
+    earlySkills:comprehensionEarly(player),domainRank:domainRank(player),
     power:totalCombatPower(player),
     realmAccess:{boss:featureUnlocked(player,'world-boss'),mount:featureUnlocked(player,'mounts'),dungeon:featureUnlocked(player,'dungeons')},
     retreatReady:canEnterRetreat(player),
@@ -476,6 +477,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   };
   accountApi.close = store.close;
   accountApi.rewardHuntDefeat = (...args) => store.rewardHuntDefeat(...args);
+  accountApi.rewardTideScrolls = (...args) => store.rewardTideScrolls(...args);
   accountApi.readCranePending = (...args) => store.readCranePending(...args);
   accountApi.recordCraneLanding = (...args) => store.recordCraneLanding(...args);
   accountApi.rewardBatDefeat = (...args) => store.rewardBatDefeat(...args);

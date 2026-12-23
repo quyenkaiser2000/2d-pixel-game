@@ -53,6 +53,7 @@ import {heavenSwordSkill, getHeavenSwordProfile, advanceHeavenSword, heavenSword
 import {guardianSwordSkill, getGuardianSwordProfileForTier, createGuardianSwordCast, advanceGuardianSword} from '../src/skills/guardian-sword.js';
 import {phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits} from '../src/skills/pha-phong-kiem.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
+import {domainGrade} from '../src/skills/tuyet-hoc.js';
 import {elementBurstContains, swordDomainContains, swordDomainEffect, swordDomainPvpControl, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
 import {heavenBladeEffect, heavenBladeLockEnd, heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../src/skills/heaven-blade.js';
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
@@ -502,7 +503,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,realmAccess:profile?.realmAccess, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
-        play:profile?.play, playCheckedAt:profile?.play ? Date.now() : undefined, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
+        play:profile?.play, playCheckedAt:profile?.play ? Date.now() : undefined, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], domainRank:profile?.domainRank ?? 3, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns, onArtifactCast,
         learnedSkills:profile?.learnedSkills ?? [], sword:profile?.sword, swordIntent:0, flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
@@ -1218,7 +1219,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       return dealt;
     },
     reward:(event,ids,now)=>awardTide(tideId,event,ids,now),
-    bonus:awardTide
+    bonus:awardTide,
+    async scrolls(event,ids,now){
+      if(!persistence?.rewardTideScrolls)return;
+      try{
+        const gifts=await persistence.rewardTideScrolls(event,ids,now);
+        for(const gift of gifts)if(gift.gifts?.length){
+          deliverLoot(gift);
+          const name=[...players.values()].find(p=>Number(p.accountId)===gift.accountId)?.name;
+          if(name)social.news(name+' nhận được Tàn Quyển Kiếm Vực từ Ma Uyên!');
+        }
+        return gifts;
+      }catch(error){console.error('Không lưu được tàn quyển Ma Uyên',error);throw error;}
+    }
   });
   async function awardTide(source,event,ids,now){
     if(!persistence?.rewardHuntDefeat)return;
@@ -2287,10 +2300,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!startSkillCooldown(player,'swordDomainReadyAt',swordDomainCooldownMs,now)) return;
     startSwordPose(player,'sword-domain',now,d);
     markCombat(player,now);
-    domains.push({swordId:swordDomainSkillId,scale:swordAreaScale(player),ws, player, map:player.map, room:player.dungeonRoom, c, at:now, x, y, pulsed:0, struck:new Set(), exploded:false});
+    const grade = domainGrade(player.domainRank), scale = swordAreaScale(player)*grade.scale;
+    domains.push({swordId:swordDomainSkillId,scale,grade,ws, player, map:player.map, room:player.dungeonRoom, c, at:now, x, y, pulsed:0, struck:new Set(), exploded:false});
     for (const [other] of inPlayerRoom(player)) {
       if (other === ws) continue;
-      send(other, {t:'sdc', m:player.map, a:player.id, c, x, y, d, px:x, py:y,pvp:input.pvp === true});
+      send(other, {t:'sdc', m:player.map, a:player.id, c, x, y, d, px:x, py:y,sc:scale,pvp:input.pvp === true});
     }
   }
 
@@ -2303,7 +2317,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function tickSwordDomains(now) {
     for (let index = domains.length - 1; index >= 0; index--) {
-      const domain = domains[index];
+      const domain = domains[index], {grade} = domain;
+      const pulseMultiplier = swordDomainEffect.pulseMultiplier*grade.damage, explosionMultiplier = swordDomainEffect.explosionMultiplier*grade.damage;
       const elapsed = (now - domain.at) / 1000;
       const alive = players.has(domain.ws) && domain.player.map === domain.map && domain.player.dungeonRoom===domain.room;
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
@@ -2312,16 +2327,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         for (const boss of worldBossTargets(domain.player,now,domain)) {
           if (!areaSamples(domain,boss,boss.radius).some(point => swordDomainContains(domain,point))) continue;
           if (firstDirectHit(domain,boss.key)) {
-            if (!boss.hitDirect(swordDomainEffect.pulseMultiplier)) continue;
+            if (!boss.hitDirect(pulseMultiplier)) continue;
             // Boss tự miễn choáng và chậm.
-            const {stunSeconds,slowSeconds,slowFraction} = swordDomainEffect;
-            boss.stun?.(stunSeconds*1000);
+            const {slowSeconds,slowFraction} = swordDomainEffect, {stunSeconds} = grade;
+            if (stunSeconds) boss.stun?.(stunSeconds*1000);
             boss.slow?.((stunSeconds+slowSeconds)*1000,slowFraction);
-          } else boss.hitWolf(swordDomainEffect.pulseMultiplier);
+          } else boss.hitWolf(pulseMultiplier);
         }
         const wolf=wolfElementTarget(domain.player,domain.player.wolfBattle?.domain(),domain,now);
         if (wolf && swordDomainContains(domain,wolf)) {
-          wolf.hit(swordDomainEffect.pulseMultiplier,!domain.wolfStruck);
+          wolf.hit(pulseMultiplier,!domain.wolfStruck,true,grade.stunSeconds);
           domain.wolfStruck = true;
         }
         for (const [socket, victim] of domainVictims(domain, now)) {
@@ -2331,14 +2346,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           const pulseAt = domain.at + swordDomainTiming.pulseAt(pulse)*1000;
           const dash = first && meleeTargetAt(victim.trail,pulseAt)?.position.dash;
           const dodged = first && dodgesDomainControl(dash,pulseAt);
-          const {stunMs, slowMs, fraction} = swordDomainPvpControl;
-          const down = first && !dodged && !(victim.knockdownUntil > now) ? stunMs : undefined;
-          dealDamage(domain.player,victim,swordDomainEffect.pulseMultiplier,
+          const {slowMs, fraction} = swordDomainPvpControl, stunMs = grade.pvpStunMs;
+          const down = first && !dodged && stunMs && !(victim.knockdownUntil > now) ? stunMs : undefined;
+          dealDamage(domain.player,victim,pulseMultiplier,
             {cast:domain,i:-1,s:'kv',b:pulse,down,d:directionFromVector(victim.state.x-domain.x,victim.state.y-domain.y),direct:first},now);
           if (!first || victim.health.deadUntil > now) continue;
           if (dodged) send(socket, {t:'status', m:domain.map, dodged:true});
           else {
-            victim.stunUntil = Math.max(victim.stunUntil, now + stunMs);
+            if (stunMs) victim.stunUntil = Math.max(victim.stunUntil, now + stunMs);
             send(socket, {t:'status', m:domain.map, stun:stunMs, slow:slowMs, fraction, down:Boolean(down)});
           }
         }
@@ -2346,13 +2361,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
         if (alive) for (const boss of worldBossTargets(domain.player,now,domain)) {
-          if (swordDomainContains(domain,boss)) boss.hitWolf(swordDomainEffect.explosionMultiplier);
+          if (swordDomainContains(domain,boss)) boss.hitWolf(explosionMultiplier);
         }
         const wolf=alive && wolfElementTarget(domain.player,domain.player.wolfBattle?.domain(),domain,now);
-        if (wolf && swordDomainContains(domain,wolf)) wolf.hit(swordDomainEffect.explosionMultiplier,!domain.wolfStruck,false);
+        if (wolf && swordDomainContains(domain,wolf)) wolf.hit(explosionMultiplier,!domain.wolfStruck,false,grade.stunSeconds);
         if (alive) for (const [, victim] of domainVictims(domain, now)) {
           if (guarded(domain.player, victim, `kv:${domain.player.id}:${domain.c}`, now)) continue;
-          dealDamage(domain.player,victim,swordDomainEffect.explosionMultiplier,{cast:domain,i:-1,s:'kv',b:'x'},now);
+          dealDamage(domain.player,victim,explosionMultiplier,{cast:domain,i:-1,s:'kv',b:'x'},now);
         }
       }
       if (domain.exploded) domains.splice(index, 1);
@@ -2512,7 +2527,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, flightLevel, flightId, flightLook, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, domainRank, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, flightLevel, flightId, flightLook, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -2523,6 +2538,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (realmId) player.realmId = realmId;
       if (Number.isSafeInteger(points)) player.points = points;
       if (Array.isArray(earlySkills)) player.earlySkills = earlySkills;
+      if (domainRank) player.domainRank = domainRank;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
       if (flightLevel!==undefined) { player.flightLevel=flightLevel; player.flightId=flightId; player.flightLook=flightLook; }

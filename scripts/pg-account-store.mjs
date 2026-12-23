@@ -1,7 +1,8 @@
+import {domainTitle,titleEarned} from '../src/skills/tuyet-hoc.js';
 import {market,marketMail,marketNotice,syncMarketLocks} from './market-store.mjs';
 import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
-import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardTideScrolls,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
@@ -10,7 +11,7 @@ import {socialQuery} from './social.mjs';
 import {applyDaily,dailyView,recordPlayDaily} from './daily-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
-import {inventoryRows, readInventory, primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
+import {inventoryRows, readInventory, primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation, titleList} from './account-store.mjs';
 import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {leaveDungeonRun,eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
@@ -27,7 +28,7 @@ export function openPostgresAccountStore(db) {
   const appearanceFor = async (q, id) => (await q(
     'select name, appearance, skin from game.character_appearances where account_id = $1', [id]))[0];
   const equippedAchievement = async (q, id) => (await q(`select a.id, a.name, a.rarity from game.character_achievements c
-    join game.achievements a on a.id = c.achievement_id where c.account_id = $1 and a.public_equip`, [id]))[0];
+    join game.achievements a on a.id = c.achievement_id where c.account_id = $1 and (a.public_equip or ${titleEarned('game.quest_progress','c.account_id')})`, [id]))[0];
 
   // `state` phải là object. Dòng cũ lưu nhầm thành chuỗi JSON (thư viện postgres mã hóa jsonb hai lần) thì
   // giải mã lại; chuỗi quá dài hoặc không đọc được coi như không có phiên, để máy chủ không bị kéo sập.
@@ -244,6 +245,7 @@ export function openPostgresAccountStore(db) {
     purgeLoot:now=>runPostgres(db.query,purgeLoot(now)),
     rewardPvpVictory:(...args)=>db.transaction(q=>runPostgres(q,rewardPvpVictory(...args))),
     rewardHuntDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardHuntDefeat(...args))),
+    rewardTideScrolls: (...args) => db.transaction(q=>runPostgres(q,rewardTideScrolls(...args))),
     readCranePending: (id,birdId) => runPostgres(db.query,readCranePending(id,birdId)),
     recordCraneLanding: (...args) => db.transaction(q=>runPostgres(q,recordCraneLanding(...args))),
     rewardBatDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardBatDefeat(...args))),
@@ -339,10 +341,12 @@ export function openPostgresAccountStore(db) {
           return {status:409};
         }
         if (id === undefined) return {status:200,
-          items:await q('select id, name, rarity from game.achievements where public_equip order by display_order'),
+          items:titleList(await q(`select a.id, a.name, a.rarity, (a.public_equip or ${titleEarned('game.quest_progress','$1')}) as usable
+            from game.achievements a where a.public_equip or a.id='${domainTitle.id}' order by a.display_order`, [account.id])),
           equipped:await equippedAchievement(q, account.id) ?? null};
         const equipped = id === null ? null :
-          (await q('select id, name, rarity from game.achievements where id = $1 and public_equip', [id]))[0];
+          (await q(`select a.id, a.name, a.rarity from game.achievements a where a.id = $1
+            and (a.public_equip or ${titleEarned('game.quest_progress','$2')})`, [id, account.id]))[0];
         if (id !== null && !equipped) return {status:400};
         if (equipped) {
           await q(`insert into game.character_achievements values ($1, $2)

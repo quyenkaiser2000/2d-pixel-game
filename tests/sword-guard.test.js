@@ -99,7 +99,7 @@ test('Máy chủ: hộ thể chặn cả 20 thanh Ngự Kiếm và vụ nổ, kh
   // Hộ thể mới (sau hồi chiêu) chặn trọn Kiếm Vực: không trừ máu, không choáng, không chậm.
   offset = start + swordDomainTiming.explosion * 1000 + 30;   // để Kiếm Vực trước nổ xong
   await defender.next(event => event.t === 'hit' && event.b === 'x');
-  offset += 25_000;
+  offset += 35_000;
   await wait(150);
   defender.inbox.length = 0;
   defender.send({t:'grc', m:map});

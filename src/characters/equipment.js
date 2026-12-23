@@ -62,6 +62,7 @@ export const equipmentMaterials = Object.freeze([
   })),
   {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
   {id:'tan-trang-kiem-pho',label:'Tàn Trang Kiếm Phổ',source:'Thông Thiên Tháp · dùng chép Phù Hộ Rèn',available:true},
+  {id:'tan-quyen-kiem-vuc',label:'Tàn Quyển Kiếm Vực',source:'Thắng Thú Triều ở Ma Uyên, top 30 · ghép thành bí tịch tại Tàng Vân Các',available:true},
   {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},
   {id:'linh-vu-so-khai',label:'Linh Vũ Sơ Khai',source:'Cứu Hạc bị thương · Khe Trúc',available:true},
   ...regionalMaterials.map(({id,name,area})=>({id,label:name,source:`${area}${materialSources.has(id)?' · '+materialSources.get(id):''}`,available:materialSources.has(id)})),

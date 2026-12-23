@@ -3,11 +3,14 @@ import {restorePlayer} from '../src/characters/player-save.js';
 import {createTowerDuel} from '../src/tower/duel.js';
 import {towerTimeLimit,weekKey} from '../src/tower/progress.js';
 import {towerKeeper} from '../src/tower/site.js';
+import {createShadowTrial} from '../src/tower/shadow.js';
+import {playerCharacter} from '../src/characters/player.js';
+import {relicCounter} from '../src/maps/harvest-sites.js';
 import {clearElements} from './five-elements.mjs';
 
-const allowed=new Set(['start','view','buy','equip','claim']);
+const allowed=new Set(['start','view','buy','equip','claim','trial-open','trial']);
 const failure=message=>({ok:false,message});
-export function createTowerRooms({players,send,store,resetWorldSkills}) {
+export function createTowerRooms({players,send,store,resetWorldSkills,createTrial=createShadowTrial}) {
   const rooms=new Map(),busy=new Set();
   function resetSkills(player) {
     clearElements(player);
@@ -24,20 +27,34 @@ export function createTowerRooms({players,send,store,resetWorldSkills}) {
   const atGate=p=>p.map==='tong-mon' && p.state && p.health.hp>0 && !p.craneFlight &&
     Math.hypot(p.state.x-towerKeeper.x,p.state.y-towerKeeper.y)<=110;
 
+  // Truyền thừa mở tại Tàng Vân Các.
+  const atLibrary=p=>p.map===relicCounter.map && p.state && p.health.hp>0 && !p.craneFlight &&
+    Math.hypot(p.state.x-relicCounter.x,p.state.y-relicCounter.y)<=110;
+
   async function request(ws,player,{request,command},now){
     const reply=result=>send(ws,{t:'tower-reply',request,result});
     const id=player.accountId;
     if(!store || id==null || !allowed.has(command?.type)) return reply(failure('Yêu cầu không hợp lệ.'));
     if(busy.has(id) || rooms.has(ws)) return reply(failure('Đang xử lý lượt khiêu chiến.'));
     if(command.type==='start' && !atGate(player)) return reply(failure('Hãy đến gần Thủ Tháp Chân Nhân.'));
+    if(command.type==='trial' && !atLibrary(player)) return reply(failure('Hãy đến Tàng Vân Các.'));
     if(command.type!=='view' && [...rooms.values()].some(room=>room.id===id))
       return reply(failure('Bạn đang khiêu chiến ở một phiên khác.'));
     busy.add(id);
     try {
-      const {type,floor,weekly=false,slot,id:item,revision,week}=command;
-      const {progress,...result}=await store(id,{type,floor,weekly,slot,id:item,revision,week},now);
+      const {type,floor,weekly=false,slot,id:item,revision,week,rank}=command;
+      const {progress,...result}=await store(id,{type,floor,weekly,slot,id:item,revision,week,rank},now);
       if(players.get(ws)!==player) return;
-      if(result.ok) player.adornment=result.tower.equipped;
+      if(result.ok && result.tower) player.adornment=result.tower.equipped;
+      if(result.ok && type==='trial') {
+        if(!atLibrary(player)) return reply(failure('Bạn đã rời Tàng Vân Các.'));
+        const {player:hero}=restorePlayer(progress,undefined,{character:playerCharacter(player)});
+        const duel=createTrial(hero,{rank,now,accountId:id});
+        const runId=randomUUID();
+        resetSkills(player);
+        rooms.set(ws,{id,runId,duel,trial:rank,last:Date.now(),player});
+        Object.assign(result,{runId,now,snapshot:duel.snapshot()});
+      }
       if(result.ok && type==='start'){
         if(!atGate(player)) return reply(failure('Bạn đã rời cổng tháp.'));
         const {player:hero}=restorePlayer(progress);
@@ -66,7 +83,10 @@ export function createTowerRooms({players,send,store,resetWorldSkills}) {
     const ms=Math.min(towerTimeLimit,Math.max(1,Math.round(duel.elapsed()*1000)));
     let result={ok:false,message:reason};
     try{
-      if(!reason && duel.state().won) {
+      if(!reason && duel.state().won && room.trial) {
+        const {progress,...data}=await store(id,{type:'trial-win',rank:room.trial},now);
+        result=data;
+      } else if(!reason && duel.state().won) {
         const {progress,...data}=await store(id,{type:'clear',weekly,floor,ms,week},now);
         result=data;
         if(data.ok) player.adornment=data.tower.equipped;

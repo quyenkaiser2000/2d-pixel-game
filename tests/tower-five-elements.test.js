@@ -10,6 +10,7 @@ import {towerKeeper} from '../src/tower/site.js';
 const slots=['kiem-khi','kiem-vuc','thien-kiem-tram','thien-kiem-liet-dia','tang-phong-bo','luong-nghi-hoi-kiem'];
 const profile=(convergenceAwakened=true)=>({
   tier:'luyen-khi-4',skills:{learned:slots,slots},
+  journeys:{'tuyet-hoc':{'kiem-vuc':3}},
   spiritRoots:{awakened:true,rootIds:fiveElements.map(e=>e.id),convergenceAwakened}
 });
 function challenge({awakened=true,now=5000,floor=1,weekly=false}={}) {

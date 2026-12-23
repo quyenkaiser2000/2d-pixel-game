@@ -1,5 +1,6 @@
 import {daoTrial} from './sword-dao.js';
 import {getSkillCatalog} from './skill-catalog.js';
+import {domainSkillId, domainTrial} from './tuyet-hoc.js';
 import {foundationManuals, isFoundationSkill} from './foundation-skills.js';
 import {comprehensionChance, comprehensionEarly, entryProfile, manualProfile, rollComprehension, skillPower, skillQiScale} from './comprehension.js';
 import {cultivationPoints, pointsLabel} from './skill-grades.js';
@@ -89,7 +90,7 @@ const manuals = {
   'ngu-kiem-phi-hong':manual(p('huyen', 1, 4, 6, 8, ['kim']), 'Bài luyện ngự kiếm', 'Kéo vòng kiếm đón hướng di chuyển của đối thủ.', train('tang-phong-bo', 10)),
   'nhat-kiem-cach-the':manual(p('huyen', 2, 5, 7, 9, ['kim']), 'Kiếm quyết Cách Thế', 'Giữ để tụ lực, thả để lướt xuyên mục tiêu. Vết chém nổ sau khi dừng.', train('tang-phong-bo', 15)),
   'kim-lang-phe':manual(p('hoang', 3, 5, 8, 8, ['kim']), 'Bí kíp Tuyết Lang', 'Áp sát rồi quét khi nhiều mục tiêu đứng trong hình quạt.', lesson('wolf', 'Hạ Tuyết Lang', 60)),
-  'kiem-vuc':manual(p('huyen', 2, 6, 8, 9, ['tho']), 'Thử luyện kiếm trận', 'Mở trận giữa cụm mục tiêu để luyện kiếm vực.', train('luong-nghi-hoi-kiem', 15)),
+  'kiem-vuc':manual(p('huyen', 2, 6, 8, 9, ['tho']), 'Truyền thừa Kiếm Vực', 'Mở trận giữa cụm mục tiêu để luyện kiếm vực.', train('luong-nghi-hoi-kiem', 15)),
   'kiem-tam':manual(p('huyen', 1, 6, 8, 9, ['hoa']), 'Bia Thiên Kiếm', 'Giữ mục tiêu gần khi bổ kiếm.', train('thien-kiem-tram', 10)),
   'thien-kiem-tram':manual(p('huyen', 3, 7, 9, 10, ['hoa']), 'Bia Thiên Kiếm', 'Chém trúng nửa gần của dải kiếm được thêm 1 điểm.', train('ngu-kiem-phi-hong', 15)),
   'kiem-dan-tinh-ha':manual(p('huyen', 3, 7, 10, 10, ['thuy']), 'Kiếm trận Tinh Hà', 'Đặt tâm xoáy để gom địch trước khi phát nổ.', train('luong-nghi-hoi-kiem', 15)),
@@ -135,7 +136,7 @@ export const swordStudyOrder = Object.freeze(studyOrder());
 export const swordManualProfile = id => manuals[id]?.profile;
 // Uy lực theo tu vi (Lực bất tòng tâm). points: điểm tu vi (skill-grades.js).
 // early: danh sách chiêu ngộ sớm (comprehensionEarly). Chiêu không có trong danh sách luôn đủ uy lực.
-export const swordSkillPower = (points, id, early = []) => early.includes(id) ? skillPower(points, manuals[id]?.profile) : 1;
+export const swordSkillPower = (points, id, early = []) => id!==domainSkillId && early.includes(id) ? skillPower(points, manuals[id]?.profile) : 1;
 
 const learnedSword = (player, id) => skills.has(id) ? player.skillBook.hasLearned(id) : player.skillBook.sword.hasLearned(id);
 
@@ -155,6 +156,15 @@ export function swordStudy(player, id) {
   const {profile, source, practice, condition} = manuals[id];
   const learned = learnedSword(player, id);
   const requirements = [];
+  // Tuyệt học không qua Tham Ngộ: gom tàn quyển, ghép bí tịch rồi thắng trận truyền thừa.
+  if (id === domainSkillId) {
+    const trial = domainTrial(player);
+    if (trial && !learned) requirements.push(
+      {text:trial.opened ? 'Đã ghép bí tịch' : `Tàn Quyển Kiếm Vực ${Math.min(trial.held,trial.scrolls)}/${trial.scrolls}`, met:trial.opened, kind:'source'},
+      {text:'Ngưỡng truyền thừa: '+trial.gateLabel, met:trial.gate, kind:'gate'}, {text:'Thắng Kiếm Ảnh tại Tàng Vân Các', met:false, kind:'source'});
+    return {grade:profile.rank.label, rank:profile.rank, profile, source, requirements, learned, practice, hasManual:Boolean(trial?.opened),
+      canLearn:false, canComprehend:false, chance:0, risky:false, cost:0, prerequisiteXp:0, power:1, fullAt:null, trial};
+  }
   if (condition) requirements.push(sourceRequirement(player, condition));
   const skill = skills.get(id);
   if (skill?.daoLevel === 3) {

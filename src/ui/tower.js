@@ -522,7 +522,24 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     return section;
   }
 
+  function trialScreen({won,reason,ms,grade,retry}) {
+    const body=node('section','tt-summary');
+    if(!won) body.toggleAttribute('data-defeat',true);
+    body.append(node('div','tt-kicker','Truyền thừa · Kiếm Vực'),
+      node('h2','',won?'Lĩnh ngộ Kiếm Vực · '+grade:'Truyền thừa chưa thành'));
+    if(Number.isFinite(ms)) body.append(node('time','',towerTime(ms)));
+    body.append(node('p','',won?'Kiếm Ảnh tan vào thân. Mở bộ chiêu để gán Kiếm Vực vào ô.':reason??''));
+    if(won && grade==='Thượng') body.append(node('p','tt-note','Mở danh hiệu Truyền Nhân Kiếm Vực trong mục Thành tựu.'));
+    if(!won) body.append(node('p','tt-muted','Bí tịch vẫn còn, có thể vào lại ngay.'));
+    const controls=node('div','tt-tools');
+    controls.append(button('Rời truyền thừa',leave));
+    if(!won) controls.append(button('Khiêu chiến lại',retry,'tt-primary'));
+    body.append(controls);
+    return body;
+  }
+
   function endScreen() {
+    if(outcome.trial) return trialScreen(outcome);
     const {floor,weekly,reason,won,seconds,ms,rewards:items}=outcome;
     const body=node('section','tt-summary');
     const subheading=weekly?'Thử thách tuần':'Thanh Mộc Cảnh';
@@ -557,6 +574,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     stopPreview?.();
     stopPreview=undefined;
     dialog.toggleAttribute('data-result',Boolean(outcome));
+    heading.textContent=outcome?.trial?'Truyền Thừa':'Thông Thiên Tháp';
     nav.hidden=balance.hidden=Boolean(outcome);
     balance.replaceChildren(icon('points'),node('span','',number.format(tower.points)+' điểm'));
     balance.title='Điểm Thông Thiên';

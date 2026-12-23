@@ -16,6 +16,7 @@ import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordCha
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
 import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
+import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
 
 /* Bản lưu do trình duyệt gửi chỉ được "tiêu" hoặc đổi chỗ tài sản, không được tự sinh thêm.
@@ -78,7 +79,7 @@ export function guardProgress(saved, incoming, accountId, {swordLocked = false} 
     }
   }
 
-  for (const key of [...journeyKeys, comprehensionJourney, 'realm']) {
+  for (const key of [...journeyKeys, comprehensionJourney, tuyetHocJourney, 'realm']) {
     if (base.journeys?.[key]) player.journeys[key]=structuredClone(base.journeys[key]);
     else delete player.journeys[key];
   }

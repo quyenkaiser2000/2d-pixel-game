@@ -3,12 +3,13 @@ import {saveRank} from './realm-ranking.mjs';
 import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
-import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardTideScrolls,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
+import {domainTitle,titleEarned,tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
 import {registerSearch} from './chat-tools.mjs';
 import {sqliteSocialSchema,socialQuery} from './social.mjs';
@@ -130,7 +131,8 @@ const schema = `
     ('do-kiep-tien-ton','Độ Kiếp Tiên Tôn','epic',3,1),
     ('phuong-hoa-chien-than','Phượng Hỏa Chiến Thần','legendary',4,1),
     ('song-long-chi-ton','Song Long Chí Tôn','mythic',5,1),
-    ('nguyet-ha-kinh-hong','Nguyệt Hạ Kinh Hồng','limited',6,1);
+    ('nguyet-ha-kinh-hong','Nguyệt Hạ Kinh Hồng','limited',6,1),
+    ('truyen-nhan-kiem-vuc','Truyền Nhân Kiếm Vực','mythic',7,0);
   CREATE TABLE IF NOT EXISTS character_health (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     hp REAL NOT NULL CHECK (hp >= 0 AND hp < 1e308),
@@ -193,7 +195,7 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
   if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
-  for (const key of [...journeyKeys,'realm']) {
+  for (const key of [...journeyKeys,tuyetHocJourney,'realm']) {
     if (journeys[key]) rows.push([key,JSON.stringify(journeys[key])]);
   }
   if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
@@ -256,6 +258,9 @@ export function readSkills(rows, quests) {
   return skills;
 }
 
+// Danh hiệu chưa mở vẫn hiện, kèm cách mở.
+export const titleList = rows => rows.map(({usable, ...item}) => usable ? item : {...item, locked:domainTitle.hint});
+
 export function readQuests(rows) {
   const journeys = {};
   for (const {map, objective} of rows) {
@@ -280,7 +285,7 @@ export function readQuests(rows) {
       if (objective !== 'started') desert.explored.push(objective);
     } else if (map === 'vong-trieu') {
       journeys[map] = {stage:objective};
-    } else if (map==='realm' || journeyKeys.includes(map)) {
+    } else if (map==='realm' || map===tuyetHocJourney || journeyKeys.includes(map)) {
       try { journeys[map] = JSON.parse(objective); } catch {}
     } else if (map === wolfRewardKey) {
       try { journeys[wolfRewardKey] = JSON.parse(objective); } catch {}
@@ -362,10 +367,11 @@ export async function openAccountStore(file, legacyFile, trialName) {
     const appearanceFor = db.prepare('SELECT name, appearance, skin FROM character_appearances WHERE account_id = ?');
     const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance, skin) VALUES (?, ?, ?, ?)');
     const updateSkin = db.prepare('UPDATE character_appearances SET skin = ? WHERE account_id = ?');
-    const publicAchievements = db.prepare('SELECT id, name, rarity FROM achievements WHERE public_equip = 1 ORDER BY display_order');
-    const eligibleAchievement = db.prepare('SELECT id, name, rarity FROM achievements WHERE id = ? AND public_equip = 1');
+    const publicAchievements = db.prepare(`SELECT a.id, a.name, a.rarity, (a.public_equip=1 or ${titleEarned('quest_progress','?')}) AS usable
+      FROM achievements a WHERE a.public_equip = 1 OR a.id = '${domainTitle.id}' ORDER BY a.display_order`);
+    const eligibleAchievement = db.prepare(`SELECT a.id, a.name, a.rarity FROM achievements a WHERE a.id = ? AND (a.public_equip = 1 OR ${titleEarned('quest_progress','?')})`);
     const chosenAchievement = db.prepare(`SELECT a.id, a.name, a.rarity FROM character_achievements c
-      JOIN achievements a ON a.id = c.achievement_id WHERE c.account_id = ? AND a.public_equip = 1`);
+      JOIN achievements a ON a.id = c.achievement_id WHERE c.account_id = ? AND (a.public_equip = 1 OR ${titleEarned('quest_progress','c.account_id')})`);
     const setAchievement = db.prepare(`INSERT INTO character_achievements VALUES (?, ?)
       ON CONFLICT(account_id) DO UPDATE SET achievement_id = excluded.achievement_id`);
     const clearAchievement = db.prepare('DELETE FROM character_achievements WHERE account_id = ?');
@@ -615,6 +621,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
       purgeLoot:now=>transaction(()=>runSqlite(db,purgeLoot(now))),
       rewardPvpVictory:(...args)=>transaction(()=>runSqlite(db,rewardPvpVictory(...args))),
       rewardHuntDefeat: (...args) => transaction(()=>runSqlite(db,rewardHuntDefeat(...args))),
+      rewardTideScrolls: (...args) => transaction(()=>runSqlite(db,rewardTideScrolls(...args))),
       readCranePending: (id,birdId) => runSqlite(db,readCranePending(id,birdId)),
       recordCraneLanding: (...args) => transaction(()=>runSqlite(db,recordCraneLanding(...args))),
       rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),
@@ -705,8 +712,8 @@ export async function openAccountStore(file, legacyFile, trialName) {
           if (!account) return {status:401};
           if (!allowed(account.id, hash, tab)) return {status:423};
           if (!appearanceFor.get(account.id) && !revisionFor.get(account.id)) return {status:409};
-          if (id === undefined) return {status:200, items:publicAchievements.all(), equipped:chosenAchievement.get(account.id) ?? null};
-          const equipped = id === null ? null : eligibleAchievement.get(id);
+          if (id === undefined) return {status:200, items:titleList(publicAchievements.all(account.id)), equipped:chosenAchievement.get(account.id) ?? null};
+          const equipped = id === null ? null : eligibleAchievement.get(id, account.id);
           if (id !== null && !equipped) return {status:400};
           if (equipped) setAchievement.run(account.id, equipped.id);
           else clearAchievement.run(account.id);

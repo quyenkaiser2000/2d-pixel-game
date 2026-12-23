@@ -41,7 +41,11 @@ test('Có đủ đường luyện cho 22 võ kỹ, 15 tâm pháp và 8 kỹ năn
   assert.equal(swordPassives.length, 15);
   assert.deepEqual(new Set(swordStudyOrder), new Set([...active,...swordPassives].map(s => s.id)));
   for (const id of swordStudyOrder) {
-    if (id !== basic) assert.equal(comprehend(player, id), true, id);
+    // Kiếm Vực là tuyệt học, chỉ nhận qua truyền thừa.
+    if (id === 'kiem-vuc') {
+      assert.equal(comprehend(player, id), false);
+      player.skillBook.learn(id, player.tier);
+    } else if (id !== basic) assert.equal(comprehend(player, id), true, id);
     if (player.skillBook.hasLearned(id)) player.skillBook.sword.award(id, 60);
   }
   assert.equal(player.skillBook.snapshot().learned.length, 30);

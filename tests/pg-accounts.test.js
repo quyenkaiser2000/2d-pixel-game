@@ -73,7 +73,10 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await achievementCall('GET', undefined, {})).status, 401);
   assert.equal((await call('play', {method:'POST', body:{action:'claim'}, headers:achievementHeaders, token:oldToken})).status, 200);
   const catalog = await (await achievementCall('GET')).json();
-  assert.equal(catalog.items.length, 6);
+  assert.equal(catalog.items.length, 7);
+  // Danh hiệu phải giành được vẫn hiện, kèm cách mở, nhưng chưa trưng bày được.
+  assert.deepEqual(catalog.items.filter(item => item.locked).map(item => item.id), ['truyen-nhan-kiem-vuc']);
+  assert.equal((await achievementCall('PUT', {id:'truyen-nhan-kiem-vuc'})).status, 400);
   assert.equal(catalog.equipped, null);
   await adapter.query("update game.achievements set public_equip = false where rarity = 'limited'");
   assert.equal((await achievementCall('PUT', {id:'nguyet-ha-kinh-hong'})).status, 400);
@@ -405,4 +408,16 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.ok(batchEvents.every(event=>!stillWaiting.includes(event)));
 
 
+
+  // Tuyệt học: tàn quyển rơi, và danh hiệu chỉ mở ở bậc Thượng.
+  const [tide] = await store.rewardTideScrolls('tide:pg', [Number(accountId)], Date.now(), () => 0);
+  assert.equal(tide.gifts[0].id, 'tan-quyen-kiem-vuc');
+  assert.equal((await store.rewardTideScrolls('tide:pg', [Number(accountId)], Date.now(), () => 0))[0].gifts, null);
+  const title = 'truyen-nhan-kiem-vuc', reach = rank => adapter.query(
+    "insert into game.quest_progress (account_id, map, objective) values ($1, 'tuyet-hoc', $2)", [accountId, JSON.stringify({'kiem-vuc':rank, mo:rank})]);
+  await adapter.query('insert into game.character_achievements values ($1, $2) on conflict (account_id) do update set achievement_id = excluded.achievement_id', [accountId, title]);
+  await reach(2);
+  assert.equal(await store.equippedAchievement(accountId), undefined);
+  await reach(3);
+  assert.equal((await store.equippedAchievement(accountId)).id, title);
 });

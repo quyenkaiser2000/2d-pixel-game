@@ -13,7 +13,7 @@ export const clock=ms=>[Math.floor(Math.ceil(ms/1000)/60),Math.ceil(ms/1000)%60]
 
 function rewards(root,receipts){
   root.replaceChildren();
-  for(const [key,label] of [['tide-wave-','Thưởng đợt'],['tran-uyen','Thắng trận'],['tide-top','Top 10']]){
+  for(const [key,label] of [['tide-wave-','Thưởng đợt'],['tran-uyen','Thắng trận'],['tide-top','Top 10'],['tide-scroll','Tàn quyển']]){
     const entries=Object.entries(receipts??{}).filter(([id])=>id.startsWith(key));
     const row=elem('div','');
     const totals=new Map(),notes=new Set();
@@ -24,14 +24,15 @@ function rewards(root,receipts){
         continue;
       }
       cleared++;
+      if(key==='tide-scroll' && !gifts.length)notes.add('Lần này không trúng');
       for(const gift of gifts)totals.set(gift.id,(totals.get(gift.id)??0)+gift.count);
     }
     row.append(elem('span',label+(key==='tide-wave-'&&cleared?' × '+cleared:'')));
     if(!entries.length)notes.add('Không đạt');
     for(const [id,value] of totals){
       const item=elem('b','+'+value),icon=new Image();
-      icon.src=id==='linh-thach'?'./assets/ui/daily/linh-thach.png':'./assets/ui/loot/trieu-ngoc.png';
-      icon.alt=icon.title=id==='linh-thach'?'Linh Thạch':'Triều Ngọc';
+      icon.src=id==='linh-thach'?'./assets/ui/daily/linh-thach.png':'./assets/ui/loot/'+id+'.png';
+      icon.alt=icon.title=({'linh-thach':'Linh Thạch','tan-quyen-kiem-vuc':'Tàn Quyển Kiếm Vực'})[id]??'Triều Ngọc';
       item.prepend(icon);row.append(item);
     }
     if(notes.size)row.append(elem('small',[...notes].join(' · ')));

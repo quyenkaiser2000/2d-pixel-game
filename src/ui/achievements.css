@@ -32,6 +32,7 @@
   background: var(--frame-art) center / contain no-repeat;
   color: #fff0c4;
 }
+.achievement-choice[data-locked] .achievement-frame { filter: grayscale(.85) brightness(.6) }
 .achievement-frame[data-rarity="common"] { --frame-art: url("../../assets/ui/achievements/common.webp"); --glint: #a6ffbb }
 .achievement-frame[data-rarity="rare"] { --frame-art: url("../../assets/ui/achievements/rare.webp"); --glint: #9ff8ff }
 .achievement-frame[data-rarity="epic"] { --frame-art: url("../../assets/ui/achievements/epic.webp"); --glint: #e1a1ff }

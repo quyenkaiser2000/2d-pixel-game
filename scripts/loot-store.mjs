@@ -22,6 +22,7 @@ import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-craf
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {randomInt} from 'node:crypto';
 import {comprehendSwordSkill} from '../src/skills/sword-study.js';
+import {domainScroll,drawScrolls,scrollRules} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {dungeonDay} from './dungeon-admission.mjs';
@@ -116,6 +117,28 @@ export function* purgeLoot(now=Date.now()) {
   const cutoff=now-30*24*60*60_000;
   yield query('delete from @loot_receipts where claimed_at<?',cutoff);
   yield* purgeDaily(now);
+}
+
+// Tàn Quyển Kiếm Vực: máy chủ xếp hạng, lọc người còn lượt trong ngày rồi mới quay.
+// Ai được tính cũng ghi một dòng, kể cả không trúng, để đếm đủ số trận mỗi ngày.
+export function* rewardTideScrolls(event,ranked,now,roll=Math.random) {
+  const ids=[...new Set(ranked)], left=new Set();
+  for (const id of ids.slice().sort((a,b)=>a-b)) {
+    const [account]=yield query('select id from @accounts where id=? @lock',id);
+    if (!account) continue;
+    const [row]=yield query('select count(*) as total from @loot_receipts where account_id=? and source=? and window_key=?',id,'tide-scroll',dayAt(now));
+    const [prior]=yield query('select event_id from @loot_receipts where account_id=? and event_id=?',id,event);
+    if (!prior && Number(row.total)<scrollRules.daily) left.add(id);
+  }
+  const entrants=ids.filter(id=>left.has(id)), winners=new Set(drawScrolls(entrants,roll));
+  const table={guaranteed:[{id:domainScroll,name:'Tàn Quyển Kiếm Vực',count:1}]};
+  const results=[];
+  for (const id of ids.slice().sort((a,b)=>a-b)) {
+    const won=winners.has(id);
+    const gifts=left.has(id) ? yield* putLoot(id,event,'tide-scroll',now,undefined,won ? {table} : {markerOnly:true}) : undefined;
+    results.push({accountId:id,source:'tide-scroll',event,gifts:gifts??null});
+  }
+  return results;
 }
 
 export function* rewardPvpVictory(winner,loser,now) {

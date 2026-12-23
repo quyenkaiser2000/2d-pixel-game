@@ -14,6 +14,7 @@ import {createPlayer} from './player.js';
 import {createSpiritRootProfile} from './spirit-roots.js';
 import {restoreTower} from '../tower/progress.js';
 import {comprehensionJourney, restoreComprehension} from '../skills/comprehension.js';
+import {restoreTuyetHoc, tuyetHocJourney} from '../skills/tuyet-hoc.js';
 import {maps} from '../maps/index.js';
 import {chapterOneKey, restoreRealm, markGuidedStart, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
 
@@ -131,6 +132,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   // Tham Ngộ: ngộ tính, Tâm Đắc và tẩu hỏa. Chỉ máy chủ ghi khi chơi online.
   const insight = restoreComprehension(save?.journeys?.[comprehensionJourney]);
   if (insight) player.journeys[comprehensionJourney] = insight;
+  const arts = restoreTuyetHoc(save?.journeys?.[tuyetHocJourney]);
+  if (Object.keys(arts).length) player.journeys[tuyetHocJourney] = arts;
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)
     ? {map:location.map, x:location.x, y:location.y} : undefined};

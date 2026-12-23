@@ -58,7 +58,7 @@ test('Kiếm khí chém 10 nhịp trong vòng trận, mỗi mục tiêu chỉ "l
   assert.equal(cast.busy(), false);
 });
 
-test('Vùng Kiếm Vực dẹt theo mặt sàn, vụ nổ Ngũ Hành vẫn tròn như cũ', () => {
+test('Vùng Kiếm Vực dẹt theo mặt sàn, vụ nổ Ngũ Hành cũng nằm phẳng đúng bằng trận đồ', () => {
   const {radius,tilt} = swordDomainEffect;
   for (const scale of [1,1.15]) for (const angle of [0,.7,Math.PI/2,2.5,4]) {
     const centre = {x:500,y:500,scale};
@@ -66,8 +66,8 @@ test('Vùng Kiếm Vực dẹt theo mặt sàn, vụ nổ Ngũ Hành vẫn tròn
     assert.equal(swordDomainContains(centre,at(radius-1)),true);
     assert.equal(swordDomainContains(centre,at(radius+1)),false);
   }
-  for (const [x,y] of [[247,0],[0,247]]) assert.equal(elementBurstContains({x:0,y:0},{x,y}),true);
-  for (const [x,y] of [[249,0],[0,249]]) assert.equal(elementBurstContains({x:0,y:0},{x,y}),false);
+  for (const [x,y] of [[309,0],[0,197]]) assert.equal(elementBurstContains({x:0,y:0},{x,y}),true);
+  for (const [x,y] of [[311,0],[0,199]]) assert.equal(elementBurstContains({x:0,y:0},{x,y}),false);
 });
 
 test('Choáng 2 giây rồi chậm 2 giây, bị chém tiếp không choáng lại', () => {

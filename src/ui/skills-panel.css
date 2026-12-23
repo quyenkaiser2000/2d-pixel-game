@@ -1058,7 +1058,7 @@
   background: var(--seal-base);
   box-shadow: 0 2px 4px #051729;
 }
-.skills-art[data-skill-icon="ngu-hanh-quy-nguyen"] { --skill-image: url("../../assets/ui/ngu-hanh/lotus.webp") }
+.skills-art[data-skill-icon="ngu-hanh-quy-nguyen"] { --skill-image: url("../../assets/effects/ngu-hanh/ngu-hanh-icon.webp") }
 .skills-tree-footer { border-top: 1px solid #998453; padding-block: 14px }
 .skills-tree-footer div { flex: 1 1 200px; min-width: 0 }
 .skills-tree-footer small { margin-left: 12px; color: var(--skills-muted); font: 400 14px var(--ui-font) }

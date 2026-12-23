@@ -63,10 +63,10 @@ export function swordDomainContains(center, target) {
   return Math.hypot(target.x-center.x,(target.y-center.y)/tilt)<=radius*(center.scale ?? 1);
 }
 
-// Ngũ Hành Quy Nguyên nổ quanh người theo vòng tròn riêng, không đổi theo Kiếm Vực.
-const elementRadius = 248;
+// Ngũ Hành Quy Nguyên nổ trong trận đồ nằm phẳng trên đất, đúng bằng hình vẽ. Diện tích bằng vòng tròn bán kính 248 trước đây.
+const elementRadius = 310;
 export function elementBurstContains(center, target) {
-  return Math.hypot(target.x-center.x,target.y-center.y)<=elementRadius*(center.scale ?? 1);
+  return Math.hypot(target.x-center.x,(target.y-center.y)/swordDomainEffect.tilt)<=elementRadius*(center.scale ?? 1);
 }
 
 /**

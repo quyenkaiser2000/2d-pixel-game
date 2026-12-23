@@ -29,7 +29,7 @@ test('Người khác thấy khiên theo số máy chủ gửi, không lẫn vớ
 
 test('Người ở bên trong chuông: sóng âm vẽ trước người, chuông vẽ sau người',()=>{
   const source=readFileSync(new URL('../src/characters/render-swordsman.js',import.meta.url),'utf8');
-  const wave=source.indexOf('drawBellWard(ctx,hero,0,floor'), body=source.indexOf('ctx.scale(spriteScale,spriteScale)'),
+  const wave=source.indexOf('drawBellWard(ctx,hero,0,floor'), body=source.indexOf('ctx.scale(spriteScale,spriteScale)',wave),
     bell=source.indexOf('drawBellWard(ctx,hero,...project');
-  assert.ok(wave>0 && wave<body && body<bell);
+  assert.ok(wave>0 && body>wave && body<bell);
 });

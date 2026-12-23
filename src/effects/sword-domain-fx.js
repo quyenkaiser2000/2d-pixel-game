@@ -3,6 +3,7 @@ import {bake, place} from './pixel-fx/bake.js';
 import {flame} from './pixel-fx/flame.js';
 import {sparkle} from './pixel-fx/sim.js';
 import {GOLD, JADE, WARN, sparks, star} from './pixel-fx/sword-art.js';
+import {qiArt} from './qi-art.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {drawSwordDomainBlade} from './sword-domain-blade.js';
 import {createSwordDomainRain, stuckLife} from './sword-domain-rain.js';
@@ -23,7 +24,8 @@ function loop(p, radius, width, color, alpha=1, glow=0, squash=1) {
 }
 
 /* Hai lớp trận đồ xoay ngược nhau, vẽ một lần theo mặt phẳng rồi nén theo sàn lúc dán.
-   Vành ngoài: mười hai bóng kiếm chĩa ra giữa hai vòng quẻ. Lòng trận: bát giác, cánh sen và tám kiếm nhỏ. */
+   Vành ngoài: mười hai ngọc kiếm chĩa ra giữa hai vòng quẻ. Lòng trận: bát giác, cánh sen và tám kiếm nhỏ.
+   Thân kiếm là hình vẽ tay, đặt vào sau ở `blades`. */
 function paintOuter(p) {
   const R = baseRadius;
   p.disc(0,0,R*.985,JADE[1],d=>.16+.30*d**3);
@@ -45,13 +47,7 @@ function paintOuter(p) {
     p.place(0,0);
   }
   for (let i=0;i<12;i++) {
-    const angle = i*TAU/12, [x,y] = ring(angle,R*.585);
-    drawSwordSprite(p,x,y,angle,{scale:2.05,ghost:JADE[3],a:.94,glow:0});
-    p.place(x,y,false,angle);
-    p.beam(-6,0,46,0,2,JADE[6],.95);
-    p.beam(-13,-9,-13,9,2.2,GOLD[4]);
-    p.glowLine(-8,0,52,0,9,JADE[4],.34);
-    p.place(0,0);
+    const angle = i*TAU/12;
     const [ax,ay] = ring(angle+TAU/24,R*.45), [bx,by] = ring(angle+TAU/24,R*.77);
     p.beam(ax,ay,bx,by,1.6,JADE[3],.85);
     p.circle(...ring(angle+TAU/24,R*.61),4,JADE[5]);
@@ -70,8 +66,6 @@ function paintInner(p) {
       const [mx,my] = ring(angle+TAU/16+side*.42,R*.09);
       p.beam(0,0,mx,my,1.6,JADE[5]); p.beam(mx,my,tx,ty,1.6,JADE[6]);
     }
-    const [x,y] = ring(angle,R*.255);
-    drawSwordSprite(p,x,y,angle,{scale:.9,ghost:JADE[5],a:1,glow:.8});
   }
   p.circle(0,0,6,JADE[6]);
   p.glow(0,0,46,JADE[4],.55);
@@ -116,11 +110,29 @@ const builders = {
   }),
   beam:() => bake(40,150,20,146,p=>{ p.glowLine(0,-136,0,-6,16,JADE[4],.42); p.glowLine(0,-136,0,-2,6,JADE[6],.34); })
 };
-const art = {};
+// Ngọc kiếm nằm trên trận đồ: số thanh, khoảng cách tới tâm, dài, rộng.
+const blades = {outer:[12,baseRadius*.605,104,46], inner:[8,baseRadius*.272,64,33]};
+const art = {}, forged = new Set();
 const build = name => (art[name] ??= builders[name]());
-function assets() {
+function forge(name, sheet) {
+  if (forged.has(name) || !(sheet?.naturalWidth || sheet?.width)) return;
+  const {color,ox,oy} = art[name], g = color.getContext('2d'), [sx,sy,sw,sh] = qiArt.sword(0);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  const [count,radius,length,width] = blades[name];
+  for (let i=0;i<count;i++) {
+    g.save();
+    g.translate(ox,oy);
+    g.rotate(i*TAU/count);
+    g.drawImage(sheet,sx,sy,sw,sh,radius-length/2,-width/2,length,width);
+    g.restore();
+  }
+  forged.add(name);
+}
+function assets(sheet) {
   if (typeof OffscreenCanvas==='undefined') return;
   for (const name in builders) build(name);
+  for (const name in blades) forge(name,sheet);
   return art;
 }
 
@@ -354,11 +366,11 @@ export function createSwordDomainFx(reducedEffects={}) {
     blit(ctx,frame,reduced ? .53 : .95);
   }
 
-  function draw(ctx, project, layer, casts, stunned=[], time=0) {
+  function draw(ctx, project, layer, casts, stunned=[], time=0, {qi}={}) {
     if (layer!=='front' && layer!=='back') return;
     const front = layer==='front', reduced = Boolean(reducedEffects.matches);
     const view = casts.length ? canvasViewport(ctx,tileSize) : undefined;
-    const images = casts.length ? assets() : undefined;
+    const images = casts.length ? assets(qi) : undefined;
     for (const cast of casts) {
       const {t,point} = cast;
       if (t>=life || !images) continue;

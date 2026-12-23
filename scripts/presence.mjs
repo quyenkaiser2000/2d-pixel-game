@@ -54,7 +54,7 @@ import {guardianSwordSkill, getGuardianSwordProfileForTier, createGuardianSwordC
 import {phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits} from '../src/skills/pha-phong-kiem.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {domainGrade} from '../src/skills/tuyet-hoc.js';
-import {elementBurstContains, swordDomainContains, swordDomainEffect, swordDomainPvpControl, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
+import {elementBurstContains, swordDomainContains, swordDomainEffect, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
 import {heavenBladeEffect, heavenBladeLockEnd, heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../src/skills/heaven-blade.js';
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -2346,7 +2346,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           const pulseAt = domain.at + swordDomainTiming.pulseAt(pulse)*1000;
           const dash = first && meleeTargetAt(victim.trail,pulseAt)?.position.dash;
           const dodged = first && dodgesDomainControl(dash,pulseAt);
-          const {slowMs, fraction} = swordDomainPvpControl, stunMs = grade.pvpStunMs;
+          const stunMs = grade.stunSeconds*1000, slowMs = stunMs+swordDomainEffect.slowSeconds*1000, fraction = swordDomainEffect.slowFraction;
           const down = first && !dodged && stunMs && !(victim.knockdownUntil > now) ? stunMs : undefined;
           dealDamage(domain.player,victim,pulseMultiplier,
             {cast:domain,i:-1,s:'kv',b:pulse,down,d:directionFromVector(victim.state.x-domain.x,victim.state.y-domain.y),direct:first},now);

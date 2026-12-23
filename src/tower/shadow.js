@@ -27,7 +27,7 @@ export function shadowOf(player,rank) {
 // Một phía của trận. Có đúng giao diện của createTowerBattle nên khung đấu không cần biết đối thủ là người.
 function side(label,shared) {
   const status = {stun:0,root:0,armorBreak:0};
-  const view = {id:label,name:'',kind:'shadow',duelist:true,boss:false,hidden:false,shield:false,moving:false,lift:0,hurt:0,
+  const view = {id:label,name:'',kind:'shadow',boss:false,hidden:false,shield:false,moving:false,lift:0,hurt:0,
     windup:0,skill:'',bound:0,radius:9,phase:1,hp:1,maxHp:1,x:0,y:0,defense:0};
   let elapsed = 0, foe;
   const battle = {

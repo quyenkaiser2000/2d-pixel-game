@@ -59,7 +59,7 @@ const swordCultivatorSkills = Object.freeze([
     icon:swordDomainSkillId,
     description:'Bay lên và chỉ kiếm lên trời để mở Kiếm Vực tại vị trí thi triển. ' +
       'Trận kiếm lơ lửng trên tâm, dẫn mưa kiếm khí ghim xuống trong 3 giây, khi khép trận thì hội tụ rồi nổ. ' +
-      'Chia ba bậc Hạ, Trung, Thượng: bậc càng cao trận càng rộng, sát thương càng lớn.',
+      'Chia ba bậc Hạ, Trung, Thượng: bậc càng cao trận càng rộng, sát thương càng lớn. Hầu hết boss không bị choáng.',
     damageStages:Object.freeze([
       Object.freeze({name:'Kiếm khí ×10', damageMultiplier:swordDomainEffect.pulseMultiplier, description:'Mỗi 0,3 giây trong vùng.'}),
       Object.freeze({name:'Kiếm trận nổ', damageMultiplier:swordDomainEffect.explosionMultiplier, description:'Khi vùng khép lại.'})

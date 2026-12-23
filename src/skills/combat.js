@@ -33,7 +33,7 @@ import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
 import { createFlyingSwordCast, flyingSwordEffect, flyingSwordSkillId, pickFlyingSwordTarget } from './flying-sword.js';
-import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainPvpControl, swordDomainSkillId, swordDomainTiming } from './sword-domain.js';
+import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainSkillId, swordDomainTiming } from './sword-domain.js';
 import { domainGrade, domainRank } from './tuyet-hoc.js';
 import { combatThreats } from './combat-threats.js';
 import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
@@ -1275,11 +1275,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
           const hit = hitSwordTarget(swordDomainSkillId,cast,target,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier*(cast.grade?.damage ?? 1),
             {direct:false,args:[first,true,cast.grade?.stunSeconds]});
           if (hit && first) {
-            const {slowMs,fraction} = swordDomainPvpControl, grade = cast.grade ?? domainGrade(3);
-            const stun = target.duelist ? grade.pvpStunMs/1000 : grade.stunSeconds;
+            const stun = (cast.grade ?? domainGrade(3)).stunSeconds;
             if (stun) target.stun?.(stun);
-            if (target.duelist) target.slow?.(stun+slowMs/1000,fraction);
-            else target.slow?.(stun+swordDomainEffect.slowSeconds,swordDomainEffect.slowFraction);
+            target.slow?.(stun+swordDomainEffect.slowSeconds,swordDomainEffect.slowFraction);
           }
         },
         explode(caught) {

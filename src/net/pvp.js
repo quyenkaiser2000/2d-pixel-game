@@ -357,7 +357,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || swept || art;
     const heavy = Boolean(art && event.b==='x' || swept || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
-    const pulse = (art || event.s === 'fs' || event.s === 'kv') && !heavy;
+    const pulse = (art || event.b === 'chay' || event.s === 'fs' || event.s === 'kv') && !heavy;
     if ((ownHit || event.a === me?.id) && !pulse && !swept) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
@@ -397,7 +397,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
         : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
-        : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
+        : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của'
+        : event.s === 'ngu-hanh' ? (event.b === 'chay' ? 'Hỏa hành của' : 'Ngũ Hành Quy Nguyên của') : '';
       if (event.ko) hud.showStatus(`Bị ${event.an} hạ gục`);
       else if (event.artifactAbsorbed) hud.showStatus(artifactShieldHit(event));
       else if (event.craneAbsorbed) hud.showStatus(craneShieldHit(event));

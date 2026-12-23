@@ -23,7 +23,7 @@ import {createTrialRoom} from './trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {createRegionalHunts} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
-import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, tickElements} from './five-elements.mjs';
+import {absorbElementShield, clearElements, duringElementCast, elementHit, elementSnapshot, tickElements} from './five-elements.mjs';
 import {creditSwordHit, pendingSwordXP} from './sword-ledger.mjs';
 import {createServerDao,resetDao,swordAreaScale,swordOffense} from './sword-dao.mjs';
 import {daoSkills} from '../src/skills/dao-catalog.js';
@@ -1414,6 +1414,27 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       wolf.hit(convergence.damage);
       player.wolfBattle.stun(convergence.stunMs/1000);
     }
+    // Trúng người như trúng quái: cùng sát thương, cùng thời gian choáng. Hộ Thể đỡ được như mọi chiêu.
+    if (safeMaps.has(player.map)) return;
+    for (const [,victim] of inPlayerRoom(player)) {
+      if (allied(player,victim) || victim.health===player.health || !victim.state || victim.health.deadUntil>now || victim.safeUntil>now ||
+          !elementBurstContains(center,victim.state) || guarded(player,victim,`nh:${player.id}:${center.at}`,now)) continue;
+      dealDamage(player,victim,convergence.damage,{i:-1,s:'ngu-hanh',down:convergence.stunMs,
+        d:directionFromVector(victim.state.x-center.x,victim.state.y-center.y)},now);
+    }
+  }
+
+  // Hành Hỏa thiêu người trúng đòn. Máu là số nguyên nên phần lẻ dồn sang nhịp sau.
+  function burnPlayer(attacker,target) {
+    let owed=0;
+    return (amount,now)=>{
+      owed+=amount;
+      const tick=Math.round(owed);
+      owed-=tick;
+      if (tick<1 || !target.state || target.map!==attacker.map || target.dungeonRoom!==attacker.dungeonRoom || safeMaps.has(target.map) ||
+          target.health.deadUntil || target.safeUntil>now || players.get(target.ws)!==target) return;
+      dealDamage(attacker,target,0,{i:-1,s:'ngu-hanh',b:'chay',reflected:tick},now);
+    };
   }
 
   function batEffectsSnapshot(player,now) {
@@ -1735,14 +1756,18 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const hit=swordOffense(attacker,cast,{id:target.id,x:target.state.x,y:target.state.y,
       hp:target.health.hp,maxHp:target.stats.maxHp},multiplier,now,critical);
     const scaled = hit.multiplier * swordSkillPower(attacker.points ?? 0, cast?.swordId, attacker.earlySkills);
-    const incoming = reflected ?? calculateHitDamage(scaled, attacker.stats.attack, target.stats.defense, {
+    const strike = pierce => calculateHitDamage(scaled, attacker.stats.attack, target.stats.defense*(1-pierce), {
       attackerRoots:attacker.spiritRoots, defenderRoots:target.spiritRoots,
       targetHp:target.health.hp, targetMaxHp:target.stats.maxHp, direct, opening
     });
+    // Ngũ Hành tích theo chiêu trúng người như trúng quái, chém thường không tích.
+    const incoming = reflected ?? (cast && attacker.health!==target.health
+      ? duringElementCast(attacker,cast,now,()=>elementHit(attacker,burnPlayer(attacker,target),strike),{accumulates:detail.i<0})
+      : strike(0));
     let absorbed,deflected,warded,defense;
     function mitigate(strike) {
       defense=dao.defense(target,strike,now,{cast,attackerId:attacker.id,attacker:attacker.state,reflected});
-      const shielded=absorbFoundationShield(target,defense.damage,now);
+      const shielded=absorbFoundationShield(target,absorbElementShield(target,defense.damage,now),now);
       warded=defense.damage-shielded;
       absorbed=absorbCraneShield(target,shielded,contact?.at ?? now);
       absorbed+=pets.absorb(target,shielded-absorbed,now,true);

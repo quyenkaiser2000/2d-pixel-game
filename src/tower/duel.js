@@ -149,7 +149,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     for(const e of available()) {
       if(!elementBurstContains(center,nearestInArea(center,e,e.radius))) continue;
       const damage=calculateHitDamage(convergence.damage,player.stats.attack,e.defense);
-      if(battle.hit(e.id,damage) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
+      if(battle.hit(e.id,damage,false,center) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
     }
   }
   function damage(e,multiplier,direct=false,opening=direct,daoCrit=false,cast){

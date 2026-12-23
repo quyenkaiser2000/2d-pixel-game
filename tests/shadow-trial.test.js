@@ -431,3 +431,14 @@ test('Mọi chiêu của Kiếm Ảnh đều hiện trên màn hình người ch
   assert.ok(shown.size>=made.size,shown.size+' / '+made.size);
   assert.ok(bursts>0);
 });
+
+test('Hộ Thể đỡ được vòng nổ Ngũ Hành của Kiếm Ảnh, như PK',t=>{
+  const run=clock(t);
+  const duel=createShadowTrial(hero(),{rank:3});
+  run(trialIntro+.05,dt=>duel.advance(dt));
+  duel.buttons.castSwordGuard();
+  assert.ok(duel.guarding());
+  const {hp}=duel.hero;
+  assert.equal(duel.shadow.battle.hit(duel.shadow.battle.enemies[0].id,300,false,{x:0,y:0,at:1}),0);
+  assert.equal(duel.hero.hp,hp);
+});

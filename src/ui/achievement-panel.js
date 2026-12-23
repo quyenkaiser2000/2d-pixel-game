@@ -1,3 +1,4 @@
+import {achievementFrame,titleWidth} from '../characters/achievement-frame.js';
 import {mountStableSlots} from '../characters/mount-stable.js';
 import {materialIcon} from './loot-icons.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
@@ -39,7 +40,7 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
 
   function fitTitles() {
     for (const title of panel.querySelectorAll('.achievement-frame b')) {
-      const available = title.parentElement.clientWidth * .46 - 4;
+      const available = title.parentElement.clientWidth * titleWidth(title.parentElement.dataset.frame) - 4;
       const width = title.offsetWidth;
       if (available > 0 && width > 0) title.style.setProperty('--title-scale', Math.min(1, available / width));
     }
@@ -57,7 +58,7 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
       worn.hidden = item.id !== equipped?.id;
     }
     frame.hidden = !selected;
-    frame.dataset.rarity = selected?.rarity ?? '';
+    frame.dataset.frame = achievementFrame(selected) ?? '';
     frame.firstElementChild.textContent = selected?.name ?? '';
     rarity.textContent = rarityNames[selected?.rarity] ?? '';
     equip.disabled = !selected || Boolean(selected.locked) || loading || Boolean(pending);
@@ -74,7 +75,7 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
       button.dataset.achievementId = item.id;
       const sample = document.createElement('span');
       sample.className = 'achievement-frame';
-      sample.dataset.rarity = item.rarity;
+      sample.dataset.frame = achievementFrame(item);
       const name = document.createElement('b');
       name.textContent = item.name;
       sample.append(name);

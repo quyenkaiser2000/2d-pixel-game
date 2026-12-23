@@ -33,12 +33,17 @@
   color: #fff0c4;
 }
 .achievement-choice[data-locked] .achievement-frame { filter: grayscale(.85) brightness(.6) }
-.achievement-frame[data-rarity="common"] { --frame-art: url("../../assets/ui/achievements/common.webp"); --glint: #a6ffbb }
-.achievement-frame[data-rarity="rare"] { --frame-art: url("../../assets/ui/achievements/rare.webp"); --glint: #9ff8ff }
-.achievement-frame[data-rarity="epic"] { --frame-art: url("../../assets/ui/achievements/epic.webp"); --glint: #e1a1ff }
-.achievement-frame[data-rarity="legendary"] { --frame-art: url("../../assets/ui/achievements/legendary.webp"); --glint: #ff924a }
-.achievement-frame[data-rarity="mythic"] { --frame-art: url("../../assets/ui/achievements/mythic.webp"); --glint: #ffdc71 }
-.achievement-frame[data-rarity="limited"] { --frame-art: url("../../assets/ui/achievements/limited.webp"); --glint: #c4dcff }
+.achievement-frame[data-frame="common"] { --frame-art: url("../../assets/ui/achievements/common.webp"); --glint: #a6ffbb }
+.achievement-frame[data-frame="rare"] { --frame-art: url("../../assets/ui/achievements/rare.webp"); --glint: #9ff8ff }
+.achievement-frame[data-frame="epic"] { --frame-art: url("../../assets/ui/achievements/epic.webp"); --glint: #e1a1ff }
+.achievement-frame[data-frame="legendary"] { --frame-art: url("../../assets/ui/achievements/legendary.webp"); --glint: #ff924a }
+.achievement-frame[data-frame="mythic"] { --frame-art: url("../../assets/ui/achievements/mythic.webp"); --glint: #ffdc71 }
+.achievement-frame[data-frame="limited"] { --frame-art: url("../../assets/ui/achievements/limited.webp"); --glint: #c4dcff }
+.achievement-frame[data-frame="kiem-vuc"] {
+  --frame-art: url("../../assets/ui/achievements/kiem-vuc.webp");
+  --glint: #74ffef;
+  color: #fff6d4;
+}
 .achievement-frame b {
   position: absolute;
   left: 50%;

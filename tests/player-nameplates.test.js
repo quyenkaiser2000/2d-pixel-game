@@ -61,3 +61,16 @@ test('Trúc Ảnh nâng thanh máu khi đi bộ và giữ độ cao cũ khi cư�
     assert.equal(anchor,bounds.bottom-10);
   }
 });
+
+test('Truyền Nhân Kiếm Vực dùng khung riêng dù cùng phẩm Huyền thoại',t=>{
+  const images=[];
+  const previous=globalThis.Image;
+  t.after(()=>{if(previous)globalThis.Image=previous;else delete globalThis.Image;});
+  globalThis.Image=class {complete=true;naturalWidth=512;};
+  const g={...ctx,fillText(){},drawImage:image=>images.push(new URL(image.src).pathname.split('/').pop()),
+    measureText:()=>({width:70,actualBoundingBoxLeft:35,actualBoundingBoxRight:35})};
+  for(const id of ['truyen-nhan-kiem-vuc','other','truyen-nhan-kiem-vuc']){
+    drawNameplate(g,{name:'Thanh Vân',achievement:{id,name:'Danh hiệu',rarity:'mythic'}},320,200,{reducedEffects:true});
+  }
+  assert.deepEqual(images,['kiem-vuc.webp','mythic.webp','kiem-vuc.webp']);
+});

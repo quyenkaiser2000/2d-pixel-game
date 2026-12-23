@@ -1,3 +1,4 @@
+import {achievementFrame,titleWidth} from './achievement-frame.js';
 import {playerScale} from './player-scale.js';
 import {drawTowerTitle} from '../ui/tower-title.js';
 import {gameFont} from '../engine/game-font.js';
@@ -5,10 +6,9 @@ import {drawHuntFrame,drawHuntTitle,hasHuntNameplate,huntFrameHalfHeight} from '
 
 const colors = {
   common:'#91ffc0', rare:'#9ff8ff', epic:'#dda1ff', legendary:'#ffa564',
-  mythic:'#ffe38b', limited:'#a4caff'
+  mythic:'#ffe38b', limited:'#a4caff', 'kiem-vuc':'#74ffef'
 };
 const frames = new Map();
-const titleArea = .46;
 const titleFontSize = 6.5;
 
 function frameFor(rarity) {
@@ -85,7 +85,9 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   } else if (achievement) {
     const customTitle=hasHuntNameplate(achievement);
     if (customTitle) drawHuntTitle(ctx,achievement,framed ? titleBottom - 8 : -28,reducedEffects?0:now);
-    const image = customTitle ? undefined : frameFor(achievement.rarity);
+    const art = achievementFrame(achievement);
+    const titleArea = titleWidth(art);
+    const image = customTitle ? undefined : frameFor(art);
     if (image?.complete && image.naturalWidth) {
       ctx.font = gameFont(titleFontSize);
       const text = ctx.measureText(achievement.name);
@@ -101,7 +103,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
       if (!reducedEffects) {
         const pulse = Math.max(0, Math.sin(now * 2.5)) ** 3;
         ctx.globalAlpha *= pulse;
-        ctx.fillStyle = colors[achievement.rarity];
+        ctx.fillStyle = colors[art];
         const lift = pulse * 2;
         for (const side of [-1, 1]) {
           const tip = Math.round(side * width * .41);

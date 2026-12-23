@@ -125,6 +125,7 @@ export function createShadowSession(player,options) {
       actor.drawDashGhosts();
       actor.drawAfterimages();
       drawConvergence(ctx,hero,project,time,reduced,noop);
+      if (!fade) drawConvergence(ctx,shadow.hero,project,time,reduced,noop);
       actor.drawHero();
       if (foe.y>hero.y) shade();
       shadow.combat.drawSpiritEffects(ctx,project,'front');

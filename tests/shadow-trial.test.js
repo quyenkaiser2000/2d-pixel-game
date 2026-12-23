@@ -374,3 +374,83 @@ test('Kiếm Ảnh ước lúc đòn trúng và mép vùng có sai số, bậc c
     assert.ok(values[0]>values[1] && values[1]>values[2] && values[2]>0,key);
   }
 });
+
+// Máy chủ và trình duyệt cách nhau một quãng trễ mạng.
+function online(run,player,{lag=.12,random=()=>.4}={}) {
+  const server=createShadowTrial(player,{rank:3,random}), up=[], down=[], copy=value=>JSON.parse(JSON.stringify(value));
+  let time=0, tick=0;
+  const client=createShadowMirror(player,{rank:3,send:message=>up.push([time+lag,copy(message)])});
+  client.accept(copy(server.snapshot()));
+  return {server,client,run(seconds,each) {
+    run(seconds,dt=>{
+      time+=dt;
+      while (up[0]?.[0]<=time) server.receive(up.shift()[1]);
+      if (time>=tick) { server.advance(.066); tick=time+.066; down.push([time+lag,copy(server.snapshot())]); }
+      client.advance(dt);
+      while (down[0]?.[0]<=time) client.accept(down.shift()[1]);
+      return each?.(time);
+    });
+  }};
+}
+
+test('Bị choáng thì đứng yên hẳn trên màn hình, không bị kéo từng nấc về chỗ của máy chủ',t=>{
+  const duel=online(clock(t),hero());
+  duel.run(trialIntro+.4);
+  duel.server.shadow.battle.hit=()=>0;
+  void duel.client.goTo(200,320);
+  duel.run(.6);
+  duel.server.shadow.battle.stun('shadow',2);
+  let still, moved=0, frames=0;
+  duel.run(1.9,()=>{
+    if (!(duel.client.state().status.stun>0)) { still=undefined; return; }
+    const {x,y}=duel.client.hero;
+    if (still) moved+=Math.hypot(x-still.x,y-still.y);
+    still={x,y};
+    frames++;
+  });
+  assert.ok(frames>60);
+  assert.ok(moved<1,'bị kéo '+moved);
+});
+
+test('Mọi chiêu của Kiếm Ảnh đều hiện trên màn hình người chơi, kể cả Ngũ Hành',t=>{
+  const player=hero();
+  player.setSpiritRootProfile({awakened:true,rootIds:['kim','moc','thuy','hoa','tho'],primaryId:'moc',convergenceAwakened:true});
+  player.stats=playerStats(player);
+  let seed=5;
+  const duel=online(clock(t),player,{random:()=>(seed=seed*16807%2147483647)/2147483647});
+  const made=new Set(), shown=new Set();
+  let bursts=0, seen;
+  duel.run(45,time=>{
+    duel.server.hero.hp=player.stats.maxHp;
+    if (time<44) for (const threat of duel.server.shadow.combat.threats()) if (threat.kind!=='melee') made.add(threat.center);
+    for (const threat of duel.client.shadow.combat.threats()) if (threat.kind!=='melee') shown.add(threat.center);
+    const {ngBurst}=duel.client.shadow.hero;
+    if (ngBurst && ngBurst!==seen) { seen=ngBurst; bursts++; }
+  });
+  assert.ok(made.size>8);
+  assert.ok(shown.size>=made.size,shown.size+' / '+made.size);
+  assert.ok(bursts>0);
+});
+
+test('Hộ Thể đỡ được vòng nổ Ngũ Hành của Kiếm Ảnh, như PK',t=>{
+  const run=clock(t);
+  const duel=createShadowTrial(hero(),{rank:3});
+  run(trialIntro+.05,dt=>duel.advance(dt));
+  duel.buttons.castSwordGuard();
+  assert.ok(duel.guarding());
+  const {hp}=duel.hero;
+  assert.equal(duel.shadow.battle.hit(duel.shadow.battle.enemies[0].id,300,false,{x:0,y:0,at:1}),0);
+  assert.equal(duel.hero.hp,hp);
+});
+
+test('Khung hình trùng thời điểm không làm mất vị trí Kiếm Ảnh',t=>{
+  const duel=online(clock(t),hero());
+  duel.run(trialIntro+1,()=>{
+    duel.client.advance(0);
+    const {x,y}=duel.client.shadow.hero;
+    assert.ok(Number.isFinite(x) && Number.isFinite(y));
+  });
+  for (let i=0;i<30;i++) duel.client.advance(1/60);
+  duel.client.advance(0);
+  assert.ok(Number.isFinite(duel.client.shadow.hero.x));
+});

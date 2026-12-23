@@ -149,7 +149,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     for(const e of available()) {
       if(!elementBurstContains(center,nearestInArea(center,e,e.radius))) continue;
       const damage=calculateHitDamage(convergence.damage,player.stats.attack,e.defense);
-      if(battle.hit(e.id,damage) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
+      if(battle.hit(e.id,damage,false,center) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
     }
   }
   function damage(e,multiplier,direct=false,opening=direct,daoCrit=false,cast){
@@ -286,6 +286,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       trail.push({at:clock,x:hero.x,y:hero.y});
       while(trail.length>1 && clock-trail[0].at>1.1) trail.shift();
     }
+    if(send) settle(dt);
     if(send && clock-lastPacket>=.055) packet();
     const steps=Math.ceil(dt*60);
     for(let i=0;i<steps && hero.hp>0 && !state().won && elapsed()<seconds;i++){
@@ -334,9 +335,22 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       hero:{hp,qi,stamina,x,y,direction,spiritPet:hero.spiritPet,petSpeed:pets.speed(actor,elementTime()),artifactCast,artifactStatus,intent:swordIntent(player),...elements(),...(dao && {dao})}};
   }
   /* Vị trí trong gói tin là vị trí cũ, trễ đúng bằng đường truyền. Nếu nó nằm trên quãng vừa đi qua thì hai bên
-     vẫn khớp, không được kéo nhân vật lùi lại. Chỉ sửa phần lệch thật, và sửa êm. */
+     vẫn khớp, không được kéo nhân vật lùi lại. Chỉ sửa phần lệch thật, và chia đều ra từng khung hình cho êm. */
   const trail=[];
+  let owed={x:0,y:0};
+  // Trả dần phần còn lệch.
+  function settle(dt){
+    if(!owed.x && !owed.y) return;
+    const left=Math.hypot(owed.x,owed.y), k=left<.3 ? 1 : 1-Math.exp(-dt*14);
+    const dx=owed.x*k,dy=owed.y*k;
+    owed={x:owed.x-dx,y:owed.y-dy};
+    if(!world.canWalk(hero.x+dx,hero.y+dy)) {owed={x:0,y:0};return;}
+    for(const p of trail){p.x+=dx;p.y+=dy;}
+    hero.x+=dx;hero.y+=dy;
+  }
   function reconcile(x,y){
+    // Đang choáng hay trói thì đứng yên hẳn, không kéo. Quãng chạy lố vì đường truyền được bù dần lúc đi tiếp.
+    if(!mobile() && Math.hypot(x-hero.x,y-hero.y)<=70) {owed={x:0,y:0};return;}
     let gap=Infinity,dx=0,dy=0;
     for(let i=0;i<trail.length;i++){
       const a=trail[i],b=trail[i+1]??hero;
@@ -345,15 +359,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       const ex=x-a.x-u*t,ey=y-a.y-v*t,d=Math.hypot(ex,ey);
       if(d<gap){gap=d;dx=ex;dy=ey;}
     }
-    if(!trail.length || gap>130) {trail.length=0;Object.assign(hero,{x,y});return;}
-    if(gap<4) return;
+    if(!trail.length || gap>130) {trail.length=0;owed={x:0,y:0};Object.assign(hero,{x,y});return;}
+    // Phần đang trả dở đã tính rồi, không cộng thêm lần nữa.
+    if(gap<4) {owed={x:0,y:0};return;}
     // Mỗi gói tin sửa tối đa 7 px, để mắt không thấy bị kéo.
     const pull=Math.min(gap>45?.35:.16,7/gap);
-    const next={x:hero.x+dx*pull,y:hero.y+dy*pull};
-    if(!world.canWalk(next.x,next.y)) return;
-    // Dời cả vệt theo, nếu không lần sau lại sửa trùng phần đã sửa.
-    for(const p of trail){p.x+=dx*pull;p.y+=dy*pull;}
-    Object.assign(hero,next);
+    owed={x:dx*pull,y:dy*pull};
   }
   function accept(data){
     if(data.hero.hp<hero.hp) combat.markCombat(true);

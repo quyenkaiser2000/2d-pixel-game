@@ -109,7 +109,7 @@ function rootPassiveChip(profile, id, primaryId, modifiers) {
 }
 
 export function bindSkillsPanel(panel, {
-  assignSkill, learnSkill, assignPassive, openTrial, startTrial, switchSwordPreset, selectSwordForm, selectSwordDao, canEditSword, practicePath, setPracticePath
+  assignSkill, learnSkill, assignPassive, openTrial, goToTrial, switchSwordPreset, selectSwordForm, selectSwordDao, canEditSword, practicePath, setPracticePath
 }) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
@@ -506,10 +506,10 @@ export function bindSkillsPanel(panel, {
     const note = !trial ? 'Đã đạt bậc cao nhất.'
       : !trial.opened ? `Cần ${trial.scrolls} Tàn Quyển Kiếm Vực để mở truyền thừa bậc ${trial.name}. Đang có ${trial.held}. Tàn quyển rơi cho top 30 khi thắng Thú Triều ở Ma Uyên.`
       : !trial.gate ? `Bí tịch đã ghép. Cần ${trial.gateLabel} để vào truyền thừa.`
-      : 'Kiếm Ảnh mang đúng chỉ số, trang bị và bộ chiêu của bạn, thêm Kiếm Vực. Có 3 phút. Thua thì vào lại được ngay.';
+      : 'Kiếm Ảnh mang đúng chỉ số, trang bị và bộ chiêu của bạn, thêm Kiếm Vực. Có 3 phút. Đến Tàng Vân Các, bấm Thủ các Kỷ Tàng là vào trận.';
     setText(find('[data-skills-trial-note]'), note);
     if (!trial) return;
-    setText(trialGo, trialBusy ? 'Đang mở…' : trial.opened ? `Vào truyền thừa · Bậc ${trial.name}` : `Ghép bí tịch · ${trial.scrolls} mảnh`);
+    setText(trialGo, trialBusy ? 'Đang mở…' : trial.opened ? `Đến truyền thừa · Bậc ${trial.name}` : `Ghép bí tịch · ${trial.scrolls} mảnh`);
     trialGo.disabled = trialBusy || (trial.opened ? !trial.ready : trial.held < trial.scrolls);
   }
   trialGo.addEventListener('click', async () => {
@@ -521,8 +521,8 @@ export function bindSkillsPanel(panel, {
     try {
       if (trial.opened) {
         panel.closest('dialog')?.close();
-        outcome = await startTrial(trial.rank);
-        if (!outcome.ok) panel.closest('dialog')?.showModal();
+        goToTrial();
+        outcome = {ok:true};
       } else outcome = await openTrial();
     } finally { trialBusy = false; }
     render();

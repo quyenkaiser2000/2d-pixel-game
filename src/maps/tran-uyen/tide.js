@@ -298,10 +298,19 @@ export function stunEnemy(m,seconds){
   return true;
 }
 
+// Chậm chân, không kéo dài đòn đánh. Boss không bị chậm.
+export function slowEnemy(m,seconds,fraction){
+  if(!m.hp||roster[m.kind].boss)return false;
+  m.chill={left:Math.max(m.chill?.left??0,seconds),rate:1-fraction};
+  return true;
+}
+
 export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   const spec=roster[m.kind];
   m.timer=Math.max(0,m.timer-dt);m.cooldown=Math.max(0,m.cooldown-dt);m.flash=Math.max(0,m.flash-dt);
   if(!m.hp)return;
+  const pace=m.chill?.rate??1;
+  if(m.chill&&(m.chill.left-=dt)<=0)m.chill=undefined;
   if(m.stun>0){m.stun=Math.max(0,m.stun-dt);return;}
   if(m.state==='basic'){
     if(advanceBasic(m,players,damage,canWalk))return;
@@ -333,11 +342,11 @@ export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   }
   if(target&&!m.cooldown&&range<=spec.range)prepare(m,target,canWalk);
   else if(target&&m.cooldown>=.32&&range<=basics[m.kind].range)startBasic(m,target);
-  else if(target&&hunting&&!hold)pursue(m,target,dt,canWalk);
+  else if(target&&hunting&&!hold)pursue(m,target,dt*pace,canWalk);
   else if(target||hold)m.state='idle';
   else{
     m.state='move';
-    advance(m,m.track??approaches[m.lane],spec.speed,dt);
+    advance(m,m.track??approaches[m.lane],spec.speed*pace,dt);
   }
 }
 

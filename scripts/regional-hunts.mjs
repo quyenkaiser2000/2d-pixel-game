@@ -50,7 +50,10 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
   const releaseAttack=()=>pack.delete(key);
   const minShare=trial?0:lootSources[species.id].minShare;
 
+  let slowUntil=0, slowFraction=0, pace=1;
+
   function reset(now) {
+    slowUntil=0;
     if (!state.hp) {
       species=huntStats(base,++kills,index);
       spawnAt=now;
@@ -71,7 +74,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
   function move(to,speed,dt) {
     const gap=distance(state,to);
     if (gap<1) return;
-    const step=Math.min(speed*dt,gap);
+    const step=Math.min(speed*pace*dt,gap);
     const bearing=Math.atan2(to.y-state.y,to.x-state.x);
     for (const angle of [0,.65,-.65,1.2,-1.2]) {
       const next=traceWalk(travel,state.x,state.y,Math.cos(bearing+angle)*step,Math.sin(bearing+angle)*step);
@@ -92,7 +95,16 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     return true;
   }
 
+  // Chậm chân, không kéo dài đòn đánh. Boss không bị chậm.
+  function slow(now,duration,fraction) {
+    if (!state.hp || species.rank==='boss' || dragon) return false;
+    slowUntil=Math.max(slowUntil,now+duration);
+    slowFraction=fraction;
+    return true;
+  }
+
   function tick(players,now,dt) {
+    pace=now<slowUntil ? 1-slowFraction : 1;
     if (!state.hp) { if (!trial && now>=respawnAt && !awaitingReward(key)) reset(now); return; }
     if (state.phase==='stunned') {
       if (now<deadline) return;
@@ -279,7 +291,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     Object.assign(state,{x,y});
   }
 
-  return {key,elite:species.elite,home,tick,hit,melee,pull,stun,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
+  return {key,elite:species.elite,home,tick,hit,melee,pull,stun,slow,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({...state,...(base.swim?.waterAt(state.x,state.y)&&{swimming:true}),x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,

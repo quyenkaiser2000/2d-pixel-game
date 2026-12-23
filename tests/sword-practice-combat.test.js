@@ -5,6 +5,7 @@ import {createSwordsman} from '../src/characters/swordsman.js';
 import {createTrainingTargets} from '../src/npcs/training-target.js';
 import {createCombat} from '../src/skills/combat.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
+import {swordDomainEffect} from '../src/skills/sword-domain.js';
 
 const learned=getSkillCatalog('kiem-tu').map(skill=>skill.id);
 
@@ -219,4 +220,16 @@ test('Cọc ở bản đồ PK không cộng trùng với đòn đánh do máy c
   assert.equal(posts[0].hitCount,2);
   assert.equal(archive.xp('kiem-khi'),0);
   assert.equal(archive.xp('kim-lang-phe'),0);
+});
+
+test('Kiếm Vực choáng rồi làm chậm quái đúng một lần, ở nhịp trúng đầu tiên',()=>{
+  const calls=[];
+  let accepted=true;
+  const mob={key:'camp',x:580,y:500,hit:()=>accepted,
+    stun:seconds=>calls.push(['stun',seconds]),slow:(seconds,fraction)=>calls.push(['slow',seconds,fraction])};
+  const {combat,advance}=setup([],{domainTargets:()=>[mob]});
+  assert.ok(combat.castSwordDomain());
+  advance(5);
+  const {stunSeconds,slowSeconds,slowFraction}=swordDomainEffect;
+  assert.deepEqual(calls,[['stun',stunSeconds],['slow',stunSeconds+slowSeconds,slowFraction]]);
 });

@@ -31,7 +31,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
   const id=iceBatIds[index];
   const {maxHp,radius}=home;
   let state,phaseAt,deadline,diveReadyAt,biteReadyAt,flashAt,generation=0,attack,hitPlayers,sequence=0;
-  let stunnedUntil=0;
+  let stunnedUntil=0, slowUntil=0, slowFraction=0;
   let trackedHealth,route=[],routeGoal,pathSearch,nextSearchAt=0;
   const canFly=(x,y)=>stand(x,y) && inRange(home,{x,y},leash);
   const initialFacing=index===0?1:-1;
@@ -53,7 +53,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     phaseAt=now;
     diveReadyAt=biteReadyAt=now;
     flashAt=-Infinity;
-    stunnedUntil=0;
+    stunnedUntil=slowUntil=0;
     attack=hitPlayers=undefined;
     trackedHealth=undefined;
     clearRoute();
@@ -92,7 +92,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     const dx=waypoint.x-state.x,dy=waypoint.y-state.y;
     const distance=Math.hypot(dx,dy);
     if(!distance) return;
-    const fraction=Math.min(1,dt*chaseSpeed/distance);
+    const fraction=Math.min(1,dt*chaseSpeed*(now<slowUntil ? 1-slowFraction : 1)/distance);
     const next=traceWalk(canFly,state.x,state.y,dx*fraction,dy*fraction);
     const movedX=next.x-state.x,movedY=next.y-state.y;
     if(Math.abs(movedX)>.35) state.facing=Math.sign(movedX);
@@ -279,6 +279,12 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     phase('stunned',now,duration);
   }
 
+  function slow(now,duration,fraction) {
+    if (!state.hp) return;
+    slowUntil=Math.max(slowUntil,now+duration);
+    slowFraction=fraction;
+  }
+
   function melee(player,from,axis,technique,now) {
     const dx=state.x-from.x,dy=state.y-from.y;
     const distance=Math.hypot(dx,dy);
@@ -301,7 +307,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     clearRoute();
   }
 
-  return {id,tick,hit,melee,stun,pull,generation:()=>generation,
+  return {id,tick,hit,melee,stun,slow,pull,generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({id,...state,maxHp,radius,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
       windupMs:state.phase==='windup' || state.phase==='bite-windup'?Math.max(0,deadline-now):undefined,

@@ -1269,8 +1269,13 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       cast.update(elapsed, local ? domainTargetsFor() : [], {
         pulse(target, index, first) {
           // Pulses use only the cuts. Reserve camera motion for opening and collapse.
-          hitSwordTarget(swordDomainSkillId,cast,target,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier,
+          const hit = hitSwordTarget(swordDomainSkillId,cast,target,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier,
             {direct:false,args:[first]});
+          if (hit && first) {
+            const {stunSeconds,slowSeconds,slowFraction} = swordDomainEffect;
+            target.stun?.(stunSeconds);
+            target.slow?.(stunSeconds+slowSeconds,slowFraction);
+          }
         },
         explode(caught) {
           for (const target of caught) {
@@ -1735,7 +1740,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       },abilityDetail.matches);
       swordFx.draw(ctx, project, layer, rich.flying, qiAtlases);
       const stunned = layer==='front' ? remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []) : [];
-      domainFx.draw(ctx, project, layer, rich.domain, stunned, now);
+      domainFx.draw(ctx, project, layer, rich.domain, stunned, now, qiAtlases);
       bladeFx.draw(ctx, project, layer, rich.cleave, swordArtAtlas);
       guardFx.draw(ctx, project, layer, rich.guard, now);
       moonFx.draw(ctx, project, layer, rich.moon, qiAtlases);

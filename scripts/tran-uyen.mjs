@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {tideId,battlefield,gatheringMs,battleMs,resetMs} from '../src/maps/tran-uyen/event.js';
-import {createTide,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
+import {createTide,slowEnemy,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
@@ -161,7 +161,7 @@ export function createInvasion({hurt,reward,bonus=()=>{},announce=()=>{},multipl
       apply(artifactStrike(player,m,now,damage,defense,m.maxHp),now,offense.critical);
       return true;
     }
-    return {key,hit,stun:(now,ms)=>{frame=undefined;return stunEnemy(m,ms/1000);},target:()=>m.hp?{x:m.x,y:m.y,radius:r}:undefined,
+    return {key,hit,stun:(now,ms)=>{frame=undefined;return stunEnemy(m,ms/1000);},slow:(now,ms,fraction)=>slowEnemy(m,ms/1000,fraction),target:()=>m.hp?{x:m.x,y:m.y,radius:r}:undefined,
       melee(player,from,axis,technique,now){
         const edge=Math.min(.8,r/(distance(m,from)||1));
         return inStrikeArea(from,axis,technique,m.x+(from.x-m.x)*edge,m.y+(from.y-m.y)*edge,5)
@@ -178,7 +178,7 @@ export function createInvasion({hurt,reward,bonus=()=>{},announce=()=>{},multipl
     for(const m of run?.mobs??[]){
       const x=Math.round(m.x),y=Math.round(m.y);
       if(m.hp){lanes[m.lane]++;markers.push({x,y,kind:m.kind});}
-      const {master,call,track,step,called,cooldown,attack,...view}=m;
+      const {master,call,track,step,called,cooldown,attack,chill,...view}=m;
       const full={...view,x,y,id:keyOf(m),unit:m.id,species:m.kind,radius:radius(m)};
       const compact=m.state==='move'?[m.id,m.kind,x,y,m.hp,m.maxHp,Math.round(m.angle*100),Math.round(m.stride),m.flash>0?1:0]:full;
       views.push({x,y,full,compact});

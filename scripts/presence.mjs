@@ -1361,7 +1361,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         return false;
       }
-      yield {...target,key,pull:encounter.pull,stun:encounter.stun && (ms=>encounter.stun(now,ms)),generation:encounter.generation?.(),
+      yield {...target,key,pull:encounter.pull,stun:encounter.stun && (ms=>encounter.stun(now,ms)),
+        slow:encounter.slow && ((ms,fraction)=>encounter.slow(now,ms,fraction)),generation:encounter.generation?.(),
         hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
     }
   }
@@ -2310,8 +2311,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (!alive) continue;
         for (const boss of worldBossTargets(domain.player,now,domain)) {
           if (!areaSamples(domain,boss,boss.radius).some(point => swordDomainContains(domain,point))) continue;
-          if (firstDirectHit(domain,boss.key)) boss.hitDirect(swordDomainEffect.pulseMultiplier);
-          else boss.hitWolf(swordDomainEffect.pulseMultiplier);
+          if (firstDirectHit(domain,boss.key)) {
+            if (!boss.hitDirect(swordDomainEffect.pulseMultiplier)) continue;
+            // Boss tự miễn choáng và chậm.
+            const {stunSeconds,slowSeconds,slowFraction} = swordDomainEffect;
+            boss.stun?.(stunSeconds*1000);
+            boss.slow?.((stunSeconds+slowSeconds)*1000,slowFraction);
+          } else boss.hitWolf(swordDomainEffect.pulseMultiplier);
         }
         const wolf=wolfElementTarget(domain.player,domain.player.wolfBattle?.domain(),domain,now);
         if (wolf && swordDomainContains(domain,wolf)) {

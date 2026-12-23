@@ -124,7 +124,7 @@ const convergenceIcons={
 export function bindHotbarPassives(list) {
   const skills=[{id:'quy-nguyen',name:'Ngũ Hành Quy Nguyên',color:'#ffe3a2',
     effect:`${convergence.damage*100}% Công kích · Hồi ${convergence.cooldownMs/1000} giây`,
-    icon:new URL('../../assets/ui/ngu-hanh/lotus.webp',import.meta.url)},...fiveElements.map(element=>({
+    icon:new URL('../../assets/effects/ngu-hanh/ngu-hanh-icon.webp',import.meta.url)},...fiveElements.map(element=>({
       ...element,icon:new URL(`../../assets/ui/skills/${convergenceIcons[element.id]}.webp`,import.meta.url)
     }))];
   const controls=skills.map(({id,name,color,effect,icon})=>{

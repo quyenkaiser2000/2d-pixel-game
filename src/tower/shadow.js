@@ -154,7 +154,7 @@ export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,
     shadow.advance(dt);
     shadowSide.sync();
     // Bản diễn chỉ cho dáng đi. Vị trí thì đi đều tới chỗ máy chủ vừa báo, không đoán trước, nên không chạy lố rồi bị kéo về.
-    if (target && !shadow.combat.dash.active) {
+    if (target && dt>0 && !shadow.combat.dash.active) {
       const {hero} = shadow, k = Math.hypot(target.x-x,target.y-y)>130 ? 1 : Math.min(1,dt/Math.max(dt,target.left));
       Object.assign(hero,{x:x+(target.x-x)*k,y:y+(target.y-y)*k});
       target.left -= dt;

@@ -442,3 +442,15 @@ test('Hộ Thể đỡ được vòng nổ Ngũ Hành của Kiếm Ảnh, như P
   assert.equal(duel.shadow.battle.hit(duel.shadow.battle.enemies[0].id,300,false,{x:0,y:0,at:1}),0);
   assert.equal(duel.hero.hp,hp);
 });
+
+test('Khung hình trùng thời điểm không làm mất vị trí Kiếm Ảnh',t=>{
+  const duel=online(clock(t),hero());
+  duel.run(trialIntro+1,()=>{
+    duel.client.advance(0);
+    const {x,y}=duel.client.shadow.hero;
+    assert.ok(Number.isFinite(x) && Number.isFinite(y));
+  });
+  for (let i=0;i<30;i++) duel.client.advance(1/60);
+  duel.client.advance(0);
+  assert.ok(Number.isFinite(duel.client.shadow.hero.x));
+});

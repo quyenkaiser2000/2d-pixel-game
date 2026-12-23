@@ -436,10 +436,10 @@ export function bindItemWorkspace(dialog, actions) {
   }
 
   const workspace = {
-    chooseInteraction(choices) {
+    chooseInteraction(choices, heading='Chọn điểm tương tác') {
       page='interaction';
       dialog.dataset.itemPage=page;
-      title.textContent='Chọn điểm tương tác';
+      title.textContent=heading;
       status.textContent='';
       bagCount.hidden=tabBar.hidden=detail.hidden=true;
       layout.classList.remove('enhancement-bag');

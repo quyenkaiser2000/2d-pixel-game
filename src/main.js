@@ -2871,7 +2871,7 @@ function tick(now, simulationOnly = false) {
         tower?.update();
         if (trialApproach && !liveHero.destination && !isDialogOpen()) {
           trialApproach=false;
-          if (isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange)) void enterTrial();
+          if (isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange)) talkToLibrarian();
         }
         if(towerApproach && !liveHero.destination && !isDialogOpen()){
           const item=towerApproach;
@@ -3146,10 +3146,19 @@ async function enterTrial() {
   const result=await tower.startTrial(trial.rank);
   if (!result.ok) hud.showStatus(result.message);
 }
-// Bấm vào Thủ các: đang ở xa thì đi tới rồi vào luôn.
+// Thủ các giữ cả hai việc: truyền thừa và bộ sưu tầm di vật.
+function talkToLibrarian() {
+  const trial=trialReady();
+  if (!trial) return itemWorkspace.open('relics');
+  itemWorkspace.chooseInteraction([
+    {label:'Vào truyền thừa Kiếm Vực · Bậc '+trial.name, run:()=>void enterTrial()},
+    {label:'Sưu tầm di vật', run:()=>itemWorkspace.open('relics')}
+  ],'Thủ các Kỷ Tàng');
+}
+// Bấm vào Thủ các: đang ở xa thì đi tới rồi mới mở bảng chọn.
 function clickLibrarian(point) {
   if (!trialReady() || Math.abs(point.x-relicCounter.x)>26 || point.y<relicCounter.y-72 || point.y>relicCounter.y+10) return false;
-  if (isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange)) void enterTrial();
+  if (isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange)) talkToLibrarian();
   else {
     autoCombat.interrupt();
     const current=game;
@@ -3160,7 +3169,7 @@ function clickLibrarian(point) {
 
 function itemPointLabel(site) {
   if (site===tideExchange) return 'Đổi thưởng Bắc Minh';
-  if (site===relicCounter) return trialReady() ? 'Vào truyền thừa Kiếm Vực · Bậc '+trialReady().name : 'Sưu tầm di vật';
+  if (site===relicCounter) return trialReady() ? 'Truyền thừa · Sưu tầm di vật' : 'Sưu tầm di vật';
   return craneInteractionLabels[site.id]??site.name;
 }
 
@@ -3351,7 +3360,7 @@ function interactWithItemPoint(site) {
     return;
   }
   if (site===tideExchange) { itemWorkspace.open('exchange','tide'); return; }
-  if (site===relicCounter) { if (trialReady()) void enterTrial(); else itemWorkspace.open('relics'); return; }
+  if (site===relicCounter) { talkToLibrarian(); return; }
   if (site===kheDrillHarvest && presence.me()?.kheDrill?.phase!=='complete') {
     presence.startKheDrill();
     return;

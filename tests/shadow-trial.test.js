@@ -287,6 +287,14 @@ test('Mạng trễ không kéo nhân vật lùi về chỗ cũ, lệch thật th
     worst=Math.max(worst,step());
   }
   assert.ok(worst<9,'kéo '+worst.toFixed(1));
+  // Bấm chuột để chạy cũng phải êm như bấm phím.
+  axes={x:0,y:0};
+  for (let i=0;i<600;i++) {
+    if (i%45===0) view.goTo(...[[700,400],[250,180],[600,150],[300,480]][i/45%4]);
+    worst=Math.max(worst,step());
+  }
+  assert.ok(worst<9,'chuột kéo '+worst.toFixed(1));
+  view.cancelRun();
   axes={x:0,y:0};
   for (let i=0;i<150;i++) step();
   assert.ok(Math.hypot(view.hero.x-server.hero.x,view.hero.y-server.hero.y)<6);

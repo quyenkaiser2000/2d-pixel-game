@@ -21,8 +21,9 @@ export const swordDomainEffect = Object.freeze({
 });
 
 const {release, open, duration, pulse} = swordDomainEffect;
+// Khoảng thời gian trong một cú lướt mà người chơi né được phần choáng.
 export const swordDomainPvpControl = Object.freeze({
-  stunMs:650, slowMs:1500, fraction:.30, dodgeStartMs:50, dodgeEndMs:160
+  dodgeStartMs:50, dodgeEndMs:160
 });
 const firstPulse = release + open;
 const explosion = firstPulse + duration;

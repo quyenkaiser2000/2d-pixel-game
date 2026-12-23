@@ -498,7 +498,7 @@ export function bindSkillsPanel(panel, {
       title.textContent = 'Bậc '+grade.name+(index+1 === rank ? ' · Đang dùng' : '');
       const total = Math.round((swordDomainEffect.pulseMultiplier*10+swordDomainEffect.explosionMultiplier)*grade.damage*100);
       text.textContent = `Bán kính ${Math.round(swordDomainEffect.radius*grade.scale)} · ${total}% · chậm ${swordDomainEffect.slowSeconds} giây`+
-        (grade.stunSeconds ? ` · choáng quái ${grade.stunSeconds} giây, người chơi 0,65 giây` : ' · không choáng');
+        (grade.stunSeconds ? ` · choáng ${grade.stunSeconds} giây` : ' · không choáng');
       item.append(title, text);
       return item;
     }));

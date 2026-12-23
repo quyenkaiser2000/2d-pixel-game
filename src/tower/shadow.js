@@ -1,13 +1,15 @@
 import {restorePlayer,snapshotPlayer} from '../characters/player-save.js';
 import {playerCharacter,playerStats} from '../characters/player.js';
 import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
+import {spiritRootModifiers} from '../characters/spirit-root-passives.js';
+import {hasAwakenedConvergence} from '../skills/five-elements.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
 import {domainGrade,tuyetHocJourney} from '../skills/tuyet-hoc.js';
 import {createTowerDuel} from './duel.js';
 import {createShadowMind} from './shadow-mind.js';
 
 /* Trận truyền thừa: người khiêu chiến đấu với bóng của chính mình.
-   Bóng là một người chơi thứ hai đầy đủ: cùng chỉ số, trang bị, bảo vật, linh thú và bộ chiêu, thêm Kiếm Vực của bậc đang thử.
+   Bóng là một người chơi thứ hai đầy đủ: cùng chỉ số, trang bị, pháp bảo, linh thú và bộ chiêu, thêm Kiếm Vực của bậc đang thử.
    Bộ não chỉ gửi lệnh như bàn phím, nên bóng cũng tốn chân khí, chờ hồi chiêu và bị choáng như người. */
 export const trialSpawns = Object.freeze({hero:[640,320],shadow:[320,320]});
 export const trialIntro = 2.2;
@@ -17,12 +19,16 @@ export const trialTimeLimit = 300_000;
 
 const domainSkill = getSkillCatalog('kiem-tu').find(skill=>skill.id==='kiem-vuc');
 
-/* Bóng không hồi máu. Người khiêu chiến mang bảo vật hồi máu thì bóng có sẵn thêm máu từ đầu,
-   để trận không lệch hẳn về một bên mà đánh mất bao nhiêu vẫn mất hẳn bấy nhiêu. */
+/* Bóng không hồi máu. Người khiêu chiến hồi được bao nhiêu thì bóng có sẵn thêm chừng đó máu từ đầu,
+   để trận không lệch hẳn về một bên mà đánh mất bao nhiêu vẫn mất hẳn bấy nhiêu.
+   Tính theo phần máu hồi mỗi phút: pháp bảo hồi máu, linh căn Mộc và Ngũ Hành Quy Nguyên. */
 const healingPools = [.3,.6,1];
+const healingTreasures = ['thanh-lien','nhat-nguyet'];
 function healingPool(player,rank) {
   const treasure = activeArtifact(player.equipment);
-  return treasure && ['thanh-lien','nhat-nguyet'].includes(treasure.id) && canUseArtifact(player.tier,treasure) ? healingPools[rank-1] : 0;
+  const heals = treasure && healingTreasures.includes(treasure.id) && canUseArtifact(player.tier,treasure);
+  const rate = Number(Boolean(heals))+spiritRootModifiers(player.spiritRoots).combatHealingRate*60+(hasAwakenedConvergence(player.spiritRoots) ? .15 : 0);
+  return healingPools[rank-1]*rate;
 }
 
 export function shadowOf(player,rank) {
@@ -178,14 +184,14 @@ export function createShadowTrial(player,{rank=1,now=Date.now(),accountId='guest
 
   const {advance:advanceHero,snapshot:heroSnapshot} = duel;
   const step = 1/60;
-  // Sát thương hai bên đã giảm nửa, nên bóng không được hồi máu từ bất cứ nguồn nào: bảo vật, linh thú hay ngũ hành.
+  // Sát thương hai bên đã giảm nửa, nên bóng không được hồi máu từ bất cứ nguồn nào: pháp bảo, linh thú hay ngũ hành.
   let wounds = shadow.hero.hp;
   function advance(dt) {
     while (dt>1e-9) {
       const slice = Math.min(step,dt);
       dt -= slice;
       advanceHero(slice);
-      // Ghi vết thương ngay, trước khi bóng kịp bấm bảo vật.
+      // Ghi vết thương ngay, trước khi bóng kịp bấm pháp bảo.
       wounds = Math.min(wounds,shadow.hero.hp);
       if (duel.introLeft()<=0 && !heroSide.won && duel.hero.hp>0) mind.think(slice);
       shadow.hero.hp = Math.min(wounds,shadow.hero.hp);

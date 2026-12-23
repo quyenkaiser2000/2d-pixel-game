@@ -304,7 +304,7 @@ test('Mạng trễ không kéo nhân vật lùi về chỗ cũ, lệch thật th
   assert.ok(Math.hypot(view.hero.x-server.hero.x,view.hero.y-server.hero.y)<12);
 });
 
-test('Kiếm Ảnh không hồi máu; mang bảo vật hồi máu thì nó có sẵn thêm máu, chỉ số khác giữ nguyên',t=>{
+test('Kiếm Ảnh không hồi máu; mang pháp bảo hồi máu thì nó có sẵn thêm máu, chỉ số khác giữ nguyên',t=>{
   const run=clock(t);
   const plain=createShadowTrial(hero(),{rank:3});
   assert.equal(plain.shadow.hero.hp,hero().stats.maxHp);
@@ -324,6 +324,23 @@ test('Kiếm Ảnh không hồi máu; mang bảo vật hồi máu thì nó có s
     assert.ok(duel.shadow.hero.hp<=last,'từ '+last+' lên '+duel.shadow.hero.hp);
     last=duel.shadow.hero.hp;
     return last>0;
+  });
+  // Linh căn Mộc và Ngũ Hành hồi máu theo thời gian, bóng cũng không được hưởng.
+  const rooted=hero();
+  rooted.setSpiritRootProfile({awakened:true,rootIds:['kim','moc','thuy','hoa','tho'],primaryId:'moc',convergenceAwakened:true});
+  rooted.stats=playerStats(rooted);
+  const wood=createShadowTrial(rooted,{rank:3});
+  assert.ok(wood.twin.stats.maxHp>rooted.stats.maxHp*1.2);
+  run(trialIntro+.2,dt=>wood.advance(dt));
+  wood.shadow.combat.markCombat(true);
+  wood.shadow.hero.hp=100;
+  let wound=100;
+  run(20,dt=>{
+    wood.hero.hp=rooted.stats.maxHp;
+    wood.advance(dt);
+    assert.ok(wood.shadow.hero.hp<=wound);
+    wound=wood.shadow.hero.hp;
+    return wound>0;
   });
   // Trận truyền thừa dài hơn một lượt tháp.
   assert.equal(trialTimeLimit,300_000);

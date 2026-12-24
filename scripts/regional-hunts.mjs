@@ -18,6 +18,10 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const calm=[0,1,2],rage=[3,2,0,4,1];
 const radiusFor=species=>species.elite?27:species.leader?20:13;
 const leash=huntLeash;
+// Người chơi đánh trúng được quái từ ngoài tầm giữ thêm chừng này, và cách quái không quá strikeRange.
+const strikeMargin=85, strikeRange=320;
+// Quái bí cảnh đang bị thương chỉ bỏ cuộc và hồi máu sau chừng này không còn giao tranh, như Hàn Băng Huyền Thú.
+const trialGraceMs=6500;
 // Vùng an toàn quanh điểm chuyển bản đồ (máy chủ cho đổi bản đồ trong 64 px): quái vùng không nhắm
 // người đứng đây, để vừa tới nơi không bị kéo vào giao tranh và luôn rời bản đồ được.
 export const landingSafeRadius=72;
@@ -39,7 +43,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
   let kills=0,spawnAt, species=huntStats(base,kills,index);
   const key=species.id+':'+(index+1), radius=dragon?76:base.rank==='boss'?54:radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
-  let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
+  let respawnAt=0, deadline=0, hitAt=0, foughtAt=0, castId=0, sequence=0, generation=0, downAt=0, retreatAt=0;
   let attack, impact, zones, attackIndex, enraged=false, tideUntil=0;
   // Freeze all marks at cast time. Overlapping rays and party marks only hit once.
   const contains=point=>zones
@@ -117,7 +121,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         if (contains(player.state) &&
             !traceWalk(clear,state.x,state.y,x-state.x,y-state.y).blocked) {
           const power=dragon?(attack.power??1)*(1+.65*(1-state.hp/species.hp)):1;
-          if(hitPlayer(player,species,power,key,Boolean(attack.aim)) && species.theme==='poison')
+          if(hitPlayer(player,species,power,key,Boolean(attack.aim),castId) && species.theme==='poison')
             state.hp=Math.min(species.hp,state.hp+Math.ceil(species.hp*.015));
           hazardHits.add(player.accountId);
         }
@@ -136,7 +140,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         if (attack.linger && deadline-now>attack.recovery-attack.linger) {
           for (const player of players) {
             if (hazardHits.has(player.accountId) || !contains(player.state)) continue;
-            if (hitPlayer(player,species,.55,key,false)) hazardHits.add(player.accountId);
+            if (hitPlayer(player,species,.55,key,false,castId)) hazardHits.add(player.accountId);
           }
         }
         return;
@@ -165,13 +169,17 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       }
     }
     const nextAttack=species.attacks[attackIndex];
-    const aggro=species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
+    // Quái bí cảnh bị thương nhắm được mọi người đủ gần để đánh nó, không đứng yên chịu đòn.
+    const wounded=trial && state.hp<species.hp;
+    const reach=wounded ? leash+strikeMargin : leash;
+    const aggro=wounded ? Math.max(strikeRange,reach) : species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
     const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
-    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
+    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro &&
         !traceWalk(clear,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
+      if (wounded && now-foughtAt<trialGraceMs) { state.phase='idle'; return; }
       const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
       if (source && distance(state,home)<leash-8) {
         state.phase='chase';
@@ -198,6 +206,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       return;
     }
     retreatAt=0;
+    foughtAt=now;
     const gap=distance(state,target);
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
     if (gap>range && !patrol) {
@@ -216,6 +225,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       state.dy=(target.y-state.y)/gap;
     }
     attack=nextAttack;
+    castId++;
     hazardHits.clear();
     impact=attack.aim?{x:target.x,y:target.y}:{x:state.x,y:state.y};
     zones=undefined;
@@ -226,7 +236,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         return {...impact,dx:Math.cos(a),dy:Math.sin(a)};
       });
     } else if (attack.party) {
-      zones=players.filter(p=>distance(p.state,home)<=leash && distance(p.state,state)<=attack.aim &&
+      zones=players.filter(p=>distance(p.state,home)<=reach && distance(p.state,state)<=attack.aim &&
         !traceWalk(clear,state.x,state.y,p.state.x-state.x,p.state.y-state.y).blocked)
         .map(({state:{x,y}})=>({x,y}));
     }
@@ -244,12 +254,12 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
 
   function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+85 || distance(from,state)>320 ||
+        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
         traceWalk(clear,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;
-      hitAt=at;
+      hitAt=foughtAt=at;
       const accountId=Number(player.accountId);
       const dealt=Math.min(state.hp,damage);
       state.hp-=dealt;

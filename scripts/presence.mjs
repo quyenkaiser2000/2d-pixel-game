@@ -1203,8 +1203,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});
       }
     },
-    hitPlayer(player,species,multiplier=1,key,projectile) {
+    hitPlayer(player,species,multiplier=1,key,projectile,castId) {
       if (player.safeUntil>Date.now() || player.state.da || player.state.j?.[0]>7) return;
+      // Kiếm Khí Hộ Thể đỡ trọn một lần ra đòn của quái và boss bí cảnh, như ở Động Băng Mạch.
+      if (species.trial && guarded({id:key,name:species.name},player,`trial:${key}:${castId}`,Date.now())) return false;
       const damage=calculateHitDamage(multiplier,species.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
       const element=species.trial?({'van-moc':'poison','xich-diem':'heat'})[species.trial]:species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
         ['sa-giap-hat','nguyet-anh-chu'].includes(species.id)?'poison':undefined;
@@ -1405,7 +1407,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const target=encounter.target(center);
       if (!target || !areaSamples(center,target,target.radius).some(point=>elementBurstContains(center,point))) continue;
       if (encounter.hit(player,convergence.damage,now,{direct:false,from:center})) {
-        if (iceBatIds.includes(key)) encounter.stun(now,convergence.stunMs);
+        if (iceBatIds.includes(key) || player.dungeonRoom?.trial) encounter.stun(now,convergence.stunMs);
         markCombat(player,now);
       }
     }

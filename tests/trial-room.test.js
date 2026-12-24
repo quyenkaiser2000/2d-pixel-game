@@ -115,3 +115,51 @@ test('Thiên Lôi · nhân năm chỉ số quái thường, tinh anh và boss ph
     }
   }
 });
+
+// Dựng một phòng, trả về quái cần thử và hàm chạy từng nhịp.
+function arena(plan,rank,hitPlayer=()=>true) {
+  const room=createTrialRoom(plan,{mode:0,preview:rank==='boss',expiresAt:9e9},1,hitPlayer,()=>1,()=>{});
+  const slot=trialSpawns(plan).find(s=>s.rank===rank);
+  const foe=[...room.nearby(slot)].find(u=>u.home.x===slot.x && u.home.y===slot.y);
+  let now=1000;
+  return {room,slot,foe,hp:()=>foe.snapshot(now).hp,hit:player=>foe.hit(player,1,now),
+    run(ms,players) { for (const end=now+ms;now<end;) foe.tick(players,now+=66,.066); }};
+}
+const fighter=(x,y)=>({accountId:1,health:{},state:{x,y},stats:{attack:60,defense:20}});
+
+for(const plan of trials)test(plan.name+' · boss mất mục tiêu thì chờ hơn 6 giây mới hồi máu',()=>{
+  const {slot,foe,hp,hit,run}=arena(plan,'boss');
+  const full=hp();
+  assert.ok(hit(fighter(slot.x,slot.y+60)));
+  const left=hp();
+  assert.ok(left<full);
+  run(6000,[]);
+  assert.equal(hp(),left);
+  run(6000,[]);
+  assert.equal(hp(),full);
+  assert.equal(foe.target().x,slot.x);
+});
+
+for(const plan of trials)for(const rank of ['elite','mini'])test(plan.name+' · '+rank+' bị đánh từ xa thì đuổi theo, không hồi máu',()=>{
+  const {room,slot,foe,hp,hit,run}=arena(plan,rank);
+  const far=rank==='mini'?260:200;
+  let player;
+  for(let i=0;i<24 && !player;i++) {
+    const spot=fighter(Math.round(slot.x+far*Math.cos(i*Math.PI/12)),Math.round(slot.y+far*Math.sin(i*Math.PI/12)));
+    if(room.canWalk(spot.state.x,spot.state.y) && hit(spot)) player=spot;
+  }
+  assert.ok(player);
+  const left=hp(), gap=()=>Math.hypot(foe.target().x-player.state.x,foe.target().y-player.state.y);
+  const before=gap();
+  run(1000,[player]);
+  assert.equal(hp(),left);
+  assert.ok(gap()<before-20,`${before} -> ${gap()}`);
+});
+
+test('Mỗi lần ra đòn của quái bí cảnh có số riêng để Hộ Thể đỡ trọn một lần',()=>{
+  const seen=[], plan=trials.find(t=>t.id==='xich-diem');
+  const {slot,run}=arena(plan,'boss',(_p,_s,_power,_key,_aim,cast)=>{seen.push(cast);return true;});
+  run(12000,[fighter(slot.x,slot.y+60)]);
+  assert.ok(seen.length>2 && seen.every(Number.isInteger));
+  assert.ok(new Set(seen).size>1);
+});

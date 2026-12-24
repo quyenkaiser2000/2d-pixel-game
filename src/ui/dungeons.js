@@ -1,6 +1,7 @@
 import {bindDungeonCheck} from './dungeon-check.js';
 import {gradeMaterial} from './material-grade.js';
 import {trialModes} from '../maps/trials.js';
+import {icePlan} from '../maps/dong-bang-mach/pack-rules.js';
 import {pointsLabel} from '../skills/skill-grades.js';
 import {bindLobby} from './dungeon-lobby.js';
 import {dungeons,difficultyModes,bossHpScale,dungeonMinutes} from '../maps/dungeons.js';
@@ -138,7 +139,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       node.append(element('strong',String(value)));
       return node;
     }));
-    find('[data-hint]').textContent=selected.level?'Diệt đủ '+selected.counts.join(' / ')+' quái thường, tinh anh và boss phụ. '+selected.hint:config.hint;
+    find('[data-hint]').textContent=selected.level?'Diệt đủ '+selected.counts.join(' / ')+' quái thường, tinh anh và boss phụ. '+selected.hint:'Diệt đủ '+icePlan.counts.slice(0,3).join(' / ')+' quái thường, tinh anh, boss phụ và 3 dơi băng. '+config.hint;
     find('[data-first-clear]').textContent=!visit?'Đăng nhập để xem thưởng lần đầu':exhausted?'Hỗ trợ · Không nhận vật phẩm':cleared.includes(mode)?
       'Đã nhận thưởng vượt lần đầu':'Vượt lần đầu  +'+config.first+' Linh Thạch';
     for(const label of dialog.querySelectorAll('[data-ice-odds]'))

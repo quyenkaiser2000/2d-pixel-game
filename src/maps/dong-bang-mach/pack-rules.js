@@ -1,8 +1,10 @@
 import {difficultyModes} from '../difficulty.js';
-import {iceVeinMapId} from './layout.js';
+import {iceVeinMapId,rooms} from './layout.js';
+import {iceBatIds} from './bat-rules.js';
+import {iceBoss} from './boss-rules.js';
 
 /* Quái canh Dược Cốc và Mỏ Hàn Tinh. Bãi Nghỉ và cầu băng để trống cho đội nghỉ, Hồ Lõi chỉ có boss.
-   art, wild: hình quái Rừng Tuyết dùng lại. Hạ boss phụ thì phong ấn ở mỏ mở. */
+   art, wild: hình quái Rừng Tuyết dùng lại. Hạ hết quái thì phong ấn ở mỏ mở. */
 const line=(name,reach,width,windup,recovery,extra)=>({name,shape:'line',reach,width,windup,recovery,...extra});
 const circle=(name,reach,windup,recovery,extra)=>({name,shape:'circle',reach,windup,recovery,...extra});
 const power={normal:{hp:110,attack:22,defense:8},elite:{hp:380,attack:34,defense:11},mini:{hp:1200,attack:48,defense:14}};
@@ -40,7 +42,13 @@ export function icePackSpawns() {
   return slots;
 }
 
-export function icePackStats({hp,attack,defense},mode,size) {
+// Bảng tiến độ dùng chung với ba bí cảnh kia. Hàng thứ tư là ba con dơi canh cửa thứ hai.
+export const icePlan=Object.freeze({id:iceVeinMapId,name:'Động Băng Mạch',color:'#9fe4ff',boss:iceBoss.name,bossArea:rooms.lake.name,
+  counts:Object.freeze([...['normal','elite','mini'].map(rank=>icePackSpawns().filter(slot=>slot.species.rank===rank).length),iceBatIds.length])});
+export const iceStep=progress=>progress.crystal?'Hạ dơi băng':'Phá phong ấn mỏ';
+
+export function icePackStats({hp,attack,defense,attacks},mode,size) {
   const rule=difficultyModes[mode];
-  return {hp:Math.round(hp*rule.hp*(1+.35*(size-1))),attack:Math.round(attack*rule.damage),defense};
+  return {hp:Math.round(hp*rule.hp*(1+.35*(size-1))),attack:Math.round(attack*rule.damage),defense:Math.round(defense*rule.armor),
+    attacks:attacks.map(move=>({...move,windup:Math.round(move.windup/rule.speed),recovery:Math.round(move.recovery/rule.speed)}))};
 }

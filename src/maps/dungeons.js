@@ -13,6 +13,7 @@ export const dungeons = new Map([
   [iceVeinMapId,{
     id:iceVeinMapId,
     name:'Động Băng Mạch',
+    minutes:12,
     partyOnly:true,
     boss:iceBoss.name,
     bossArt:new URL('../../assets/maps/dong-bang-mach/han-bang-huyen-thu.webp',import.meta.url).href,

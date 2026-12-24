@@ -170,7 +170,7 @@ export function iceMarkers(progress){
   return [
     site(rooms.entrance,{left:false}),
     site(rooms.garden,{left:true}),
-    site(rooms.mine,{left:false,siteName:progress?.crystal?'Đã khai mạch':'Hạ Trấn Mỏ Trư Vương'}),
+    site(rooms.mine,{left:false,siteName:progress?.crystal?'Đã khai mạch':'Hạ hết quái để mở'}),
     site(rooms.bats,{kind:'hunt',left:false,siteName:count>=iceBatIds.length?'Cửa đá đã mở':`Phá ấn · ${count}/${iceBatIds.length}`}),
     site(rooms.camp,{left:true,siteName:progress?.camp?'Điểm hồi sinh':undefined}),
     site(rooms.bridge,{left:true}),

@@ -69,7 +69,7 @@ import {arenaTargetAt, dodgesDomainControl, meleeTargetAt, observeGroundDash} fr
 import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
 import {iceVeinMapId} from '../src/maps/dong-bang-mach/layout.js';
 import {createIcePassage} from './pve-ice-passage.mjs';
-import {createIcePacks} from './pve-ice-packs.mjs';
+import {createIcePacks,iceTrialProgress} from './pve-ice-packs.mjs';
 import {seaMapId} from '../src/maps/bac-minh/layout.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {absorbFoundationShield, castFoundationEffect, clearFoundation, foundationSkills, foundationSwift, foundationValues, interruptFoundationHeal, tickFoundation} from '../src/skills/foundation-skills.js';
@@ -229,11 +229,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
 
   const retiredDungeonRewards=new Map();
-  function createIceEncounter(preview=false,mode=0,size=1) {
+  function createIceEncounter(preview=false,mode=0,size=1,tell=()=>{}) {
     const damageByRoom=new Map();
     const ice=createIcePassage();
     const encounter={ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:huntOptions.hitPlayer,
-      multiplier:huntOptions.playerMultiplier,onGuardian:ice.openMine})};
+      multiplier:huntOptions.playerMultiplier,onCleared() { ice.openMine(); tell('Phong ấn ở mỏ đã mở · Lên hang dơi!'); }})};
     encounter.boss=createIceBoss({mode,size,
       onHitPlayer(player,damage,now,_kind,attackId) {
         if (player.safeUntil>now) return 'protected';
@@ -265,7 +265,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (room.expiresAt<=now || room.defeatedAt) continue;
           const minimum=Math.min(50,iceBoss.maxHp*.02);
           const qualified=[...damage].filter(([,amount])=>amount>=minimum).map(([id])=>id);
-          if (qualified.length) { room.attackers=new Set(qualified);room.defeatedAt=now; }
+          if (qualified.length) { room.attackers=new Set(qualified);room.defeatedAt=now;tell(iceBoss.name+' đã bị tiêu diệt!'); }
         }
         damageByRoom.clear();
       },
@@ -298,11 +298,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (existing) return existing;
     // Mỗi lượt bí cảnh (một tổ đội) có boss và dơi riêng.
     const plan=trialById.get(map);
-    const {boss,bats,batPending,ice,packs}=plan?{bats:[]}:createIceEncounter(run.preview===true,run.mode,run.size);
+    const {boss,bats,batPending,ice,packs}=plan?{bats:[]}:createIceEncounter(run.preview===true,run.mode,run.size,message=>tell(message));
     const room={id:run.id,revives:run.revives,mode:run.mode,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
       attackers:new Set(),batRewards:[],boss,bats,batPending,ice,packs};
-    if(plan)room.trial=createTrialRoom(plan,room,run.size??1,huntOptions.hitPlayer,huntOptions.playerMultiplier,
-      message=>{for(const [ws,p] of players)if(p.dungeonRoom===room)send(ws,{t:'social',lobbyNotice:message});});
+    function tell(message){for(const [ws,p] of players)if(p.dungeonRoom===room)send(ws,{t:'social',lobbyNotice:message});}
+    if(plan)room.trial=createTrialRoom(plan,room,run.size??1,huntOptions.hitPlayer,huntOptions.playerMultiplier,tell);
     room.canWalk=(room.trial??ice).canWalk;
     dungeonRooms.set(run.id,room);
     return room;
@@ -2949,6 +2949,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     craneCapture.tick(now);
     const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
+    const iceRooms=new Map();
+    const iceProgressOf=room=>{ if (!iceRooms.has(room)) iceRooms.set(room,iceTrialProgress(room,now)); return iceRooms.get(room); };
     for (const [ws, player] of players) {
       if (towerRooms.active(ws) || ws.readyState !== ws.OPEN || !player.map) continue;
       if(player.map===tideId&&ws.bufferedAmount>128*1024)continue;
@@ -2959,7 +2961,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
          tide:player.map===tideId?invasion.snapshot(player,now,true):undefined,
-         trial:trial?.progress,
+         trial:trial?.progress ?? (room?.packs && iceProgressOf(room)),
          hunts:trial && player.state?trial.mobs.filter(m=>Math.hypot(m.x-player.state.x,m.y-player.state.y)<700):room?.packs && player.state?room.packs.snapshots(player.state,now):hunts.snapshots(player.map,player.state,now),
          iceBoss:room?.boss && {...room.boss.snapshot(now),mode:room.mode,revives:room.revives},
          iceBats:trial?undefined:batsByRoom.get(room),

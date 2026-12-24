@@ -40,6 +40,7 @@ function nearest(state, players, radius) {
 }
 
 export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamage=()=>{},onDefeat,onReset=()=>{},respawns=!onDefeat}) {
+  const {speed,armor}=difficultyModes[mode], defense=stats.defense*armor;
   const maxHp=Math.round(iceBoss.maxHp*bossHpScale(mode,size));
   const enraged=()=>mode===2 && state.hp>0 && state.hp<=maxHp/2;
   let state, deadline, phaseAt, lastEnemyAt, attack, participants, lastHitAt, victim, generation=0, attackSequence=0;
@@ -70,7 +71,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     }
     const kind=attack.kind;
     if (kind!=='bite') specialAt=now+(enraged()?ragePauseMs:specialPauseMs);
-    setPhase('recovery',now,iceBoss[kind].recovery);
+    setPhase('recovery',now,iceBoss[kind].recovery/(attack.marks || kind==='shelter' ? 1 : speed));
     state.lift=0;
     participants=undefined;
   }
@@ -126,7 +127,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
       bites=chaseMs=0;
       previousSpecial=kind;
     }
-    setPhase('windup',now,rule.windup);
+    setPhase('windup',now,rule.windup/speed);
   }
 
   function ritual(players,now) {
@@ -264,10 +265,10 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);
-    },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
+    },pierce=>calculateHitDamage(multiplier,player.stats.attack,defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:maxHp,direct,opening
     }));
-    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,maxHp),now,critical);
+    applyDamage(player,artifactStrike(player,state,now,damage,defense,maxHp),now,critical);
     return true;
   }
 

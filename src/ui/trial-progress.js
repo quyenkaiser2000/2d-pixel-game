@@ -1,7 +1,9 @@
 import {trialById} from '../maps/trials.js';
+import {icePlan,iceStep} from '../maps/dong-bang-mach/pack-rules.js';
 import {difficultyModes} from '../maps/dungeons.js';
 
 const sum=values=>values.reduce((a,b)=>a+b,0);
+const planOf=id=>id===icePlan.id?icePlan:trialById.get(id);
 const secondsLeft=data=>Math.ceil(data.remaining/1000);
 
 export function bindTrialProgress(panel,guide){
@@ -28,12 +30,12 @@ export function bindTrialProgress(panel,guide){
     timeout=setTimeout(dismiss,3800);
   }
   return function update(map,data,unlimited=false){
-    if(!data || map!==data.id || !trialById.has(map)){
+    if(!data || map!==data.id || !planOf(map)){
       if(previous){panel.hidden=true;dismiss();previous=null;}
       return;
     }
     if(data===previous && unlimited===wasUnlimited)return;
-    const plan=trialById.get(map);
+    const plan=planOf(map),ice=plan===icePlan;
     const before=previous?.id===map?previous:null;
     // Only a live transition announces the unlock. Joining an open room or
     // teleporting straight to the boss should just show the current objective.
@@ -46,6 +48,7 @@ export function bindTrialProgress(panel,guide){
       get('strong').textContent=plan.name;
       get('p strong').textContent=plan.boss;
       get('p span').textContent=plan.bossArea;
+      rows.forEach((row,i)=>{row.hidden=plan.counts[i]===undefined;});
     }
     const seconds=secondsLeft(data);
     if(!before || secondsLeft(before)!==seconds)
@@ -57,25 +60,28 @@ export function bindTrialProgress(panel,guide){
     previous=data;
     // Monster positions change on every snapshot. Redraw only changed goals.
     if(before && data.open===before.open && data.cleared===before.cleared &&
-        data.counts.every((n,i)=>n===before.counts[i]))return;
+        data.crystal===before.crystal && data.counts.every((n,i)=>n===before.counts[i]))return;
 
     const unlocked=data.open || data.cleared;
-    goal.textContent=data.cleared?'Đã vượt bí cảnh':data.open?'Kết giới đã mở':'Phá phong ấn';
-    total.hidden=list.hidden=unlocked;
+    goal.textContent=data.cleared?'Đã vượt bí cảnh':data.open?(ice?'Đường tới Hồ Lõi đã mở':'Kết giới đã mở'):ice?iceStep(data):'Phá phong ấn';
+    list.hidden=unlocked;
+    total.hidden=unlocked;
     boss.hidden=!data.open || data.cleared;
     find.hidden=data.cleared;
     if(unlocked){
       get('[data-find] span').textContent='Tìm thủ lĩnh';
       return;
     }
-    const done=sum(data.counts),required=sum(plan.counts);
+    // Động Băng Mạch có hai chặng: quái mở phong ấn mỏ, rồi ba con dơi mở đường tới Hồ Lõi.
+    const range=ice?(data.crystal?[3,4]:[0,3]):[0,plan.counts.length];
+    const done=sum(data.counts.slice(...range)),required=sum(plan.counts.slice(...range));
     total.textContent=done+'/'+required;
-    rows.forEach((row,i)=>{
+    rows.slice(0,plan.counts.length).forEach((row,i)=>{
       const count=data.counts[i],target=plan.counts[i];
       row.querySelector('b').textContent=count+'/'+target;
       row.style.setProperty('--progress',100*count/target+'%');
       row.classList.toggle('complete',count>=target);
     });
-    get('[data-find] span').textContent='Tìm quái · Còn '+(required-done);
+    get('[data-find] span').textContent=(ice && data.crystal?'Tìm dơi':'Tìm quái')+' · Còn '+(required-done);
   };
 }

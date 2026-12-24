@@ -4,9 +4,12 @@ import {createServer} from 'node:http';
 import {setTimeout as wait} from 'node:timers/promises';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
-import {createIcePacks} from '../scripts/pve-ice-packs.mjs';
+import {createIcePacks,iceTrialProgress} from '../scripts/pve-ice-packs.mjs';
 import {createIcePassage} from '../scripts/pve-ice-passage.mjs';
-import {iceGuardianSpecies,icePackSpawns} from '../src/maps/dong-bang-mach/pack-rules.js';
+import {createIceBoss} from '../scripts/pve-ice-boss.mjs';
+import {iceBoss} from '../src/maps/dong-bang-mach/boss-rules.js';
+import {iceBatIds} from '../src/maps/dong-bang-mach/bat-rules.js';
+import {iceGuardianSpecies,icePackSpawns,icePackStats,icePlan,iceStep} from '../src/maps/dong-bang-mach/pack-rules.js';
 import {iceGates,rooms,road,spawn,iceCheckpoint} from '../src/maps/dong-bang-mach/layout.js';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {dungeonMinutes,dungeons} from '../src/maps/dungeons.js';
@@ -14,7 +17,7 @@ import {traceWalk} from '../src/engine/walk-collision.js';
 
 const setup=(mode=0,size=1)=>{
   const ice=createIcePassage();
-  return {ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:()=>true,multiplier:()=>1,onGuardian:ice.openMine})};
+  return {ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:()=>true,multiplier:()=>1,onCleared:ice.openMine})};
 };
 const inside=(p,r)=>((p.x-r.x)/r.rx)**2+((p.y-r.y)/r.ry)**2<=1;
 
@@ -31,7 +34,7 @@ test('Động Băng Mạch: quái đứng đúng khu, đi được, không đứ
   }
 });
 
-test('Động Băng Mạch: chỉ hạ boss phụ mới mở phong ấn mỏ, quái không hồi sinh',()=>{
+test('Động Băng Mạch: hạ hết quái mới mở phong ấn mỏ, quái không hồi sinh',()=>{
   const {ice,packs}=setup();
   const blocked=()=>traceWalk(ice.canWalk,iceGates.mine.x,iceGates.mine.y+60,0,-120).blocked;
   let now=1000;
@@ -57,10 +60,10 @@ test('Động Băng Mạch: quái mạnh lên theo mức và số người như 
 
 test('Mức Khó và Cực hạn có thêm thời gian',()=>{
   assert.deepEqual([0,1,2].map(mode=>dungeonMinutes(dungeons.get('thien-loi'),mode)),[20,25,30]);
-  assert.equal(dungeonMinutes(dungeons.get('dong-bang-mach'),2),undefined);
+  assert.deepEqual([0,1,2].map(mode=>dungeonMinutes(dungeons.get('dong-bang-mach'),mode)),[12,17,22]);
 });
 
-test('Động Băng Mạch: đánh gục boss phụ qua máy chủ thì phong ấn mỏ mở',async t=>{
+test('Động Băng Mạch: đánh gục boss phụ qua máy chủ thì bảng tiến độ ghi nhận, phong ấn vẫn chờ hết quái',async t=>{
   const m='dong-bang-mach', boss=icePackSpawns().at(-1), position={x:boss.x-40,y:boss.y};
   const server=createServer();
   const presence=attachPresence(server,()=>({accountId:1,name:'a',play:{},location:{map:m,...position},
@@ -87,7 +90,8 @@ test('Động Băng Mạch: đánh gục boss phụ qua máy chủ thì phong �
   pose(0);
   const first=await next(e=>e.hunts?.length);
   assert.ok(first.hunts.some(h=>h.species===iceGuardianSpecies) && first.me.iceProgress.crystal===false);
-  for (let i=0;i<8 && !inbox.some(e=>e.me?.iceProgress?.crystal);i++) {
+  assert.deepEqual([first.trial.id,first.trial.counts,first.trial.revives,first.trial.dots.length],[m,[0,0,0,0],5,32]);
+  for (let i=0;i<8 && !inbox.some(e=>e.trial?.counts[2]);i++) {
     pose([0,1,.02]);
     await wait(95);
     pose([0,1,.159]);
@@ -95,5 +99,39 @@ test('Động Băng Mạch: đánh gục boss phụ qua máy chủ thì phong �
     await wait(330);
     pose(0);
   }
-  await next(e=>e.me?.iceProgress?.crystal);
+  const done=await next(e=>e.trial?.counts[2]===1);
+  assert.deepEqual([done.trial.crystal,done.me.iceProgress.crystal],[false,false]);
+});
+
+test('Bảng tiến độ Động Băng Mạch: đi đúng ba chặng, nút Tìm dẫn tới mục tiêu của chặng',()=>{
+  const {ice,packs}=setup();
+  const bats=iceBatIds.map((id,i)=>({id,target:()=>({x:i,y:9})}));
+  const room={ice,packs,bats,boss:{target:()=>({x:7,y:8})},mode:0,revives:5,expiresAt:5000};
+  let data=iceTrialProgress(room,1000);
+  assert.deepEqual([data.counts,data.open,data.cleared,data.remaining],[[0,0,0,0],false,false,4000]);
+  assert.equal(data.counts.length,icePlan.counts.length);
+  assert.equal(data.dots.length,icePlan.counts.reduce((a,b)=>a+b,0));
+  assert.equal(data.goals.length,29);
+  assert.equal(iceStep(data),'Phá phong ấn mỏ');
+  for (const slot of icePackSpawns()) packs.nearby(slot).find(u=>u.home.x===slot.x && u.home.y===slot.y)
+    .hit({accountId:1,health:{},state:{x:slot.x,y:slot.y},stats:{attack:1,defense:1}},1,1000,{reflected:1e6});
+  data=iceTrialProgress(room,1000);
+  assert.deepEqual([data.counts[2],data.goals.length,iceStep(data)],[1,3,'Hạ dơi băng']);
+  iceBatIds.forEach(ice.defeat);
+  data=iceTrialProgress(room,1000);
+  assert.deepEqual([data.open,data.counts[3],data.goals],[true,3,[[7,8,3]]]);
+});
+
+test('Khó và Cực hạn: quái, dơi và boss băng ra đòn nhanh hơn, thủ cao hơn; vùng xanh vùng đỏ giữ nguyên giờ',()=>{
+  const [slot]=icePackSpawns(), base=slot.species;
+  const mob=mode=>icePackStats(base,mode,1);
+  assert.deepEqual([0,1,2].map(mode=>mob(mode).attacks[0].windup),[560,487,431]);
+  assert.deepEqual([0,1,2].map(mode=>mob(mode).defense),[8,10,12]);
+  const {home}=iceBoss, hero={name:'a',accountId:1,state:{x:home.x+50,y:home.y},health:{},stats:{attack:1,defense:9}};
+  const bite=mode=>{ const boss=createIceBoss({mode,onHitPlayer:()=>true}); boss.tick(.05,1000,[hero]); return boss.snapshot(1000); };
+  assert.deepEqual([0,2].map(mode=>Math.round(bite(mode).windupMs)),[300,231]);
+  const boss=createIceBoss({mode:2,onHitPlayer:()=>true});
+  boss.hit(hero,1,900,{reflected:boss.snapshot(0).maxHp*.35});
+  boss.tick(.05,1000,[hero]);
+  assert.deepEqual([boss.snapshot(1000).attack.kind,boss.snapshot(1000).windupMs],['shelter',iceBoss.shelter.windup]);
 });

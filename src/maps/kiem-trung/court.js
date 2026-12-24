@@ -1,4 +1,4 @@
-import {plans,stairLip,stairOffset,stairRun} from './layout.js';
+import {plans,flights} from './layout.js';
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,path,TAU,wash,cloudMark} from '../tong-mon/inlay-art.js';
 import {jewel} from '../tong-mon/seal-stone-art.js';
@@ -36,14 +36,43 @@ function slab(g,x,y,w,h,rng,palette){
     g.fillRect(x+rng()*(w-4),y+rng()*(h-2),.7+3*rng(),.8);
   }
 }
-function stair(g,side,w,h){
-  const across=side==='e'||side==='w';
+function sideStairs(g,{half,run}){
+  const start=-18,pitch=(run-start)/4;
+  for(let i=0;i<4;i++){
+    const x=start+i*pitch,y=(i-3)*6;
+    const end=x+pitch;
+    face(g,[[x,y+half],[end,y+half],[end,half+13],[x,half+13]],'#1b283b');
+    for(let j=0;j<4;j++){
+      const v=y-half+j*half/2;
+      const color=['#677b8d','#506479','#596f82','#637689'][(j+i*3)%4];
+      face(g,[[x,v],[end,v],[end,v+half/2],[x,v+half/2]],color,'#303e52',.9);
+      line(g,[[x+1,v+2],[end-2,v+2]],'#a3b6bd');
+    }
+    g.fillStyle='#273448';g.fillRect(end-3,y-half,3,half*2);
+    line(g,[[end-4,y-half],[end-4,y+half]],'#b7c7c9',1.4);
+  }
+  for(const sign of [-1,1]){
+    const v=sign*(half+3);
+    const rail=[[start,v-24],[0,v-24],[run,v-6],[run,v+2],[0,v-16],[start,v-16]];
+    face(g,rail.map(([x,y])=>[x,y+7]),'#202b40');
+    face(g,rail,'#69798a');
+    trace(g,[[start,v-20],[0,v-20],[run,v-2]],gold,1.5);
+    jewel(g,run,v-2,5,4,'#9bdbd5');
+  }
+}
+
+function stair(g,f,cx,cy){
   g.save();
-  g.scale(side==='w'?-1:1,side==='n'?-1:1);
-  // Rotate in plan, not on the screen, so the depth of side steps matches.
-  if(across)g.transform(0,.62,1,0,w+stairRun-54,stairOffset);else g.translate(0,h+stairRun-54);
+  g.translate(f.x-cx,f.y-cy);
+  g.scale(f.dx||1,f.dy||1);
+  if(f.dx){
+    sideStairs(g,f);
+    g.restore();
+    return;
+  }
+  g.translate(0,f.run-54);
   for(let i=4;i>=0;i--){
-    const width=67+i*1.7,y=i*10;
+    const width=f.half-1+i*1.7,y=i*10;
     face(g,[[-width,y],[width,y],[width+2,y+14],[-width-2,y+14]],'#1c2639');
     g.fillStyle=i%2?'#46546a':'#3a4b64';g.fillRect(-width,y,width*2,9);
     line(g,[[-width,y+8],[width,y+8]],'#a2b6c3',1);
@@ -57,7 +86,7 @@ function stair(g,side,w,h){
   g.restore();
 }
 
-function floor(g,w,h,cut,k,exits,rng){
+function floor(g,w,h,cut,k,rng){
   const warm=k===4||k===2, colors=warm?['#49383d','#523e42','#48353e','#534142']:
     k===5?['#373552','#3e3f5d','#393954']:['#29394c','#324155','#34455b','#293a50'];
   wash(g,0,h,w+56,52,'#020919d9');
@@ -83,7 +112,7 @@ function floor(g,w,h,cut,k,exits,rng){
     jewel(g,-a*.5,-a*.25,5,3,plans[k][7]);
     g.restore();
   }
-  for(const side of exits)stair(g,side,w,h);
+
 }
 
 function blade(g,broken,tone){
@@ -285,16 +314,23 @@ function channels(g,k,w,r,dy,c){
 // from the surrounding earth so scroll and zoom never split the inlay.
 export function paintCourt(x,y,w,h,surface=canvas){
   const k=plans.findIndex(([a,b])=>x===a&&y===b);
-  const [,,,,cut,r,dy,tone,exits]=plans[k];
+  const [,,,,cut,r,dy,tone]=plans[k];
   const image=surface((w+courtPad)*4,(h+courtPad)*4),g=image.getContext('2d');
   g.setTransform(2,0,0,2,image.width/2,image.height/2);
   g.lineJoin='round';
   const rng=randomFrom(x*19+y);
+  // Expose the back coping above the grass, including both mitres.
+  for(const [lift,color] of [[12,ink],[10,'#748797'],[7,'#37495d'],[3,'#182537']]){
+    const pts=rim(w,h,cut).map(([u,v])=>[u,v-lift]);
+    face(g,pts,color);
+  }
   if(k===2){
+    face(g,rim(w,h,cut),'#403748');
+    outline(g,rim(w-4,h-4,cut),metal,2);
     burial(g,rng);graveFlowers(g,rng);
-    for(const side of exits)stair(g,side,...stairLip(k));
+
   }else{
-    floor(g,w,h,cut,k,exits,rng);
+    floor(g,w,h,cut,k,rng);
     if([0,4,5,6].includes(k))runner(g,k,h,r,dy);
     if(k!==3)channels(g,k,w,r,dy,tone);
     medallion(g,k,r,dy,tone);
@@ -308,5 +344,6 @@ export function paintCourt(x,y,w,h,surface=canvas){
       g.fillRect(Math.cos(a)*d,dy+Math.sin(a)*d*.55,rng()*2.2+.7,.8);
     }
   }
+  for(const flight of flights[k])stair(g,flight,x,y);
   return image;
 }

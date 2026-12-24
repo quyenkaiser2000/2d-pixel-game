@@ -9,7 +9,7 @@ import {wash} from '../tong-mon/inlay-art.js';
 export const stage=props=>props.map(p=>({...p}));
 
 const sizes={ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
-  sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[91,166],marker:[170,77],
+  sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[91,166],marker:[124,59],
   split:[120,186],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
 export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];
 const scale=p=>p.kind==='gate'?p.size:p.scale??1;
@@ -42,7 +42,7 @@ export function drawProp(g,p,time,{cover=0,charge=0,reduced=false}={}){
   else if(k==='ember')drawEmberTree(g,p,time,reduced);
   else{
     if(graphics.shadows&&k!=='cord'){
-      const radius=k==='sword'?12:k==='marker'?21:w*.65;
+      const radius=k==='sword'?12:k==='marker'?15:w*.65;
       wash(g,3,3,radius,Math.min(25,radius*.34),'#040820ca');
     }
     if(ancient.has(k))relic(g,k,p.variant);

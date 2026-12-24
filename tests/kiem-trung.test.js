@@ -7,7 +7,7 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,landing,roadRadius,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
 import {frameOf} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
@@ -185,4 +185,26 @@ test('Kiếm Trủng: tim đường vuông góc bậc và đủ rộng suốt tu
       assert.ok(canWalk(x+((u-x)*d-(v-y)*w)/len,y+((v-y)*d+(u-x)*w)/len));
     }
   }
+});
+
+test('Kiếm Trủng: quét tám cạnh mỗi sân, chỉ mở ở bậc',()=>{
+  plans.forEach(([x,y,w,h,c],index)=>{
+    const corners=[[-w+c,-h],[w-c,-h],[w,-h+c/2],[w,h-c/2],
+      [w-c,h],[-w+c,h],[-w,h-c/2],[-w,-h+c/2]];
+    corners.forEach(([u,v],i)=>{
+      const [a,b]=corners[(i+1)%8],steps=Math.ceil(Math.hypot(a-u,b-v));
+      for(let j=0;j<steps;j++){
+        const px=x+u+(a-u)*j/steps,py=y+v+(b-v)*j/steps;
+        const mouth=flights[index].some(f=>Math.abs((px-f.x)*f.dx+(py-f.y)*f.dy)<=22
+          &&Math.abs((px-f.x)*f.dy-(py-f.y)*f.dx)<=f.half);
+        if(!mouth)assert.ok(!canWalk(px,py),[index,px,py].join());
+      }
+    });
+    for(const f of flights[index])for(let d=-32;d<=f.run+8;d++){
+      assert.ok(canWalk(f.x+d*f.dx,f.y+d*f.dy),[index,f.side,d].join());
+    }
+  });
+  const signs=landscape().props.filter(p=>p.kind==='marker');
+  assert.equal(signs.length,4);
+  for(const p of signs)assert.ok(!onCourt(p.x,p.y)&&!canWalk(p.x,p.y));
 });

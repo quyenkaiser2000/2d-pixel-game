@@ -95,14 +95,14 @@ const censer=carve(90,74,20,g=>{
 const signs=new Map();
 function marker(g,label){
   if(!signs.has(label)){
-    signs.set(label,carve(174,92,14,c=>{
-      const w=label.length*3.55+15;
-      base(c,19,15,0,6,basalt);base(c,9,9,6,57,bronze);
-      shape(c,beveled(0,-46,w,14,7),ink);
-      outline(c,beveled(0,-46,w-2,12,6),gold,1);
-      jewel(c,0,-64,4,6,jade);
-      c.font=gameFont(12);c.textAlign='center';c.fillStyle=pearl;
-      c.fillText(label,0,-42,2*w-10);
+    signs.set(label,carve(128,65,12,c=>{
+      const w=label.length*3+13;
+      base(c,14,12,0,5,basalt);base(c,6,7,5,38,bronze);
+      shape(c,beveled(0,-36,w,12,6),ink);
+      outline(c,beveled(0,-36,w-2,10,5),gold,1);
+      jewel(c,0,-51,3,5,jade);
+      c.font=gameFont(11);c.textBaseline="middle";c.textAlign='center';c.fillStyle=pearl;
+      c.fillText(label,0,-36,2*w-16);
     }));
   }
   signs.get(label)(g,0,0);

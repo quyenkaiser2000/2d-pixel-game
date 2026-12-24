@@ -41,8 +41,8 @@ export function zoneAt(x,y) {
 }
 export const plans=[
   [...local(entry,0,-71),284,133,81,121,20,'#8adccc','ns'],
-  [...local(crossing),246,137,96,146,0,'#8dc5ce','nsew'],
-  [...local(valley,17),211,135,110,137,0,'#ffc48c','ne'],
+  [...local(crossing),246,137,116,146,0,'#8dc5ce','nsew'],
+  [...local(valley,17),174,96,72,137,0,'#ffc48c','ne'],
   [...local(forest),303,172,92,208,0,'#8de3d8','nesw'],
   [...local(forge,0,4),243,162,54,119,35,'#ffad58','es'],
   [...local(tomb,0,4),242,162,65,125,32,'#c3afff','ws'],
@@ -57,13 +57,36 @@ export function onCourt(x,y,pad=0){
 
 export const roadRadius=48, stairOffset=40, stairRun=37;
 const axes={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
-// The burial mosaic has a circular stone lip inside its flower border.
-export function stairLip(index){
-  return index===2?[164,95]:plans[index].slice(2,4);
-}
+export const flights=plans.map(([x,y,w,h,,,,,exits])=>Array.from(exits,side=>{
+  const [dx,dy]=axes[side];
+  return {side,dx,dy,x:x+dx*w,y:y+dy*h+(dx?stairOffset:0),half:dx?56:68,run:stairRun};
+}));
 export function landing(index,side){
-  const [x,y]=plans[index],[w,h]=stairLip(index),[dx,dy]=axes[side];
-  return [x+dx*(w+stairRun),y+dy*(h+stairRun)+(dx?stairOffset:0)];
+  const f=flights[index].find(f=>f.side===side);
+  return [f.x+f.dx*f.run,f.y+f.dy*f.run];
+}
+
+// Sample the octagon and the stair cheeks on the same grid as movement.
+// A cell corner can reach four pixels in both axes across a chamfer.
+function blockCourts(solid){
+  plans.forEach(([cx,cy,w,h,cut],index)=>{
+    const pad=stairRun+cell;
+    for(let y=Math.floor((cy-h-pad)/cell)*cell;y<=cy+h+pad;y+=cell){
+      for(let x=Math.floor((cx-w-pad)/cell)*cell;x<=cx+w+pad;x+=cell){
+        const u=Math.abs(x-cx)-w,v=Math.abs(y-cy)-h;
+        const edge=Math.max(u,v,(u+cut)/2+v);
+        let blocked=edge>=-9&&edge<=(y>cy?18:10);
+        for(const f of flights[index]){
+          const a=x-f.x,b=y-f.y,d=a*f.dx+b*f.dy;
+          if(d< -18||d>f.run+4)continue;
+          const across=Math.abs(a*f.dy-b*f.dx);
+          if(across<=f.half-(d>=f.run-8?4:5))blocked=false;
+          else if(across<=f.half+10)blocked=true;
+        }
+        if(blocked)solid[at(x,y)]=1;
+      }
+    }
+  });
 }
 function approach(index,side){
   const [x,y]=landing(index,side),[dx,dy]=axes[side];
@@ -137,6 +160,7 @@ export function landscape() {
     margin[k]=Math.min(m,x-225,mapWidth-225-x,y-225,mapHeight-180-y);
     shore[k]=(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+(field(x/41,y/29,815)-.5)*22;
   }
+  blockCourts(solid);
   const props=plant({margin,road,shore,solid});
   // Chỉ giữ phần nối được với cổng vào, để lướt hay tìm mục tiêu không rơi vào ngách kín.
   const queue=new Uint32Array(size), seen=new Uint8Array(size);
@@ -182,7 +206,7 @@ export function encounters() {
 // value cuts corners on the stone bases in the same 2:1 plan as stoneCourse.
 const feet={
   forge:[163,20.5,29.52,-5],tomb:[150,20.5,29.52,-5],guardian:[55,18,18],
-  split:[31,11,9.92],tablet:[42,11,13.44],marker:[19,7.5,6.08],
+  split:[31,11,9.92],tablet:[42,11,13.44],marker:[14,6,4.48],
   great:[35,12,15.4],lamp:[18,8,7.92],stele:[28,10.5,12.32,-1],
   censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
 };
@@ -234,8 +258,11 @@ function plant({margin,road,shore,solid}){
     place(spring,'lamp',370,-12);
     place(summit,'lamp',533,-159);
     place(summit,'lamp',304,318);
-    add('marker',...local(crossing,d*176,175),{label:d<0?'← Táng Kiếm Cốc':'Tẩy Kiếm Trì →'});
-    add('marker',...local(forest,d*156,211),{label:d<0?'← Tây Kiếm Lư':'Đông Kiếm Mộ →'});
+    for(const index of [1,3]){
+      const [x,y]=landing(index,d<0?'w':'e');
+      const label=index===1?(d<0?'← Táng Kiếm Cốc':'Tẩy Kiếm Trì →'):(d<0?'← Tây Kiếm Lư':'Đông Kiếm Mộ →');
+      add('marker',x+d*65,y-113,{label});
+    }
   }
   for(let i=0;i<12;i++){
     const a=(i+.5)*Math.PI/6,dx=Math.cos(a)*(altar.rx+156),dy=Math.sin(a)*(altar.ry+112);

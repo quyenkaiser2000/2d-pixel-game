@@ -5,6 +5,7 @@ export const iceBoss = {
   name:'Hàn Băng Huyền Thú',
   home:{x:rooms.lake.x,y:rooms.lake.y},
   maxHp:4200,
+  respawnMs:45_000,
   hitRadius:52,
   shelter:{name:'Tụ vào vùng xanh',windup:4300,recovery:1200,radius:185,multiplier:1.65},
   shards:{name:'Rời vùng đỏ',windup:2300,recovery:1200,radius:122,multiplier:1.85},

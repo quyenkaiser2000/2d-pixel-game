@@ -10,7 +10,7 @@ import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 
 const stats={attack:50,defense:16};
-const aggroRange=610, respawnMs=45_000, leashGraceMs=6500;
+const aggroRange=610, leashGraceMs=6500;
 const chaseSpeed=151, biteTrigger=91, specialPauseMs=6500, ragePauseMs=3000;
 
 function leapLanding(from,to) {
@@ -283,7 +283,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     if (dealt>0) onDamage(player,dealt,now,critical);
     lastHitAt=lastEnemyAt=now;
     if (!state.hp) {
-      setPhase('defeated',now,respawnMs);
+      setPhase('defeated',now,iceBoss.respawnMs);
       onDefeat?.(now);
       state.target='';
       state.lift=0;

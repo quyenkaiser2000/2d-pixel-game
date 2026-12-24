@@ -8,6 +8,17 @@ import {rooms} from './layout.js';
 
 const frameWidth=336, frameHeight=184, frameBase=175;
 const runFrames=[0,1,2,1];
+// Dáng đứng thở và gục: ô 400x220, bàn chân ở y=200, trùng tâm thân với dáng chạy.
+const poseWidth=400, poseHeight=220, poseCenter=220, poseBase=200;
+const breath=[0,1,2,2,1,3];
+const fallEnds=[150,290,430,570,760];
+export const iceBossFallMs=2400;
+export const breathFrame=(time,reduced)=>reduced?0:breath[Math.floor(time/.28)%breath.length];
+// Tuổi tính từ lúc boss hết máu: ngã trong 0,76 giây, nằm yên rồi mờ dần nửa giây cuối.
+export function fallPose(age) {
+  const frame=fallEnds.findIndex(end=>age<end);
+  return {frame:frame<0?fallEnds.length:frame, alpha:clamp((iceBossFallMs-age)/500,0,1)};
+}
 const attackTips={swipe:'Quét vuốt · Lùi xa',charge:'Lao húc · Né ngang',leap:'Nhảy bổ · Rời vòng'};
 
 // Mức Khó và Cực hạn vận đòn nhanh hơn: lấy thời gian máy chủ báo thay vì con số gốc.
@@ -28,7 +39,7 @@ function poseFor(state,age) {
   }
 }
 
-export function createIceBossRenderer(image, motion, reducedEffects, crystals, hero) {
+export function createIceBossRenderer({idle, motion, fall}, reducedEffects, crystals, hero) {
   let state;
 
   function update(dt) {
@@ -133,18 +144,20 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
   }
 
   function draw(ctx,time,entryAge=-1) {
-    if (!state || !image || (!state.hp && state.respawnMs<43_000)) return;
+    if (!state || !idle) return;
     const {x,y,lift,facing,phase,flash,hp,attack}=state;
+    const fallen=hp?undefined:fallPose(iceBoss.respawnMs-state.respawnMs);
+    if (fallen && !fallen.alpha) return;
     const moving=phase==='chase'||phase==='charge';
     const pose=hp && motion && poseFor(state,phaseAge(time));
-    const wave=reducedEffects.matches?0:Math.sin(time*3);
-    const fall=hp?1:clamp((state.respawnMs-43_500)/1500,0,1);
     const shadow=Math.max(.48,1-lift/280);
     ctx.save();
-    ctx.globalAlpha=(hp?1:fall)*shadow;
-    ctx.save();ctx.translate(x,y);bossShadow(ctx,104,lift);ctx.restore();
+    ctx.globalAlpha=(fallen?.alpha??1)*shadow;
+    // Nằm xuống thì bóng dài ra theo thân và lùi vào dưới bụng.
+    const lying=fallen?.frame>=3;
+    ctx.save();ctx.translate(x,lying?y-14:y);bossShadow(ctx,lying?142:104,lift);ctx.restore();
     drawBossLockRing(ctx,x,y,iceBoss.hitRadius,iceBoss.hitRadius,time);
-    ctx.globalAlpha=hp?1:fall;
+    ctx.globalAlpha=fallen?.alpha??1;
     if(phase==='idle'&&!reducedEffects.matches&&entryAge>=0&&entryAge<1.15){
       const rise=clamp((entryAge-.23)/.92,0,1);
       ctx.beginPath();ctx.rect(x-220,y-236,440,246);ctx.clip();
@@ -158,9 +171,9 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
       ctx.drawImage(motion,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
         -frameWidth/2,9-frameBase,frameWidth,frameHeight);
     } else {
-      // Nhịp thở là nhích một điểm ảnh, không co giãn hình.
-      const w=image.width,h=Math.round(image.height*(.52+fall*.48))+Math.round(wave*.7);
-      ctx.drawImage(image,-Math.round(w*.56),-h+9,w,image.height*(.52+fall*.48));
+      const frame=fallen?fallen.frame:breathFrame(time,reducedEffects.matches);
+      ctx.drawImage(fallen?fall:idle,frame*poseWidth,0,poseWidth,poseHeight,
+        -poseCenter,9-poseBase,poseWidth,poseHeight);
     }
     ctx.restore();
     if (hp && !(entryAge>=0 && entryAge<1.15)) {

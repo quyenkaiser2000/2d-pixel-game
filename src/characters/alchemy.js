@@ -102,7 +102,10 @@ export const masteryLevels = Object.freeze([
 ]);
 // Thất bại: trả lại một nửa mỗi loại nguyên liệu, làm tròn xuống.
 export const failureRefund = .5;
-export const maxSuccessChance = .97;
+// Đan nào cũng có lúc hỏng: tay nghề cao nhất vẫn dừng ở 90%, đan đột phá và đan Trúc Cơ dừng ở 80%.
+export const maxSuccessChance = .9;
+export const rareSuccessChance = .8;
+export const successCap = item => ['foundation', 'layer', 'fusion'].includes(item.effect) ? rareSuccessChance : maxSuccessChance;
 export const maxBurstChance = .35;
 
 const quantity = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
@@ -287,7 +290,7 @@ export function brewOdds(player, id) {
   if (orders?.buff==='focus') effects.success+=pillEffects.focus[orders.grade];
   if (orders?.buff==='study') effects.xp+=pillEffects.study[orders.grade];
   const bonus=id=>furnace?.id===id ? furnace.bonus/100 : 0;
-  const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03 + bonus('bronze') + effects.success/100);
+  const success = Math.min(successCap(item), item.chance + grade * .03 + level * .03 + bonus('bronze') + effects.success/100);
   const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember') + effects.burst/100);
   const skill = grade + level;
   const cuc = Math.max(0, skill - 5) * .03;
@@ -297,6 +300,9 @@ export function brewOdds(player, id) {
   const quality=finalGrades(base,effects.refine/100);
   return {success,burst,grade,mastery:level,quality,base,effects};
 }
+
+// Đan và tán mang theo người: chỉ tính phẩm cấp Luyện Đan Sư, không có thành thạo riêng. Không có chance là luôn thành.
+export const fieldBrewChance = (player, {chance}) => chance ? Math.min(maxSuccessChance, chance + alchemistProfile(player).grade * .03) : 1;
 
 // Đan cần để rời cảnh giới này. Với Luyện Khí, tier là tầng hiện tại của Linh căn đang tiến tầng.
 export function requiredPill(tier) {

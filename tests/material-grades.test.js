@@ -7,10 +7,13 @@ import {forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {alchemyMaterials} from '../src/characters/alchemy.js';
 import {marketItem,marketGrades} from '../src/characters/market.js';
 import {materialIconUrl} from '../src/ui/loot-icons.js';
-import {lootSources,rollLoot,rollWolf} from '../src/characters/loot-catalog.js';
+import {foundationDrops,lootSources,rollLoot,rollWolf} from '../src/characters/loot-catalog.js';
 import {awardWolf} from '../scripts/wolf-reward.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {grantGifts} from '../scripts/loot-store.mjs';
+import {dungeonDrops,dungeons,modeOdds} from '../src/maps/dungeons.js';
+
+const dungeonIds=new Set(['ice-boss','van-moc','xich-diem','thien-loi','kiem-trung']);
 
 test('89 nguyên liệu có hình, phẩm chất xuyên suốt kho, thông báo và Phường Thị',()=>{
   const keys=new Set([...equipmentMaterials,...forgeBoosters].map(r=>r.id).filter(materialGrade));
@@ -53,6 +56,23 @@ test('Tuyết Lang tách xác suất, nhân số lượng theo cấp cho da, nan
   assert.equal(player.cultivation.initiation.alchemy.materials.frost,0);
   assert.equal(player.cultivation.initiation.rootFragments,0);
   assert.equal(awardWolf(saved,'test-wolf',3,()=>assert.fail()).progress,undefined);
+});
+
+test('Đồ hiếm của boss và bí cảnh không bao giờ rơi chắc chắn, kể cả ở Cực hạn',()=>{
+  const rare=new Set(['huyen','dia','thien']);
+  // Không phải đồ rơi: giải hạng của Trấn Uyên.
+  const prizes=new Set(['tide-top']);
+  for(const [id,source] of Object.entries(lootSources)){
+    const {guaranteed=[],extraRewards=[],separate=[],bonus=[]}=source;
+    if(!prizes.has(id)) for(const gift of [...guaranteed,...extraRewards]) assert.ok(!rare.has(materialGrade(gift.id)),id+' · '+gift.name);
+    for(const {odds,gift} of [...separate,...bonus]) if(rare.has(materialGrade(gift.id)))
+      assert.ok(modeOdds(id,odds).every(value=>value<=90),id+' · '+gift.name);
+    for(const {odds,gift} of foundationDrops(source)) assert.ok(odds.every(value=>value<=80),id+' · '+gift.name);
+    // Thắng boss vẫn luôn có phần thường, không ra tay trắng.
+    if(source.minShare||source.minDamage||dungeonIds.has(id)) assert.ok(guaranteed.length,id);
+  }
+  for(const id of dungeons.keys()) for(const mode of [0,1,2])
+    for(const drop of dungeonDrops(id,mode)) assert.equal(drop.odds===undefined,!drop.foundation && !rare.has(materialGrade(drop.id)) && drop.id!=='kiem-quang-bang-vu',id+' · '+drop.name);
 });
 
 test('Mảnh Linh Căn cộng đúng kho, độc lập với quà hiếm và quà bảo đảm',()=>{

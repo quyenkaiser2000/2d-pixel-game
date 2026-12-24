@@ -76,7 +76,7 @@ async function roundTrip(store, t) {
 }
 
 // Tinh Thổ từ boss Sa Mạc: chỉ người đã Trúc Cơ có, mỗi ngày hai lần.
-async function earthCores(store) {
+async function earthCores(store, t) {
   const now = Date.UTC(2026, 11, 20, 3), ids = [];
   for (const [index, tier] of ['luyen-khi-9', 'truc-co-vien-man'].entries()) {
     const hash = String(index).repeat(64);
@@ -85,14 +85,18 @@ async function earthCores(store) {
     ids.push(account.id);
   }
   const reward = async n => (await store.rewardHuntDefeat('hau-tho-thach-quan', 'da-' + n, ids, now + n)).map(result => result.gifts);
+  t.mock.method(Math, 'random', () => 0);
   const cores = gifts => gifts.filter(gift => gift.id === 'alchemy:tinh-tho').map(gift => gift.count);
   const [early, late] = await reward(1);
   assert.ok(early.some(gift => gift.id === 'sa-giap-hach'));
-  assert.deepEqual([cores(early), cores(late)], [[], [2]]);
+  assert.deepEqual([cores(early), cores(late)], [[], [3]]);
   const scrolls = gifts => gifts.filter(gift => gift.id === 'tan-quyen-tho-cuong').map(gift => gift.count);
   assert.deepEqual([scrolls(early), scrolls(late)], [[], [1]]);
-  await reward(2);
+  Math.random.mock.mockImplementation(() => .9);
+  // Quay trượt hết đồ hiếm vẫn còn phần thường và vẫn tính một lượt trong ngày.
+  assert.deepEqual((await reward(2)).map(gifts => gifts.map(gift => gift.id)), Array(2).fill(['xich-sa-thach', 'linh-thach']));
   assert.deepEqual(await reward(3), [null, null]);
+  t.mock.restoreAll();
 }
 
 // Tham ngộ bằng Tàn Quyển: máy chủ trừ đúng 4 mảnh, và trình duyệt không tự khai thêm mảnh hay chiêu được.
@@ -132,7 +136,7 @@ test('SQLite: dung hợp, Đạo Văn, Tâm Ma và tiến tầng được lưu �
   t.after(async () => { store.close(); await rm(dir, {recursive:true, force:true}); });
   await roundTrip(store, t);
   t.mock.restoreAll();
-  await earthCores(store);
+  await earthCores(store, t);
   await scrollStudy(store);
 });
 
@@ -148,6 +152,6 @@ test('Postgres: dung hợp, Đạo Văn, Tâm Ma và tiến tầng giống SQLit
   const store = openPostgresAccountStore({query:query(pg), transaction:fn => pg.transaction(tx => fn(query(tx)))});
   await roundTrip(store, t);
   t.mock.restoreAll();
-  await earthCores(store);
+  await earthCores(store, t);
   await scrollStudy(store);
 });

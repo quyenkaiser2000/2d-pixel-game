@@ -42,7 +42,7 @@ test('Khảo hạch tăng đúng hai điểm và chỉ cho phép một chuyên m
   assert.ok(choose(p,'healer'));
   assert.equal(choose(p,'pyro'),false);
   assert.equal(alchemyStudy(restorePlayer(snapshotPlayer(p)).player).school.id,'healer');
-  close(brewOdds(p,'so-ky').success,.78+.09+.03+.02+.03);
+  close(brewOdds(p,'ho-mach').success,.6+.09+.02+.03);
 });
 
 test('Dược Lý cứu phần bị mất, Đan Tâm tích kinh nghiệm lẻ qua bản lưu, không áp dụng bài hướng dẫn',()=>{
@@ -82,7 +82,7 @@ test('Ngũ phẩm cộng dồn với lò +5 vẫn đúng trần và tổng xác 
     for (const key of keys) for(let i=0;i<3;i++) assert.ok(skill(p,key,i));
     assert.ok(choose(p,id==='jade'?'sage':'pyro'));
     const odds=brewOdds(p,'so-ky');
-    assert.equal(odds.success,.97);
+    assert.equal(odds.success,.9);
     if(id==='ember') assert.equal(odds.burst,.35);
     for (const dist of [odds.base,odds.quality]) {
       assert.ok(Object.values(dist).every(n=>n>=0));

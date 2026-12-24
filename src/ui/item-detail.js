@@ -20,6 +20,7 @@ import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
 import {furBonus,forgeBoosters} from '../characters/equipment-crafting.js';
 import {maps} from '../maps/index.js';
+import {modeOdds} from '../maps/dungeons.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {materialIcon} from './loot-icons.js';
 
@@ -75,7 +76,8 @@ export function dropQuantity(sourceId,gift){
   const amounts=[0,1,2,3].map(rank=>wolfQuantity(gift.id,rank));
   return '×'+(amounts[0]===amounts[3]?amounts[0]:amounts.join('/')+' theo cấp sói');
 }
-// Phần chỉ rơi cho người đã Trúc Cơ, ghi theo Thường / Khó / Cực hạn.
+// Tỷ lệ và số lượng trong bí cảnh ghi theo Thường / Khó / Cực hạn.
+export const oddsText=list=>list.map(odds=>percent.format(odds)).join('/')+'%';
 export const foundationQuantity=({counts})=>'×'+counts.join('/');
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
@@ -109,8 +111,8 @@ export function describeItem(id,player) {
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
-    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}% · ${dropQuantity(key,gift)}`);
-    for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`chắc chắn ${foundationQuantity(drop)} khi đã Trúc Cơ`);
+    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${oddsText(modeOdds(key,odds))} · ${dropQuantity(key,gift)}`);
+    for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`${oddsText(drop.odds)} · ${foundationQuantity(drop)} khi đã Trúc Cơ`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area ?? sourceMaps[key];
@@ -119,7 +121,7 @@ export function describeItem(id,player) {
   }
   for(const label of activitySources(id))record(label,{key:label.startsWith('Nhật')?'daily':label.startsWith('Điểm danh')?'checkin':'tower'});
   const brewed=fieldSupplyById.get(id);
-  if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}`);
+  if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}${brewed.chance?' · tỷ lệ gốc '+percent.format(brewed.chance*100)+'%':''}`);
   const smithed=smithSupplies.find(item=>item.id===id);
   if (smithed) sources.push(smithed.costs ? `Chế ở mục Vật tư rèn · ${costText(smithed.costs)}` : smithed.source);
   for (const exchange of lootExchanges) if (exchange.gift.id===id) {

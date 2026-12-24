@@ -18,6 +18,13 @@ export function leavePool(player,at) {
   return true;
 }
 
+// Như settleRetreat, kèm thanh nào đã nhận và nhận từ đâu tới đâu, để bảng báo ghi đúng số của máy chủ.
+export function claimRetreat(player,now) {
+  const {element}=player.cultivation.initiation, from=player.cultivation.progress;
+  const ms=settleRetreat(player,now);
+  return ms===undefined ? undefined : {ms,element,from,to:player.cultivation.progress};
+}
+
 export function settleRetreat(player,now) {
   const record=player.journeys?.realm?.retreat;
   if (!Number.isFinite(record?.since)) return;

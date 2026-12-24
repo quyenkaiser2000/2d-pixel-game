@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {alchemistTrial, promoteAlchemist, alchemistProfile, alchemistRanks, brewMessage, brewOdds, brewPill, pillCount, pillGrades, recipeMastery,
-  restoreAlchemy, takePills} from '../src/characters/alchemy.js';
+  fieldBrewChance, getPillRecipe, pillRecipes, restoreAlchemy, successCap, takePills} from '../src/characters/alchemy.js';
 import {advanceFromPractice, foundationChance, practiceAdvancePlan} from '../src/characters/intro-cultivation.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {applyPlayAction} from '../scripts/play-session.mjs';
 import {grantGifts} from '../scripts/loot-store.mjs';
 import {lootSources, rollLoot} from '../src/characters/loot-catalog.js';
 import {equipmentMaterials} from '../src/characters/equipment.js';
+import {fieldSupplies} from '../src/characters/field-supplies.js';
 
 function qiPlayer(tier='luyen-khi-1', alchemy) {
   return restorePlayer({tier, spiritRoots:{awakened:true, rootIds:['kim']}, journeys:{realm:{kept:[]}},
@@ -64,6 +65,20 @@ test('Nhập Môn Đan của bài nhập môn luôn thành và không nổ hũ',
   assert.equal(brewOdds(player, 'nhap-mon').success, 1);
 });
 
+test('Tay nghề cao nhất vẫn có lúc hỏng: đan thường tối đa 90%, đan đột phá và đan Trúc Cơ tối đa 80%', () => {
+  const best = qiPlayer('luyen-khi-9', {master:{xp:1800, recipes:Object.fromEntries(pillRecipes.map(({id}) => [id, 70])), arts:{fire:3}, school:'healer'},
+    orders:{buff:'focus', grade:'cuc'}, furnaces:{levels:{bronze:5}, active:'bronze'}});
+  for (const item of pillRecipes.filter(({tutorial}) => !tutorial)) {
+    const {success} = brewOdds(best, item.id);
+    assert.ok(success <= successCap(item) && successCap(item) <= .9, item.name);
+  }
+  assert.deepEqual(['so-ky', 'truc-co', 'ket-nguyen', 'canh-kim'].map(id => brewOdds(best, id).success), [.9, .8, .8, .8]);
+  // Đan và tán mang theo người cũng vậy, chỉ bùa, hương và đèn là ghép vật liệu nên luôn thành.
+  assert.deepEqual(fieldSupplies.filter(({chance}) => !chance).map(({id}) => id),
+    ['don-hanh-phu', 'hoi-tong-phu', 'linh-hoa-dang', 'khinh-hanh-phu', 'tu-linh-huong', 'dan-yeu-huong']);
+  for (const item of fieldSupplies) if (item.chance) assert.ok(fieldBrewChance(best, item) <= .9 && fieldBrewChance(qiPlayer(), item) === item.chance, item.name);
+});
+
 test('Phẩm cấp Luyện Đan Sư và thành thạo tăng tỷ lệ thành, nổ hũ và phẩm chất', () => {
   const novice = qiPlayer();
   const master = qiPlayer('luyen-khi-1', {master:{xp:alchemistRanks[4].xp, recipes:{'truc-co':40}}});
@@ -71,7 +86,7 @@ test('Phẩm cấp Luyện Đan Sư và thành thạo tăng tỷ lệ thành, n�
   assert.equal(recipeMastery(master, 'truc-co').label, 'Tinh thông');
   const low = brewOdds(novice, 'truc-co'), high = brewOdds(master, 'truc-co');
   assert.equal(low.success, .5);
-  assert.ok(high.success > low.success + .15 && high.success <= .97);
+  assert.ok(high.success > low.success + .15 && high.success <= successCap(getPillRecipe('truc-co')));
   assert.ok(high.burst > low.burst);
   assert.ok(high.quality.cuc > 0 && low.quality.cuc === 0);
   for (const odds of [low, high]) {

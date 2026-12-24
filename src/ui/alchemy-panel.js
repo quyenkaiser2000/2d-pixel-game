@@ -5,7 +5,7 @@ import {startBrew,hues} from './alchemy-fire.js';
 import {realmAllows,realmLevel} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
-import {activeFurnace, herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
+import {activeFurnace, herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, fieldBrewChance, maxSuccessChance, successCap, effectText, pillCount, pillGrades,
   qualityLabel, pillQualities, pillRecipes, recipeMastery} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {itemName} from './item-detail.js';
@@ -24,12 +24,18 @@ const materialImages = {
 const percent = value => Number((value*100).toFixed(1))+'%';
 
 function oddsRows(player, recipe) {
-  if (recipe.field) return [];
+  const plain = (chance,cap) => chance===1 ? 'Luôn thành' : `${percent(chance)} · tối đa ${percent(cap)}`;
+  const lost = ['Khi thất bại','Thu hồi một nửa mỗi loại nguyên liệu'];
+  if (recipe.field) {
+    const chance=fieldBrewChance(player,recipe);
+    return [['Thành công',plain(chance,maxSuccessChance)],...(chance<1?[lost]:[])];
+  }
   const odds = brewOdds(player, recipe.id);
   const mastery = recipeMastery(player, recipe.id);
   const grades = pillGrades(player, recipe.id);
-  const rows = [['Thành công', recipe.tutorial ? 'Luôn thành' : `${percent(odds.success)} · thất bại thu hồi một nửa nguyên liệu`]];
+  const rows = [['Thành công', plain(odds.success,successCap(recipe))]];
   if (!recipe.tutorial) {
+    rows.push(lost);
     const bonus=odds.effects;
     const notes=[bonus.salvage && ('Giữ nguyên liệu '+bonus.salvage+'% mỗi đơn vị còn mất'),
       bonus.xp && ('Kinh nghiệm +'+bonus.xp+'%'),bonus.refine && ('Tinh luyện '+bonus.refine+'% · đã tính vào phẩm chất')].filter(Boolean);
@@ -109,7 +115,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     const grade=quality && !recipe.tutorial?' · '+qualityLabel(quality):'';
     heading.textContent=success?(burst?'Bạo đan':'Thành đan')+grade+' · '+recipe.name+' ×'+count:'Luyện thất bại · '+recipe.name;
     const note=document.createElement('p');
-    const returned=Object.entries(refund??{}).map(([k,v])=>alchemyMaterials[k]+' ×'+v).join(', ');
+    const returned=Object.entries(refund??{}).map(([k,v])=>(recipe.field && k!=='herb'?itemName(k):alchemyMaterials[k])+' ×'+v).join(', ');
     note.textContent=success?(recipe.description && !recipe.effect?recipe.description:effectText(recipe.effect,quality) ||
       ({foundation:'Dùng để đột phá Trúc Cơ.',guard:'Giữ tu vi khi đột phá Trúc Cơ hoặc ngưng Giả Đan thất bại.',surplus:'Dùng để tiến tầng Luyện Khí.',
         layer:'Dùng để tiến tầng Trúc Cơ.',fusion:'Dùng để dung hợp hành mới vào Đạo Cơ.'}[recipe.effect]??'Dùng để bước vào Luyện Khí.')):
@@ -219,7 +225,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     const animation=startBrew(hearth,[...ingredients.querySelectorAll('img')],product,vessel.dataset.vessel??'bronze',skip);
     try {
       const result=recipe.field ? await submitLoot({action:'brew',id:recipe.id}) : await brew(recipe.id);
-      const batch=recipe.field ? result && {success:true,count:1} : result?.batch;
+      const batch=recipe.field ? result?.brewed : result?.batch;
       await animation.finish(batch);
       if (owner!==player || selected!==recipe || panel.hidden || !panel.closest('dialog')?.open) return '';
       if (batch) {

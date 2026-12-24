@@ -1,10 +1,11 @@
 import {bindDungeonCheck} from './dungeon-check.js';
 import {gradeMaterial} from './material-grade.js';
+import {materialIconUrl} from './loot-icons.js';
 import {trialModes} from '../maps/trials.js';
 import {icePlan} from '../maps/dong-bang-mach/pack-rules.js';
 import {pointsLabel} from '../skills/skill-grades.js';
 import {bindLobby} from './dungeon-lobby.js';
-import {dungeons,difficultyModes,bossHpScale,dungeonMinutes} from '../maps/dungeons.js';
+import {dungeons,difficultyModes,bossHpScale,dungeonDrops,dungeonMinutes} from '../maps/dungeons.js';
 
 function element(tag,text) {
   const node=document.createElement(tag);
@@ -90,13 +91,19 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     const bossArt=find('[data-dungeon-boss-art]');
     bossArt.hidden=!selected.bossArt;
     if(selected.bossArt)bossArt.src=selected.bossArt;
+  }
 
-    rewards.replaceChildren(...selected.rewards.map(({id,image,name})=>{
-      const item=element('li');
-      gradeMaterial(item,id,'row');
-      item.title=name;
-      item.append(artwork(image),element('span',name));
-      return item;
+  // Đồ hiếm nào cũng ghi tỷ lệ của độ khó đang chọn.
+  function showRewards() {
+    const key=selected.id+':'+mode;
+    if(rewards.dataset.shown===key)return;
+    rewards.dataset.shown=key;
+    rewards.replaceChildren(...dungeonDrops(selected.id,mode).map(({id,name,count,odds,foundation})=>{
+      const item=element('li'), text=element('span',name+(count>1?' ×'+count:''));
+      text.append(element('small',(odds===undefined?'Luôn có':odds.toLocaleString('vi-VN')+'%')+(foundation?' · Trúc Cơ':'')));
+      item.append(artwork(materialIconUrl(id)),text);
+      item.title=text.textContent;
+      return gradeMaterial(item,id,'row');
     }));
   }
 
@@ -131,6 +138,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       button.disabled=busy || Boolean(visit?.active || party && !party.leader);
       button.lastChild.textContent=!visit?'—':cleared.includes(index)?'Đã vượt':index && !cleared.includes(index-1)?'Chưa mở':'Có thể vào';
     });
+    showRewards();
     const metrics=[['Máu thủ lĩnh',Math.round((selected.level?config.hp*(1+.35*Math.max(0,members.length-1)):bossHpScale(mode,members.length||1))*100)+'%'],
       ['Sát thương',Math.round(config.damage*100)+'%'],['Hồi sinh chung',visit?.unlimited?'∞':visit?.revives??config.revives],
       ['Đồ hiếm','×'+config.rare.toLocaleString('vi-VN')]];

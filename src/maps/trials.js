@@ -12,24 +12,20 @@ export const trials=[
   {id:'van-moc',name:'Vạn Mộc Bí Cảnh',level:7,minutes:12,boss:'Vạn Niên Thụ Yêu',color:'#88f9c1',
     bossArea:'Cổ Thụ Ngàn Năm',counts:[40,6,1],hp:16000,attack:150,defense:20,theme:'poison',
     types:['nguyet-anh-chu','thuy-tuc-oa','vu-lan-ngu'],names:['Mộc Độc Chu','Linh Oa','Đằng Ngư','Thụ Vệ','Độc Đằng Vương'],
-    hint:'Thụ Yêu hút sinh lực khi đánh trúng. Còn nửa máu thì nổi giận: né giữa các rễ cây và áp sát khi độc hải lan ra.',
-    gifts:[['lien-tam-chau','Liên Tâm Châu'],['thanh-lien-tu','Thanh Liên Tử']]},
+    hint:'Thụ Yêu hút sinh lực khi đánh trúng. Còn nửa máu thì nổi giận: né giữa các rễ cây và áp sát khi độc hải lan ra.'},
   {id:'xich-diem',name:'Xích Diễm Địa Cung',level:9,minutes:15,boss:'Xích Diễm Ma Viên',color:'#ffb471',
     bossArea:'Ma Viên Điện',counts:[50,8,2],hp:32000,attack:330,defense:30,theme:'heat',
     types:['hoa-nham-tich','xich-giap-trung','sa-giap-hat','phong-nha-tru'],names:['Nham Tích','Hỏa Giáp Trùng','Xích Hạt','Nham Nha Trư','Hỏa Vệ','Địa Hỏa Hộ Pháp'],
-    hint:'Rời chỗ Ma Viên sắp nhảy xuống và vùng nham thạch. Còn nửa máu thì nổi giận: né giữa các khe lửa, áp sát khi vòng lửa lan ra.',
-    gifts:[['dung-hoa-tam','Dung Hỏa Tâm'],['hoa-tinh','Hỏa Tinh']]},
+    hint:'Rời chỗ Ma Viên sắp nhảy xuống và vùng nham thạch. Còn nửa máu thì nổi giận: né giữa các khe lửa, áp sát khi vòng lửa lan ra.'},
   {id:'thien-loi',name:'Thiên Lôi Cổ Điện',level:11,minutes:20,boss:'Cửu Thiên Lôi Long',color:'#c8b4ff',
     bossArea:'Cửu Thiên Lôi Đài',counts:[60,10,2],hp:80000,attack:600,defense:60,packStats:{hp:12300,attack:68,defense:16,multiplier:5},theme:'storm',
     types:['vu-lan-ngu','nguyet-anh-chu','hai-giap-trung','sa-giap-hat'],names:['Lôi Ngư','Tử Điện Chu','Vân Giáp Trùng','Lôi Hạt','Lôi Vệ','Thiên Lôi Sứ'],
     moves:['Lôi Long Đột Kích','Lôi Ngục','Thiên Lôi'],rageMoves:['Lục Mạch Lôi Đình','Thiên Kiếp Hoàn'],
-    hint:'Tản ra khi bị đánh dấu. Còn nửa máu, rồng nổi giận. Né giữa các tia sét và áp sát khi vành sét xuất hiện.',
-    gifts:[['hai-linh-chau','Hải Linh Châu']]},
+    hint:'Tản ra khi bị đánh dấu. Còn nửa máu, rồng nổi giận. Né giữa các tia sét và áp sát khi vành sét xuất hiện.'},
   {id:'kiem-trung',name:'Kiếm Trủng',level:11,minutes:20,boss:'Vạn Kiếm Khôi',color:'#8fe9df',
     bossArea:'Vạn Kiếm Đài',counts:[46,8,2],hp:86000,attack:610,defense:62,packStats:{hp:12600,attack:69,defense:16,multiplier:5},theme:'blade',
     types:['nguyet-anh-chu','sa-giap-hat','xich-giap-trung','phong-nha-tru'],names:['Tàn Kiếm Linh','Thiết Thi','Kiếm Giáp Trùng','Kiếm Vũ Nha','Kiếm Nô','Thủ Mộ Tướng'],
-    hint:'Kiếm rơi đúng chỗ có bóng, rời bóng là né được. Còn nửa máu thì nổi giận: né giữa các hàng kiếm và áp sát khi kiếm trận lan ra.',
-    gifts:[]}
+    hint:'Kiếm rơi đúng chỗ có bóng, rời bóng là né được. Còn nửa máu thì nổi giận: né giữa các hàng kiếm và áp sát khi kiếm trận lan ra.'}
 ];
 export const trialById=new Map(trials.map(t=>[t.id,t]));
 export const sealAnnouncement=plan=>'Kết giới đã mở · '+plan.boss+' xuất hiện ở '+plan.bossArea+'!';

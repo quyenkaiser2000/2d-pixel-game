@@ -4,7 +4,7 @@ import {inspect,pinButton} from './material-guide.js';
 import {ordersPage} from './alchemy-orders.js';
 import {skillTree,specialties} from './alchemy-study.js';
 import {alchemyStudy, activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
-  qualityLabel, recipeMastery, alchemyMaterials, alchemyMaterialSources, effectText} from '../characters/alchemy.js';
+  qualityLabel, recipeMastery, successCap, alchemyMaterials, alchemyMaterialSources, effectText} from '../characters/alchemy.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 
 const pct=n=>Number((n*100).toFixed(1))+'%';
@@ -51,7 +51,7 @@ function recipes(p) {
         <div class="dan-detail">
         ${r.price?row('Dược vụ',p.cultivation.initiation.alchemy.orders?.known.includes(r.id)?'Đã học':r.price+' cống hiến · Linh Dược Các'):''}
         ${r.tutorial?'Luôn thành công · Chỉ mẻ đầu nhận kinh nghiệm nghề.':
-          row('Luyện thành',pct(odds.success))+row('Bạo đan khi thành công',pct(odds.burst))+
+          row('Luyện thành',pct(odds.success)+' · tối đa '+pct(successCap(r)))+row('Bạo đan khi thành công',pct(odds.burst))+
           (odds.effects.refine ? row('Tinh luyện (đã tính bên dưới)',pct(odds.effects.refine/100)):'')+
           row('Tốt nhất tự luyện',m.best?qualityLabel(m.best):'Chưa ghi nhận')+
           pillQualities.map(q=>row(q.label+' · '+pct(odds.quality[q.id]),effectText(r.effect,q.id)||'Hiệu quả cơ bản')).join('')}

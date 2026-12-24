@@ -1,4 +1,4 @@
-import {leavePool,settleRetreat,remaining} from '../src/characters/offline-retreat.js';
+import {leavePool,claimRetreat,remaining} from '../src/characters/offline-retreat.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {barSeconds,advancePreview,advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cultivationRootProgress, practiceAdvancePlan, practiceCultivation,
   selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
@@ -63,10 +63,10 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const leaving=expired || releasing || action==='revoke';
   if (active && leaving && !interrupted && state.inPool && leavePool(player,end)) changed=true;
   // A release can follow a socket disconnect. Consume the marker only on return.
-  const offlineMs=claim || (current && !leaving) ? settleRetreat(player,now) : undefined;
-  if (offlineMs!==undefined) changed=true;
+  const offline=claim || (current && !leaving) ? claimRetreat(player,now) : undefined;
+  if (offline) changed=true;
   // Thanh dung hợp vừa đầy thì hành đó nhập vào Đạo Cơ ngay.
-  const fused=commitGain || offlineMs!==undefined ? settleFusion(player) : undefined;
+  const fused=commitGain || offline ? settleFusion(player) : undefined;
   if (fused) changed=true;
   // Số giây vận công vừa được chốt, để Nhật Vụ tính việc Tĩnh tu.
   const practiced=commitGain && gained ? Math.floor(Math.max(0,until-state.started)/1000) : 0;
@@ -197,7 +197,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
   return {status:200,state:next,progress,practiced,...(gathered?{gathered}:{}),view:{
-    at:now, active, offlineMs, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
+    at:now, active, offlineMs:offline?.ms, offline, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     rootFailures:initiation.rootFailures??{}, foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id, barSeconds:barSeconds(player), daoCo:initiation.daoCo ?? null, ...(fused && {fused}),
     alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,

@@ -5,7 +5,7 @@ import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
 import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
-import {lootSources,foundationCount,foundationGifts} from '../src/characters/loot-catalog.js';
+import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
 import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps} from '../src/maps/kiem-trung/layout.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
@@ -91,18 +91,20 @@ test('Hậu Thổ Thạch Quân: ai góp từ 10% máu đều có thưởng, mư
   assert.equal(boss.snapshot(1300).hp,lord.hp);
 });
 
-test('Mỗi loại Tinh có đúng một nguồn, số lượng tăng theo độ khó và được ghi trong mô tả',()=>{
+test('Mỗi loại Tinh có đúng một nguồn, tỷ lệ và số lượng tăng theo độ khó, được ghi trong mô tả',()=>{
   const from={kim:'kiem-trung',moc:'van-moc',thuy:'ice-boss',hoa:'xich-diem',tho:'hau-tho-thach-quan'};
   for (const [element,source] of Object.entries(from)) {
     const id='alchemy:tinh-'+element;
     assert.deepEqual(Object.entries(lootSources).filter(([,s])=>s.foundation?.gift.id===id).map(([key])=>key),[source]);
-    assert.deepEqual([0,1,2].map(mode=>foundationCount(lootSources[source],mode)),element==='tho'?[2,2,2]:[2,3,4]);
-    assert.ok(describeItem(id,{equipment:{inventory:[],materials:{},enhancements:{},equipped:{}},cultivation:{initiation:{}}}).sources.some(line=>line.includes('khi đã Trúc Cơ')),id);
+    const {odds,counts}=lootSources[source].foundation;
+    assert.deepEqual([odds,counts],element==='tho'?[[50,65,80],[3]]:[[50,65,80],[3,4,5]]);
+    assert.ok(describeItem(id,{equipment:{inventory:[],materials:{},enhancements:{},equipped:{}},cultivation:{initiation:{}}}).sources.some(line=>line.includes('50/65/80% · ×3'+(element==='tho'?'':'/4/5')+' khi đã Trúc Cơ')),id);
   }
-  assert.deepEqual([0,1,2].map(mode=>foundationCount(lootSources['thien-loi'],mode)),[3,5,8]);
+  assert.deepEqual(lootSources['thien-loi'].foundation.counts,[4,6,9]);
   // Quặng Huyền cấp cũng tăng theo độ khó và không nằm trong phần ai cũng nhận.
   for (const [source,id] of [['thien-loi','loi-van-thiet'],['kiem-trung','tang-kiem-thiet']]) {
-    assert.deepEqual([0,1,2].map(mode=>foundationGifts(lootSources[source],mode).find(gift=>gift.id===id).count),[3,5,8]);
+    const {odds,counts}=foundationDrops(lootSources[source]).find(({gift})=>gift.id===id);
+    assert.deepEqual([odds,counts],[[50,65,80],[4,6,9]]);
     assert.ok(!lootSources[source].guaranteed.some(gift=>gift.id===id));
   }
 });

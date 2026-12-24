@@ -37,7 +37,7 @@ import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
-import {leavePool, settleRetreat, remaining} from './characters/offline-retreat.js';
+import {claimRetreat, leavePool, remaining} from './characters/offline-retreat.js';
 import {featureLevels, maxRealmLevel, milestoneLevels, milestones, realmLevel} from './characters/realm.js';
 import {carvePattern, daoBarId, daoGrade, fusionOf, fusionShare, heartTrial} from './characters/dao-co.js';
 import {settleFusion, startFusion} from './characters/dao-fusion.js';
@@ -231,9 +231,9 @@ function growFusion() {
   refreshHeroHud();
 }
 
-let lastRetreat=0;
+let lastRetreat;
 function applyOnlinePractice(view) {
-  if (view?.offlineMs) lastRetreat=view.offlineMs;
+  if (view?.offline?.ms) lastRetreat=view.offline;
   if (!view) return;
   const wasPracticing = onlinePractice?.view.active;
   onlinePractice={view,at:performance.now()};
@@ -1187,7 +1187,7 @@ function showHero(hero, combatPower, noticeOptions) {
     setText(document.querySelector('#realm-next'),level===maxRealmLevel ? 'Đã đạt giới hạn phiên bản' :
       (level<9 ? 'LK'+(level+1)+' · ' : level===9 ? 'Viên Mãn · ' : '')+milestones[level+1]);
     setText(document.querySelector('#realm-offline'),level>0 && canCultivateTier(player) ?
-      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat/1000)+' giây. ' : '')+
+      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat.ms/1000)+' giây. ' : '')+
       'Offline còn '+clock+' · 60 phút/ngày, đặt lại 0h Việt Nam. Thoát khi đang vận công ở Linh Trì để tu ở tốc độ cơ bản. Dừng khi đầy, không dùng đá.' : '');
   }
   showPowerNotice(combatPower, noticeOptions);
@@ -4020,10 +4020,11 @@ accounts.init().then(async ({account, offline}) => {
         refreshQuestTracker();
       }
     }));
-    const elapsed=settleRetreat(player,Date.now());
-    if (elapsed!==undefined) {
+    const retreat=claimRetreat(player,Date.now());
+    if (retreat) {
+      settleFusion(player);
       savePlayerData('journey',player,{...guest,...snapshotPlayer(player)});
-      lastRetreat=elapsed;
+      if (retreat.ms) lastRetreat=retreat;
     }
   } else if (account) {
     onlineAccount = account;

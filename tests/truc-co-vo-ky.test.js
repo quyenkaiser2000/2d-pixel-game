@@ -4,7 +4,7 @@ import {createPlayer} from '../src/characters/player.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {grantSpiritStones} from '../src/characters/currency.js';
-import {foundationGifts, lootSources} from '../src/characters/loot-catalog.js';
+import {foundationDrops, foundationGifts, lootSources} from '../src/characters/loot-catalog.js';
 import {equipmentMaterials} from '../src/characters/equipment.js';
 import {daoSkills} from '../src/skills/dao-catalog.js';
 import {createDaoState, daoDefense, daoImpact, daoStatus, isDaoGuard, laneThreat, releaseDaoGuard, startDaoCast,
@@ -181,15 +181,19 @@ test('Nhất Kiếm Khai Thiên chỉ mở sau khi thắng Tâm Ma ở cửa t�
   assert.equal(learn('truc-co-7').learned, true);
 });
 
-test('Tàn Quyển rơi từ đúng boss, một mảnh mỗi lần ở mọi độ khó', () => {
+test('Tàn Quyển rơi từ đúng boss theo tỷ lệ, mỗi lần trúng một mảnh', () => {
   const from = {'tan-quyen-tang-kiem':'kiem-trung', 'tan-quyen-loi-tran':'thien-loi', 'tan-quyen-tho-cuong':'hau-tho-thach-quan'};
   for (const [id, source] of Object.entries(from)) {
     assert.ok(equipmentMaterials.some(m => m.id === id), id);
-    assert.deepEqual(Object.keys(lootSources).filter(key => lootSources[key].scroll?.id === id), [source]);
-    for (const mode of [0, 1, 2]) assert.equal(foundationGifts(lootSources[source], mode).find(g => g.id === id).count, 1);
+    assert.deepEqual(Object.keys(lootSources).filter(key => lootSources[key].scroll?.gift.id === id), [source]);
+    const {odds, counts} = foundationDrops(lootSources[source]).find(({gift}) => gift.id === id);
+    assert.deepEqual([odds, counts], [source === 'hau-tho-thach-quan' ? [35] : [30, 45, 60], [1]]);
     assert.ok(scrollManuals(id).length, id);
   }
-  assert.deepEqual(foundationGifts(lootSources['kiem-trung'], 2).map(g => [g.id, g.count]), [['tang-kiem-thiet', 8], ['alchemy:tinh-kim', 4], ['tan-quyen-tang-kiem', 1]]);
+  const drops = roll => foundationGifts(lootSources['kiem-trung'], 2, () => roll).map(g => [g.id, g.count]);
+  assert.deepEqual(drops(0), [['tang-kiem-thiet', 9], ['alchemy:tinh-kim', 5], ['tan-quyen-tang-kiem', 1]]);
+  assert.deepEqual(drops(.7), [['tang-kiem-thiet', 9], ['alchemy:tinh-kim', 5]]);
+  assert.deepEqual(drops(.9), []);
 });
 
 test('Ô tâm pháp thứ 4 mở từ Trúc Cơ, và máy chủ cắt ô thứ 4 khi còn Luyện Khí', () => {

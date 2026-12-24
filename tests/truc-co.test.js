@@ -10,7 +10,9 @@ import {fusionQuote, settleFusion, startFusion} from '../src/characters/dao-fusi
 import {foundationComparison} from '../src/characters/dao-preview.js';
 import {awakenConvergence} from '../src/characters/spirit-roots.js';
 import {milestoneLevels, milestones, realmLevel, realmLevelOf} from '../src/characters/realm.js';
-import {settleRetreat, leavePool} from '../src/characters/offline-retreat.js';
+import {claimRetreat, settleRetreat, leavePool} from '../src/characters/offline-retreat.js';
+import {retreatBar} from '../src/ui/phase-two.js';
+import {applyPlayAction} from '../scripts/play-session.mjs';
 import {canCultivateTier} from '../src/quests/chapter-one.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {questRows, readQuests} from '../scripts/account-store.mjs';
@@ -285,6 +287,34 @@ test('Thoát game khi đang dung hợp: 60 phút mỗi ngày cộng vào đúng 
   settleRetreat(player, start + 5 * 3600000);
   assert.ok(Math.abs(player.cultivation.initiation.rootProgress.moc - .25) < 1e-6);
   assert.equal(player.cultivation.initiation.rootProgress['dao-co'], 0);
+});
+
+test('Bảng Tu luyện offline ghi đúng phần nhận: Đạo Cơ 20%, 60 phút, lên 70%', () => {
+  const {player} = foundation(1);
+  player.cultivation.progress = player.cultivation.initiation.rootProgress['dao-co'] = .2;
+  const start = Date.UTC(2026, 11, 20, 2);
+  leavePool(player, start);
+  const report = claimRetreat(player, start + 5 * 3600000);
+  assert.deepEqual([report.ms, report.element, report.from], [3600000, 'dao-co', .2]);
+  assert.ok(Math.abs(report.to - .7) < 1e-9);
+  assert.equal(report.to, player.cultivation.progress);
+  assert.equal(retreatBar(player, report.element), 'Đạo Cơ');
+  assert.equal(claimRetreat(player, start + 6 * 3600000), undefined);
+});
+
+test('Dung hợp xong lúc offline: bảng ghi thanh dung hợp, không lấy số của thanh Đạo Cơ', () => {
+  const {player} = foundation(1);
+  fuse(player, 'moc');
+  const {initiation} = player.cultivation, start = Date.UTC(2026, 11, 20, 2);
+  player.cultivation.progress = initiation.rootProgress.moc = .9;
+  initiation.rootProgress['dao-co'] = .35;
+  leavePool(player, start);
+  const {view} = applyPlayAction(undefined, {progress:snapshotPlayer(player, {map:'tieu-vu', x:640, y:450})},
+    {action:'claim', now:start + 5 * 3600000, tab:'t', hash:'h'});
+  assert.deepEqual([view.fused, view.element, view.progress], ['moc', 'dao-co', .35]);
+  assert.deepEqual([view.offline.element, view.offline.from, view.offline.to], ['moc', .9, 1]);
+  assert.equal(retreatBar(player, view.offline.element), 'Dung hợp hành Mộc');
+  assert.equal(retreatBar({tier:{realmId:'luyen-khi'}}, 'kim'), 'Linh căn Kim');
 });
 
 test('So sánh trước khi lên Trúc Cơ cho thấy đủ năm hành mạnh hơn hẳn', () => {

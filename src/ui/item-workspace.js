@@ -5,7 +5,7 @@ import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js
 import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
 import {previewDecompose,forgeBoosters} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
-import {foundationGifts, lootExchanges, lootSources} from '../characters/loot-catalog.js';
+import {atMode, foundationDrops, lootExchanges, lootSources} from '../characters/loot-catalog.js';
 import {huntCamps} from '../maps/regional-hunts.js';
 import {maps} from '../maps/index.js';
 import {materialGradeName} from '../characters/material-grades.js';
@@ -343,7 +343,7 @@ export function bindItemWorkspace(dialog, actions) {
     };
     const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(gift=>drop(gift));
     const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>drop(gift,odds));
-    guaranteed.push(...foundationGifts(source).map(gift=>drop({...gift,name:'Trúc Cơ · '+gift.name})));
+    chances.unshift(...foundationDrops(source).map(({gift,odds,counts})=>drop({...gift,count:atMode(counts,0),name:'Trúc Cơ · '+gift.name},atMode(odds,0))));
     const eligibility=lootEligibility(source);
     if (eligibility) detail.append(node('p',eligibility));
     const suggested=cultivationTiers.find(tier=>tier.id===camp.suggestedTier);

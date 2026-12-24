@@ -49,9 +49,7 @@ function blit(g,image,x,y,w,h,opacity=1) {
 }
 
 export function syncFiveElements(hero,snapshot,now) {
-  const count=snapshot?.ng ?? 0;
-  if (count!==hero.ngCount) hero.ngCountAt=now;
-  hero.ngCount=count;
+  hero.ngCount=snapshot?.ng ?? 0;
   const burst=snapshot?.ngBurst;
   if (burst && burst[2]!==hero.ngBurstId) {
     hero.ngBurstId=burst[2];
@@ -78,33 +76,29 @@ const meditationOrbits=[
   {height:3,radius:28}
 ];
 
+// Khí linh căn bay quanh người lúc ngồi thiền. Đang tích hành thì không vẽ gì dưới chân: đủ năm mới hiện trận Quy Nguyên.
 export function drawFiveElementsAura(g,hero,project,now,reduced,front=false) {
-  if (hero.ko || hero.hp<=0) return;
-  const roots=hero.meditating ? (hero.ngRoots ?? hero.player?.spiritRoots?.rootIds ?? []) : undefined;
-  const count=roots?.length ?? hero.ngCount ?? 0;
-  if (!count || (!roots && (front || count===5 && hero.ngBurst))) return;
+  if (hero.ko || hero.hp<=0 || !hero.meditating) return;
+  const roots=hero.ngRoots ?? hero.player?.spiritRoots?.rootIds ?? [];
+  if (!roots.length) return;
   const [x,y]=project(hero.x,hero.y);
   const time=reduced?0:now;
   g.save();
   g.translate(x,y+2);
   g.imageSmoothingEnabled=true;
-  if (!front && roots) blit(g,sprite('ring'),-33,-15,66,30,.83+.13*Math.sin(time*2.6));
-  if (roots) {
-    const smoke=sprite('spirit-smoke');
-    for (const [index,{id}] of fiveElements.entries()) {
-      if (!roots.includes(id)) continue;
-      const {height,radius}=meditationOrbits[index];
-      const angle=.58+time*(1.12+index*.015)+index*tau/5;
-      g.save();
-      g.translate(0,-height);
-      g.beginPath();
-      g.rect(-radius,front?0:-radius,radius*2,radius);
-      g.clip();
-      drawSpiritSmoke(g,smoke,spiritSmokeTiles[id],radius,.41,angle,front ? .82 : .64);
-      g.restore();
-    }
-  } else {
-    drawGathering(g,hero,now,reduced);
+  if (!front) blit(g,sprite('ring'),-33,-15,66,30,.83+.13*Math.sin(time*2.6));
+  const smoke=sprite('spirit-smoke');
+  for (const [index,{id}] of fiveElements.entries()) {
+    if (!roots.includes(id)) continue;
+    const {height,radius}=meditationOrbits[index];
+    const angle=.58+time*(1.12+index*.015)+index*tau/5;
+    g.save();
+    g.translate(0,-height);
+    g.beginPath();
+    g.rect(-radius,front?0:-radius,radius*2,radius);
+    g.clip();
+    drawSpiritSmoke(g,smoke,spiritSmokeTiles[id],radius,.41,angle,front ? .82 : .64);
+    g.restore();
   }
   g.restore();
 }
@@ -229,23 +223,6 @@ function paintFormation(g,image,strokes,rims,details,heads) {
     }
   }
   g.globalCompositeOperation='source-over';
-}
-
-const paintMs=620;
-/* Trong lúc giao chiến: mỗi hành tích được là một nét vẽ thêm vào trận pháp nhỏ dưới chân. */
-function drawGathering(g,hero,now,reduced) {
-  const count=Math.min(hero.ngCount,5), fresh=reduced ? 1 : strength((now*1000-(hero.ngCountAt??0))/paintMs);
-  const strokes=[],rims=[],details=[];
-  for (let k=0;k<count;k++) {
-    const p=k===count-1 ? fresh : 1;
-    strokes[k]=easeBloom(p/.7);
-    rims[k]=easeBloom((p-.15)/.7);
-    details[k]=easeBloom((p-.4)/.6);
-  }
-  const beat=reduced ? 0 : Math.floor(now*9);
-  g.scale(.27,.27);
-  g.imageSmoothingEnabled=true;
-  paintFormation(g,()=>cell(g,'tran',beat%4,(beat>>2)%2,640,410,-320,-205,640,410,.95),strokes,rims,details,{size:92,heat:1.6});
 }
 
 // Nhịp của chiêu, tính theo phần đã trôi của lúc tụ lực.

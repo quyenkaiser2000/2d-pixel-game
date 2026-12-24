@@ -1,3 +1,5 @@
+import {createHuntReactions,huntFlash,huntRecoil} from './hunt-reactions.js';
+import {drawImpact,drawImpactDust} from '../effects/impact-art.js';
 import {bossPoses,bossFallMs} from './boss-poses.js';
 import {bossShadow,bossTitle,paintBody,skillTip} from './boss-title.js';
 import {dragonSpell,drawDragon} from './thien-loi/dragon.js';
@@ -94,7 +96,7 @@ function forestSprite(image,frame,w,h){
 }
 
 export function createHuntRenderer(ctx,hero,reducedEffects) {
-  const images=new Map(),forestSprites=new Map(),gaits=new Map();
+  const images=new Map(),forestSprites=new Map(),gaits=new Map(),reactions=createHuntReactions();
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
@@ -130,6 +132,9 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       const [x,y]=project(hunt.x,hunt.y);
       const size=Math.round((species.elite?64:existing?46:34)*(species.scale??1));
 
+      const mine=hero?.lastImpact, struck=reactions.read(hunt,hero,now,{boss,elite:species.elite,
+        critical:Boolean(mine?.critical && now-mine.at<130 && Math.hypot(hunt.x-hero.x,hunt.y-hero.y)<330)});
+      const hitAge=struck ? now-struck.at : -1, recoil=struck && huntRecoil(struck,hitAge,reduced);
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
@@ -185,72 +190,92 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         if(thunder&&hunt.phase==='recovery')lightningImpact(ctx,attack,hunt,project);
         ctx.restore();
       }
+      // Bụi nằm dưới thân để không che con quái nhỏ.
+      if(struck?.heavy && !boss && !reduced && !swim)drawImpactDust(ctx,0,2,hitAge,.8);
       if ((dragon && images.get('loi-long')?.naturalWidth) || (image.complete && image.naturalWidth)) {
         ctx.save();
         if(hunt.lift)ctx.translate(0,-Math.round(hunt.lift));
-        ctx.filter=hunt.flash?(dragon?'brightness(1.16)':'brightness(1.65)'):[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
-        ctx.imageSmoothingEnabled=false;
-        if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
-        const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
-        if(dragon){
-          let overlap;
-          if(hero && hero.y<hunt.y){
-            const [hx,hy]=project(hero.x,hero.y);
-            if(Math.abs(hx-x)<285 && hy-y>-430)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
-          }
-          drawDragon(ctx,hunt,image,size,now,hunt.phase==='windup'?progress(hunt):0,reduced,images.get('loi-long'),overlap);
-        } else if (existing) {
-          // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
-          const [row,frame]=sheetFrame(hunt,now);
-          const height=Math.round(size*sheet.cellHeight/sheet.cellWidth);
-          if(species.area==='rung-tuyet' || species.area===iceVeinMapId) {
-            // Keep the fur, armour and tusks on the same pixel grid as the base pose.
-            ctx.translate(0,bob);
-            ctx.scale(size/sheet.cellWidth,height/sheet.cellHeight);
-            ctx.drawImage(image,frame*64,row*48,64,48,-32,-38,64,48);
-            if(!hunt.flash) ctx.filter='none';
-            drawWildDetails(ctx,species.wild??species.id,row,frame);
-          } else {
-            ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
-              -size/2,-height+bob+6,size,height);
-          }
-        } else if (boss && frame) {
-          let gait=gaits.get(hunt.id);
-          if(!gait)gaits.set(hunt.id,gait={x:hunt.x,y:hunt.y,run:0});
-          const moved=Math.hypot(hunt.x-gait.x,hunt.y-gait.y);
-          if(hunt.phase!=='chase')gait.run=0;
-          else if(moved<90)gait.run+=moved;
-          gait.x=hunt.x;gait.y=hunt.y;
-          // Vẽ thẳng từ ảnh gốc, mọi dáng chung một tỉ lệ để thân không đổi cỡ giữa các dáng.
-          const unit=size*.92/bossFrames(palace)[0][3], w=Math.round(frame[2]*unit), h=Math.round(frame[3]*unit);
-          let overlap;
-          if(hero && hero.y<hunt.y){
-            const [hx,hy]=project(hero.x,hero.y);
-            if(Math.abs(hx-x)<w*.55 && hy-y>-h)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
-          }
-          const [name,column]=poses.at(hunt,attack,gait.run,now,reduced), sheet=images.get(name);
-          if(sheet?.naturalWidth)paintBody(ctx,sheet,[column*560,0,560,460,
-            -Math.round(280*unit),2-Math.round(420*unit),Math.round(560*unit),Math.round(460*unit)],overlap);
-          else paintBody(ctx,image,[...frame,-Math.round(w/2),2-h,w,h],overlap);
-        } else {
-          const height=frame?Math.round(size*(boss ? .92 : .90)):boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
-          const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
-          if (!hunt.hp) ctx.rotate(.18+hunt.downAge/600);
-          const w=frame?Math.round(height*frame[2]/frame[3]):boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
-          if(frame){
-            if(!forestSprites.has(frame))forestSprites.set(frame,forestSprite(image,frame,w,height));
-            const sprite=forestSprites.get(frame),left=Math.round(-w/2+lean),top=-height+bob+2+dip;
-            if(swim){
-              ctx.save();
-              ctx.globalAlpha*=.29;
-              ctx.drawImage(sprite,left,top,w,height);
-              ctx.restore();
-              ctx.beginPath();ctx.rect(-w,-height,2*w,height);ctx.clip();
+        if(recoil)ctx.translate(Math.round(recoil.x),Math.round(recoil.y-recoil.lift));
+        // Lóe bằng cách vẽ chồng thân một lớp cộng sáng: nhẹ hơn bộ lọc và chạy được trên iPhone.
+        const bright=struck ? huntFlash(struck,hitAge)*(dragon ? .5 : 1) : hunt.flash ? .35 : 0;
+        const tint=[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
+        const body=()=>{
+          ctx.imageSmoothingEnabled=false;
+          if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
+          const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
+          if(dragon){
+            let overlap;
+            if(hero && hero.y<hunt.y){
+              const [hx,hy]=project(hero.x,hero.y);
+              if(Math.abs(hx-x)<285 && hy-y>-430)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
             }
-            ctx.drawImage(sprite,left,top,w,height);
-          }else ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
+            drawDragon(ctx,hunt,image,size,now,hunt.phase==='windup'?progress(hunt):0,reduced,images.get('loi-long'),overlap);
+          } else if (existing) {
+            // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
+            const [row,frame]=sheetFrame(hunt,now);
+            const height=Math.round(size*sheet.cellHeight/sheet.cellWidth);
+            if(species.area==='rung-tuyet' || species.area===iceVeinMapId) {
+              // Keep the fur, armour and tusks on the same pixel grid as the base pose.
+              ctx.translate(0,bob);
+              ctx.scale(size/sheet.cellWidth,height/sheet.cellHeight);
+              ctx.drawImage(image,frame*64,row*48,64,48,-32,-38,64,48);
+              ctx.filter='none';
+              drawWildDetails(ctx,species.wild??species.id,row,frame);
+            } else {
+              ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
+                -size/2,-height+bob+6,size,height);
+            }
+          } else if (boss && frame) {
+            let gait=gaits.get(hunt.id);
+            if(!gait)gaits.set(hunt.id,gait={x:hunt.x,y:hunt.y,run:0});
+            const moved=Math.hypot(hunt.x-gait.x,hunt.y-gait.y);
+            if(hunt.phase!=='chase')gait.run=0;
+            else if(moved<90)gait.run+=moved;
+            gait.x=hunt.x;gait.y=hunt.y;
+            // Vẽ thẳng từ ảnh gốc, mọi dáng chung một tỉ lệ để thân không đổi cỡ giữa các dáng.
+            const unit=size*.92/bossFrames(palace)[0][3], w=Math.round(frame[2]*unit), h=Math.round(frame[3]*unit);
+            let overlap;
+            if(hero && hero.y<hunt.y){
+              const [hx,hy]=project(hero.x,hero.y);
+              if(Math.abs(hx-x)<w*.55 && hy-y>-h)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
+            }
+            const [name,column]=poses.at(hunt,attack,gait.run,now,reduced), sheet=images.get(name);
+            if(sheet?.naturalWidth)paintBody(ctx,sheet,[column*560,0,560,460,
+              -Math.round(280*unit),2-Math.round(420*unit),Math.round(560*unit),Math.round(460*unit)],overlap);
+            else paintBody(ctx,image,[...frame,-Math.round(w/2),2-h,w,h],overlap);
+          } else {
+            const height=frame?Math.round(size*(boss ? .92 : .90)):boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
+            const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
+            if (!hunt.hp) ctx.rotate(.18+hunt.downAge/600);
+            const w=frame?Math.round(height*frame[2]/frame[3]):boss?Math.round(height*image.naturalWidth/image.naturalHeight):size;
+            if(frame){
+              if(!forestSprites.has(frame))forestSprites.set(frame,forestSprite(image,frame,w,height));
+              const sprite=forestSprites.get(frame),left=Math.round(-w/2+lean),top=-height+bob+2+dip;
+              if(swim){
+                ctx.save();
+                ctx.globalAlpha*=.29;
+                ctx.drawImage(sprite,left,top,w,height);
+                ctx.restore();
+                ctx.beginPath();ctx.rect(-w,-height,2*w,height);ctx.clip();
+              }
+              ctx.drawImage(sprite,left,top,w,height);
+            }else ctx.drawImage(image,-w/2+lean,-height+bob,w,height);
+          }
+        };
+        if(tint!=='none')ctx.filter=tint;
+        ctx.save();
+        body();
+        ctx.restore();
+        if(bright>.04){
+          ctx.globalCompositeOperation='lighter';
+          ctx.globalAlpha*=bright;
+          body();
         }
         ctx.restore();
+      }
+      if(struck && !reduced){
+        const aim=struck.axis, near=boss ? size*.2 : size*.12;
+        drawImpact(ctx,struck.kind,aim,-aim.x*near,-size*(boss ? .34 : existing ? .3 : .42)-Math.round(hunt.lift??0)-aim.y*near,hitAge,boss ? 1.5 : species.elite ? 1 : .8);
       }
       if(swim)wake(ctx,now,size,true);
       if(attack && (species.skin==='dang-ngu'||species.skin==='loi-ngu') && hunt.phase==='recovery')spray(ctx,hunt,attack);

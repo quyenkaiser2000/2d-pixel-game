@@ -1,5 +1,7 @@
 import {drawIceRitual} from './ice-ritual.js';
 import {drawBossLockRing} from '../../net/boss-lock.js';
+import {drawImpact} from '../../effects/impact-art.js';
+import {createHuntReactions,huntFlash,huntRecoil} from '../hunt-reactions.js';
 import {bossShadow,bossTitle} from '../boss-title.js';
 import {clamp,pixel} from '../../engine/pixels.js';
 import {presence} from '../../net/presence.js';
@@ -41,6 +43,7 @@ function poseFor(state,age) {
 
 export function createIceBossRenderer({idle, motion, fall}, reducedEffects, crystals, hero) {
   let state;
+  const reactions=createHuntReactions();
 
   function update(dt) {
     const next=presence.worldBoss();
@@ -145,7 +148,10 @@ export function createIceBossRenderer({idle, motion, fall}, reducedEffects, crys
 
   function draw(ctx,time,entryAge=-1) {
     if (!state || !idle) return;
-    const {x,y,lift,facing,phase,flash,hp,attack}=state;
+    const {x,y,lift,facing,phase,hp,attack}=state, now=time*1000, reduced=reducedEffects.matches;
+    const struck=reactions.read({id:'ice-boss:'+state.generation,x,y,hp,maxHp:state.maxHp,dx:facing,dy:0},hero,now,
+      {boss:true,critical:Boolean(hero?.lastImpact?.critical && performance.now()-hero.lastImpact.at<130)});
+    const hitAge=struck ? now-struck.at : -1, recoil=struck && huntRecoil(struck,hitAge,reduced);
     const fallen=hp?undefined:fallPose(iceBoss.respawnMs-state.respawnMs);
     if (fallen && !fallen.alpha) return;
     const moving=phase==='chase'||phase==='charge';
@@ -163,19 +169,28 @@ export function createIceBossRenderer({idle, motion, fall}, reducedEffects, crys
       ctx.beginPath();ctx.rect(x-220,y-236,440,246);ctx.clip();
       ctx.translate(0,196*(1-rise)**2-23*Math.sin(Math.PI*rise));
     }
-    ctx.translate(Math.round(x),Math.round(y-lift));
+    ctx.translate(Math.round(x+(recoil?.x ?? 0)),Math.round(y-lift+(recoil?.y ?? 0)));
     ctx.scale(facing,1);
-    if (flash && !reducedEffects.matches) ctx.filter='brightness(1.34)';
-    if (pose) {
-      const [column,row]=pose;
-      ctx.drawImage(motion,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
-        -frameWidth/2,9-frameBase,frameWidth,frameHeight);
-    } else {
-      const frame=fallen?fallen.frame:breathFrame(time,reducedEffects.matches);
-      ctx.drawImage(fallen?fall:idle,frame*poseWidth,0,poseWidth,poseHeight,
-        -poseCenter,9-poseBase,poseWidth,poseHeight);
+    const body=()=>{
+      if (pose) {
+        const [column,row]=pose;
+        ctx.drawImage(motion,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
+          -frameWidth/2,9-frameBase,frameWidth,frameHeight);
+      } else {
+        const frame=fallen?fallen.frame:breathFrame(time,reducedEffects.matches);
+        ctx.drawImage(fallen?fall:idle,frame*poseWidth,0,poseWidth,poseHeight,
+          -poseCenter,9-poseBase,poseWidth,poseHeight);
+      }
+    };
+    body();
+    const bright=struck && !reduced ? huntFlash(struck,hitAge) : 0;
+    if (bright>.04) {
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha*=bright;
+      body();
     }
     ctx.restore();
+    if (struck && !reduced) drawImpact(ctx,struck.kind,struck.axis,x-struck.axis.x*46,y-lift-62-struck.axis.y*24,hitAge,1.5);
     if (hp && !(entryAge>=0 && entryAge<1.15)) {
       const cast=phase==='windup' && attackTips[attack?.kind];
       ctx.save();ctx.translate(Math.round(x),Math.round(y-lift));

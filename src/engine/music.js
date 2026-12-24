@@ -8,6 +8,8 @@ export const mapTracks=Object.freeze(['tong-mon','tieu-vu','lien-vu','vong-trieu
 const battleMaps=new Set(['tran-uyen']);
 const trackOf=map=>map==='tran-uyen-thu-trieu' ? 'tran-uyen' : mapTracks.includes(map) ? map : undefined;
 const fadeIn=1.6, fadeOut=1.1, kept=3;
+// Tăng số này khi thay tệp nhạc: trình duyệt giữ tệp cũ một ngày.
+const edition=2;
 export const holdMs=Object.freeze({boss:4000,duel:11_000});
 
 /** Chọn bài theo cảnh. scene: {map,tower,bossUntil,duelUntil} */
@@ -24,7 +26,7 @@ let current;
 async function fileFor(track) {
   let entry=files.get(track);
   if (!entry) {
-    entry=fetch(new URL(`../../assets/audio/nhac/${track}.mp3`,import.meta.url)).then(response=>{
+    entry=fetch(new URL(`../../assets/audio/nhac/${track}.mp3?v=${edition}`,import.meta.url)).then(response=>{
       if (!response.ok) throw Error('Nhạc '+response.status);
       return response.blob();
     }).then(blob=>URL.createObjectURL(blob));

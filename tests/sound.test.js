@@ -79,5 +79,5 @@ test('Bấm nút, mở bảng và đi lại không phát tiếng',()=>{
 test('Tổng dung lượng âm thanh tải lúc vào game dưới 3 MB',async()=>{
   const size=async path=>(await stat(new URL('../assets/audio/'+path,import.meta.url))).size;
   assert.ok(await size('chieu.mp3')+await size('nhac/tong-mon.mp3')<3_100_000);
-  assert.match(await readFile(new URL('../assets/audio/NGUON.md',import.meta.url),'utf8'),/MIT/);
+  assert.match(await readFile(new URL('../assets/audio/NGUON.md',import.meta.url),'utf8'),/CC0[\s\S]*MIT/);
 });

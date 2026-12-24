@@ -12,6 +12,8 @@ import {createShadowMind} from './shadow-mind.js';
    Bộ não chỉ gửi lệnh như bàn phím, nên bóng cũng tốn chân khí, chờ hồi chiêu và bị choáng như người. */
 export const trialSpawns = Object.freeze({hero:[640,320],shadow:[320,320]});
 export const trialIntro = 2.2;
+// Tâm Ma chặn đường lên tầng nên đánh nhẹ hơn chủ nhân. Cửa sau bóng khôn hơn thì sức giảm thêm, để người đánh tay thường vẫn qua được.
+export const heartForce = Object.freeze([.65,.6,.55]);
 // Thời gian đi hết quãng giữa hai gói tin, dài hơn một nhịp máy chủ một chút để gói tới trễ vẫn liền bước.
 const stride = .085;
 
@@ -27,7 +29,7 @@ export function shadowOf(player,rank) {
 }
 
 // Một phía của trận. Có đúng giao diện của createTowerBattle nên khung đấu không cần biết đối thủ là người.
-function side(label,shared) {
+function side(label,shared,force=1) {
   const status = {stun:0,root:0,armorBreak:0,slow:0};
   const view = {id:label,name:'',kind:'shadow',boss:false,hidden:false,shield:false,moving:false,lift:0,hurt:0,
     windup:0,skill:'',bound:0,radius:9,phase:1,hp:1,maxHp:1,x:0,y:0,defense:0};
@@ -43,7 +45,7 @@ function side(label,shared) {
     hit(id,amount,critical=false,cast) {
       if (battle.won || shared.over || !(amount>0)) return 0;
       const attack = cast?.basic ? {basic:true,x:view.x,y:view.y} : {cast:cast && typeof cast==='object' ? cast : undefined,x:view.x,y:view.y};
-      const dealt = foe.struck(Math.max(1,Math.round(amount)),attack);
+      const dealt = foe.struck(Math.max(1,Math.round(amount*force)),attack);
       if (dealt>0) {
         view.hurt = .15;
         shared.note(label,elapsed,{x:view.x,y:view.y,amount:Math.max(1,Math.round(dealt)),critical});
@@ -166,7 +168,7 @@ export function createShadowMirror(player,{rank=1,heart=false,now=Date.now(),sen
 
 export function createShadowTrial(player,{rank=1,heart=false,now=Date.now(),accountId='guest',input,ctx,atlases,hud,reducedEffects,random=Math.random}={}) {
   const shared = sharedNotes();
-  const heroSide = side('hero',shared), shadowSide = side('shadow',shared);
+  const heroSide = side('hero',shared), shadowSide = side('shadow',shared,heart ? heartForce[rank-1] : 1);
   const twin = shadowOf(player,heart ? 0 : rank);
   const casts = [];
   let serial = 0;

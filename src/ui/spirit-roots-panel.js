@@ -26,7 +26,7 @@ export function rootContributionView(player) {
 export function rootContributionText(entry, foundation = false) {
   const gains = rootStatKeys.filter(key => entry.stats[key] > 0).map(key => `+${entry.stats[key]} ${statNames[key]}`);
   const where = foundation ? 'Đạo Cơ' : `Tầng ${entry.layer}`;
-  if (!gains.length) return `${where} · Chưa góp chỉ số. Tu lên tầng 2 để bắt đầu tăng chỉ số riêng.`;
+  if (!gains.length) return `${where} · Chưa góp chỉ số. ${foundation ? 'Vận công đầy dần thanh dung hợp thì chỉ số tăng theo.' : 'Tu lên tầng 2 để bắt đầu tăng chỉ số riêng.'}`;
   return `${where} · ${gains.join(' · ')} · +${Math.max(0, entry.power)} lực chiến`;
 }
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';

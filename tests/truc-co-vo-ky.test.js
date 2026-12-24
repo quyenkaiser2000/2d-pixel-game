@@ -189,7 +189,7 @@ test('Tàn Quyển rơi từ đúng boss, một mảnh mỗi lần ở mọi đ�
     for (const mode of [0, 1, 2]) assert.equal(foundationGifts(lootSources[source], mode).find(g => g.id === id).count, 1);
     assert.ok(scrollManuals(id).length, id);
   }
-  assert.deepEqual(foundationGifts(lootSources['kiem-trung'], 2).map(g => [g.id, g.count]), [['alchemy:tinh-kim', 4], ['tan-quyen-tang-kiem', 1]]);
+  assert.deepEqual(foundationGifts(lootSources['kiem-trung'], 2).map(g => [g.id, g.count]), [['tang-kiem-thiet', 8], ['alchemy:tinh-kim', 4], ['tan-quyen-tang-kiem', 1]]);
 });
 
 test('Ô tâm pháp thứ 4 mở từ Trúc Cơ, và máy chủ cắt ô thứ 4 khi còn Luyện Khí', () => {

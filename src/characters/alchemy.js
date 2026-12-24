@@ -21,7 +21,7 @@ export const alchemyMaterialSources = {
   'tuyet-lien': 'Bạch Vĩ Thử · Hang Thử Sương, Rừng Tuyết',
   'bang-tam': 'Băng Tàm · Bãi Kén Băng, Rừng Tuyết',
   'tru-dam': 'Hàn Sơn Trư Vương · Hang Trư Vương, Rừng Tuyết',
-  'loi-tuy': 'Cửu Thiên Lôi Long · Thiên Lôi Cổ Điện',
+  'loi-tuy': 'Cửu Thiên Lôi Long · Thiên Lôi Cổ Điện, khi đã Trúc Cơ',
   'tinh-kim': 'Vạn Kiếm Khôi · Kiếm Trủng, khi đã Trúc Cơ',
   'tinh-moc': 'Vạn Niên Thụ Yêu · Vạn Mộc Bí Cảnh, khi đã Trúc Cơ',
   'tinh-thuy': 'Hàn Băng Huyền Thú · Động Băng Mạch, khi đã Trúc Cơ',

@@ -110,7 +110,7 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 ### Trúc Cơ và Đạo Cơ
 
-Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Mỗi tầng cần 2 giờ vận công trong Linh Trì, dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp.
+Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Mỗi tầng cần 2 giờ vận công trong Linh Trì, dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
 
 **Đạo Cơ** thay cho cách tu từng Linh căn. Mọi hành đã mở nhập vào một thanh chung và lên tầng cùng nhau. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
 
@@ -123,16 +123,16 @@ Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần 
 | Tầng 7–9 | 6 | 10 | 6 giờ |
 | Đại Viên Mãn, Giả Đan | 8 | 12 | 8 giờ |
 
-Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy và Tàn Quyển chỉ rơi cho người đã Trúc Cơ.
+Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ.
 
-| Nguồn | Tinh mỗi lượt (Thường / Khó / Cực hạn) | Tàn Quyển |
+| Nguồn | Nguyên liệu mỗi lượt (Thường / Khó / Cực hạn) | Tàn Quyển |
 | --- | --- | --- |
-| Kiếm Trủng · Vạn Kiếm Khôi | Canh Kim Tinh 2 / 3 / 4 | Tàn Quyển Táng Kiếm |
+| Kiếm Trủng · Vạn Kiếm Khôi | Canh Kim Tinh 2 / 3 / 4, Táng Kiếm Thiết 3 / 5 / 8 | Tàn Quyển Táng Kiếm |
 | Vạn Mộc | Ất Mộc Tinh 2 / 3 / 4 | |
 | Động Băng Mạch | Quý Thủy Tinh 2 / 3 / 4 | |
 | Xích Diễm | Bính Hỏa Tinh 2 / 3 / 4 | |
 | Sa Mạc · Hậu Thổ Thạch Quân, 2 lần mỗi ngày | Mậu Thổ Tinh 2 | Tàn Quyển Thổ Cương |
-| Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long | Lôi Tủy 3 / 5 / 8 | Tàn Quyển Lôi Trận |
+| Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long | Lôi Tủy 3 / 5 / 8, Lôi Văn Thiết 3 / 5 / 8 | Tàn Quyển Lôi Trận |
 
 **Trang bị Huyền cấp** gồm ba bộ, chỉ rèn và mặc được từ Trúc Cơ: Lôi Tiêu (tầng 1), Táng Kiếm (tầng 4) và Hỗn Nguyên (tầng 7).
 

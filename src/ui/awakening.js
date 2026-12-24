@@ -159,7 +159,7 @@ export function bindQuietSeat(dialog, openDialog, {
     if (meditating) return 'Đang xác nhận lượt vận công…';
     if (onFusion) return 'Vận công để đầy thanh dung hợp.';
     if (cultivationRootProgress(player, daoBarId) < 1) return 'Vận công để đầy thanh Đạo Cơ.';
-    if (plan.heart && !plan.heartCleared) return `Muốn ${plan.falseCore ? 'ngưng Giả Đan' : `lên ${plan.next.label}`} phải thắng Tâm Ma của chính mình.`;
+    if (plan.heart && !plan.heartCleared) return `Muốn ${plan.falseCore ? 'ngưng Giả Đan' : `lên ${plan.next.label}`} phải thắng Tâm Ma. Nó có đủ chiêu của bạn nhưng đánh nhẹ hơn, thua thì đấu lại ngay.`;
     if (pills < plan.cost) return `Cần thêm ${plan.pill.name}.`;
     return plan.falseCore && !pool ? 'Xuống vùng nước Linh Trì để ngưng Giả Đan.' : 'Kiểm tra điều kiện tiến tầng.';
   }

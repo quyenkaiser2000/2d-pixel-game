@@ -24,12 +24,12 @@ export const trials=[
     types:['vu-lan-ngu','nguyet-anh-chu','hai-giap-trung','sa-giap-hat'],names:['Lôi Ngư','Tử Điện Chu','Vân Giáp Trùng','Lôi Hạt','Lôi Vệ','Thiên Lôi Sứ'],
     moves:['Lôi Long Đột Kích','Lôi Ngục','Thiên Lôi'],rageMoves:['Lục Mạch Lôi Đình','Thiên Kiếp Hoàn'],
     hint:'Tản ra khi bị đánh dấu. Còn nửa máu, rồng nổi giận. Né giữa các tia sét và áp sát khi vành sét xuất hiện.',
-    gifts:[['loi-van-thiet','Lôi Văn Thiết'],['hai-linh-chau','Hải Linh Châu']]},
+    gifts:[['hai-linh-chau','Hải Linh Châu']]},
   {id:'kiem-trung',name:'Kiếm Trủng',level:11,minutes:20,boss:'Vạn Kiếm Khôi',color:'#8fe9df',
     bossArea:'Vạn Kiếm Đài',counts:[46,8,2],hp:86000,attack:610,defense:62,packStats:{hp:12600,attack:69,defense:16,multiplier:5},theme:'blade',
     types:['nguyet-anh-chu','sa-giap-hat','xich-giap-trung','phong-nha-tru'],names:['Tàn Kiếm Linh','Thiết Thi','Kiếm Giáp Trùng','Kiếm Vũ Nha','Kiếm Nô','Thủ Mộ Tướng'],
     hint:'Kiếm rơi đúng chỗ có bóng, rời bóng là né được. Còn nửa máu thì nổi giận: né giữa các hàng kiếm và áp sát khi kiếm trận lan ra.',
-    gifts:[['tang-kiem-thiet','Táng Kiếm Thiết']]}
+    gifts:[]}
 ];
 export const trialById=new Map(trials.map(t=>[t.id,t]));
 export const sealAnnouncement=plan=>'Kết giới đã mở · '+plan.boss+' xuất hiện ở '+plan.bossArea+'!';

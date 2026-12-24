@@ -15,7 +15,7 @@ import {canCultivateTier} from '../src/quests/chapter-one.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {questRows, readQuests} from '../scripts/account-store.mjs';
 import {settleTower} from '../scripts/tower-store.mjs';
-import {createShadowTrial} from '../src/tower/shadow.js';
+import {createShadowTrial, heartForce} from '../src/tower/shadow.js';
 import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 
 const all = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
@@ -302,6 +302,19 @@ test('Tâm Ma: bóng chỉ dùng bộ chiêu của người chơi, máy chủ ch
   const duel = createShadowTrial(player, {rank:1, heart:true});
   assert.deepEqual(duel.twin.stats, player.stats);
   assert.equal(duel.shadow.arsenal().some(skill => skill?.id === 'kiem-vuc'), false);
+  // Cùng một đòn: người chơi đánh đủ sức, Tâm Ma chỉ còn 65%, 60%, 55% ở ba cửa. Bóng Kiếm Vực vẫn đủ sức.
+  const blow = (options, by) => {
+    const {duel:hero, shadow} = (({shadow, ...hero}) => ({duel:hero, shadow}))(createShadowTrial(player, options));
+    const [from, to] = by === 'shadow' ? [shadow, hero.hero] : [hero, shadow.hero], before = to.hp;
+    from.battle.hit(from.battle.enemies[0].id, 400);
+    return before - to.hp;
+  };
+  const full = blow({rank:1, heart:true}, 'hero');
+  assert.ok(full > 50);
+  assert.equal(blow({rank:1}, 'shadow'), full);
+  heartForce.forEach((force, index) => {
+    assert.ok(Math.abs(blow({rank:index + 1, heart:true}, 'shadow') - full * force) <= 1.5, `cửa ${index + 1}`);
+  });
   const saved = {progress:snapshotPlayer(player), revision:3};
   const ask = command => settleTower(1, saved, command, 0).next().value;
   assert.equal(ask({type:'heart', rank:7}).ok, false);

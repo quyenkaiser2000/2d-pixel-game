@@ -16,6 +16,8 @@ import {craneBait,craneFeather,craneFeedPlan,craneFood,craneProfile,craneProgres
 import {deerFood,deerJourney,deerProfile,restoreDeerRoster} from '../src/characters/deer.js';
 import {tigerFood,tigerJourney,tigerProfile,restoreTigerRoster} from '../src/characters/tiger.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
+import {domainRank} from '../src/skills/tuyet-hoc.js';
+import {swordStudyOrder} from '../src/skills/sword-study.js';
 
 async function fixture(t) {
   const dir=await mkdtemp(join(tmpdir(),'loot-store-'));
@@ -687,4 +689,51 @@ test('Sổ nguyên liệu hiển thị đúng lượt thưởng săn còn lại 
   assert.equal((await view()).remaining['han-son-tru'].left,5);
   const other=await playerAccount('other-guide');
   assert.equal((await store.loot(other.hash,other.tab)).remaining['han-son-tru'].left,6);
+});
+
+test('Tham Ngộ online: máy chủ giữ Tâm Đắc và ngộ tính, mỗi lần hỏng tỷ lệ tăng 8%',async t=>{
+  const {store,playerAccount}=await fixture(t), id='ngu-kiem-phi-hong', arts={mo:2,'kiem-vuc':1};
+  const others=swordStudyOrder.filter(other=>other!==id && other!=='kiem-vuc');
+  const who=await playerAccount('nguoi-tham-ngo',player=>{
+    player.journeys['tuyet-hoc']=arts;
+    player.equipment.materials['tan-quyen-kiem-vuc']=5;
+  },{tier:'luyen-khi-4',currency:{linhThach:5000},
+    skills:{learned:['kiem-khi',...others],sword:{learned:others,mastery:Object.fromEntries(others.map(other=>[other,59]))}}});
+  const now=()=>restorePlayer(who.read().progress).player;
+  let last;
+  for (let i=1;i<=20;i++) {
+    const {status,result}=await store.loot(who.hash,who.tab,{action:'comprehend',id,revision:who.read().revision});
+    assert.equal(status,200);
+    const {chance,success,wit,insight}=result.comprehension, saved=now().journeys['tham-ngo'];
+    if (last) {
+      assert.equal(chance,Math.min(95,last.chance+8));
+      assert.equal(wit,last.wit);
+    }
+    assert.equal(saved.wit,wit);
+    if (success) {
+      assert.deepEqual([now().skillBook.hasLearned(id),saved.insight,saved.early],[true,{},[id]]);
+      break;
+    }
+    assert.equal(insight,i);
+    assert.deepEqual(saved.insight,{[id]:i});
+    last={chance,wit};
+  }
+  assert.ok(now().skillBook.hasLearned(id));
+  // Lần lưu thường của trình duyệt không xóa hay sửa được, và truyền thừa Kiếm Vực còn nguyên.
+  const claim=now(), kept=now().journeys['tham-ngo'];
+  claim.journeys['tham-ngo']={insight:{'van-kiem-quy-tong':50},wit:8};
+  assert.equal(store.save(who.hash,who.read().revision,snapshotPlayer(claim),who.tab).status,200);
+  assert.deepEqual(now().journeys['tham-ngo'],kept);
+  assert.deepEqual(now().journeys['tuyet-hoc'],arts);
+  assert.equal(now().equipment.materials['tan-quyen-kiem-vuc'],5);
+});
+
+test('Kiếm Vực không học tắt được bằng Tham Ngộ, dù đã ghép bí tịch',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('nguoi-ghep-bi-tich',player=>{player.journeys['tuyet-hoc']={mo:1};},{currency:{linhThach:500}});
+  const now=()=>restorePlayer(who.read().progress).player;
+  const {status,message}=await store.loot(who.hash,who.tab,{action:'comprehend',id:'kiem-vuc',revision:who.read().revision});
+  assert.equal(status,409);
+  assert.match(message,/truyền thừa/);
+  assert.deepEqual([domainRank(now()),now().currency.linhThach,now().skillBook.hasLearned('kiem-vuc')],[0,500,false]);
 });

@@ -211,6 +211,8 @@ export function comprehendSwordSkill(player, id, {roll = Math.random, now = Date
   const study = swordStudy(player, id);
   if (!study) return {ok:false, reason:'Không có bí kíp này.'};
   if (study.learned) return {ok:false, reason:'Đã lĩnh ngộ bí kíp này.'};
+  // Màn hình đã ẩn nút, nhưng lệnh gửi thẳng lên máy chủ cũng phải bị chặn.
+  if (id === domainSkillId) return {ok:false, reason:'Kiếm Vực chỉ học được bằng trận truyền thừa tại Tàng Vân Các.'};
   if (study.canLearn) return {ok:grantSwordSkill(player, id), success:true, chance:100, cost:0, learned:true};
   if (!study.hasManual) return {ok:false, reason:'Chưa có bí kíp. ' + study.requirements.find(r => r.kind === 'source' && !r.met)?.text};
   const result = rollComprehension(player, id, study.profile, {roll, now, prerequisiteXp:study.prerequisiteXp});

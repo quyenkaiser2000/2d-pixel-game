@@ -2,6 +2,7 @@
 import json,shutil,glob,os
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.dirname(HERE)); AUDIO=ROOT+'/assets/audio/'
 for f in glob.glob(HERE+'/nhac/*.mp3'): shutil.copy(f,AUDIO+'nhac/')
+if not all(os.path.exists(f'{HERE}/tieng/{n}.json') for n in('chieu','quai')): raise SystemExit('Đã chép nhạc. Chưa dựng tiếng chiêu nên giữ nguyên tiếng cũ.')
 out=[]
 for n in('chieu','quai'):
     shutil.copy(f'{HERE}/tieng/{n}.mp3',AUDIO); d=json.load(open(f'{HERE}/tieng/{n}.json'))

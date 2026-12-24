@@ -1,6 +1,6 @@
 /* Bộ trộn chung cho mọi âm thanh: nhạc nền và hiệu ứng đi hai kênh riêng, qua một bộ hãm để nhiều chiêu nổ cùng lúc không vỡ tiếng. */
 const storageKey='luyen-kiem-am-thanh';
-const defaults=Object.freeze({muted:false,master:.8,music:.55,effects:.85});
+const defaults=Object.freeze({muted:false,master:.8,music:.7,effects:.85});
 const level=value=>Number.isFinite(value) ? Math.max(0,Math.min(1,value)) : undefined;
 
 export function readAudioSettings(saved) {

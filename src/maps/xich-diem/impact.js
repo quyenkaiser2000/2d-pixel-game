@@ -30,14 +30,15 @@ export function attackClock(){
       let hit=active.get(m.id);
       if(!hit||hit.windup!==windup||hit.index!==a.index||hit.species!==species||elapsed<hit.packet){
         const angle=Math.atan2(m.dy||0,m.dx||0);
-        hit={skill,species,windup,index:a.index,x:a.x,y:a.y,
-          dx:cos(angle),dy:sin(angle),start:now-elapsed};
+        // Một chiêu có thể đánh nhiều vùng cùng lúc, mỗi vùng có vết nứt riêng.
+        const zones=(a.zones??[a]).map(({x,y,dx=cos(angle),dy=sin(angle)},i)=>({x,y,dx,dy,seed:a.index+i*9}));
+        hit={skill,species,windup,index:a.index,zones,start:now-elapsed};
         active.set(m.id,hit);
       }
       hit.packet=elapsed;hit.last=now;
       const age=Math.min(duration,elapsed+110,Math.max(elapsed,now-hit.start));
       hit.f=windup?unit(age/duration):unit(age/(skill.linger??(species.elite?580:330)));
-      if(windup||hit.f<1)visible.push(hit);
+      if(windup||hit.f<1)for(const zone of hit.zones)visible.push({...hit,...zone});
     }
     for(const [id,hit] of active)if(hit.last!==now)active.delete(id);
     return visible;
@@ -49,7 +50,7 @@ export function attackClock(){
 export function strikePoint(hit,f,v,z=0){
   const {x,y,dx,dy,skill}=hit;
   if(skill.shape==='circle'){
-    const r=skill.reach*f;
+    const inner=skill.inner??0,r=inner+(skill.reach-inner)*f;
     return project(x+r*cos(v),y+r*sin(v),z);
   }
   const u=skill.reach*f,w=skill.width*v;
@@ -65,8 +66,8 @@ function shatter(g,hit,ring,t){
   const bands=ring?(large?10:7):large?5:3;
   const glow=windup?'#ee8332':burn?'#ff611c':'#ffaa45';
   for(let j=0;j<bands;j++){
-    const side=ring?(j+.6*fieldNode(j,hit.index,32))*TAU/bands+.37:(j/(bands-1)-.5)*1.54;
-    const reach=spread*(.57+fieldNode(j,hit.index,76)*.41);
+    const side=ring?(j+.6*fieldNode(j,hit.seed,32))*TAU/bands+.37:(j/(bands-1)-.5)*1.54;
+    const reach=spread*(.57+fieldNode(j,hit.seed,76)*.41);
     const points=[];
     for(let k=0;k<=8;k++){
       const n=fieldNode(j,k,363)-.5;

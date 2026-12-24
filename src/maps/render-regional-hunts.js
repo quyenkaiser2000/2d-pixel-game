@@ -1,4 +1,5 @@
 import {dragonSpell,drawDragon,dragonTitle} from './thien-loi/dragon.js';
+import {bossSpell} from './boss-spells.js';
 import {lightningImpact} from './thien-loi/impact.js';
 import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
@@ -140,6 +141,11 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         ctx.translate(-Math.round(x),-Math.round(y));
         dragonSpell(ctx,hunt,attack,project,reduced);
         ctx.restore();
+      } else if(boss && !thunder && attack){
+        ctx.save();
+        ctx.translate(-Math.round(x),-Math.round(y));
+        bossSpell(ctx,hunt,attack,project,now,reduced);
+        ctx.restore();
       } else if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
@@ -172,7 +178,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       }
       if ((dragon && images.get('loi-long')?.naturalWidth) || (image.complete && image.naturalWidth)) {
         ctx.save();
-        ctx.filter=hunt.flash?(dragon?'brightness(1.16)':'brightness(1.65)'):[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':''].filter(Boolean).join(' ')||'none';
+        if(hunt.lift)ctx.translate(0,-Math.round(hunt.lift));
+        ctx.filter=hunt.flash?(dragon?'brightness(1.16)':'brightness(1.65)'):[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
         ctx.imageSmoothingEnabled=false;
         if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;

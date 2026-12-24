@@ -11,7 +11,7 @@ import {calculateHitDamage} from '../src/skills/combat-stats.js';
 
 const stats={attack:50,defense:16};
 const aggroRange=610, respawnMs=45_000, leashGraceMs=6500;
-const chaseSpeed=151, biteTrigger=91, specialPauseMs=4400;
+const chaseSpeed=151, biteTrigger=91, specialPauseMs=6500, ragePauseMs=3000;
 
 function leapLanding(from,to) {
   const distance=Math.hypot(to.x-from.x,to.y-from.y);
@@ -69,7 +69,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
       if (!result) onResult(player,{attackId:attack.id,kind:attack.kind,result:'dodge'});
     }
     const kind=attack.kind;
-    if (kind!=='bite') specialAt=now+(enraged()?0:specialPauseMs);
+    if (kind!=='bite') specialAt=now+(enraged()?ragePauseMs:specialPauseMs);
     setPhase('recovery',now,iceBoss[kind].recovery);
     state.lift=0;
     participants=undefined;
@@ -120,7 +120,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     victim=player.health;
     participants=new Map();
     track(players);
-    cooldowns.set(kind,now+rule.cooldown*(enraged() ? .55 : 1));
+    cooldowns.set(kind,now+rule.cooldown*(enraged() ? .7 : 1));
     if (kind==='bite') bites++;
     else {
       bites=chaseMs=0;
@@ -145,7 +145,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
     participants=new Map();
     track(players);
     setPhase('windup',now,iceBoss[kind].windup);
-    ritualAt=deadline+[Infinity,22000,15000][mode];
+    ritualAt=deadline+[Infinity,28000,22000][mode];
     return true;
   }
 
@@ -161,7 +161,7 @@ export function createIceBoss({mode=0,size=1,onHitPlayer,onResult=()=>{},onDamag
   }
 
   function selectSpecial(distance, player, now, lineOfSight) {
-    if (now<specialAt || (!enraged() && bites<(mode?1:2) && chaseMs<3300)) return;
+    if (now<specialAt || (!enraged() && bites<(mode?2:3) && chaseMs<3300)) return;
     const ready=kind=>now>=(cooldowns.get(kind)??0);
     const landing=ready('leap') && distance<=iceBoss.leap.range+65
       ? leapLanding(state,player.state) : undefined;

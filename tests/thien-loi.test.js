@@ -82,21 +82,23 @@ test('Lôi Long · báo trước đủ ba chiêu và để lại vùng sét gây
   }
   player.state={x:boss.x-100,y:boss.y};
   const moves=new Set(),party=[player];
-  for(let i=0;i<235;i++){
+  for(let i=0;i<600;i++){
     room.tick(.05,now+=50,party);
     const m=room.snapshot(now).mobs[0];
-    if(hits.length===6)break;
+    if(hits.some(h=>h[0]===2))break;
     if(m.attack && huntSpecies.get(m.species).attacks[m.attack.index].basic)continue;
     if(m.phase==='windup')moves.add(huntSpecies.get(m.species).attacks[m.attack.index].name);
     if(m.phase==='recovery'&&m.attack.index===2&&party.length===1)
       party.push({...player,accountId:2});
   }
   assert.deepEqual([...moves],plan.moves);
-  assert.deepEqual(hits,[[1,1],[1,.65],[1,1],[1,.65],[1,1],[2,.55]]);
+  assert.deepEqual(hits.filter(h=>h[1]!==.65),[[1,1],[1,1],[1,1],[2,.55]]);
+  assert.ok(hits.filter(h=>h[1]===.65).length>=4,'Có đánh thường giữa các chiêu');
+  hits.length=0;
   const dragon=[...room.nearby(player.state)][0];
   assert.ok(dragon.hit(player,1,now,{reflected:plan.hp/2}));
-  for(let i=0;i<65&&hits.length===6;i++)room.tick(.05,now+=50,party);
-  assert.ok(hits[6][1]>1);
+  for(let i=0;i<65&&!hits.length;i++)room.tick(.05,now+=50,party);
+  assert.ok(hits[0][1]>1);
 });
 
 test('Mây Thiên Lôi vẫn phủ mọi vùng vực, kể cả sát rìa đảo',async()=>{

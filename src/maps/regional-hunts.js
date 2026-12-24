@@ -108,10 +108,37 @@ const thunderMoves={
   elite:[line('Lôi Kích Trảm',128,27,800,1320),circle('Chấn Lôi',94,965,1410)],
   mini:[line('Thiên Chùy',152,34,880,1250,{charge:52}),circle('Tử Lôi Trận',79,1050,1610,{aim:195,linger:1250})]
 };
+// Chiêu của boss: thứ tự trong mảng là số chiêu gửi về máy khách. Chiêu cuối là đánh thường.
+const bossMoves={
+  'van-moc':[
+    line('Địa Đằng',240,40,760,900,{cooldown:11000}),
+    circle('Vạn Diệp',168,1000,1000,{cooldown:14000}),
+    circle('Độc Vụ',84,900,1300,{aim:320,linger:850,party:true,cooldown:13000}),
+    circle('Mộc Thích Trận',56,950,1000,{aim:320,scatter:6,spread:122,cooldown:15000}),
+    line('Vạn Căn Triều',300,24,1150,900,{rays:8,power:1.2,cooldown:20000}),
+    circle('Độc Hải',300,1300,1000,{inner:96,power:1.25,cooldown:24000}),
+    line('Cành Quật',135,40,420,760,{basic:true,power:.6})
+  ],
+  'xich-diem':[
+    line('Liệt Hỏa Quyền',230,44,720,850,{charge:110,cooldown:10000}),
+    circle('Địa Chấn',178,980,1050,{cooldown:14000}),
+    circle('Nham Thạch Bạo',82,900,1500,{aim:320,linger:1400,party:true,cooldown:15000}),
+    circle('Ma Viên Giáng',108,1000,950,{aim:320,leap:true,power:1.1,cooldown:13000}),
+    line('Địa Hỏa Liệt',330,28,1150,850,{rays:6,power:1.2,cooldown:20000}),
+    circle('Hỏa Hoàn',300,1300,1000,{inner:100,power:1.25,cooldown:24000}),
+    line('Hỏa Quyền',120,36,360,700,{basic:true,power:.6})
+  ]
+};
+// gap: quãng chỉ đánh thường sau mỗi chiêu. rage dùng khi còn nửa máu, chiêu nổi giận đứng đầu.
+const rotations={
+  'van-moc':{calm:[0,3,2,1],rage:[4,3,5,0,2,1],gap:4500,rageGap:3200,speed:105},
+  'xich-diem':{calm:[0,3,1,2],rage:[4,3,5,0,2,1],gap:4500,rageGap:3200,speed:150},
+  'thien-loi':{calm:[0,1,2],rage:[3,2,0,4,1],gap:4500,rageGap:3000,speed:168}
+};
 for(const trial of trials){
   const storm=trial.theme==='storm';
   const fire=trial.id==='xich-diem';
-  const register=(rank,type,art,name,attacks,scale)=>{
+  const register=(rank,type,art,name,attacks,scale,extra)=>{
     const id=trialSpeciesId(trial,rank,type);
     const skin=storm?({normal:['loi-ngu','tu-dien-chu','van-giap-trung','loi-hat'][type],
       elite:'loi-ve',mini:'thien-loi-su',boss:'loi-long'})[rank]:trial.id==='van-moc'?({normal:['moc-doc-chu','linh-oa','dang-ngu'][type],
@@ -121,7 +148,7 @@ for(const trial of trials){
     const stats=trialStats(trial,rank);
     huntSpecies.set(id,{id,art,skin,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
       attacks,attack:stats.attack,defense:stats.defense,points:[],color:trial.color,
-      tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme]});
+      tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme],...extra});
   };
   trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
     storm?thunderMoves.normal[i]:fire?fireMoves[art]:trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
@@ -130,15 +157,11 @@ for(const trial of trials){
   register('mini',0,trial.types[0],trial.names.at(-1),storm?thunderMoves.mini:fire?fireMoves.mini:
     trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
   register('boss',0,trial.id,trial.boss,storm?[
-    line(trial.moves[0],338,49,690,720,{charge:142,cooldown:10000}),
-    circle(trial.moves[1],191,1060,860,{cooldown:12000}),
-    circle(trial.moves[2],86,930,1210,{aim:410,linger:830,party:true,cooldown:8000}),
-    line(trial.rageMoves[0],390,32,1120,680,{rays:6,power:1.22,cooldown:14000}),
-    circle(trial.rageMoves[1],325,1320,1040,{inner:104,power:1.32,cooldown:16000}),
+    line(trial.moves[0],338,49,690,720,{charge:142,cooldown:16000}),
+    circle(trial.moves[1],191,1060,860,{cooldown:18000}),
+    circle(trial.moves[2],86,930,1210,{aim:410,linger:830,party:true,cooldown:14000}),
+    line(trial.rageMoves[0],390,32,1120,680,{rays:6,power:1.22,cooldown:22000}),
+    circle(trial.rageMoves[1],325,1320,1040,{inner:104,power:1.32,cooldown:26000}),
     line('Quét vuốt',145,37,340,780,{basic:true,power:.65})
-  ]:[
-    line(trial.moves[0],175,44,720,930),
-    circle(trial.moves[1],164,980,1200),
-    circle(trial.moves[2],88,850,1760,{aim:305,linger:trial.theme==='heat'?1500:850})
-  ],storm?5.5:trial.id==='van-moc'?2.12:2.65);
+  ]:bossMoves[trial.id],storm?5.5:trial.id==='van-moc'?2.12:2.65,{rotation:rotations[trial.id]});
 }

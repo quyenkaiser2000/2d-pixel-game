@@ -60,4 +60,37 @@ test('Pháp bảo vẽ bằng hình: phần sau lưng và dưới chân vẽ tr�
   assert.deepEqual(sheets('thanh-lien',undefined,true),['tl-phep']);
   assert.deepEqual(sheets('xich-ho-lo',undefined,true),['hl-quan']);
   assert.deepEqual(sheets('bang-kinh',undefined,true),['bk-phep']);
+  assert.deepEqual(sheets('loi-an',undefined,true),['la-dau','la-set']);
+});
+
+test('Tử Lôi Ấn nhấc trước khi sét đánh, dấu và sét nằm trọn trong Xem chiêu ở cả 5 tầng',t=>{
+  const before=globalThis.Image;
+  globalThis.Image=class { complete=true; naturalWidth=1; };
+  t.after(()=>{globalThis.Image=before;});
+  function frame(level,age) {
+    const seen=[];
+    let x=0,y=0,k=1;
+    const ctx={
+      globalAlpha:1,save(){},restore(){},
+      translate(dx,dy){x+=dx*k;y+=dy*k;},
+      scale(s){k*=s;},
+      drawImage(image,sx,sy,sw,sh,dx,dy,w,h) {
+        const name=image.src.split('/').pop();
+        seen.push(name);
+        if (name==='la-set.webp' || name==='la-dau.webp') {
+          assert.ok(x+k*dx>=0 && x+k*(dx+w)<=240,name);
+          assert.ok(y+k*dy>=0 && y+k*(dy+h)<=200,name);
+        }
+      }
+    };
+    drawArtifactSkill(ctx,{id:'loi-an',x:120,y:156,level,age,alone:true});
+    return seen;
+  }
+  for (let level=1;level<=maxArtifactLevel;level++) {
+    assert.ok(frame(level,.25).includes('la-an.webp'));
+    const peak=frame(level,.61);
+    assert.ok(peak.includes('la-set.webp') && peak.includes('la-no.webp'));
+    assert.ok(!peak.includes('la-an.webp'));
+    assert.deepEqual(frame(level,1.2),['la-dau.webp']);
+  }
 });

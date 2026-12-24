@@ -1,4 +1,5 @@
 import {drawArtifactSkill} from './artifact-skill-fx.js';
+import {launchSeal} from './artifact-orbit.js';
 import {playCombatCue} from './combat-sound.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
 import {getArtifact} from '../characters/artifact-catalog.js';
@@ -28,9 +29,11 @@ export function createArtifactEffects(hero,canSee) {
       const [x,y]=project(owner?.x??cast.x,owner?.y??cast.y);
       const [tx,ty]=project(cast.tx,cast.ty);
       const {id,level}=cast;
+      const simple=reduced || (!cast.mine && active.length>3);
+      if (layer==='ground' && id==='loi-an' && owner && !simple) launchSeal(owner,cast.start/1000);
       ctx.save();
       if (!cast.mine) ctx.globalAlpha*=.68;
-      drawArtifactSkill(ctx,{id,level,x,y,tx,ty,age},reduced || (!cast.mine && active.length>3),layer);
+      drawArtifactSkill(ctx,{id,level,x,y,tx,ty,age},simple,layer);
       if (cast.mine && age>=.1 && layer!=='ground') {
         ctx.globalAlpha*=Math.min(1,(age-.1)*7,(1.6-age)*3);
         const height=Math.round(y-80-(reduced?0:age*7));

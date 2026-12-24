@@ -3,6 +3,21 @@ import {loadArtifactArt} from './artifact-skill-fx.js';
 
 const sprites = new Map();
 const turn = Math.PI * 2;
+const sealLaunches = new WeakMap();
+
+// Map casts use the renderer clock. Tower duels already expose the active cast.
+export function launchSeal(owner,startSeconds) {
+  sealLaunches.set(owner,startSeconds);
+}
+
+function sealOpacity(hero,now) {
+  if (hero.artifactCast?.id==='loi-an') return 0;
+  const start=sealLaunches.get(hero);
+  if (start===undefined) return 1;
+  const age=now-start;
+  if (age<.08) return Math.max(0,1-age/.08);
+  return Math.max(0,Math.min(1,(age-.84)/.22));
+}
 
 function spriteFor(id) {
   if (!sprites.has(id)) {
@@ -68,6 +83,8 @@ export function drawArtifactOrbit(ctx,hero,now,reduced,crowded) {
   if (!treasure) return;
   const {id,level,color,light}=treasure;
   loadArtifactArt(id);
+  const opacity=id==='loi-an' && !reduced ? sealOpacity(hero,now) : 1;
+  if (!opacity) return;
   const sprite=spriteFor(id);
   if (!sprite.naturalWidth) return;
   const animated=!reduced && !crowded;
@@ -76,8 +93,9 @@ export function drawArtifactOrbit(ctx,hero,now,reduced,crowded) {
   const x=radius+2*Math.cos(phase*.66);
   const y=(hero.meditating ? -22 : -28)+1.75*Math.sin(phase);
   const size=crowded ? 14 : 15+level;
-  const alpha=ctx.globalAlpha;
+  const alpha=ctx.globalAlpha*opacity;
   ctx.save();
+  ctx.globalAlpha=alpha;
   ctx.translate(x,y);
   ctx.imageSmoothingEnabled=false;
   if (!crowded) {

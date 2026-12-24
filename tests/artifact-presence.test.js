@@ -7,6 +7,7 @@ import {attachPresence} from '../scripts/presence.mjs';
 import {createRemoteRenderer,presence} from '../src/net/presence.js';
 import {swordVisuals,costumeSwordVisuals} from '../src/characters/sword-visuals.js';
 import {drawArtifactOrbit} from '../src/effects/artifact-orbit.js';
+import {createArtifactEffects} from '../src/effects/artifact-casts.js';
 import {artifacts,activeArtifact} from '../src/characters/artifact-catalog.js';
 
 test('Pháp bảo hiển thị theo hồ sơ máy chủ, không theo gói di chuyển',async t=>{
@@ -87,6 +88,16 @@ test('Hiệu ứng pháp bảo nằm ngoài đầu nhân vật, dừng khi giả
     assert.ok(x+dx>10 && y+dy>-41 && width<=20);
     assert.equal(frame(1,false,true).filter(([op])=>op==='drawImage').length,1);
   }
+  // Chỉ ẩn ấn cạnh vai của người đang đóng ấn, rồi trả lại sau cú sét.
+  hero.player.equipment.artifacts={active:'loi-an',levels:{'loi-an':5}};
+  const fx=createArtifactEffects({},()=>true);
+  t.mock.method(performance,'now',()=>1000);
+  fx.add({id:'loi-an',level:5,x:0,y:0,tx:15,ty:30,a:'other'},false);
+  const ctx={globalAlpha:1,save(){},restore(){},translate(){},scale(){}};
+  fx.draw(ctx,(x,y)=>[x,y],1250,false,()=>hero,'ground');
+  assert.deepEqual(frame(1.25,false),[]);
+  assert.ok(frame(1.25,true).length>0);
+  assert.ok(frame(2.1,false).length>0);
   hero.mounted='crane';
   assert.deepEqual(frame(0,false),[]);
   hero.mounted=undefined;

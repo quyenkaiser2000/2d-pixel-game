@@ -4,7 +4,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {test} from 'node:test';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
-import {trialById,trialSpawns} from '../src/maps/trials.js';
+import {geography,trialById,trialSpawns} from '../src/maps/trials.js';
 import {dungeons} from '../src/maps/dungeons.js';
 import {iceVeinMapId} from '../src/maps/dong-bang-mach/layout.js';
 import {icePackSpawns} from '../src/maps/dong-bang-mach/pack-rules.js';
@@ -16,8 +16,10 @@ async function enter(t,attack,{m='xich-diem',sword}={}) {
   let offset=0;
   const actualNow=Date.now.bind(Date);
   t.mock.method(Date,'now',()=>actualNow()+offset);
-  const {x,y}=m===iceVeinMapId?icePackSpawns()[0]:trialSpawns(trialById.get(m)).find(s=>s.rank==='elite');
-  const position={x,y:y+45};
+  // Đứng ngay dưới một con quái. Bản đồ vẽ lại có thể đặt tường ở đó, máy chủ sẽ đưa người chơi về cổng, nên chọn con có chỗ trống.
+  const foe=m===iceVeinMapId?icePackSpawns()[0]:
+    trialSpawns(trialById.get(m)).find(s=>s.rank==='elite' && geography(m).canWalk(s.x,s.y+45,false));
+  const position={x:foe.x,y:foe.y+45};
   const server=createServer();
   const presence=attachPresence(server,()=>({accountId:1,name:'a',play:{},cultivationPoints:11,location:{map:m,...position},
     learnedSkills:[swordGuardSkillId,swordSweepSkill.id],sword,stats:{attack,defense:5,maxHp:900000,maxQi:120,maxStamina:120},

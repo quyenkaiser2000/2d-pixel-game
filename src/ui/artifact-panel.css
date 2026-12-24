@@ -326,7 +326,12 @@
 }
 .is-previewing .bao-astral :is(.bao-sprite,.bao-glow,i) {visibility:hidden}
 .is-previewing .bao-halo {opacity:.22}
+.is-ice-preview .bao-astral {position:static}
+.is-ice-preview :is(.bao-halo,.bao-plinth) {visibility:hidden}
+.is-ice-preview .bao-sample {width:98%;height:86%;inset:0 1% auto;image-rendering:pixelated}
 @media(max-width:620px) {
+  .is-ice-preview .bao-sample {width:52%;height:134%;inset:-16% auto auto -2%}
+  .is-ice-preview .bao-caption {transform:translateX(5%)}
   .bao-stage .bao-play {position:static;margin:4px auto 0;padding:5px 9px;font-size:12px}
   .bao-stage .bao-caption {padding-block:5px}
   .bao-stage .bao-level {margin-block:5px}

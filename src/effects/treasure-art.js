@@ -13,6 +13,7 @@ export function createTreasureArt(prefix,sheets) {
   }
   return {
     load() { for (const name in sheets) sheet(name); },
+    ready() { return Promise.all(Object.keys(sheets).map(name=>sheet(name)?.decode?.())); },
     // tall: chỉ lấy phần dưới của ô, cao chừng này điểm ảnh gốc. stretch: hệ số cao so với rộng.
     cell(g,name,frame,opacity,scale,{x=0,lift=0,tall,stretch=1}={}) {
       const image=sheet(name), [w,h,columns,ax,ay]=sheets[name];

@@ -128,6 +128,7 @@
   align-items: center;
   padding: .2rem .45rem;
 }
+.cultivation-roots[hidden] { display: none; }
 .cultivation-roots [data-selected] { background: #9fe5c715; color: #bbf4d9; }
 .cultivation-roots progress { width: 100%; }
 .cultivation-roots strong { text-align: end; }

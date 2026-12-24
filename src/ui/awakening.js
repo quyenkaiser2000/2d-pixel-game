@@ -6,7 +6,7 @@ import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '
 import { falseCoreTier, mortalTier, qiRefiningMaxLevel } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import {getSpiritRoot, spiritRootColors} from '../characters/spirit-roots.js';
-import { daoBarId, daoGrade, fusedRoots, fusionOf } from '../characters/dao-co.js';
+import { daoBarId, daoGrade, fusedRoots, fusionOf, pendingPatterns } from '../characters/dao-co.js';
 import { setText } from './hud.js';
 
 const ratePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:5});
@@ -16,7 +16,7 @@ const chancePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFrac
 function practiceSource(player, pool) {
   if (!separateRootCultivation(player)) {
     const hours = barSeconds(player) / 3600;
-    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`} · Đạo Cơ ${daoGrade(player)}, ${fusedRoots(player).length}/5 hành`;
+    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`} · Đạo Cơ ${daoGrade(player)}, ${fusedRoots(player).length}/5 hành${pendingPatterns(player) ? ` · Còn ${pendingPatterns(player)} Đạo Văn chưa khắc ở bảng Linh căn` : ''}`;
   }
   const rate = pool ? '1% mỗi 10 giây trong Linh Trì' : `${ratePercent.format(cultivationRate(false))}/giây ngoài Linh Trì`;
   return player.tier === mortalTier ? rate : `${rate} · Mỗi Linh căn tu riêng, lên tầng riêng`;
@@ -213,6 +213,8 @@ export function bindQuietSeat(dialog, openDialog, {
         : atMax ? 'Không có Hộ Mạch Đan · thất bại thì mọi Linh căn còn 50% Tu vi tầng 9' : 'Không có Hộ Mạch Đan · thất bại thì Đạo Cơ còn 80% Tu vi');
     }
     renderRoots(player);
+    // Đạo Cơ một thanh thì thanh lớn phía trên đã đủ.
+    rootList.hidden = rootRows.length < 2 && !separateRootCultivation(player);
     element.disabled = busy || !initiation.learned || Boolean(meditating);
     element.closest('label').hidden = rootRows.length < 2 && !separateRootCultivation(player);
     setText(dialog.querySelector('label[for="practice-progress"]'),onFusion ? `Dung hợp hành ${barName(fusing.id)}` : separateRootCultivation(player) ? 'Tu vi căn đang luyện' : 'Tu vi Đạo Cơ');
@@ -233,7 +235,7 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(field('stone-note'),`×1,5 · 60 giây mỗi viên${validCount ? ` · Nạp thêm ${amount * stoneDuration} giây` : ''}${initiation.stoneTime > 0 ? ` · Còn ${Math.ceil(initiation.stoneTime)} giây` : ''}`);
     stone.disabled = busy || !active || !validCount || progress>=1;
     setText(start, !initiation.learned ? 'Tìm Giáo tập Nội môn' : meditating ? 'Dừng vận công' : 'Vận công');
-    start.hidden = ready && !onFusion || introRite || player.tier === falseCoreTier && !fusing;
+    start.hidden = ready && !onFusion || introRite || layer && progress===1 && !meditating || player.tier === falseCoreTier && !fusing;
     start.disabled = busy || (initiation.learned && (!allowed || progress===1 && !meditating));
     setText(next,firstTier ? 'Dùng Nhập Môn Đan' : atMax ? 'Đột phá Trúc Cơ' : plan?.falseCore ? 'Ngưng Giả Đan' : layer ? `Lên ${nextTier.label}` : `Lên tầng ${nextTier?.level ?? ''}`);
     heart.hidden = !plan?.heart || plan.heartCleared;

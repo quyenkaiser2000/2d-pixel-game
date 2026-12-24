@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp, readdir, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openAccountStore} from '../scripts/account-store.mjs';
+import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
+
+let PGlite;
+try { ({PGlite} = await import('@electric-sql/pglite')); } catch {}
+
+// Đi hết một vòng qua kho thật: khắc văn, dung hợp, tự lưu từ trình duyệt, vận công, Tâm Ma, tiến tầng.
+async function roundTrip(store, t) {
+  let now = Date.UTC(2026, 11, 20, 3);
+  t.mock.method(Date, 'now', () => now);
+  const hash = 'a'.repeat(64), tab = 'b'.repeat(36);
+  const account = await store.openSession('dao_co', {salt:'s', passwordHash:'h'}, hash, now + 30 * 86_400_000);
+  const read = async () => (await store.publicAccount(account)).progress;
+  const practiceOf = progress => progress.journeys['tu-luyen'];
+  const pool = {map:'tieu-vu', x:400, y:400};
+  const play = async (action, details = {}) => {
+    const result = await store.play(hash, tab, action, undefined, {live:pool, ...details});
+    assert.equal(result.status, 200, action);
+    return result;
+  };
+  assert.equal((await store.save(hash, 0, {tier:'truc-co-3', location:pool, skills:{learned:['kiem-khi'], slots:['kiem-khi']},
+    spiritRoots:{awakened:true, rootIds:['kim', 'moc'], primaryId:'kim'},
+    cultivation:{progress:1, initiation:{learned:true, practiced:true, element:'dao-co', rootFragments:4, rootProgress:{'dao-co':1},
+      daoCo:{patterns:['cong']}, alchemy:{pills:{'binh-hoa':6, 'ngung-nguyen-so':3}}}}}, undefined, {trusted:true})).status, 200);
+  await play('claim');
+  assert.equal((await play('carve-pattern', {pattern:'linh'})).view.changed, true);
+  assert.equal((await play('fuse-root', {element:'thuy'})).view.changed, false);
+  const fused = await play('fuse-root', {element:'hoa'});
+  assert.equal(fused.view.changed, true);
+  assert.equal(fused.view.element, 'hoa');
+  assert.equal(fused.view.barSeconds, 4 * 3600);
+  assert.equal(fused.view.rootFragments, 0);
+
+  // Trình duyệt tự lưu không xóa được hành đang dung hợp, cũng không tự khai Đạo Văn hay thanh đầy.
+  const before = await read();
+  assert.deepEqual(before.spiritRoots.rootIds, ['kim', 'moc', 'hoa']);
+  assert.deepEqual(practiceOf(before).daoCo, {patterns:['cong', 'linh'], fusion:{id:'hoa', stage:0}});
+  const claim = structuredClone(before);
+  claim.cultivation.initiation = {learned:true, element:'dao-co', daoCo:{patterns:['thu', 'thu', 'thu'], heart:11}, rootProgress:{'dao-co':1, hoa:1}};
+  const saved = await store.save(hash, fused.revision, claim, tab);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(practiceOf(await read()), practiceOf(before));
+
+  assert.equal((await play('start')).view.active, true);
+  // Trình duyệt báo còn mở mỗi 40 giây, máy chủ tự tính 4 giờ vận công.
+  for (let i = 0; i < 4 * 90 - 1; i++) {
+    now += 40_000;
+    await play('sync');
+  }
+  assert.ok((await play('sync')).view.progress > .99);
+  now += 41_000;
+  const done = await play('sync');
+  assert.equal(done.view.fused, 'hoa');
+  assert.equal(done.view.active, false);
+  assert.equal(done.view.daoCo.fusion, undefined);
+  assert.deepEqual(done.view.roots, {'dao-co':1});
+
+  // Cửa ải tầng 4: phải thắng Tâm Ma rồi mới lên được.
+  assert.equal((await play('advance')).view.changed, false);
+  assert.equal((await store.tower(account.id, {type:'heart', rank:7})).ok, false);
+  const won = await store.tower(account.id, {type:'heart-win', rank:4});
+  assert.equal(won.daoCo.heart, 4);
+  t.mock.method(Math, 'random', () => 0);
+  const up = await play('advance');
+  assert.equal(up.view.outcome, 'advanced');
+  assert.equal(up.view.tier, 'truc-co-4');
+  const last = practiceOf(await read());
+  assert.deepEqual(last.daoCo, {patterns:['cong', 'linh'], heart:4});
+  assert.equal(last.alchemy.pills['ngung-nguyen-so'], 2);
+}
+
+test('SQLite: dung hợp, Đạo Văn, Tâm Ma và tiến tầng được lưu đủ', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'dao-co-'));
+  const store = await openAccountStore(join(dir, 'game.sqlite'));
+  t.after(async () => { store.close(); await rm(dir, {recursive:true, force:true}); });
+  await roundTrip(store, t);
+});
+
+test('Postgres: dung hợp, Đạo Văn, Tâm Ma và tiến tầng giống SQLite', {skip:!PGlite && 'pglite chưa cài'}, async t => {
+  const pg = new PGlite();
+  t.after(() => pg.close());
+  await pg.exec('create role anon; create role authenticated;');
+  const migrations = new URL('../supabase/migrations/', import.meta.url);
+  for (const file of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+    await pg.exec(await readFile(new URL(file, migrations), 'utf8'));
+  }
+  const query = db => async (sql, params) => (await db.query(sql, params)).rows;
+  await roundTrip(openPostgresAccountStore({query:query(pg), transaction:fn => pg.transaction(tx => fn(query(tx)))}), t);
+});

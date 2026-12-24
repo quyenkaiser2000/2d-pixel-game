@@ -7,7 +7,7 @@ import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
-import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
+import {applyPlayAction, newRootActions, ownsPlay, progressActions, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
 import {domainTitle,titleEarned,tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
@@ -556,9 +556,9 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const saved=readAccount(account);
           const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && ['boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
+          const revision=saved.revision+(result.progress && progressActions.has(action)?1:0);
           if (result.progress) writeProgress(account.id,revision,result.progress,{
-            allowRoots:result.view.changed && (action === 'awaken-root' || action === 'unlock-root'),
+            allowRoots:result.view.changed && newRootActions.has(action),
             awaken:action==='awaken-convergence' && result.view.changed,
             selectedRoot:action === 'select-primary-root' && result.view.changed ? result.progress.spiritRoots.primaryId : undefined
           });

@@ -17,6 +17,12 @@ const leaseMs = 45_000;
 export const isPlayTab = value => typeof value==='string' && /^[a-f0-9-]{36}$/.test(value);
 export const ownsPlay = (state, hash, tab, now) => state?.hash===hash && state.tab===tab && now-state.seen<leaseMs;
 
+// Thao tác làm đổi nhân vật nên tăng số hiệu bản lưu. Hai kho SQLite và Postgres dùng chung danh sách này.
+export const progressActions = new Set(['boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather',
+  'select-root','select-primary-root','awaken-root','unlock-root','fuse-root','carve-pattern','awaken-convergence']);
+// Chỉ các thao tác này được ghi thêm Linh căn mới vào kho.
+export const newRootActions = new Set(['awaken-root','unlock-root','fuse-root']);
+
 export function applyPlayAction(previous, saved, {hash,tab,action,now,health,confirmedAt,details={},roll=Math.random}) {
   const state = previous && typeof previous==='object' && !Array.isArray(previous) ? {...previous} : undefined;
   const current = ownsPlay(state, hash, tab, now);

@@ -109,7 +109,7 @@ function sessionCookie(req, token = '') {
   ].join('; ');
 }
 
-// Trên Fly.io, proxy của Fly nối IP thật của người chơi vào cuối X-Forwarded-For (và đặt Fly-Client-IP),
+// Proxy đứng trước server nối IP nó thấy vào cuối X-Forwarded-For,
 // nên lấy mục cuối cùng; các mục trước đó do trình duyệt tự gửi và không đáng tin.
 function clientAddress(req) {
   const forwarded = req.headers['x-forwarded-for'];

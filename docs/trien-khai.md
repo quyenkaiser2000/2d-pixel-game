@@ -1,6 +1,7 @@
-# Đưa server game lên Fly.io (dữ liệu trên Supabase)
+# Đưa server game lên Railway (dữ liệu trên Supabase)
 
-- Server: `scripts/serve.mjs` (trang game + API tài khoản) chạy trên Fly.io, vùng Singapore (sin).
+- Server: `scripts/serve.mjs` (trang game + API tài khoản). Railway tự nhận `Dockerfile` ở thư mục gốc để dựng.
+- Code và CSS được [Vite](../vite.config.js) gói vào `dist/` lúc dựng. Ảnh, nhạc và phông chữ vẫn gửi từ `assets/`.
 - Dữ liệu người chơi: Postgres của Supabase, schema `game` (không mở qua REST API).
 - Không có `DATABASE_URL` thì server tự dùng SQLite như cũ (để chạy trên máy).
 
@@ -10,19 +11,16 @@ Supabase → project **2d-pixel-game-tutien** → nút **Connect** (trên cùng)
 Thay `[YOUR-PASSWORD]` bằng mật khẩu database (nếu quên: Project Settings → Database → Reset database password).
 Đừng dán chuỗi này vào chat hay commit lên git.
 
-## 2. Deploy lần đầu
+## 2. Biến môi trường trên Railway
 
-Áp dụng các [migration trong Supabase](../supabase/migrations/) theo thứ tự tên tệp trước khi chạy `fly deploy`.
+Trong service của game, mục **Variables**:
 
-```powershell
-iwr https://fly.io/install.ps1 -useb | iex      # cài flyctl, rồi mở lại PowerShell
-fly auth login
-fly launch --copy-config --no-deploy             # đặt tên app; hỏi Postgres/Redis thì chọn No
-fly secrets set DATABASE_URL="<chuỗi Session pooler>"
-fly deploy
-```
+- `DATABASE_URL`: chuỗi Session pooler ở trên.
+- `GAME_CHAT_MODERATORS`: tùy chọn, xem phần kiểm duyệt bên dưới.
 
-Mở `https://<tên-app>.fly.dev`.
+Không cần đặt `PORT` (Railway tự cấp), `HOST` hay `NODE_ENV` (đã có trong `Dockerfile`).
+
+Áp dụng các [migration trong Supabase](../supabase/migrations/) theo thứ tự tên tệp trước khi chạy bản mới. Trong log khởi động, dòng `(bản đã gói)` cho biết server đang dùng `dist/`.
 
 ## 3. (Tuỳ chọn) Chép tài khoản đang có trên máy sang Supabase
 
@@ -34,12 +32,7 @@ node scripts/migrate-to-supabase.mjs
 
 ## Các lần sau
 
-Sau `git pull`, áp dụng các migration còn thiếu trong Supabase trước khi chạy `fly deploy`. [Migration tạo hình nhân vật](../supabase/migrations/20261204040000_character_appearances.sql) lưu tên nhân vật, lựa chọn nam hoặc nữ và ngoại trang đang mặc. SQLite tạo bảng này khi khởi động server.
-
-## Chi phí
-
-- Fly: 1 máy shared-cpu-1x 256 MB, tự dừng khi không ai chơi, tự bật khi có người vào.
-- Supabase: gói Free.
+Sau `git pull`, áp dụng các migration còn thiếu trong Supabase trước khi đưa bản mới lên. [Migration tạo hình nhân vật](../supabase/migrations/20261204040000_character_appearances.sql) lưu tên nhân vật, lựa chọn nam hoặc nữ và ngoại trang đang mặc. SQLite tạo bảng này khi khởi động server.
 
 ## Truyền âm và kiểm duyệt
 

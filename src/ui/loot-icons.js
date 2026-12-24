@@ -14,7 +14,7 @@ const regionalIcons=new Set([
   'sa-giap-hach', 'sa-thiet', 'tan', 'thanh-lien-tu', 'thanh-nhiet-dan',
   'tho-san-tuyet-lam', 'thuy-tuc-nang', 'ti-doc-dan', 'trieu-ngoc', 'truc-bi',
   'tu-linh-huong', 'tung-moc-tam', 'vay-con-to', 'vay-hoa-thach', 'vay-lam-ngoc',
-  'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
+  'vet-song-con', 'vo-hai-loa', 'loi-van-thiet', 'tang-kiem-thiet', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
   'tuyet-vi-mao', 'bang-tam-ti', 'han-tru-bi',
 ]);
 

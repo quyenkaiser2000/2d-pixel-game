@@ -7,7 +7,7 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trials,trialSpawns} from '../src/maps/trials.js';
 
 for (const [area,poses] of Object.entries(bossPoses)) test(area+' · mỗi chiêu có dáng, ra đòn đúng lúc gây sát thương',()=>{
-  const {attacks}=huntSpecies.get(area+'-boss-0');
+  const {attacks}=huntSpecies.get(area==='sa-mac'?'hau-tho-thach-quan':area+'-boss-0');
   for (const name of poses.names) assert.ok(existsSync(new URL(`../assets/maps/${name}.webp`,import.meta.url)),name);
   for (const [index,skill] of attacks.entries()) {
     const at=(phase,duration,age)=>poses.at({hp:1,phase,attack:{index,duration,remaining:duration-age}},skill,0,0,false);

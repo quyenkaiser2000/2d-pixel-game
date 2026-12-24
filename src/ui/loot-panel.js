@@ -1,5 +1,5 @@
 import {lootSources} from '../characters/loot-catalog.js';
-import {itemDetailButton,lootEligibility} from './item-detail.js';
+import {foundationQuantity,itemDetailButton,lootEligibility} from './item-detail.js';
 
 export function bindLootPanel(container,{sources,filter,rewards,exchange,player,load,online}) {
   const details = document.createElement('details');
@@ -17,14 +17,15 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
     mark(list);
     const drops = [
       ...(source.guaranteed??[]).map(gift=>({gift})),
+      ...(source.foundation?[{gift:source.foundation.gift,amount:foundationQuantity(source)}]:[]),
       ...source.separate??[],...source.bonus??[]
     ];
-    for (const {gift,odds} of drops) {
+    for (const {gift,odds,amount} of drops) {
       const row = document.createElement('li');
-      const label = `${gift.name} ×${gift.count}`;
+      const label = `${gift.name} ${amount??'×'+gift.count}`;
       row.append(itemDetailButton(gift.id,player,label));
       const chance = document.createElement('span');
-      chance.textContent = odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
+      chance.textContent = amount?'Trúc Cơ':odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
       if(filter==='ice' && id!=='ice-bat' && odds!==undefined) chance.dataset.iceOdds=odds;
       row.append(chance);
       list.append(row);

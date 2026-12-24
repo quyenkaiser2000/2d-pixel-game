@@ -106,7 +106,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   });
   assert.equal((await enterDungeon()).status, 409);
   const dungeonCatalog = await call('dungeons', {token:oldToken, headers:achievementHeaders});
-  assert.deepEqual((await dungeonCatalog.json()).items, [dungeonId,'van-moc','xich-diem','thien-loi'].map(id=>({id,used:0,limit:3,active:false,mode:0,cleared:[]})));
+  assert.deepEqual((await dungeonCatalog.json()).items, [dungeonId,'van-moc','xich-diem','thien-loi','kiem-trung'].map(id=>({id,used:0,limit:3,active:false,mode:0,cleared:[]})));
 
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const registered = await call('register', {method:'POST', body:credentials});

@@ -2,12 +2,18 @@ import {trials,trialArt,trialArtVersion} from './trials.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {iceBoss} from './dong-bang-mach/boss-rules.js';
 import {difficultyModes} from './difficulty.js';
+import {lootSources} from '../characters/loot-catalog.js';
 
 export {difficultyModes};
 
 const art = name => new URL('../../assets/ui/dungeons/'+name+'.webp'+trialArtVersion(name),import.meta.url).href;
 
 
+// Tinh hoặc Lôi Tủy của từng bí cảnh, chỉ rơi cho người đã Trúc Cơ.
+function foundationReward(source) {
+  const {id,name}=lootSources[source].foundation.gift;
+  return {id,name:name+' · Trúc Cơ',image:new URL('../../assets/ui/alchemy/'+id.slice(8)+'.png',import.meta.url).href};
+}
 export const dailyChests=3;
 export const dungeons = new Map([
   [iceVeinMapId,{
@@ -22,6 +28,7 @@ export const dungeons = new Map([
     dailyLimit:dailyChests,
     rewards:[
       {id:'bang-mach-tinh-hach',name:'Băng Mạch Tinh Hạch',image:new URL('../../assets/ui/loot/bang-mach-tinh-hach.png',import.meta.url).href},
+      foundationReward('ice-boss'),
       {id:'frost',name:'Hàn Tinh',image:new URL('../../assets/ui/forge/frost.png',import.meta.url).href},
       {name:'Kiếm Quang Băng Vũ',image:new URL('../../assets/ui/loot/kiem-quang-bang-vu.png',import.meta.url).href},
       {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}
@@ -30,6 +37,7 @@ export const dungeons = new Map([
   ...trials.map(t=>[t.id,{...t,partyOnly:true,dailyLimit:dailyChests,banner:art(t.id),
     thumbnail:trialArt(t.id,0),
     rewards:[...t.gifts.map(([id,name])=>({id,name,image:new URL('../../assets/ui/loot/'+id+'.png',import.meta.url).href})),
+      foundationReward(t.id),
       {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}]}])
 ]);
 

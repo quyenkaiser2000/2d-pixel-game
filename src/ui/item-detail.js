@@ -74,6 +74,8 @@ export function dropQuantity(sourceId,gift){
   const amounts=[0,1,2,3].map(rank=>wolfQuantity(gift.id,rank));
   return '×'+(amounts[0]===amounts[3]?amounts[0]:amounts.join('/')+' theo cấp sói');
 }
+// Phần chỉ rơi cho người đã Trúc Cơ, ghi theo Thường / Khó / Cực hạn.
+export const foundationQuantity=({foundation:{counts}})=>'×'+counts.join('/');
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
@@ -107,6 +109,7 @@ export function describeItem(id,player) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
     for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}% · ${dropQuantity(key,gift)}`);
+    if (source.foundation && sameItem(source.foundation.gift.id,id)) notes.push(`chắc chắn ${foundationQuantity(source)} khi đã Trúc Cơ`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area ?? sourceMaps[key];

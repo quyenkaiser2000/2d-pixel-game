@@ -622,6 +622,25 @@ test('Bí cảnh dùng chung ba rương, thưởng lần đầu từng độ kh�
   assert.equal(await clear(2,4,start+60000),65);
 });
 
+test('Boss bí cảnh cho Tinh theo độ khó, chỉ khi đã Trúc Cơ',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const now=Date.UTC(2026,11,11,6);
+  const {id}=await playerAccount('tinh_ngu_hanh'), {id:low}=await playerAccount('luyen_khi',undefined,{tier:'luyen-khi-9'});
+  async function clear(dungeon,mode,who,day) {
+    const run=`${dungeon}-${mode}-${who}`, at=now+day*86400000;
+    db.prepare('insert into dungeon_runs(id,dungeon_id,expires_at) values (?,?,?)').run(run,dungeon,at+1000);
+    db.prepare('insert into dungeon_rules values(?,?,1,1)').run(run,mode);
+    db.prepare('insert into dungeon_run_members(run_id,account_id,entered_at) values(?,?,?)').run(run,who,at);
+    const [{gifts}]=await store.settleIceDungeon(run,[who],at);
+    return gifts.filter(g=>/alchemy:(tinh-|loi-tuy)/.test(g.id)).map(g=>[g.id.slice(8),g.count]);
+  }
+  for (const [day,[dungeon,gift,counts]] of [['van-moc','tinh-moc',[2,3,4]],['xich-diem','tinh-hoa',[2,3,4]],['dong-bang-mach','tinh-thuy',[2,3,4]],
+    ['kiem-trung','tinh-kim',[2,3,4]],['thien-loi','loi-tuy',[3,5,8]]].entries()) {
+    for (const mode of [0,1,2]) assert.deepEqual(await clear(dungeon,mode,id,day),[[gift,counts[mode]]],dungeon);
+  }
+  assert.deepEqual(await clear('van-moc',0,low,0),[]);
+});
+
 test('Ba bí cảnh mới dùng chung hạn mức với Băng Mạch và chỉ nhận một lần mỗi lượt',async t=>{
   const {store,db,playerAccount}=await fixture(t);
   const {id}=await playerAccount('ba_bi_canh');

@@ -50,7 +50,7 @@ export function createMap(ctx,{tombRelics}) {
       const near=Math.max(0,Math.min(1,(760-Math.hypot(hero.x-altar.x,(hero.y-altar.y)*1.3))/420));
       const scale=zoom({scene:.86-.1*near,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/scale, height=view.height/scale, density=ctx.canvas.width/width;
-      const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*.08},width,height,mapWidth,mapHeight,density);
+      const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*(.08+.07*near)},width,height,mapWidth,mapHeight,density);
       const age=sealClock(room,reduced,performance.now());
       charge+=((room?.open && !room.cleared?1:0)-charge)*Math.min(1,dt*2);
       ctx.save();

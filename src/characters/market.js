@@ -19,6 +19,7 @@ band(2,10,10,'linh-lo da-suong-bi thanh-lien-tu vu-lan hai-diem vo-hai-loa vun-l
 band(3,14,10,'frost moon thorn scale day-hai-dang thuy-tuc-nang sa-thiet xich-sa-thach');
 band(4,18,8,'linh-thiet hoa-tinh hac-dieu-thach giap-xich-nham lam-trieu-sa trieu-ngoc');
 band(6,25,5,'phoi-tai-ren bang-toi-thach hoa-toi-thach tung-moc-chi-tuy sa-giap-hach');
+band(8,32,4,'loi-van-thiet tang-kiem-thiet');
 band(10,40,3,'lien-tam-chau thanh-phong-linh-phan hai-linh-chau an-chuyen-ren phu-ho-ren');
 band(16,64,2,'bang-mach-tinh-hach dung-hoa-tam han-suong-bang-tam cuc-linh-tuy');
 band(25,90,1,'nguyet-hoa-linh-lo vay-con-to');

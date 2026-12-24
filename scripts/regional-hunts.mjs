@@ -31,6 +31,8 @@ const atLanding=(map,state)=>{
 
 export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
   const trial=!!base.trial;
+  // Boss ngoài đồng: người bị thương nó thì nó nhắm xa và chờ như boss bí cảnh, nhưng tự hồi sinh và không đuổi khách qua đường.
+  const field=!!base.field;
   const dragon=base.theme==='storm';
   // Boss có bộ chiêu: mỗi chiêu hồi riêng, giữa hai chiêu có quãng chỉ đánh thường.
   const {rotation}=base;
@@ -40,7 +42,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
   const clear=base.swim?.clear??canWalk;
   const patrol=base.swim?.patrol;
   const travel=base.swim?.move??canWalk;
-  const leash=base.rank==='boss'?430:base.rank==='mini'?220:huntLeash;
+  const leash=base.leash??(base.rank==='boss'?430:base.rank==='mini'?220:huntLeash);
   let kills=0,spawnAt, species=huntStats(base,kills,index);
   const key=species.id+':'+(index+1), radius=dragon?76:base.rank==='boss'?54:radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1,...(base.rotation && {lift:0})};
@@ -183,9 +185,9 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     }
     const nextAttack=species.attacks[attackIndex];
     // Quái bí cảnh bị thương nhắm được mọi người đủ gần để đánh nó, không đứng yên chịu đòn.
-    const wounded=trial && state.hp<species.hp;
+    const wounded=(trial || field) && state.hp<species.hp;
     const reach=wounded ? leash+strikeMargin : leash;
-    const aggro=wounded ? Math.max(strikeRange,reach) : species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
+    const aggro=wounded ? Math.max(strikeRange,reach) : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
     const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
     const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro &&
@@ -294,7 +296,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         state.phase='down';
         if(state.lift)state.lift=0;
         downAt=at;
-        respawnAt=at+(species.elite?75_000:species.leader?45_000:18_000);
+        respawnAt=at+(base.respawn??(species.elite?75_000:species.leader?45_000:18_000));
         const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];
         const shared=trial?[]:allies(teamDamage,player,species.hp).map(a=>Number(a.accountId));
         defeated(species,key,player,[...new Set([...recipients,...shared])],at);
@@ -323,12 +325,12 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     Object.assign(state,{x,y});
   }
 
-  return {key,elite:species.elite,home,tick,hit,melee,pull,stun,slow,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
+  return {key,elite:species.elite,home,sight:field?760:430,tick,hit,melee,pull,stun,slow,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({...state,...(base.swim?.waterAt(state.x,state.y)&&{swimming:true}),x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,
-      ...((trial || species.mutant) && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
-      ...(trial && {duration:state.phase==='windup'?attack.windup:attack.recovery}),
+      ...((trial || field || species.mutant) && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+      ...((trial || field) && {duration:state.phase==='windup'?attack.windup:attack.recovery}),
       index:attackIndex,...(zones && {zones}),x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }
@@ -410,7 +412,7 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
       if (!(await Promise.all(writing.values())).every(Boolean)) return;
     }
   }
-  const nearby=(map,position)=>(byMap.get(map)??[]).filter(hunt=>position && distance(hunt.home,position)<=430);
+  const nearby=(map,position)=>(byMap.get(map)??[]).filter(hunt=>position && distance(hunt.home,position)<=hunt.sight);
   return {tick,flush,nearby,lure:(map,position)=>nearby(map,position).find(hunt=>
     hunt.lureReady() && distance(hunt.home,position)<=100),snapshots:(map,position,now)=>nearby(map,position).map(hunt=>hunt.snapshot(now))};
 }

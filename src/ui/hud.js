@@ -78,7 +78,7 @@ export function bindTargetHud(panel, lockButton, notice) {
   const rank = panel.querySelector('#hud-target-rank');
   const health = panel.querySelector('#target-health');
   const healthBar = health.parentElement;
-  const showHealth = bindMeter(health, panel.querySelector('#target-health-value'));
+  const showHealth = bindMeter(health, panel.querySelector('#target-health-value'),Math.ceil);
   const lockIndicator = panel.querySelector('#hud-lock-state');
   const focus = panel.querySelector('#hud-target-focus');
   const focusName = panel.querySelector('#hud-target-focus-name');

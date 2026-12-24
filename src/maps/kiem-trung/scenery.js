@@ -3,7 +3,7 @@ import {gameFont} from '../../engine/game-font.js';
 import {frames} from './atlas.js';
 
 /* Vẽ cảnh vật cắt từ co-vat.webp. Vật cao che nhân vật thì mờ đi. */
-const signs=new Map([[true,'KIẾM TRỦNG'],[false,'KHÓA KIẾM MÔN']]);
+const signs=new Map([[true,['KIẾM TRỦNG',15]],[false,['KHÓA KIẾM MÔN',11.5]]]);
 export const frameOf=p=>frames[p.kind][p.variant%frames[p.kind].length];
 
 export function covers(p,x,y) {
@@ -33,10 +33,10 @@ export function drawProp(g,p,image,time,{cover=0,charge=0}={}) {
     g.restore();
   }
   if (p.kind==='gate') {
-    g.font=gameFont(Math.round(15*size)); g.textAlign='center';
-    const line=signs.get(p.y>2000);
-    g.fillStyle='#160c10'; g.fillText(line,0,(-h+75)*size+1);
-    g.fillStyle='#ffe3a0'; g.fillText(line,0,(-h+74)*size);
+    const [line,letter]=signs.get(p.y>2000);
+    g.font=gameFont(Math.round(letter*size)); g.textAlign='center';
+    g.fillStyle='#160c10'; g.fillText(line,0,(-h+50)*size+1);
+    g.fillStyle='#ffe3a0'; g.fillText(line,0,(-h+50)*size);
   }
   const flame={lamp:[0,-54,30],forge:[14,-62,92],gate:[0,-h*size+12,38]}[p.kind];
   if (flame && graphics.light) {

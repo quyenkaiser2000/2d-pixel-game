@@ -121,8 +121,8 @@ export const huntCamps=new Map([
     camp('phong-nha-tru','Phong Nha Trư','suong-bi-tru','sa-mac',174,22,12,[[380,1040],[420,1040],[460,1020]]),
     camp('sa-giap-hat','Sa Giáp Hạt','tuyet-dinh-trung','sa-mac',192,24,14,[[540,1020],[500,1040]]),
     camp('sa-giap-thu-linh','Sa Giáp Thủ Lĩnh','tuyet-dinh-trung','sa-mac',735,37,18,[[620,1060]],true),
-    // Boss ngoài đồng cho người đã Trúc Cơ: đứng yên giữa Cổ Thành Vùi Cát, chỉ đánh ai lại gần, hồi sinh sau 10 phút.
-    camp('hau-tho-thach-quan','Hậu Thổ Thạch Quân','sa-giap-thu-linh','sa-mac',62000,430,56,[[460,700]],true,{
+    // Boss ngoài đồng cho người đã Trúc Cơ: đứng yên ở góc đông bắc sau Thạch Phật, chỉ đánh ai lại gần, hồi sinh sau 10 phút.
+    camp('hau-tho-thach-quan','Hậu Thổ Thạch Quân','sa-giap-thu-linh','sa-mac',62000,430,56,[[1180,600]],true,{
       rank:'boss',field:true,scale:3.6,color:'#ffd07a',suggestedTier:'truc-co-1',respawn:600_000,leash:300,aggro:165,
       attacks:bossMoves['sa-mac'],rotation:rotations['sa-mac']})
   ]],
@@ -174,7 +174,7 @@ const skins={
   'thien-loi':{normal:['loi-ngu','tu-dien-chu','van-giap-trung','loi-hat'],elite:'loi-ve',mini:'thien-loi-su',boss:'loi-long'},
   'kiem-trung':{normal:['tan-kiem-linh','thiet-thi','kiem-giap-trung','kiem-vu-nha'],elite:'kiem-no',mini:'thu-mo-tuong',boss:'kiem-khoi'}
 };
-const bossScale={'van-moc':3.31,'xich-diem':3.57,'thien-loi':5.5,'kiem-trung':4.4};
+const bossScale={'van-moc':3.31,'xich-diem':3.57,'thien-loi':5.5,'kiem-trung':3.75};
 for(const trial of trials){
   const moves=packMoves[trial.id];
   const register=(rank,type,art,name,attacks,scale,extra)=>{

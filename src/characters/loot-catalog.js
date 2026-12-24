@@ -42,6 +42,8 @@ export const regionalMaterials=Object.freeze([
   material('hac-dieu-thach','Hắc Diệu Thạch','Dung Nham'),
   material('giap-xich-nham','Giáp Xích Nham','Dung Nham'),
   material('dung-hoa-tam','Dung Hỏa Tâm','Dung Nham'),
+  material('loi-van-thiet','Lôi Văn Thiết','Thiên Lôi Cổ Điện'),
+  material('tang-kiem-thiet','Táng Kiếm Thiết','Kiếm Trủng'),
   material('lam-trieu-sa','Lam Triều Sa','Trấn Vọng Triều · Biển Bắc Minh'),
   material('hai-linh-chau','Hải Linh Châu','Trấn Vọng Triều · Côn Tổ Bắc Minh'),
   material(kunFinMarks,'Ấn Săn Côn','Biển Bắc Minh'),
@@ -55,6 +57,9 @@ const ordinary=(name,main,side,primary=65,secondary=12)=>({
   name,limit:60,window:'hour',separate:[chance(primary,main),chance(secondary,side)]
 });
 const fragment=chance(8,reward('root-fragment','Mảnh Linh Căn'));
+// Phần rơi thêm chỉ dành cho người đã Trúc Cơ. counts theo độ khó Thường / Khó / Cực hạn.
+const foundation=(id,name,...counts)=>Object.freeze({gift:reward('alchemy:'+id,name),counts});
+export const foundationCount=(source,mode=0)=>source.foundation.counts[Math.min(mode,source.foundation.counts.length-1)];
 const leader=(name,core,common,booster,plan)=>({name,limit:4,window:'hour',minShare:.15,
   guaranteed:[core,common],
   separate:[fragment],bonus:[chance(booster.id==='nguyet-hoa-linh-lo'?1:12,booster),chance(3,plan)]
@@ -112,15 +117,26 @@ export const lootSources=Object.freeze({
       chance(20,reward('alchemy:frost','Hàn Tinh Dược'))]
   },
   'van-moc':{name:'Vạn Niên Thụ Yêu',guaranteed:[reward('lien-tam-chau','Liên Tâm Châu'),reward('thanh-lien-tu','Thanh Liên Tử',4),reward('linh-thach','Linh Thạch',20)],
+    foundation:foundation('tinh-moc','Ất Mộc Tinh',2,3,4),
     bonus:[fragment,chance(15,reward('thanh-phong-linh-phan','Thanh Phong Linh Phấn'))]},
   'xich-diem':{name:'Xích Diễm Ma Viên',guaranteed:[reward('dung-hoa-tam','Dung Hỏa Tâm'),reward('hoa-tinh','Hỏa Tinh',4),reward('linh-thach','Linh Thạch',25)],
+    foundation:foundation('tinh-hoa','Bính Hỏa Tinh',2,3,4),
     bonus:[fragment,chance(7,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  'thien-loi':{name:'Cửu Thiên Lôi Long',guaranteed:[reward('hai-linh-chau','Hải Linh Châu'),reward('trieu-ngoc','Triều Ngọc',3),reward('linh-thach','Linh Thạch',30)],
+  'thien-loi':{name:'Cửu Thiên Lôi Long',guaranteed:[reward('hai-linh-chau','Hải Linh Châu'),reward('trieu-ngoc','Triều Ngọc',3),reward('loi-van-thiet','Lôi Văn Thiết',3),reward('linh-thach','Linh Thạch',30)],
+    foundation:foundation('loi-tuy','Lôi Tủy',3,5,8),
     bonus:[fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  'kiem-trung':{name:'Vạn Kiếm Khôi',guaranteed:[reward('tang-kiem-thiet','Táng Kiếm Thiết',3),reward('linh-thiet','Linh Thiết',3),reward('linh-thach','Linh Thạch',30)],
+    foundation:foundation('tinh-kim','Canh Kim Tinh',2,3,4),
+    bonus:[fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  'hau-tho-thach-quan':{name:'Hậu Thổ Thạch Quân',limit:2,minShare:.1,
+    guaranteed:[reward('sa-giap-hach','Sa Giáp Hạch'),reward('xich-sa-thach','Xích Sa Thạch',4),reward('linh-thach','Linh Thạch',15)],
+    foundation:foundation('tinh-tho','Mậu Thổ Tinh',2),
+    bonus:[fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),reward('frost','Hàn tinh',2),reward('linh-thach','Linh Thạch',15),
       reward('alchemy:frost','Hàn Tinh Dược',2)],
+    foundation:foundation('tinh-thuy','Quý Thủy Tinh',2,3,4),
     bonus:[fragment,chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),
       chance(.5,token('kiem-quang-bang-vu','Kiếm Quang Băng Vũ'))]
   },

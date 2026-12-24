@@ -15,7 +15,8 @@ import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterR
 import {fieldSupplyById,supplyEffectBase} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {realmAllows} from '../src/characters/realm.js';
-import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
+import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
+import {lootExchanges, lootSources, rollLoot, foundationCount} from '../src/characters/loot-catalog.js';
 import {alchemyMaterials} from '../src/characters/alchemy.js';
 import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
@@ -59,6 +60,8 @@ export const sqliteLootSchema=`
 `;
 
 const query=(sql,...params)=>({sql,params});
+// Tinh ngũ hành và Lôi Tủy chỉ rơi cho người đã Trúc Cơ.
+const foundationTiers=new Set(cultivationTiers.filter(tier=>tier.realmId==='truc-co').map(tier=>tier.id));
 const materialIds=new Set([...equipmentMaterials,...forgeBoosters].map(({id})=>id));
 const retiredPlans=new Set(studyPlans.filter(plan=>plan.retired).map(plan=>plan.id));
 const availableGifts=row=>JSON.parse(row.gifts).filter(({id})=>!id.startsWith('gear:') && !retiredPlans.has(id));
@@ -90,7 +93,7 @@ function displayReceipts(rows) {
   return separate.sort((a,b)=>a.at-b.at);
 }
 
-export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false,mutant=false,table}={}) {
+export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false,mutant=false,table,mode=0}={}) {
   const source=lootSources[sourceId];
   if (!source || accountId==null) return;
   windowKey??=source.window==='hour' ? 'hour:'+Math.floor(now/3_600_000) : dayAt(now);
@@ -104,6 +107,10 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
     if (Number(row.total)>=source.limit) return;
   }
   const gifts=markerOnly?[]:rollLoot(table??source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
+  if (!markerOnly && source.foundation) {
+    const [character]=yield query('select tier from @characters where account_id=?',accountId);
+    if (foundationTiers.has(character?.tier)) gifts.push({...source.foundation.gift,count:foundationCount(source,mode)});
+  }
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
   // Nhật Vụ: chỉ phần thưởng máy chủ vừa ghi mới được tính tiến độ (đúng một lần cho mỗi sự kiện).
@@ -223,7 +230,7 @@ export function* settleIceDungeon(runId,ids,now,localAdminId) {
       const table={...base,
         guaranteed:base.guaranteed.map(g=>!prior && g.id==='linh-thach'?{...g,count:g.count+config.first}:g),
         bonus:base.bonus.map(g=>({...g,odds:g.odds*(trial?trialModes[mode].rare:config.rare)}))};
-      gifts=yield* putLoot(accountId,event,source,now,runId,{table});
+      gifts=yield* putLoot(accountId,event,source,now,runId,{table,mode});
       if (!gifts) continue;
       if (!prior) yield query('insert into @dungeon_clears (account_id,dungeon_id,mode) values (?,?,?)',accountId,run.dungeon_id,mode);
       if(accountId!==localAdminId)yield* consumeChest(accountId,now,used);

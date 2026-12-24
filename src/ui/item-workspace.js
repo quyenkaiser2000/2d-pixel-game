@@ -5,7 +5,7 @@ import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js
 import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
 import {previewDecompose,forgeBoosters} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
-import {lootExchanges, lootSources} from '../characters/loot-catalog.js';
+import {foundationCount, lootExchanges, lootSources} from '../characters/loot-catalog.js';
 import {huntCamps} from '../maps/regional-hunts.js';
 import {maps} from '../maps/index.js';
 import {materialGradeName} from '../characters/material-grades.js';
@@ -219,7 +219,7 @@ export function bindItemWorkspace(dialog, actions) {
     if (page === 'rewards') return (receipts ?? []).filter(({source}) => tab==='all' || (groups[source]??'hunt')===tab)
       .map(receipt=>entry(receipt.id,lootSources[receipt.source].name,`${receipt.gifts.length} loại vật phẩm`,{receipt,icon:receipt.gifts[0]?.id}));
     if (page === 'hunts') return camps.get(tab).map(camp => {
-      return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
+      return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.field?'Boss ngoài đồng':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
         {camp});
     });
     return lootExchanges.filter(({cost,counter}) => {
@@ -343,10 +343,12 @@ export function bindItemWorkspace(dialog, actions) {
     };
     const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(gift=>drop(gift));
     const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>drop(gift,odds));
+    if (source.foundation) guaranteed.push(drop({...source.foundation.gift,name:'Trúc Cơ · '+source.foundation.gift.name,count:foundationCount(source)}));
     const eligibility=lootEligibility(source);
     if (eligibility) detail.append(node('p',eligibility));
     const suggested=cultivationTiers.find(tier=>tier.id===camp.suggestedTier);
     if (suggested) detail.append(node('p',`Cảnh giới gợi ý · ${suggested.label}`));
+    if (camp.field) detail.append(node('p',`Hồi sinh sau ${camp.respawn/60000} phút · Đứng yên cho tới khi có người lại gần`));
     if (camp.attacks) detail.append(itemList('Chiêu của quái',camp.attacks.map(({name})=>name)));
     if(camp.id==='tuyet-lang')detail.append(node('small','Số lượng theo cấp sói I / II / III / IV'));
     showDrops('Rơi bảo đảm',guaranteed);

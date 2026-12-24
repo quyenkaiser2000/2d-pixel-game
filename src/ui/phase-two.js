@@ -84,7 +84,8 @@ export function bindHuntSettings(camps,onChange) {
       const list=huntChoices();
       if (!list.length) return;
       const distance=([x,y])=>Math.hypot(hero.x-x,hero.y-y);
-      const [x,y]=list.filter(c=>select.value==='nearest'||select.value===c.id)
+      // Boss ngoài đồng chỉ săn khi người chơi tự chọn.
+      const [x,y]=list.filter(c=>select.value==='nearest' ? !c.field : select.value===c.id)
         .flatMap(c=>c.points).sort((a,b)=>distance(a)-distance(b))[0]??[hero.x,hero.y];
       return {x,y,radius:Number(find('hunt-range').value),priority:find('hunt-priority').value,heal:Number(find('hunt-heal').value)};
     }

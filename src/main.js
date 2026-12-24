@@ -3488,7 +3488,7 @@ async function guideToItemPoint(point, hunt) {
   if (point.map!==activeMap && !await travelToMap(point.map)) return;
   if (!game) return;
   if (hunt) {
-    const radius=huntLeash+26;
+    const radius=(hunt.aggro??huntLeash)+26;
     const candidates=hunt.points.flatMap(([x,y])=>Array.from({length:12},(_,index)=>({
       x:Math.round(x+radius*Math.cos(index*Math.PI/6)),y:Math.round(y+radius*Math.sin(index*Math.PI/6))
     }))).filter(({x,y})=>game.world.canWalk(x,y) &&

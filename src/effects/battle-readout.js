@@ -39,6 +39,6 @@ export function drawReadout(ctx,hero,x,y,now,reduced) {
   if (tip) label(tip.text,'#99fff0',0,-42,now-tip.at);
   if (hit) {
     const combo=hit.chain>1?' ×'+hit.chain:'';
-    label((hit.critical?'✦ ':'')+hit.amount+combo,hit.critical?'#ffdb74':'#ffffff',36,-18,now-hit.at,hit.critical ? 1.5 : hit.heavy ? 1.3 : 1);
+    label((hit.critical?'✦ ':'')+Math.max(1,Math.round(hit.amount))+combo,hit.critical?'#ffdb74':'#ffffff',36,-18,now-hit.at,hit.critical ? 1.5 : hit.heavy ? 1.3 : 1);
   }
 }

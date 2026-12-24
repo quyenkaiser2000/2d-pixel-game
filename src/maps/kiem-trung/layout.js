@@ -20,7 +20,8 @@ export const sites=[
   ['Khóa Kiếm Môn',2400,1344,430,208],
   ['Vạn Kiếm Đài',altar.x,altar.y,790,452]
 ];
-export const markers=sites.map(([name,x,y])=>({name,x,y,kind:'site'}));
+// Điểm dẫn đường của Tẩy Kiếm Trì nằm trên đường phía nam hồ, không ở giữa nước.
+export const markers=sites.map(([name,x,y])=>({name,x,y:name==='Tẩy Kiếm Trì'?2872:y,kind:'site'}));
 export function zoneAt(x,y) {
   let best=Infinity, label;
   for (const [name,u,v] of sites) {

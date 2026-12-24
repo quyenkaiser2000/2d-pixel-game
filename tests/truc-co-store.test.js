@@ -74,11 +74,31 @@ async function roundTrip(store, t) {
   assert.equal(last.alchemy.pills['ngung-nguyen-so'], 2);
 }
 
+// Tinh Thổ từ boss Sa Mạc: chỉ người đã Trúc Cơ có, mỗi ngày hai lần.
+async function earthCores(store) {
+  const now = Date.UTC(2026, 11, 20, 3), ids = [];
+  for (const [index, tier] of ['luyen-khi-9', 'truc-co-vien-man'].entries()) {
+    const hash = String(index).repeat(64);
+    const account = await store.openSession('tho_tinh_' + index, {salt:'s', passwordHash:'h'}, hash, Date.now() + 86_400_000);
+    assert.equal((await store.save(hash, 0, {tier, location:{map:'tieu-vu', x:400, y:400}}, undefined, {trusted:true})).status, 200);
+    ids.push(account.id);
+  }
+  const reward = async n => (await store.rewardHuntDefeat('hau-tho-thach-quan', 'da-' + n, ids, now + n)).map(result => result.gifts);
+  const cores = gifts => gifts.filter(gift => gift.id === 'alchemy:tinh-tho').map(gift => gift.count);
+  const [early, late] = await reward(1);
+  assert.ok(early.some(gift => gift.id === 'sa-giap-hach'));
+  assert.deepEqual([cores(early), cores(late)], [[], [2]]);
+  await reward(2);
+  assert.deepEqual(await reward(3), [null, null]);
+}
+
 test('SQLite: dung hợp, Đạo Văn, Tâm Ma và tiến tầng được lưu đủ', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'dao-co-'));
   const store = await openAccountStore(join(dir, 'game.sqlite'));
   t.after(async () => { store.close(); await rm(dir, {recursive:true, force:true}); });
   await roundTrip(store, t);
+  t.mock.restoreAll();
+  await earthCores(store);
 });
 
 test('Postgres: dung hợp, Đạo Văn, Tâm Ma và tiến tầng giống SQLite', {skip:!PGlite && 'pglite chưa cài'}, async t => {
@@ -90,5 +110,8 @@ test('Postgres: dung hợp, Đạo Văn, Tâm Ma và tiến tầng giống SQLit
     await pg.exec(await readFile(new URL(file, migrations), 'utf8'));
   }
   const query = db => async (sql, params) => (await db.query(sql, params)).rows;
-  await roundTrip(openPostgresAccountStore({query:query(pg), transaction:fn => pg.transaction(tx => fn(query(tx)))}), t);
+  const store = openPostgresAccountStore({query:query(pg), transaction:fn => pg.transaction(tx => fn(query(tx)))});
+  await roundTrip(store, t);
+  t.mock.restoreAll();
+  await earthCores(store);
 });

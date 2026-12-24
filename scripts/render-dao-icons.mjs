@@ -1,4 +1,4 @@
-// Vẽ lại icon đan và Tinh của Trúc Cơ: node scripts/render-dao-icons.mjs
+// Vẽ lại icon đan, Tinh và kim loại Huyền cấp của Trúc Cơ: node scripts/render-dao-icons.mjs
 // Lưới 36×36, phóng 3 lần như các viên đan sẵn có trong assets/ui/alchemy.
 import {writeFileSync} from 'node:fs';
 import {encodePng} from './pixel-png.mjs';
@@ -90,6 +90,14 @@ function crystal(p) {
   line(p[0],7,31,28,31);
   line(p[1],9,32,26,32);
 }
+function ingot(p) {
+  poly(p[3],8,13,27,10,31,16,12,20);
+  poly((x,y)=>(x*3+y*5)%17<2?p[1]:p[2],12,20,31,16,30,26,13,31);
+  poly(p[1],8,13,12,20,13,31,6,23);
+  line(p[4],8,13,27,10);
+  line(p[4],12,20,31,16);
+  line(p[0],13,31,30,26);
+}
 function marrow() {
   // Lôi Tủy: tủy sấm đông trong khúc xương rồng.
   const p=hues.storm, bone=palette('4b4664 8a86a6 cfcfe4 f8f7ff');
@@ -113,8 +121,26 @@ for (const [id,[hue,mark]] of Object.entries(pills)) write(id,()=>{
 });
 for (const [id,hue] of Object.entries(shards)) write(id,()=>{ crystal(hues[hue]); });
 write('loi-tuy',marrow);
+write('loi-van-thiet',()=>{
+  // Thỏi thép tím xanh, tia sét chạy nổi trên mặt.
+  const p=palette('1d1a44 37357e 5d62bd 97a6ec e2ecff');
+  ingot(p);
+  for (const [c,d] of [[0x2a2468,1],[gold,0],[white,-1]]) line(c,20,10+d,14,18+d,20,18+d,14,27+d);
+},'loot');
+write('tang-kiem-thiet',()=>{
+  // Khối thép chôn lâu năm còn hằn hình lưỡi kiếm gãy.
+  const p=palette('1a2026 38454d 64767d 9db4b8 e6f4ee'), rust=palette('5c2c1c 9a5230 cf8a4c');
+  ingot(p);
+  for (const [x,y] of [[8,19],[9,20],[10,24],[24,24],[25,23],[26,21],[22,27],[11,26],[27,17]]) { dot(x,y,rust[1]); dot(x+1,y,rust[0]); dot(x,y-1,rust[2]); }
+  poly(0x15323a,18,3,23,9,21,24,15,24,13,9);
+  poly(0x7fe4da,18,5,18,22,16,22,15,9);
+  poly(0x2c9a9c,18,5,21,9,20,22,18,22);
+  line(0xe2fff6,16,9,17,21);
+  line(gold,12,24,24,24);
+  line(amber,13,25,23,25);
+},'loot');
 
-function write(id,draw) {
+function write(id,draw,folder='alchemy') {
   cells=new Array(size*size);
   draw();
   outline();
@@ -124,5 +150,5 @@ function write(id,draw) {
     const c=cells[Math.floor(x/zoom)+Math.floor(y/zoom)*size];
     if (c!==undefined) rgba.set([c>>16,c>>8&255,c&255,255],(x+y*side)*4);
   }
-  writeFileSync(new URL(`../assets/ui/alchemy/${id}.png`,import.meta.url),encodePng(side,side,rgba));
+  writeFileSync(new URL(`../assets/ui/${folder}/${id}.png`,import.meta.url),encodePng(side,side,rgba));
 }

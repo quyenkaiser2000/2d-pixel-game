@@ -15,9 +15,12 @@ import {lootSources} from '../src/characters/loot-catalog.js';
 import {mapLandings} from '../src/maps/travel.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const calm=[0,1,2],rage=[3,2,0,4,1];
 const radiusFor=species=>species.elite?27:species.leader?20:13;
 const leash=huntLeash;
+// Người chơi đánh trúng được quái từ ngoài tầm giữ thêm chừng này, và cách quái không quá strikeRange.
+const strikeMargin=85, strikeRange=320;
+// Quái bí cảnh đang bị thương chỉ bỏ cuộc và hồi máu sau chừng này không còn giao tranh, như Hàn Băng Huyền Thú.
+const trialGraceMs=6500;
 // Vùng an toàn quanh điểm chuyển bản đồ (máy chủ cho đổi bản đồ trong 64 px): quái vùng không nhắm
 // người đứng đây, để vừa tới nơi không bị kéo vào giao tranh và luôn rời bản đồ được.
 export const landingSafeRadius=72;
@@ -29,17 +32,19 @@ const atLanding=(map,state)=>{
 export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
   const trial=!!base.trial;
   const dragon=base.theme==='storm';
-  const readyAt=dragon?new Map():null;
-  const basic=dragon?base.attacks.findIndex(a=>a.basic):-1;
-  let preferBasic=false;
+  // Boss có bộ chiêu: mỗi chiêu hồi riêng, giữa hai chiêu có quãng chỉ đánh thường.
+  const {rotation}=base;
+  const readyAt=rotation?new Map():null;
+  const basic=rotation?base.attacks.findIndex(a=>a.basic):-1;
+  let skillAt=0, leapFrom;
   const clear=base.swim?.clear??canWalk;
   const patrol=base.swim?.patrol;
   const travel=base.swim?.move??canWalk;
   const leash=base.rank==='boss'?430:base.rank==='mini'?220:huntLeash;
   let kills=0,spawnAt, species=huntStats(base,kills,index);
   const key=species.id+':'+(index+1), radius=dragon?76:base.rank==='boss'?54:radiusFor(species);
-  const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
-  let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
+  const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1,...(base.rotation && {lift:0})};
+  let respawnAt=0, deadline=0, hitAt=0, foughtAt=0, castId=0, sequence=0, generation=0, downAt=0, retreatAt=0;
   let attack, impact, zones, attackIndex, enraged=false, tideUntil=0;
   // Freeze all marks at cast time. Overlapping rays and party marks only hit once.
   const contains=point=>zones
@@ -66,8 +71,8 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     sequence=0;
     enraged=false;
     readyAt?.clear();
-    preferBasic=false;
-    Object.assign(state,home,{hp:species.hp,phase:'idle',dx:0,dy:1});
+    skillAt=0;
+    Object.assign(state,home,{...(rotation && {lift:0}),hp:species.hp,phase:'idle',dx:0,dy:1});
     generation++;
   }
 
@@ -103,6 +108,17 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     return true;
   }
 
+  // Lấy đà rồi nhảy tới điểm đã báo, đáp xuống đúng lúc ra đòn.
+  function leap(now) {
+    const air=attack.windup*.45, t=Math.max(0,Math.min(1,1-(deadline-now)/air));
+    const far=distance(leapFrom,impact), reach=far ? Math.max(0,far-34)/far*t : 0;
+    state.x=leapFrom.x+(impact.x-leapFrom.x)*reach;
+    state.y=leapFrom.y+(impact.y-leapFrom.y)*reach;
+    state.lift=4*95*t*(1-t);
+  }
+
+  const rangeOf=skill=>skill.aim ?? (skill.shape==='circle'?skill.reach*.82:skill.reach-7);
+
   function tick(players,now,dt) {
     pace=now<slowUntil ? 1-slowFraction : 1;
     if (!state.hp) { if (!trial && now>=respawnAt && !awaitingReward(key)) reset(now); return; }
@@ -111,14 +127,15 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       state.phase='idle';
     }
     if (state.phase==='windup') {
+      if (attack.leap) leap(now);
       if (now<deadline) return;
       for (const player of players) {
         const {x,y}=player.state;
         if (contains(player.state) &&
             !traceWalk(clear,state.x,state.y,x-state.x,y-state.y).blocked) {
-          const power=dragon?(attack.power??1)*(1+.65*(1-state.hp/species.hp)):1;
-          if(hitPlayer(player,species,power,key,Boolean(attack.aim)) && species.theme==='poison')
-            state.hp=Math.min(species.hp,state.hp+Math.ceil(species.hp*.015));
+          const power=(attack.power??1)*(dragon?1+.65*(1-state.hp/species.hp):1);
+          if(hitPlayer(player,species,power,key,Boolean(attack.aim),castId) && species.theme==='poison')
+            state.hp=Math.min(species.hp,state.hp+Math.ceil(species.hp*(attack.basic?.005:.015)));
           hazardHits.add(player.accountId);
         }
       }
@@ -136,42 +153,46 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         if (attack.linger && deadline-now>attack.recovery-attack.linger) {
           for (const player of players) {
             if (hazardHits.has(player.accountId) || !contains(player.state)) continue;
-            if (hitPlayer(player,species,.55,key,false)) hazardHits.add(player.accountId);
+            if (hitPlayer(player,species,.55,key,false,castId)) hazardHits.add(player.accountId);
           }
         }
         return;
       }
       state.phase='idle';
     }
-    if (dragon && !enraged && state.hp<=species.hp/2) {
+    if (rotation && !enraged && state.hp<=species.hp/2) {
       enraged=true;
-      preferBasic=false;
+      skillAt=now;
       sequence=0;
     }
-    const rotation=enraged?rage:calm;
     let slotIndex=sequence;
     attackIndex=sequence%species.attacks.length;
-    if(dragon){
-      // Re-evaluate while pursuing. A distant player cannot permanently block ranged skills.
+    if(rotation){
+      // Re-evaluate while pursuing. Take the next ready skill that already reaches someone, or walk in for the first one.
       attackIndex=basic;
-      if(!preferBasic || now>=deadline+1000){
-        for(let offset=0;offset<rotation.length;offset++){
-          const candidate=rotation[(sequence+offset)%rotation.length];
-          if((readyAt.get(candidate)??0)>now)continue;
-          attackIndex=candidate;
-          slotIndex=sequence+offset;
-          break;
+      if(now>=skillAt){
+        const order=enraged?rotation.rage:rotation.calm;
+        const near=Math.min(...players.map(p=>distance(p.state,state)));
+        const ready=order.map((_,offset)=>sequence+offset).filter(slot=>(readyAt.get(order[slot%order.length])??0)<=now);
+        const pick=ready.find(slot=>rangeOf(species.attacks[order[slot%order.length]])>=near) ?? ready[0];
+        if(pick!==undefined){
+          attackIndex=order[pick%order.length];
+          slotIndex=pick;
         }
       }
     }
     const nextAttack=species.attacks[attackIndex];
-    const aggro=species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
+    // Quái bí cảnh bị thương nhắm được mọi người đủ gần để đánh nó, không đứng yên chịu đòn.
+    const wounded=trial && state.hp<species.hp;
+    const reach=wounded ? leash+strikeMargin : leash;
+    const aggro=wounded ? Math.max(strikeRange,reach) : species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
     const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
-    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
+    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro &&
         !traceWalk(clear,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
+      if (wounded && now-foughtAt<trialGraceMs) { state.phase='idle'; return; }
       const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
       if (source && distance(state,home)<leash-8) {
         state.phase='chase';
@@ -198,15 +219,16 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       return;
     }
     retreatAt=0;
+    foughtAt=now;
     const gap=distance(state,target);
-    const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
+    const range=rangeOf(nextAttack);
     if (gap>range && !patrol) {
       state.phase='chase';
-      if(dragon){
+      if(rotation){
         state.dx=(target.x-state.x)/gap;
         state.dy=(target.y-state.y)/gap;
       }
-      move(pursuitPoint(state,target,slot,range,travel),dragon?(enraged?202:168):species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
+      move(pursuitPoint(state,target,slot,range,travel),rotation?rotation.speed*(enraged?1.2:1):species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
     if (gap>range) return;
@@ -216,6 +238,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       state.dy=(target.y-state.y)/gap;
     }
     attack=nextAttack;
+    castId++;
     hazardHits.clear();
     impact=attack.aim?{x:target.x,y:target.y}:{x:state.x,y:state.y};
     zones=undefined;
@@ -225,17 +248,25 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         const a=angle+2*Math.PI*i/attack.rays;
         return {...impact,dx:Math.cos(a),dy:Math.sin(a)};
       });
+    } else if (attack.scatter) {
+      // Một điểm dưới chân mục tiêu, các điểm còn lại tản đều quanh đó, chừa khe để né ra.
+      const turn=castId*.9;
+      zones=[{...impact},...Array.from({length:attack.scatter},(_,i)=>{
+        const a=turn+2*Math.PI*i/attack.scatter;
+        return {x:impact.x+attack.spread*Math.cos(a),y:impact.y+attack.spread*Math.sin(a)};
+      })];
     } else if (attack.party) {
-      zones=players.filter(p=>distance(p.state,home)<=leash && distance(p.state,state)<=attack.aim &&
+      zones=players.filter(p=>distance(p.state,home)<=reach && distance(p.state,state)<=attack.aim &&
         !traceWalk(clear,state.x,state.y,p.state.x-state.x,p.state.y-state.y).blocked)
         .map(({state:{x,y}})=>({x,y}));
     }
-    if(dragon){
-      preferBasic=!attack.basic;
-      if(preferBasic){
+    if(rotation){
+      if(!attack.basic){
         readyAt.set(attackIndex,now+attack.cooldown);
+        skillAt=now+attack.windup+attack.recovery+(enraged?rotation.rageGap:rotation.gap);
         sequence=slotIndex+1;
       }
+      if(attack.leap)leapFrom={x:state.x,y:state.y};
     }else sequence++;
     pack.add(key);
     state.phase='windup';
@@ -244,12 +275,12 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
 
   function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+85 || distance(from,state)>320 ||
+        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
         traceWalk(clear,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;
-      hitAt=at;
+      hitAt=foughtAt=at;
       const accountId=Number(player.accountId);
       const dealt=Math.min(state.hp,damage);
       state.hp-=dealt;
@@ -261,6 +292,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       if (!state.hp) {
         releaseAttack();
         state.phase='down';
+        if(state.lift)state.lift=0;
         downAt=at;
         respawnAt=at+(species.elite?75_000:species.leader?45_000:18_000);
         const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];

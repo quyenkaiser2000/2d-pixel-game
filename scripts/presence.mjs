@@ -69,6 +69,7 @@ import {arenaTargetAt, dodgesDomainControl, meleeTargetAt, observeGroundDash} fr
 import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
 import {iceVeinMapId} from '../src/maps/dong-bang-mach/layout.js';
 import {createIcePassage} from './pve-ice-passage.mjs';
+import {createIcePacks} from './pve-ice-packs.mjs';
 import {seaMapId} from '../src/maps/bac-minh/layout.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {absorbFoundationShield, castFoundationEffect, clearFoundation, foundationSkills, foundationSwift, foundationValues, interruptFoundationHeal, tickFoundation} from '../src/skills/foundation-skills.js';
@@ -231,7 +232,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function createIceEncounter(preview=false,mode=0,size=1) {
     const damageByRoom=new Map();
     const ice=createIcePassage();
-    const encounter={ice};
+    const encounter={ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:huntOptions.hitPlayer,
+      multiplier:huntOptions.playerMultiplier,onGuardian:ice.openMine})};
     encounter.boss=createIceBoss({mode,size,
       onHitPlayer(player,damage,now,_kind,attackId) {
         if (player.safeUntil>now) return 'protected';
@@ -296,9 +298,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (existing) return existing;
     // Mỗi lượt bí cảnh (một tổ đội) có boss và dơi riêng.
     const plan=trialById.get(map);
-    const {boss,bats,batPending,ice}=plan?{bats:[]}:createIceEncounter(run.preview===true,run.mode,run.size);
+    const {boss,bats,batPending,ice,packs}=plan?{bats:[]}:createIceEncounter(run.preview===true,run.mode,run.size);
     const room={id:run.id,revives:run.revives,mode:run.mode,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
-      attackers:new Set(),batRewards:[],boss,bats,batPending,ice};
+      attackers:new Set(),batRewards:[],boss,bats,batPending,ice,packs};
     if(plan)room.trial=createTrialRoom(plan,room,run.size??1,huntOptions.hitPlayer,huntOptions.playerMultiplier,
       message=>{for(const [ws,p] of players)if(p.dungeonRoom===room)send(ws,{t:'social',lobbyNotice:message});});
     room.canWalk=(room.trial??ice).canWalk;
@@ -1203,10 +1205,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});
       }
     },
-    hitPlayer(player,species,multiplier=1,key,projectile) {
+    hitPlayer(player,species,multiplier=1,key,projectile,castId) {
       if (player.safeUntil>Date.now() || player.state.da || player.state.j?.[0]>7) return;
+      // Kiếm Khí Hộ Thể đỡ trọn một lần ra đòn của quái và boss bí cảnh, như ở Động Băng Mạch.
+      if (species.trial && guarded({id:key,name:species.name},player,`trial:${key}:${castId}`,Date.now())) return false;
       const damage=calculateHitDamage(multiplier,species.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
-      const element=species.trial?({'van-moc':'poison','xich-diem':'heat'})[species.trial]:species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
+      const element=species.trial?({'van-moc':'poison','xich-diem':'heat',[iceVeinMapId]:'cold'})[species.trial]:species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
         ['sa-giap-hat','nguyet-anh-chu'].includes(species.id)?'poison':undefined;
       if (!hurt(player,damage,element,key,projectile)) return false;
       player.huntHurt={name:species.name,at:Date.now()};
@@ -1304,7 +1308,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if(player.map===tideId)return !!position&&player.accountId!=null&&!player.health.deadUntil&&invasion.running;
     if(player.dungeonRoom?.trial)return !!position && player.accountId!=null && !player.health.deadUntil;
     return map && bossEncounter(player) && player.accountId!=null && !player.health.deadUntil && position &&
-      (map.arena(position.x,position.y) || player.dungeonRoom && inIceBatCamp(position.x,position.y));
+      (map.arena(position.x,position.y) || player.dungeonRoom && (inIceBatCamp(position.x,position.y) || player.dungeonRoom.packs.near(position)));
   }
 
   function* pveEncounters(player,position=player.state) {
@@ -1318,9 +1322,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       for(const encounter of player.dungeonRoom.trial.nearby(position))yield {key:encounter.key,encounter};
       return;
     }
-    const {arena,boss}=sharedPveMaps.get(player.map);
+    const {arena,boss}=sharedPveMaps.get(player.map), room=player.dungeonRoom;
+    if (room) for (const encounter of room.packs.nearby(position)) yield {key:encounter.key,encounter};
     if (arena(position.x,position.y)) yield {key:boss.id,encounter:bossEncounter(player)};
-    else for (const encounter of player.dungeonRoom.bats) yield {key:encounter.id,encounter};
+    else if (inIceBatCamp(position.x,position.y)) for (const encounter of room.bats) yield {key:encounter.id,encounter};
   }
 
   function startSkillCooldown(player,key,duration,now) {
@@ -1405,7 +1410,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const target=encounter.target(center);
       if (!target || !areaSamples(center,target,target.radius).some(point=>elementBurstContains(center,point))) continue;
       if (encounter.hit(player,convergence.damage,now,{direct:false,from:center})) {
-        if (iceBatIds.includes(key)) encounter.stun(now,convergence.stunMs);
+        if (player.dungeonRoom) encounter.stun?.(now,convergence.stunMs);
         markCombat(player,now);
       }
     }
@@ -2685,6 +2690,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       for (const player of living) encounter.ice.advance(player.state);
       encounter.boss.tick(tickMs/1000,now,living.filter(({state})=>arena(state.x,state.y)));
       const camp=living.filter(({state})=>inIceBatCamp(state.x,state.y));
+      encounter.packs.tick(tickMs/1000,now,living);
       for(const bat of encounter.bats) bat.tick(tickMs/1000,now,camp);
     };
     for (const [id,room] of dungeonRooms) {
@@ -2954,7 +2960,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
          tide:player.map===tideId?invasion.snapshot(player,now,true):undefined,
          trial:trial?.progress,
-         hunts:trial && player.state?trial.mobs.filter(m=>Math.hypot(m.x-player.state.x,m.y-player.state.y)<700):hunts.snapshots(player.map,player.state,now),
+         hunts:trial && player.state?trial.mobs.filter(m=>Math.hypot(m.x-player.state.x,m.y-player.state.y)<700):room?.packs && player.state?room.packs.snapshots(player.state,now):hunts.snapshots(player.map,player.state,now),
          iceBoss:room?.boss && {...room.boss.snapshot(now),mode:room.mode,revives:room.revives},
          iceBats:trial?undefined:batsByRoom.get(room),
         kunBoss:player.map===seaMapId ? kunSnapshot : undefined,

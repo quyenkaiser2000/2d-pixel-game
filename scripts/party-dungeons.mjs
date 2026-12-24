@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {dungeons,difficultyModes,dailyChests} from '../src/maps/dungeons.js';
+import {dungeons,difficultyModes,dailyChests,dungeonMinutes} from '../src/maps/dungeons.js';
 import {iceVeinMapId,mapHeight as iceHeight} from '../src/maps/dong-bang-mach/layout.js';
 import {admissionDuration,dungeonView,dungeonDay} from './dungeon-admission.mjs';
 
@@ -280,7 +280,7 @@ export function* managePartyDungeons(accountId,{action,id,mode:requested,deadlin
     event.started=true;
     const runId=randomUUID();
     yield query('insert into @dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)',
-      runId,partyId,id,now+(listed.minutes?listed.minutes*60000:admissionDuration));
+      runId,partyId,id,now+(listed.minutes?dungeonMinutes(listed,mode)*60000:admissionDuration));
     yield query('insert into @dungeon_rules (run_id,mode,revives,team_size) values (?,?,?,?)',runId,mode,difficultyModes[mode].revives,members.length);
     for (const memberId of event.ids) {
       yield query('insert into @dungeon_run_members (run_id,account_id) values (?,?)',runId,memberId);

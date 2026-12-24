@@ -1,4 +1,4 @@
-import {canCrossIce,canWalk,iceCheckpoint,iceCrystal,iceStageAt,spawn} from '../src/maps/dong-bang-mach/layout.js';
+import {canCrossIce,canWalk,iceCheckpoint,iceStageAt,spawn} from '../src/maps/dong-bang-mach/layout.js';
 import {iceBatIds} from '../src/maps/dong-bang-mach/bat-rules.js';
 
 // One passage per dungeon run. Roost identities outlive respawns, separately
@@ -9,10 +9,12 @@ export function createIcePassage() {
   const walk=(x,y)=>canCrossIce(x,y,progress);
 
   function advance({x,y}) {
-    if (!progress.crystal && Math.hypot(x-iceCrystal.x,y-iceCrystal.y)<=115) progress.crystal=true;
     if (!progress.camp && progress.bats===iceBatIds.length &&
       (Math.hypot(x-iceCheckpoint.x,y-iceCheckpoint.y)<420 || iceStageAt(x,y)>=6)) progress.camp=true;
   }
+
+  // Hạ boss phụ canh mỏ thì phong ấn thứ nhất mở.
+  function openMine() { progress.crystal=true; }
 
   function defeat(id) {
     if (!progress.crystal || !iceBatIds.includes(id)) return;
@@ -31,6 +33,6 @@ export function createIcePassage() {
     advance(position);
   }
 
-  return {progress,canWalk:walk,advance,defeat,restore,
+  return {progress,canWalk:walk,advance,defeat,openMine,restore,
     reentry:()=>progress.camp ? {...iceCheckpoint} : {x:spawn[0],y:spawn[1]}};
 }

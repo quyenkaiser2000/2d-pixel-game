@@ -68,7 +68,7 @@ test('Xích Diễm · 25 bãi, hai hộ pháp và một boss dùng chung địa 
   for(let pack=0;pack<25;pack++)assert.equal(slots.filter(s=>s.pack===pack&&s.rank==='normal').length,2);
 });
 
-test('Ma Viên · báo trước đủ ba chiêu và để lại vùng lửa gây sát thương',()=>{
+test('Ma Viên · báo trước đủ bốn chiêu và để lại vùng lửa gây sát thương',()=>{
   const plan=trialById.get('xich-diem'),hits=[];
   const room=createTrialRoom(plan,{mode:0,expiresAt:900000},1,(p,s,power)=>hits.push([p.accountId,power]),()=>1,()=>{});
   const player={accountId:1,health:{},stats:{defense:20}};
@@ -81,15 +81,19 @@ test('Ma Viên · báo trước đủ ba chiêu và để lại vùng lửa gây
   }
   player.state={x:boss.x-100,y:boss.y};
   const moves=new Set(),party=[player];
-  for(let i=0;i<145;i++){
+  for(let i=0;i<700&&moves.size<4;i++){
     room.tick(.05,now+=50,party);
     const m=room.snapshot(now).mobs[0];
+    if(m.attack && huntSpecies.get(m.species).attacks[m.attack.index].basic)continue;
     if(m.phase==='windup')moves.add(huntSpecies.get(m.species).attacks[m.attack.index].name);
-    if(m.phase==='recovery'&&m.attack.index===2&&party.length===1)
-      party.push({...player,accountId:2});
   }
-  assert.deepEqual([...moves],plan.moves);
-  assert.deepEqual(hits,[[1,1],[1,1],[1,1],[2,.55]]);
+  for(let i=0;i<60;i++){
+    room.tick(.05,now+=50,party);
+    if(room.snapshot(now).mobs[0].phase==='recovery'&&party.length===1)party.push({...player,accountId:2});
+  }
+  assert.deepEqual([...moves],['Liệt Hỏa Quyền','Ma Viên Giáng','Địa Chấn','Nham Thạch Bạo']);
+  assert.ok(hits.some(([id,power])=>id===1 && power===1));
+  assert.ok(hits.some(([id,power])=>id===2 && power===.55),'Người tới sau vẫn bị lửa còn lại gây sát thương');
 });
 test('Xích Diễm · chặn lan can và góc trụ, giữ lối giữa thông cả hai đầu',()=>{
   for(const [x,y,w,h] of bridges){

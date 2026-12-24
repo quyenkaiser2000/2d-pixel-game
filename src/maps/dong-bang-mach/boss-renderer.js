@@ -1,12 +1,14 @@
 import {drawIceRitual} from './ice-ritual.js';
 import {drawBossLockRing} from '../../net/boss-lock.js';
-import {clamp,ellipse,pixel} from '../../engine/pixels.js';
+import {bossShadow,bossTitle} from '../boss-title.js';
+import {clamp,pixel} from '../../engine/pixels.js';
 import {presence} from '../../net/presence.js';
 import {iceBoss} from './boss-rules.js';
 import {rooms} from './layout.js';
 
 const frameWidth=336, frameHeight=184, frameBase=175;
 const runFrames=[0,1,2,1];
+const attackTips={swipe:'Quét vuốt · Lùi xa',charge:'Lao húc · Né ngang',leap:'Nhảy bổ · Rời vòng'};
 
 function poseFor({phase,attack,gait},age) {
   if (phase==='chase' || phase==='charge') return [runFrames[Math.floor(gait/27)%runFrames.length],0];
@@ -128,7 +130,7 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
 
   function draw(ctx,time,entryAge=-1) {
     if (!state || !image || (!state.hp && state.respawnMs<43_000)) return;
-    const {x,y,lift,facing,phase,flash,hp}=state;
+    const {x,y,lift,facing,phase,flash,hp,attack}=state;
     const moving=phase==='chase'||phase==='charge';
     const pose=hp && motion && poseFor(state,phaseAge(time));
     const wave=reducedEffects.matches?0:Math.sin(time*3);
@@ -136,8 +138,7 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
     const shadow=Math.max(.48,1-lift/280);
     ctx.save();
     ctx.globalAlpha=(hp?1:fall)*shadow;
-    ellipse(ctx,'#0d2b457d',x,y+4,95*shadow,22*shadow);
-    ellipse(ctx,'#132d4749',x,y+7,110*shadow,27*shadow);
+    ctx.save();ctx.translate(x,y);bossShadow(ctx,104,lift);ctx.restore();
     drawBossLockRing(ctx,x,y,iceBoss.hitRadius,iceBoss.hitRadius,time);
     ctx.globalAlpha=hp?1:fall;
     if(phase==='idle'&&!reducedEffects.matches&&entryAge>=0&&entryAge<1.15){
@@ -153,11 +154,17 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
       ctx.drawImage(motion,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
         -frameWidth/2,9-frameBase,frameWidth,frameHeight);
     } else {
-      const w=295+wave*2;
-      const h=w*image.height/image.width*(.52+fall*.48);
-      ctx.drawImage(image,-w*.56,-h+9,w,h);
+      // Nhịp thở là nhích một điểm ảnh, không co giãn hình.
+      const w=image.width,h=Math.round(image.height*(.52+fall*.48))+Math.round(wave*.7);
+      ctx.drawImage(image,-Math.round(w*.56),-h+9,w,image.height*(.52+fall*.48));
     }
     ctx.restore();
+    if (hp && !(entryAge>=0 && entryAge<1.15)) {
+      const cast=phase==='windup' && attackTips[attack?.kind];
+      ctx.save();ctx.translate(Math.round(x),Math.round(y-lift));
+      bossTitle(ctx,{name:iceBoss.name,hp,maxHp:state.maxHp,rage:state.enraged,light:'#e4f8ff',bar:'#5cc4ff',top:-216,tip:cast});
+      ctx.restore();
+    }
     if (hp && moving && !reducedEffects.matches) {
       for (let i=0;i<8;i++) {
         const t=(time*(phase==='charge'?3.5:2)+i/8)%1;

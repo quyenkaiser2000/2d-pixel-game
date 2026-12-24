@@ -15,11 +15,11 @@ test('Băng Mạch khóa đúng hai cửa, ghi nhận từng ổ dơi một lầ
   assert.ok(run.canWalk(mine.x,mine.y+60));
   assert.ok(!run.canWalk(mine.x,mine.y-60));
   assert.deepEqual(run.reentry(),{x:spawn[0],y:spawn[1]});
-  run.advance({x:iceCrystal.x-116,y:iceCrystal.y});
+  run.advance(iceCrystal);
   run.defeat(iceBatIds[0]);
   run.advance(iceCheckpoint);
   assert.deepEqual(run.progress,{crystal:false,bats:0,camp:false});
-  run.advance({x:iceCrystal.x-115,y:iceCrystal.y});
+  run.openMine();
   assert.equal(moveMine().blocked,false);
   assert.equal(traceWalk(run.canWalk,mine.x,mine.y-60,0,120).blocked,false);
   run.defeat(iceBatIds[0]);
@@ -52,6 +52,7 @@ test('Đi từ điểm xuất phát tới hồ theo đường lát đá, không 
   for(const [x,y] of road.slice(start)){
     assert.ok(run.canWalk(x,y),`Không đến được ${x},${y}`);
     run.advance({x,y});
+    if(x===iceCrystal.x && y===iceCrystal.y)run.openMine();
     if(Math.hypot(x-bats.x,y-bats.y)<40 && run.progress.bats===0){
       assert.ok(run.progress.crystal);
       for(const id of iceBatIds){
@@ -83,6 +84,6 @@ test('Vảy Hàn Tinh nằm trong Hang Dơi Hàn Dực và có thể tiếp cậ
   assert.ok(inIceBatCamp(site.x,site.y) && canWalk(site.x,site.y));
   const run=createIcePassage();
   assert.equal(run.canWalk(site.x,site.y),false);
-  run.advance(iceCrystal);
+  run.openMine();
   assert.equal(run.canWalk(site.x,site.y),true);
 });

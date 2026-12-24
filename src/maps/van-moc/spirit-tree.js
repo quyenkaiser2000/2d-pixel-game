@@ -234,8 +234,8 @@ function reveal(g,x,y,boss){
   // At the flanks, crossing the depth plane only touches the very tips.
   // Bring the cutaway in gradually instead of popping an entire root away.
   g.globalAlpha=clamp((foot-y)*scale/68,0,1);
-  g.translate(x,y-(boss?66:32)/scale);
-  g.scale((boss?173:130)/scale,(boss?151:112)/scale);
+  g.translate(x,y-(boss?103:32)/scale);
+  g.scale((boss?270:130)/scale,(boss?236:112)/scale);
   const fade=g.createRadialGradient(0,0,0,0,0,1);
   fade.addColorStop(0,'#000');
   fade.addColorStop(.43,'#000000f9');

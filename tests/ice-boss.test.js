@@ -9,13 +9,13 @@ const fighter=(x,y,attack=64)=>({
   name:'Thanh Vân',state:{x,y},health:{hp:300,deadUntil:0},stats:{attack,defense:20}
 });
 
-function resolveSecondBite(boss, players) {
-  for(let now=1000;now<5000;now+=66) {
+function resolveThirdBite(boss, players) {
+  for(let now=1000;now<8000;now+=66) {
     boss.tick(.066,now,players);
     const state=boss.snapshot(now);
-    if (state.phase==='recovery' && state.attack?.kind==='bite' && state.attack.id===2) return now;
+    if (state.phase==='recovery' && state.attack?.kind==='bite' && state.attack.id===3) return now;
   }
-  assert.fail('Boss chưa thực hiện hai đòn cắn thường');
+  assert.fail('Boss chưa thực hiện ba đòn cắn thường');
 }
 
 test('Boss chạy đến người chơi, cắn thường rồi mới lao và hướng lao giữ nguyên',()=>{
@@ -26,14 +26,14 @@ test('Boss chạy đến người chơi, cắn thường rồi mới lao và hư
   boss.tick(.066,934,[front,escape]);
   assert.equal(boss.snapshot(934).phase,'chase');
   assert.ok(boss.snapshot(934).x<x);
-  const secondBite=resolveSecondBite(boss,[front,escape]);
-  assert.deepEqual(verdicts.map(({kind,player})=>[kind,player]),[['bite',front],['bite',front]]);
-  const position=boss.snapshot(secondBite);
+  const thirdBite=resolveThirdBite(boss,[front,escape]);
+  assert.deepEqual(verdicts.map(({kind,player})=>[kind,player]),[['bite',front],['bite',front],['bite',front]]);
+  const position=boss.snapshot(thirdBite);
   front.state.x=position.x-330;
   escape.state={x:position.x-340,y:y+10};
   let cast;
-  let time=secondBite+66;
-  for (;time<secondBite+2000;time+=66) {
+  let time=thirdBite+66;
+  for (;time<thirdBite+2000;time+=66) {
     boss.tick(.066,time,[front,escape]);
     cast=boss.snapshot(time);
     if (cast.phase==='windup' && cast.attack.kind==='charge') break;
@@ -70,8 +70,8 @@ test('Boss giữ tên và hướng nhắm từ lúc báo vồ đến hết đòn
   original.name='Người đầu';
   const other=fighter(x+35,y);
   other.name='Người đến sau';
-  const secondBite=resolveSecondBite(boss,[original]);
-  const start=secondBite+iceBoss.bite.recovery;
+  const thirdBite=resolveThirdBite(boss,[original]);
+  const start=thirdBite+iceBoss.bite.recovery;
   boss.tick(.066,start,[original]);
   const state=boss.snapshot(start);
   assert.equal(state.attack.kind,'swipe');
@@ -132,10 +132,10 @@ test('Độ khó và quy mô đội đổi máu, nhịp tuyệt kỹ và ngưỡ
   assert.equal(hard.snapshot(0).maxHp,9072);
   assert.equal(extreme.snapshot(0).maxHp,17136);
   for(const boss of [normal,hard]){
-    for(let now=100;now<=1130;now+=10)boss.tick(.01,now,[hero]);
+    for(let now=100;now<=2380;now+=10)boss.tick(.01,now,[hero]);
   }
-  assert.equal(hard.snapshot(1130).attack?.kind,'swipe');
-  assert.notEqual(normal.snapshot(1130).attack?.kind,'swipe');
+  assert.equal(hard.snapshot(2380).attack?.kind,'swipe');
+  assert.notEqual(normal.snapshot(2380).attack?.kind,'swipe');
   assert.equal(extreme.snapshot(0).enraged,false);
   extreme.hit(hero,1,300,{reflected:8600});
   assert.equal(extreme.snapshot(300).enraged,true);
@@ -206,7 +206,7 @@ test('Solo vượt tụ trận, chỉ mức Khó và Cực hạn lặp chiêu, m
     const end=150+iceBoss.shelter.windup;
     boss.tick(.05,end,[a]);
     assert.equal(boss.snapshot(end).phase,'broken');
-    const repeat=end+(mode===2?15000:22000);
+    const repeat=end+(mode===2?22000:28000);
     boss.tick(.05,repeat,[a]);
     assert.equal(boss.snapshot(repeat).attack?.kind,mode?'shelter':'bite');
     boss.tick(.05,repeat+6600,[]);

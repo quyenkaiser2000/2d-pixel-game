@@ -21,7 +21,7 @@ test('Lôi Long · ngưỡng nửa máu, khe né giữa sáu tia, dấu sét kh�
     return room.snapshot(now).mobs[0];
   };
   const [dragon]=room.nearby(home);
-  assert.equal(dragon.snapshot(now).maxHp,113889);
+  assert.equal(dragon.snapshot(now).maxHp,80000);
   dragon.hit(a,1,now,{reflected:plan.hp/2});
   const star=step(50);
   assert.equal(star.attack.index,3);
@@ -30,11 +30,17 @@ test('Lôi Long · ngưỡng nửa máu, khe né giữa sáu tia, dấu sét kh�
   const end=step(star.attack.remaining);
   assert.deepEqual(hits.map(h=>h[0]),[1]);
   assert.ok(hits[0][1]>1.5);
+  hits.length=0;
   function afterClaw(previous){
-    const claw=step(previous.attack.remaining);
-    assert.ok(moves[claw.attack.index].basic);
-    const rest=step(claw.attack.remaining);
-    return step(rest.attack.remaining);
+    // Sau mỗi chiêu là vài đòn đánh thường rồi mới tới chiêu kế.
+    let next=step(previous.attack.remaining),claws=0;
+    while(moves[next.attack.index].basic){
+      claws++;
+      const rest=step(next.attack.remaining);
+      next=step(rest.attack.remaining);
+    }
+    assert.ok(claws>=2);
+    return next;
   }
   const marks=afterClaw(end);
   assert.equal(marks.attack.index,2);
@@ -42,8 +48,9 @@ test('Lôi Long · ngưỡng nửa máu, khe né giữa sáu tia, dấu sét kh�
   const locked=marks.attack.zones[1].x;
   b.state.x=home.x-145;
   assert.equal(marks.attack.zones[1].x,locked);
+  hits.length=0;
   const impact=step(marks.attack.remaining);
-  assert.deepEqual(hits.map(h=>h[0]),[1,1,1]);
+  assert.deepEqual(hits.map(h=>h[0]),[1]);
   const dash=afterClaw(impact);
   assert.equal(dash.attack.index,0);
   const dashEnd=step(dash.attack.remaining);
@@ -81,12 +88,12 @@ test('Lôi Long · sáu dáng bay và các khung thi triển theo thời gian c�
 for(const mode of [0,1,2])test('Lôi Long · đánh thường và hồi chiêu độc lập ở mức '+mode,()=>{
   const room=createTrialRoom(plan,{preview:true,mode},1,()=>true,()=>1,()=>{});
   const [boss]=room.nearby(home),hero=player(1,80);
-  assert.equal(boss.snapshot(0).attackPower,[500,650,850][mode]);
-  assert.equal(boss.snapshot(0).defense,[222,266,333][mode]);
+  assert.equal(boss.snapshot(0).attackPower,[600,780,1020][mode]);
+  assert.equal(boss.snapshot(0).defense,[60,72,90][mode]);
   const last=new Map(),repeated=new Set();
   let phase,needBasic=false,count=0;
-  for(let now=1000;now<=71000;now+=50){
-    if(now===21000){
+  for(let now=1000;now<=91000;now+=50){
+    if(now===31000){
       boss.hit(hero,1,now,{reflected:Math.ceil(boss.snapshot(now).maxHp/2)});
       needBasic=false;
     }

@@ -190,7 +190,7 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(field('source'),practiceSource(player,pool));
     const nextTier = plan?.next;
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
-      player.tier===falseCoreTier && !fusing ? 'Đã đạt cảnh giới cao nhất hiện tại. Vẫn có thể dung hợp thêm hành ở bảng Linh căn.' :
+      player.tier===falseCoreTier && !fusing ? 'Đã đạt cảnh giới cao nhất hiện tại.'+(player.spiritRoots.rootIds.length<5 ? ' Vẫn có thể dung hợp thêm hành ở bảng Linh căn.' : '') :
       layer && !ready ? layerState(player, plan, {pool, pills, active, meditating, onFusion}) :
       layer ? `Đủ điều kiện ${plan.falseCore ? 'ngưng Giả Đan' : `lên ${nextTier.label}`}.` :
       ready ? (firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : atMax ? `Đủ điều kiện đột phá ${nextTier.label}.` : `Linh căn ${rootName(plan.element)} đủ điều kiện lên tầng ${nextTier.level}.`) :

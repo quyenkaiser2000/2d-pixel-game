@@ -127,7 +127,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
+        image.src=tomb && !boss?new URL('../../assets/maps/kiem-trung/yeu-thu.webp?v=3dea4b8',import.meta.url).href:
+          atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
           boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
       }

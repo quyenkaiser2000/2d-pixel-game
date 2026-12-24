@@ -157,6 +157,13 @@ const purgeLoot=()=>Promise.resolve().then(()=>accounts.purgeLoot(Date.now()))
 void purgeLoot();
 const lootMaintenance=setInterval(purgeLoot,60*60_000).unref();
 server.on('close', () => { clearInterval(lootMaintenance);void presence.close().finally(accounts.close); });
+// Lỗi nền không ai bắt chỉ ghi log. Lỗi lọt qua mọi lớp chặn thì lưu thưởng, vị trí và Máu rồi mới dừng, để Railway bật lại.
+process.on('unhandledRejection',error=>console.error('Lỗi nền chưa được bắt',error));
+process.once('uncaughtException',error=>{
+  console.error('Lỗi nặng, máy chủ lưu dữ liệu rồi dừng',error);
+  setTimeout(()=>process.exit(1),5000);
+  void presence.close().finally(()=>process.exit(1));
+});
 for (const signal of ['SIGINT','SIGTERM']) {
   process.once(signal, () => {
     // Close WebSockets and start the final HP writes before the HTTP listener shuts down.

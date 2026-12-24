@@ -5,21 +5,22 @@ import {test} from 'node:test';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
+import {dungeons} from '../src/maps/dungeons.js';
+import {iceVeinMapId} from '../src/maps/dong-bang-mach/layout.js';
+import {icePackSpawns} from '../src/maps/dong-bang-mach/pack-rules.js';
 import {swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {swordSweepEffect,swordSweepSkill} from '../src/skills/sword-sweep.js';
 import {convergence,fiveElements} from '../src/skills/five-elements.js';
 
-const m='xich-diem';
-
-async function enter(t,attack) {
+async function enter(t,attack,{m='xich-diem',sword}={}) {
   let offset=0;
   const actualNow=Date.now.bind(Date);
   t.mock.method(Date,'now',()=>actualNow()+offset);
-  const {x,y}=trialSpawns(trialById.get(m)).find(s=>s.rank==='elite');
+  const {x,y}=m===iceVeinMapId?icePackSpawns()[0]:trialSpawns(trialById.get(m)).find(s=>s.rank==='elite');
   const position={x,y:y+45};
   const server=createServer();
   const presence=attachPresence(server,()=>({accountId:1,name:'a',play:{},cultivationPoints:11,location:{map:m,...position},
-    learnedSkills:[swordGuardSkillId,swordSweepSkill.id],stats:{attack,defense:5,maxHp:900000,maxQi:120,maxStamina:120},
+    learnedSkills:[swordGuardSkillId,swordSweepSkill.id],sword,stats:{attack,defense:5,maxHp:900000,maxQi:120,maxStamina:120},
     spiritRoots:{awakened:true,convergenceAwakened:true,rootIds:fiveElements.map(({id})=>id)}}),
   {play:async()=>({status:200}),enterDungeonRun:async()=>true,
     dungeonRun:async()=>({id:'run',mode:0,size:1,revives:5,expiresAt:Date.now()+3_600_000,position})});
@@ -42,11 +43,11 @@ async function enter(t,attack) {
   await wait(100);
   pose();
   await next(e=>e.hunts?.length);
-  return {send,next,pose,inbox,skip:ms=>{offset+=ms;}};
+  return {m,send,next,pose,inbox,skip:ms=>{offset+=ms;}};
 }
 
 test('Kiếm Khí Hộ Thể đỡ đòn của quái bí cảnh',async t=>{
-  const {send,next,inbox}=await enter(t,5);
+  const {m,send,next,inbox}=await enter(t,5);
   send({t:'grc',m});
   const broke=await next(e=>e.t==='grd' && e.broke);
   assert.match(broke.by,/^xich-diem-/);
@@ -54,7 +55,7 @@ test('Kiếm Khí Hộ Thể đỡ đòn của quái bí cảnh',async t=>{
 });
 
 test('Ngũ Hành nổ làm choáng quái bí cảnh',async t=>{
-  const {send,next,pose,inbox,skip}=await enter(t,1);
+  const {m,send,next,pose,inbox,skip}=await enter(t,1);
   for (let c=1;c<=5;c++) {
     skip(swordSweepSkill.cooldown*1000+100);
     pose();
@@ -71,4 +72,24 @@ test('Ngũ Hành nổ làm choáng quái bí cảnh',async t=>{
   skip(swordSweepEffect.stunMs/2);
   inbox.length=0;
   await next(e=>e.hunts?.some(h=>h.phase==='stunned'),400);
+});
+
+// Lỗi từng làm sập máy chủ: mưa kiếm nổ từ chiêu không thuộc Kiếm Đạo, mọi phòng bí cảnh mất và người chơi phải đánh lại từ đầu.
+for (const {id,name} of dungeons.values()) test(name+': mưa kiếm nổ từ chiêu thường, phòng vẫn chạy tiếp',async t=>{
+  const {m,send,next,pose,skip}=await enter(t,1,{m:id,sword:{dao:'khi',passives:[]}});
+  let rain;
+  for (let c=1;c<=7 && !rain;c++) {
+    skip(swordSweepSkill.cooldown*1000+100);
+    pose();
+    await wait(80);
+    send({t:'sword-sweep',m,c,ax:0,ay:-1000});
+    await wait(80);
+    skip(swordSweepEffect.strikeAt*1000+35);
+    rain=await next(e=>e.t==='dao-status' && e.rain,250).catch(()=>undefined);
+  }
+  assert.ok(rain,'chưa tích đủ tầng để nổ mưa kiếm');
+  skip(200);
+  await wait(150);
+  // Sau trận mưa, máy chủ vẫn gửi nhịp mới và giữ đúng phòng.
+  await next(e=>e.t==='w' && e.at>rain.at+200 && e.trial?.id===id);
 });

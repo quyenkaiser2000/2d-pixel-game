@@ -200,8 +200,9 @@ function pulse(cast, opts, from, profile) {
   const targets = samples(opts, cast);
   const scale = daoRangeScale(opts);
   const hit = (target, stage = 0, pull) => {
-    const {damageStages, duelPower = 1} = skills.get(id);
-    const multiplier = cast.rain ? 1 : damageStages[stage].damageMultiplier * (isPerson(target) ? duelPower : 1);
+    // Mưa kiếm nổ được từ mọi chiêu, kể cả đòn thường, nên chỉ tra bảng chiêu Kiếm Đạo khi không phải mưa kiếm.
+    const skill = cast.rain ? undefined : skills.get(id);
+    const multiplier = skill ? skill.damageStages[stage].damageMultiplier * (isPerson(target) ? skill.duelPower ?? 1 : 1) : 1;
     return opts.hit({cast, target, multiplier,
       critical:!cast.rain && id === 'kinh-hong-nhat-thuan',
       push:pull ? pull.length : !cast.rain && id === 'thien-ha-dao-quyen' ? 8 : 0,

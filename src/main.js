@@ -3614,7 +3614,7 @@ const activityLoot={
   rewards:filter=>itemWorkspace.open('rewards',filter),
   exchange:filter=>itemWorkspace.open('exchange',filter)
 };
-bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...activityLoot,sources:['ice-bat','ice-boss','van-moc','xich-diem','thien-loi'],filter:'ice'});
+bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...activityLoot,sources:['ice-bat','ice-boss','van-moc','xich-diem','thien-loi','kiem-trung'],filter:'ice'});
 bindLootPanel(document.querySelector('[data-loot-kun]'),{...activityLoot,sources:['kun-boss'],filter:'boss'});
 // Quái vùng tự trả đồ vào túi. Gói không nhận được vẫn còn trong Thưởng chờ nhận.
 const huntClaims=[];

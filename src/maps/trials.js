@@ -1,6 +1,7 @@
 import * as thunder from './thien-loi/layout.js';
 import * as palace from './xich-diem/layout.js';
 import * as forest from './van-moc/layout.js';
+import * as tomb from './kiem-trung/layout.js';
 // Coordinates are world pixels. The upper court is sealed across its entire width.
 export const trialWidth=2880, trialHeight=2160, sealY=586;
 export const trialSpawn=[1440,1760];
@@ -23,6 +24,11 @@ export const trials=[
     types:['vu-lan-ngu','nguyet-anh-chu','hai-giap-trung','sa-giap-hat'],names:['Lôi Ngư','Tử Điện Chu','Vân Giáp Trùng','Lôi Hạt','Lôi Vệ','Thiên Lôi Sứ'],
     moves:['Lôi Long Đột Kích','Lôi Ngục','Thiên Lôi'],rageMoves:['Lục Mạch Lôi Đình','Thiên Kiếp Hoàn'],
     hint:'Tản ra khi bị đánh dấu. Còn nửa máu, rồng nổi giận. Né giữa các tia sét và áp sát khi vành sét xuất hiện.',
+    gifts:[['hai-linh-chau','Hải Linh Châu'],['trieu-ngoc','Triều Ngọc']]},
+  {id:'kiem-trung',name:'Kiếm Trủng',level:11,minutes:20,boss:'Vạn Kiếm Khôi',color:'#8fe9df',
+    bossArea:'Vạn Kiếm Đài',counts:[46,8,2],hp:86000,attack:610,defense:62,packStats:{hp:12600,attack:69,defense:16,multiplier:5},theme:'blade',
+    types:['nguyet-anh-chu','sa-giap-hat','xich-giap-trung','phong-nha-tru'],names:['Tàn Kiếm Linh','Thiết Thi','Kiếm Giáp Trùng','Kiếm Vũ Nha','Kiếm Nô','Thủ Mộ Tướng'],
+    hint:'Kiếm rơi đúng chỗ có bóng, rời bóng là né được. Còn nửa máu thì nổi giận: né giữa các hàng kiếm và áp sát khi kiếm trận lan ra.',
     gifts:[['hai-linh-chau','Hải Linh Châu'],['trieu-ngoc','Triều Ngọc']]}
 ];
 export const trialById=new Map(trials.map(t=>[t.id,t]));
@@ -33,7 +39,7 @@ export const trialModes=[
   {hp:3,damage:1.7,armor:1.5,speed:1.3,revives:1,rare:2}
 ];
 export const trialWalk=(x,y,open=false)=>x>=340 && x<=2540 && y>=(open?320:sealY+8) && y<=1810;
-export const geography=id=>id==='van-moc'?forest:id==='xich-diem'?palace:id==='thien-loi'?thunder:{canWalk:trialWalk,spawn:trialSpawn,mapWidth:trialWidth,mapHeight:trialHeight};
+export const geography=id=>id==='van-moc'?forest:id==='xich-diem'?palace:id==='thien-loi'?thunder:id==='kiem-trung'?tomb:{canWalk:trialWalk,spawn:trialSpawn,mapWidth:trialWidth,mapHeight:trialHeight};
 export const trialSpeciesId=(trial,rank,type=0)=>trial.id+'-'+rank+'-'+type;
 export const trialGroups=['normal','elite','mini','boss'];
 export function trialStats(plan,rank,difficulty=trialModes[0],size=1){

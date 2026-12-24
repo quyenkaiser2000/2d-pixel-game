@@ -6,7 +6,7 @@ export const mapTracks=Object.freeze(['tong-mon','tieu-vu','lien-vu','vong-trieu
   'tran-uyen','van-moc','xich-diem','thien-loi','dong-bang-mach']);
 // Trấn Uyên vốn đã là nhạc trận thì PK giữ nguyên, không đổi bài.
 const battleMaps=new Set(['tran-uyen']);
-const trackOf=map=>map==='tran-uyen-thu-trieu' ? 'tran-uyen' : mapTracks.includes(map) ? map : undefined;
+const trackOf=map=>map==='tran-uyen-thu-trieu' ? 'tran-uyen' : map==='kiem-trung' ? 'dong-bang-mach' : mapTracks.includes(map) ? map : undefined;
 const fadeIn=1.6, fadeOut=1.1, kept=3;
 // Tăng số này khi thay tệp nhạc: trình duyệt giữ tệp cũ một ngày.
 const edition=2;

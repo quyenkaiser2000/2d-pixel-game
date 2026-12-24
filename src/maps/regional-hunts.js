@@ -44,6 +44,53 @@ function snowCamp(id,name,hp,attack,defense) {
   const points=sites.flatMap(site=>site.spawns);
   return Object.freeze({...camp(id,name,id,'rung-tuyet',hp,attack,defense,points),sites});
 }
+// Chiêu của boss: thứ tự trong mảng là số chiêu gửi về máy khách. Chiêu cuối là đánh thường.
+const bossMoves={
+  'van-moc':[
+    line('Địa Đằng',240,40,760,900,{cooldown:11000}),
+    circle('Vạn Diệp',168,1000,1000,{cooldown:14000}),
+    circle('Độc Vụ',84,900,1300,{aim:320,linger:850,party:true,cooldown:13000}),
+    circle('Mộc Thích Trận',56,950,1000,{aim:320,scatter:6,spread:122,cooldown:15000}),
+    line('Vạn Căn Triều',300,24,1150,900,{rays:8,power:1.2,cooldown:20000}),
+    circle('Độc Hải',300,1300,1000,{inner:96,power:1.25,cooldown:24000}),
+    line('Cành Quật',135,40,420,760,{basic:true,power:.6})
+  ],
+  'xich-diem':[
+    line('Liệt Hỏa Quyền',230,44,720,850,{charge:110,cooldown:10000}),
+    circle('Địa Chấn',178,980,1050,{cooldown:14000}),
+    circle('Nham Thạch Bạo',82,900,1500,{aim:320,linger:1400,party:true,cooldown:15000}),
+    circle('Ma Viên Giáng',108,1000,950,{aim:320,leap:true,power:1.1,cooldown:13000}),
+    line('Địa Hỏa Liệt',330,28,1150,850,{rays:6,power:1.2,cooldown:20000}),
+    circle('Hỏa Hoàn',300,1300,1000,{inner:100,power:1.25,cooldown:24000}),
+    line('Hỏa Quyền',120,36,360,700,{basic:true,power:.6})
+  ],
+  'kiem-trung':[
+    line('Đoạn Trủng Trảm',250,42,720,880,{charge:88,cooldown:10000}),
+    circle('Kiếm Mộ Chấn',172,980,1000,{cooldown:14000}),
+    circle('Phi Kiếm Truy Hồn',80,900,1300,{aim:340,party:true,fall:true,linger:760,cooldown:13000}),
+    circle('Kiếm Vũ',54,980,1000,{aim:330,scatter:7,spread:130,fall:true,cooldown:14000}),
+    line('Vạn Kiếm Quy Mộ',330,25,1150,900,{rays:8,power:1.2,cooldown:20000}),
+    circle('Khóa Hồn Kiếm Trận',310,1300,1000,{inner:100,power:1.25,cooldown:24000}),
+    line('Quét kiếm',140,40,400,740,{basic:true,power:.6})
+  ],
+  'sa-mac':[
+    line('Địa Long Phá',240,42,780,900,{charge:64,cooldown:11000}),
+    circle('Hậu Thổ Chấn',168,1020,1050,{cooldown:14000}),
+    circle('Lạc Thạch',80,950,1200,{aim:320,party:true,fall:true,cooldown:13000}),
+    circle('Thạch Thích Trận',54,980,1000,{aim:320,scatter:6,spread:120,cooldown:15000}),
+    line('Đại Địa Nứt',310,26,1180,900,{rays:6,power:1.2,cooldown:20000}),
+    circle('Cuồng Sa Hoàn',290,1300,1000,{inner:98,power:1.25,cooldown:24000}),
+    line('Thạch Quyền',128,38,420,760,{basic:true,power:.6})
+  ]
+};
+// gap: quãng chỉ đánh thường sau mỗi chiêu. rage dùng khi còn nửa máu, chiêu nổi giận đứng đầu.
+const rotations={
+  'van-moc':{calm:[0,3,2,1],rage:[4,3,5,0,2,1],gap:4500,rageGap:3200,speed:105},
+  'xich-diem':{calm:[0,3,1,2],rage:[4,3,5,0,2,1],gap:4500,rageGap:3200,speed:150},
+  'thien-loi':{calm:[0,1,2],rage:[3,2,0,4,1],gap:4500,rageGap:3000,speed:168},
+  'kiem-trung':{calm:[0,3,1,2],rage:[4,3,5,0,2,1],gap:4500,rageGap:3100,speed:158},
+  'sa-mac':{calm:[0,3,1,2],rage:[4,3,5,0,2,1],gap:4600,rageGap:3400,speed:112}
+};
 // Quái mới dùng lại sprite sheet trại cũ, đổi màu (tint) và cỡ để nhận ra loài khác.
 function wildCamp(id,name,art,hp,attack,defense,look) {
   const {sites}=snowWildCamps[id];
@@ -73,7 +120,11 @@ export const huntCamps=new Map([
   ['sa-mac',[
     camp('phong-nha-tru','Phong Nha Trư','suong-bi-tru','sa-mac',174,22,12,[[380,1040],[420,1040],[460,1020]]),
     camp('sa-giap-hat','Sa Giáp Hạt','tuyet-dinh-trung','sa-mac',192,24,14,[[540,1020],[500,1040]]),
-    camp('sa-giap-thu-linh','Sa Giáp Thủ Lĩnh','tuyet-dinh-trung','sa-mac',735,37,18,[[620,1060]],true)
+    camp('sa-giap-thu-linh','Sa Giáp Thủ Lĩnh','tuyet-dinh-trung','sa-mac',735,37,18,[[620,1060]],true),
+    // Boss ngoài đồng cho người đã Trúc Cơ: đứng yên giữa Cổ Thành Vùi Cát, chỉ đánh ai lại gần, hồi sinh sau 10 phút.
+    camp('hau-tho-thach-quan','Hậu Thổ Thạch Quân','sa-giap-thu-linh','sa-mac',62000,430,56,[[460,700]],true,{
+      rank:'boss',field:true,scale:3.6,color:'#ffd07a',suggestedTier:'truc-co-1',respawn:600_000,leash:300,aggro:165,
+      attacks:bossMoves['sa-mac'],rotation:rotations['sa-mac']})
   ]],
   ['dung-nham',[
     camp('hoa-nham-tich','Hỏa Nham Tích','han-nha-thu','dung-nham',430,44,24,
@@ -92,76 +143,56 @@ for(const species of icePackSpecies)huntSpecies.set(species.id,species);
 
 // Instance-only enemies are registered for display and lock-on, never as public camps.
 import {trials,trialSpeciesId,trialStats} from './trials.js';
-const fireMoves={
-  'hoa-nham-tich':[line('Phun Nham',106,17,720,990)],
-  'xich-giap-trung':[circle('Hỏa Giáp Bạo',55,790,1080)],
-  'sa-giap-hat':[line('Xích Vĩ Châm',60,14,540,920)],
-  'phong-nha-tru':[line('Liệt Nha Xung',100,18,760,1250,{charge:68})],
-  elite:[line('Hỏa Đao Trảm',112,26,790,1500),circle('Liệt Hỏa Toàn',88,980,1400)],
-  mini:[line('Phá Sơn Chùy',136,33,860,1250,{charge:42}),circle('Địa Hỏa Trận',72,1050,1650,{aim:184,linger:1200})]
+const packMoves={
+  'van-moc':{
+    normal:[profiles['nguyet-anh-chu'],profiles['thuy-tuc-oa'],[line('Phun nước',180,15,740,1250)]],
+    elite:[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)],
+    mini:[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]
+  },
+  'xich-diem':{
+    normal:[[line('Phun Nham',106,17,720,990)],[circle('Hỏa Giáp Bạo',55,790,1080)],
+      [line('Xích Vĩ Châm',60,14,540,920)],[line('Liệt Nha Xung',100,18,760,1250,{charge:68})]],
+    elite:[line('Hỏa Đao Trảm',112,26,790,1500),circle('Liệt Hỏa Toàn',88,980,1400)],
+    mini:[line('Phá Sơn Chùy',136,33,860,1250,{charge:42}),circle('Địa Hỏa Trận',72,1050,1650,{aim:184,linger:1200})]
+  },
+  'thien-loi':{
+    normal:[[line('Lôi Quang Thủy Tiễn',180,16,740,1280)],[circle('Tử Điện Võng',52,890,1450,{aim:134,linger:850})],
+      [line('Vân Giáp Xung',108,21,750,1220,{charge:66})],[line('Lôi Vĩ Châm',88,16,620,1070)]],
+    elite:[line('Lôi Kích Trảm',128,27,800,1320),circle('Chấn Lôi',94,965,1410)],
+    mini:[line('Thiên Chùy',152,34,880,1250,{charge:52}),circle('Tử Lôi Trận',79,1050,1610,{aim:195,linger:1250})]
+  },
+  'kiem-trung':{
+    normal:[[circle('Tàn Kiếm Rơi',50,880,1400,{aim:136})],[line('Gỉ Kiếm Trảm',84,18,660,1120)],
+      [line('Kiếm Giác Xung',106,20,740,1220,{charge:64})],[line('Vũ Kiếm Tiễn',176,15,740,1300)]],
+    elite:[line('Thủ Mộ Trảm',128,27,790,1330),circle('Kiếm Toàn',92,960,1400)],
+    mini:[line('Trấn Mộ Kiếm',152,34,870,1250,{charge:52}),circle('Kiếm Phần Trận',78,1040,1600,{aim:195,linger:1150})]
+  }
 };
-const thunderMoves={
-  normal:[[line('Lôi Quang Thủy Tiễn',180,16,740,1280)],
-    [circle('Tử Điện Võng',52,890,1450,{aim:134,linger:850})],
-    [line('Vân Giáp Xung',108,21,750,1220,{charge:66})],
-    [line('Lôi Vĩ Châm',88,16,620,1070)]],
-  elite:[line('Lôi Kích Trảm',128,27,800,1320),circle('Chấn Lôi',94,965,1410)],
-  mini:[line('Thiên Chùy',152,34,880,1250,{charge:52}),circle('Tử Lôi Trận',79,1050,1610,{aim:195,linger:1250})]
+const skins={
+  'van-moc':{normal:['moc-doc-chu','linh-oa','dang-ngu'],elite:'thu-ve',mini:'doc-dang-vuong'},
+  'xich-diem':{normal:['nham-tich','hoa-giap-trung','xich-hat','nham-nha-tru'],elite:'hoa-ve',mini:'dia-hoa-ho-phap',boss:'ma-vien'},
+  'thien-loi':{normal:['loi-ngu','tu-dien-chu','van-giap-trung','loi-hat'],elite:'loi-ve',mini:'thien-loi-su',boss:'loi-long'},
+  'kiem-trung':{normal:['tan-kiem-linh','thiet-thi','kiem-giap-trung','kiem-vu-nha'],elite:'kiem-no',mini:'thu-mo-tuong',boss:'kiem-khoi'}
 };
-// Chiêu của boss: thứ tự trong mảng là số chiêu gửi về máy khách. Chiêu cuối là đánh thường.
-const bossMoves={
-  'van-moc':[
-    line('Địa Đằng',240,40,760,900,{cooldown:11000}),
-    circle('Vạn Diệp',168,1000,1000,{cooldown:14000}),
-    circle('Độc Vụ',84,900,1300,{aim:320,linger:850,party:true,cooldown:13000}),
-    circle('Mộc Thích Trận',56,950,1000,{aim:320,scatter:6,spread:122,cooldown:15000}),
-    line('Vạn Căn Triều',300,24,1150,900,{rays:8,power:1.2,cooldown:20000}),
-    circle('Độc Hải',300,1300,1000,{inner:96,power:1.25,cooldown:24000}),
-    line('Cành Quật',135,40,420,760,{basic:true,power:.6})
-  ],
-  'xich-diem':[
-    line('Liệt Hỏa Quyền',230,44,720,850,{charge:110,cooldown:10000}),
-    circle('Địa Chấn',178,980,1050,{cooldown:14000}),
-    circle('Nham Thạch Bạo',82,900,1500,{aim:320,linger:1400,party:true,cooldown:15000}),
-    circle('Ma Viên Giáng',108,1000,950,{aim:320,leap:true,power:1.1,cooldown:13000}),
-    line('Địa Hỏa Liệt',330,28,1150,850,{rays:6,power:1.2,cooldown:20000}),
-    circle('Hỏa Hoàn',300,1300,1000,{inner:100,power:1.25,cooldown:24000}),
-    line('Hỏa Quyền',120,36,360,700,{basic:true,power:.6})
-  ]
-};
-// gap: quãng chỉ đánh thường sau mỗi chiêu. rage dùng khi còn nửa máu, chiêu nổi giận đứng đầu.
-const rotations={
-  'van-moc':{calm:[0,3,2,1],rage:[4,3,5,0,2,1],gap:4500,rageGap:3200,speed:105},
-  'xich-diem':{calm:[0,3,1,2],rage:[4,3,5,0,2,1],gap:4500,rageGap:3200,speed:150},
-  'thien-loi':{calm:[0,1,2],rage:[3,2,0,4,1],gap:4500,rageGap:3000,speed:168}
-};
+const bossScale={'van-moc':3.31,'xich-diem':3.57,'thien-loi':5.5,'kiem-trung':4.4};
 for(const trial of trials){
-  const storm=trial.theme==='storm';
-  const fire=trial.id==='xich-diem';
+  const moves=packMoves[trial.id];
   const register=(rank,type,art,name,attacks,scale,extra)=>{
-    const id=trialSpeciesId(trial,rank,type);
-    const skin=storm?({normal:['loi-ngu','tu-dien-chu','van-giap-trung','loi-hat'][type],
-      elite:'loi-ve',mini:'thien-loi-su',boss:'loi-long'})[rank]:trial.id==='van-moc'?({normal:['moc-doc-chu','linh-oa','dang-ngu'][type],
-      elite:'thu-ve',mini:'doc-dang-vuong'})[rank]:fire?({
-        normal:['nham-tich','hoa-giap-trung','xich-hat','nham-nha-tru'][type],
-        elite:'hoa-ve',mini:'dia-hoa-ho-phap',boss:'ma-vien'})[rank]:undefined;
+    const id=trialSpeciesId(trial,rank,type), look=skins[trial.id][rank];
+    const skin=rank==='normal'?look[type]:look;
     const stats=trialStats(trial,rank);
     huntSpecies.set(id,{id,art,skin,name,area:trial.id,trial:trial.id,rank,scale,elite:rank!=='normal',
-      attacks,attack:stats.attack,defense:stats.defense,points:[],color:trial.color,
-      tint:skin || rank==='boss'?undefined:({poison:'hue-rotate(75deg)',heat:'saturate(1.6)',storm:'hue-rotate(210deg)'})[trial.theme],...extra});
+      attacks,attack:stats.attack,defense:stats.defense,points:[],color:trial.color,tint:undefined,...extra});
   };
-  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],
-    storm?thunderMoves.normal[i]:fire?fireMoves[art]:trial.id==='van-moc'&&i===2?[line('Phun nước',180,15,740,1250)]:profiles[art],1.28));
-  register('elite',0,trial.types[1],trial.names.at(-2),storm?thunderMoves.elite:fire?fireMoves.elite:
-    trial.id==='van-moc'?[line('Rễ Quật',100,23,790,1550),circle('Mộc Chấn',86,1020,1450)]:profiles['sa-giap-thu-linh'],1.12);
-  register('mini',0,trial.types[0],trial.names.at(-1),storm?thunderMoves.mini:fire?fireMoves.mini:
-    trial.id==='van-moc'?[line('Độc Nha',125,32,710,1030,{charge:56}),circle('Tơ Độc',72,930,1600,{aim:175,linger:1180})]:profiles['dung-nham-hoa-tich'],1.65);
-  register('boss',0,trial.id,trial.boss,storm?[
+  trial.types.forEach((art,i)=>register('normal',i,art,trial.names[i],moves.normal[i],1.28));
+  register('elite',0,trial.types[1],trial.names.at(-2),moves.elite,1.12);
+  register('mini',0,trial.types[0],trial.names.at(-1),moves.mini,1.65);
+  register('boss',0,trial.id,trial.boss,trial.theme==='storm'?[
     line(trial.moves[0],338,49,690,720,{charge:142,cooldown:16000}),
     circle(trial.moves[1],191,1060,860,{cooldown:18000}),
     circle(trial.moves[2],86,930,1210,{aim:410,linger:830,party:true,cooldown:14000}),
     line(trial.rageMoves[0],390,32,1120,680,{rays:6,power:1.22,cooldown:22000}),
     circle(trial.rageMoves[1],325,1320,1040,{inner:104,power:1.32,cooldown:26000}),
     line('Quét vuốt',145,37,340,780,{basic:true,power:.65})
-  ]:bossMoves[trial.id],storm?5.5:trial.id==='van-moc'?3.31:3.57,{rotation:rotations[trial.id]});
+  ]:bossMoves[trial.id],bossScale[trial.id],{rotation:rotations[trial.id]});
 }

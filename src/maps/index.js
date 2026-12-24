@@ -122,7 +122,13 @@ export const maps = new Map([
     assets:thunderAssets,
     load:()=>import('./thien-loi/map.js')
   }],
-  ...trials.filter(t=>!['van-moc','xich-diem','thien-loi'].includes(t.id)).map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
+  ['kiem-trung',{
+    name:'Kiếm Trủng',highRes:true,
+    renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4200000,maxNativeFloor:2240,pixelated:true},
+    assets:{tombRelics:new URL('../../assets/maps/kiem-trung/co-vat.webp',import.meta.url).href},
+    load:()=>import('./kiem-trung/map.js')
+  }],
+  ...trials.filter(t=>!['van-moc','xich-diem','thien-loi','kiem-trung'].includes(t.id)).map(t=>[t.id,{name:t.name,highRes:true,assets:{ground:trialArt(t.id)},
     load:async()=>{const {createTrialMap}=await import('./trial-map.js');return {createMap:(ctx,art)=>createTrialMap(ctx,art,t)};}}]),
   [iceVeinMapId,{
     name:'Động Băng Mạch',

@@ -50,7 +50,7 @@ function kindOf(id) {
 }
 
 // Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
-const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
+const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','kiem-trung':'kiem-trung','hau-tho-thach-quan':'sa-mac','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
 // Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
 const sameItem=(giftId,id)=>giftId===id || id!=='frost' && id in alchemyMaterials && giftId==='alchemy:'+id;
 const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');

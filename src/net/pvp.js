@@ -611,7 +611,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       }
     }
     // Mouse picks are in projected space. Only ground navigation reverses the lift.
-    const projectHunt=['van-moc','xich-diem','thien-loi',iceVeinMapId].includes(presence.map()) && renderOptions.project;
+    const projectHunt=['van-moc','xich-diem','thien-loi','kiem-trung',iceVeinMapId].includes(presence.map()) && renderOptions.project;
     const bat=nearbyBats(batLockRange).concat(nearbyHunts()).find(bat=>{
       const [px,py]=projectHunt ? projectHunt(bat.x,bat.y) : [bat.x,bat.y];
       // Boss cao hơn nhân vật nhiều: bấm vào thân cũng khóa được, không chỉ dưới chân.

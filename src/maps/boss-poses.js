@@ -1,4 +1,4 @@
-/* Dáng của Vạn Niên Thụ Yêu và Xích Diễm Ma Viên. Mỗi động tác là một dải sáu khung 560x460, chân ở (280,420), quay sang trái.
+/* Dáng của các boss vẽ theo dải động tác. Mỗi động tác là một dải sáu khung 560x460, chân ở (280,420), quay sang trái.
    Đòn: khung 0-2 lấy đà, khung 3 đúng lúc gây sát thương, khung 4-5 thu về. */
 export const bossFallMs=1700;
 const breath=[0,1,2,1,0,3];
@@ -39,5 +39,7 @@ function createPoses(folder,prefix,{step,cast}) {
 
 export const bossPoses={
   'van-moc':createPoses('van-moc','thu-yeu',{step:19,cast:['goi-re','tung-doc','tung-doc','goi-re','goi-re','tung-doc','quat']}),
-  'xich-diem':createPoses('xich-diem','ma-vien',{step:25,cast:['dam','dap-dat','dap-dat','nhay','dap-dat','dap-dat','dam']})
+  'xich-diem':createPoses('xich-diem','ma-vien',{step:25,cast:['dam','dap-dat','dap-dat','nhay','dap-dat','dap-dat','dam']}),
+  'kiem-trung':createPoses('kiem-trung','kiem-khoi',{step:23,cast:['chem','dam-dat','chi','gio','gio','dam-dat','chem']}),
+  'sa-mac':createPoses('sa-mac','thach-quan',{step:27,cast:['dam','dap-dat','nem','dap-dat','dap-dat','dap-dat','dam']})
 };

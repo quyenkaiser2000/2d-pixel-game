@@ -254,7 +254,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = true;
-    const detailed=mapId==='van-moc'||mapId==='xich-diem'||mapId==='thien-loi'||mapId==='dong-bang-mach';
+    const detailed=mapId==='van-moc'||mapId==='xich-diem'||mapId==='thien-loi'||mapId==='kiem-trung'||mapId==='dong-bang-mach';
     ctx.imageSmoothingQuality=showWholeMap&&detailed?'medium':'low';
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.drawOverviewOverlay?.(ctx,x,y,scale,showWholeMap);
@@ -291,7 +291,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
         ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore();
       }
       else if(marker.kind==='trial' || marker.kind==='last'){
-        if((mapId==='xich-diem'||mapId==='thien-loi')&&marker.rank>0){
+        if(['xich-diem','thien-loi','kiem-trung'].includes(mapId)&&marker.rank>0){
           // Preserve the gold colour for the final survivors. The outline
           // distinguishes the guardian from a patrol even in a tight pack.
           ctx.save();ctx.translate(px,py);

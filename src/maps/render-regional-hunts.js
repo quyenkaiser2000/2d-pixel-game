@@ -1,4 +1,5 @@
-import {dragonSpell,drawDragon,dragonTitle} from './thien-loi/dragon.js';
+import {bossShadow,bossTitle,paintBody,skillTip} from './boss-title.js';
+import {dragonSpell,drawDragon} from './thien-loi/dragon.js';
 import {bossSpell} from './boss-spells.js';
 import {lightningImpact} from './thien-loi/impact.js';
 import {wake,spray} from './van-moc/water-combat.js';
@@ -52,7 +53,7 @@ const forestFrames={
   'dang-ngu':[35,680,548,488], 'thu-ve':[631,629,596,548],
   'doc-dang-vuong':[10,20,492,450]
 };
-const treeFrames=[[22,7,358,360],[394,7,371,356],[765,25,483,338]];
+const treeFrames=[[22,7,358,360],[399,7,366,356],[765,25,483,338]];
 const thunderFrames={
   'loi-ngu':[13,25,481,438],'tu-dien-chu':[524,42,487,400],
   'van-giap-trung':[1037,28,490,408],'loi-hat':[13,504,485,484],
@@ -65,6 +66,7 @@ const palaceFrames={
 };
 // The second row of the original trial boss sheet is Ma Viên.
 const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
+const bossFrames=palace=>palace?apeFrames:treeFrames;
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -103,8 +105,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       const thunder=species.area==='thien-loi';
       const dragon=species.skin==='loi-long';
       const reduced=!!reducedEffects?.matches;
-      const frame=thunder?thunderFrames[species.skin]:palace?(boss?apeFrames[pose]:palaceFrames[species.skin]):
-        species.area==='van-moc'?(boss?treeFrames[pose]:forestFrames[species.skin]):null;
+      const frame=thunder?thunderFrames[species.skin]:palace?(boss?bossFrames(palace)[pose]:palaceFrames[species.skin]):
+        species.area==='van-moc'?(boss?bossFrames(palace)[pose]:forestFrames[species.skin]):null;
       const atlas=frame?(thunder?'thien-loi/yeu-thu':boss?'van-moc/thu-yeu':palace?'xich-diem/yeu-thu':
         'van-moc/'+(species.rank==='mini'?species.skin:'yeu-thu')):null;
       const key=atlas??(boss?species.id+pose:existing || species.trial?species.art:species.id);
@@ -130,10 +132,13 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if (!hunt.hp) ctx.globalAlpha=Math.max(0,1-hunt.downAge/540);
       const swim=hunt.swimming;
       const dip=swim?Math.round(size*.39+Math.sin(now/310+hunt.x)*1.3):0;
-      ctx.fillStyle=swim?'#082c3b9a':'#12232a70';
-      ctx.beginPath();
-      ctx.ellipse(0,1,size*.33,5,0,0,Math.PI*2);
-      ctx.fill();
+      if(boss)bossShadow(ctx,size*(dragon?.42:.38),hunt.lift);
+      else {
+        ctx.fillStyle=swim?'#082c3b9a':'#12232a70';
+        ctx.beginPath();
+        ctx.ellipse(0,1,size*.33,5,0,0,Math.PI*2);
+        ctx.fill();
+      }
       if(swim)wake(ctx,now,size,false);
       const attack=species.attacks[hunt.attack?.index];
       if(dragon && attack){
@@ -205,6 +210,15 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
             ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
               -size/2,-height+bob+6,size,height);
           }
+        } else if (boss && frame) {
+          // Vẽ thẳng từ ảnh gốc, mọi dáng chung một tỉ lệ để thân không đổi cỡ giữa các dáng.
+          const unit=size*.92/bossFrames(palace)[0][3], w=Math.round(frame[2]*unit), h=Math.round(frame[3]*unit);
+          let overlap;
+          if(hero && hero.y<hunt.y){
+            const [hx,hy]=project(hero.x,hero.y);
+            if(Math.abs(hx-x)<w*.55 && hy-y>-h)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
+          }
+          paintBody(ctx,image,[...frame,-Math.round(w/2),-h+bob+2,w,h],overlap);
         } else {
           const height=frame?Math.round(size*(boss ? .92 : .90)):boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
           const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
@@ -229,8 +243,10 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if(attack && (species.skin==='dang-ngu'||species.skin==='loi-ngu') && hunt.phase==='recovery')spray(ctx,hunt,attack);
       if (!hunt.hp) { ctx.restore(); continue; }
       if (hunt.phase==='stunned') drawStunMark(ctx,0,-Math.round(size*(existing ? .62 : .95))-9+dip,now,Math.max(16,size*.4));
-      if(dragon){
-        dragonTitle(ctx,hunt,attack,size,species.name);
+      if(boss){
+        const skill=attack && !attack.basic && hunt.phase==='windup';
+        bossTitle(ctx,{name:species.name,hp:hunt.hp,maxHp:hunt.maxHp,rage:hunt.hp*2<=hunt.maxHp,light:'#f6ebff',
+          bar:species.color,top:-Math.round(size*(dragon?1:.92))-(dragon?66:44)-Math.round(hunt.lift??0),tip:skill && skillTip(attack)});
         ctx.restore();
         continue;
       }

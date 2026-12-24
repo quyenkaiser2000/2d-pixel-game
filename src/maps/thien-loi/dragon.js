@@ -1,3 +1,4 @@
+import {paintBody} from '../boss-title.js';
 // Paths are sampled in world coordinates so a stroke follows the sloped court.
 const tau=Math.PI*2;
 const violet=['#5225c966','#b36cff','#c6faff'];
@@ -184,22 +185,6 @@ export function dragonFrame(hunt,now,reduced){
   return 0;
 }
 
-// Keep the dragon opaque except directly over the local player's silhouette.
-function paintBody(g,sprite,rect,overlap){
-  if(!overlap){g.drawImage(sprite,...rect);return;}
-  const [x,y]=overlap;
-  for(const inside of [false,true]){
-    g.save();
-    g.beginPath();
-    if(!inside)g.rect(-400,-540,800,800);
-    g.ellipse(x,y-30,42,58,0,0,tau);
-    g.clip('evenodd');
-    if(inside)g.globalAlpha*=.28;
-    g.drawImage(sprite,...rect);
-    g.restore();
-  }
-}
-
 export function drawDragon(g,hunt,image,size,now,charge,reduced,sheet,overlap){
   const rage=hunt.hp*2<=hunt.maxHp,palette=rage?gold:violet;
   const t=reduced?0:now/1000;
@@ -235,28 +220,5 @@ export function drawDragon(g,hunt,image,size,now,charge,reduced,sheet,overlap){
       g.fillStyle=i%3?palette[2]:'#fff';
       g.fillRect(Math.round(px),-Math.round(h*f)-lift,2,3+i%6);
     }
-  }
-}
-
-export function dragonTitle(g,hunt,attack,size,name){
-  const rage=hunt.hp*2<=hunt.maxHp,w=258;
-  const top=-size-66;
-  g.textAlign='center';
-  g.lineWidth=5;
-  g.strokeStyle='#170d2d';
-  function title(text,y,color){
-    g.strokeText(text,0,y);
-    g.fillStyle=color;g.fillText(text,0,y);
-  }
-  g.font='bold 17px system-ui';
-  title((rage?'CUỒNG NỘ  ·  ':'')+name,top-8,rage?'#ffcf77':'#f6ebff');
-  g.fillStyle='#1a112c';g.fillRect(-w/2-2,top-2,w+4,12);
-  g.fillStyle='#53344f';g.fillRect(-w/2,top,w,8);
-  g.fillStyle=rage?'#ff6846':'#cd73ff';
-  g.fillRect(-w/2,top,w*hunt.hp/hunt.maxHp,8);
-  g.fillStyle='#ffecb8';g.fillRect(-1,top-2,2,12);
-  if(attack && !attack.basic && hunt.phase==='windup'){
-    const hint=attack.inner?'Áp sát':attack.rays?'Né giữa các tia':attack.party?'Tản ra':attack.charge?'Né ngang':'Lùi xa';
-    title(attack.name+' · '+hint,top+32,'#ffeb9a');
   }
 }

@@ -163,5 +163,5 @@ for(const trial of trials){
     line(trial.rageMoves[0],390,32,1120,680,{rays:6,power:1.22,cooldown:22000}),
     circle(trial.rageMoves[1],325,1320,1040,{inner:104,power:1.32,cooldown:26000}),
     line('Quét vuốt',145,37,340,780,{basic:true,power:.65})
-  ]:bossMoves[trial.id],storm?5.5:trial.id==='van-moc'?2.12:2.65,{rotation:rotations[trial.id]});
+  ]:bossMoves[trial.id],storm?5.5:trial.id==='van-moc'?3.31:3.57,{rotation:rotations[trial.id]});
 }

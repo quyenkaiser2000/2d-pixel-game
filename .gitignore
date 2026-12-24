@@ -7,3 +7,7 @@ test-results/
 *.sqlite-wal
 *.sqlite-shm
 accounts.json
+scripts/am-thanh/kho/
+scripts/am-thanh/nhac/
+scripts/am-thanh/tieng/
+scripts/am-thanh/tmp/

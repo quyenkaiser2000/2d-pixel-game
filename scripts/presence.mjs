@@ -2933,6 +2933,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         da:da && dashAge < dashDodgeSeconds ? [da[0],round3(dashAge)] : 0,
         meditating:player.health.meditator?.player === player,
         ngRoots:player.health.meditator?.player === player ? player.spiritRoots?.rootIds : undefined,
+        // Bậc từng hành theo thứ tự ngRoots, để luồng khí của người khác đậm nhạt đúng. Toàn bậc Hạ thì khỏi gửi.
+        ngGrades:player.health.meditator?.player === player && player.spiritRoots?.rootGrades
+          ? player.spiritRoots.rootIds.map(id=>player.spiritRoots.rootGrades[id] ?? 0) : undefined,
         ...elementSnapshot(player,now),
         he:escort,
         ...mountView(player,now),

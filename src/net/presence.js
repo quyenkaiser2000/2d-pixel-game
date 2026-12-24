@@ -744,6 +744,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.y = shown.y;
       hero.direction = state.d ?? 2;
       hero.ngRoots=latest.ngRoots;
+      hero.ngGrades=latest.ngGrades;
       syncFiveElements(hero,latest,now);
       hero.player.appearance = state.appearance;
       hero.player.skin = state.skin;

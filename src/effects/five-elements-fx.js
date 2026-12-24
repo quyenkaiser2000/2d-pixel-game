@@ -1,7 +1,7 @@
 import {canvas,clamp} from '../engine/pixels.js';
 import {convergence,fiveElements} from '../skills/five-elements.js';
 import {playCombatCue} from './combat-sound.js';
-import {drawSpiritSmoke,spiritSmokeTiles,spiritSmokeUrl} from './spirit-smoke.js';
+import {drawSpiritSmoke,smokeReach,spiritSmokeTiles,spiritSmokeUrl} from './spirit-smoke.js';
 
 const tau=Math.PI*2;
 const assets=new Map();
@@ -76,11 +76,14 @@ const meditationOrbits=[
   {height:3,radius:28}
 ];
 
-// Khí linh căn bay quanh người lúc ngồi thiền. Đang tích hành thì không vẽ gì dưới chân: đủ năm mới hiện trận Quy Nguyên.
+// Khí linh căn bay quanh người lúc ngồi thiền, bậc Linh căn càng cao thì luồng của hành đó càng đậm và dày.
+// Đang tích hành thì không vẽ gì dưới chân: đủ năm mới hiện trận Quy Nguyên.
 export function drawFiveElementsAura(g,hero,project,now,reduced,front=false) {
   if (hero.ko || hero.hp<=0 || !hero.meditating) return;
   const roots=hero.ngRoots ?? hero.player?.spiritRoots?.rootIds ?? [];
   if (!roots.length) return;
+  // Người khác gửi bậc thành dãy số theo đúng thứ tự ngRoots.
+  const gradeOf=id=>(hero.ngRoots ? hero.ngGrades?.[roots.indexOf(id)] : hero.player?.spiritRoots?.rootGrades?.[id]) ?? 0;
   const [x,y]=project(hero.x,hero.y);
   const time=reduced?0:now;
   g.save();
@@ -90,14 +93,16 @@ export function drawFiveElementsAura(g,hero,project,now,reduced,front=false) {
   const smoke=sprite('spirit-smoke');
   for (const [index,{id}] of fiveElements.entries()) {
     if (!roots.includes(id)) continue;
-    const {height,radius}=meditationOrbits[index];
+    const {height,radius}=meditationOrbits[index], grade=gradeOf(id);
     const angle=.58+time*(1.12+index*.015)+index*tau/5;
+    // Nửa sau mờ hơn cho có chiều sâu. Bậc cao thì hai nửa đậm gần bằng nhau để khỏi lộ vết nối hai bên hông.
     g.save();
     g.translate(0,-height);
     g.beginPath();
-    g.rect(-radius,front?0:-radius,radius*2,radius);
+    const reach=radius*smokeReach;
+    g.rect(-reach,front?0:-reach,reach*2,reach);
     g.clip();
-    drawSpiritSmoke(g,smoke,spiritSmokeTiles[id],radius,.41,angle,front ? .82 : .64);
+    drawSpiritSmoke(g,smoke,spiritSmokeTiles[id],radius,.41,angle,front ? .82 : .64+.045*grade,grade);
     g.restore();
   }
   g.restore();

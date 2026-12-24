@@ -4,7 +4,7 @@ import {field} from '../tong-mon/terrain-field.js';
 import {surveyRoad} from '../snow-road-art.js';
 import {paintAltar} from './altar.js';
 import {paintSpring} from './spring.js';
-import {cols,cell,landscape,altar,forge,tomb,spring,lock,pool,paths,kindAt,WATER} from './layout.js';
+import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,spring,lock,pool,paths,kindAt,WATER} from './layout.js';
 
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const lower=(p,h)=>p.map(([x,y])=>[x,y+h]);
@@ -117,52 +117,78 @@ function herb(g,x,y,h,colors,rand,bloom){
   }
 }
 
-function bluffs(g,x,y,w,h,rand,colors){
-  const offset=rand()*w*.63-w*.31;
-  const brow=.75+rand()*.31;
-  const back=[[-1,.4],[-.71,.85],[rand()*.45-.57,1],[.29,brow],[.61+rand()*.22,brow*.77],[1,.34]];
-  const top=back.map(([u,t])=>[x+u*w+offset,y-h*t]);
-  const base=back.map(([u])=>[x+u*w,y+rand()*9-Math.abs(u)*9]);
-  const shades=colors===dry?['#342234','#593649','#3d283b','#2c2038','#1d1528']:
-    colors===iris?['#24344b','#3c526a','#2f3c55','#24283f','#121d30']:
-    ['#233b4c','#3a5361','#2a4154','#1a3044','#101e33'];
-  wash(g,x,y,w*1.5,h*.47,'#060d1ad6');
-  for(let i=0;i<5;i++){
-    const a=top[i],b=top[i+1],c=base[i+1],d=base[i];
-    const edge=[a,b,c,d];
-    polygon(g,shades[i],edge);
-    line(g,[a,d],'#101c338a',2);
-    const dip=.3+rand()*.4;
-    if(i%2===1)line(g,[a,[(a[0]+d[0])*.5-2,(a[1]+d[1])*.5],d],'#9bc4c855',1.2);
-    const middle=[a[0]*(1-dip)+d[0]*dip,a[1]*(1-dip)+d[1]*dip];
-    polygon(g,'#0409173d',[middle,[b[0],middle[1]-8],c,d]);
-    if(i===1||i===3){
-      const split=[[a[0]+1,middle[1]-6],[middle[0]+4,middle[1]-3],[(b[0]+a[0])*.5,middle[1]-6],[b[0],middle[1]-9]];
-      line(g,split,'#101829a8',1.4);
-      line(g,lower(split,1.6),'#b2cede40',1.1);
-    }
-    for(let j=0;j<5;j++){
-      const f=rand(),u=a[0]*(1-f)+b[0]*f,v=a[1]*(1-f)+b[1]*f;
-      line(g,[[u,v],[u-offset*.18,v+rand()*.4*h],[u-offset*.6,v+rand()*.4*h+.45*h]],j%2?'#060a1a3b':'#b1e0ef20',rand()*2+.5);
-    }
+// Northern sockets, measured from the centres of the six clearings.
+export const relics=[
+  [valley,334,-534,-.29,301,22,58],[spring,-300,-578,.23,274,17,45],
+  [forest,-622,-504,-.26,326,20,67],[forge,110,-466,-.21,289,27,53],
+  [tomb,-230,-426,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
+].map(([site,dx,dy,...shape])=>[site[1]+dx,site[2]+dy,...shape]);
+
+function buriedBlade(g,[x,y,angle,height,w,reach],i){
+  const rand=randomFrom(662+i),h=height-80;
+  g.save();g.translate(x,y);g.rotate(angle);
+  const metal=(p,c)=>{polygon(g,c,p);outline(g,p,'#171e2a',2);};
+  const sweep=[-18,15,-29,6,26,-10][i];
+  const steel=['#879297','#7394a1','#83919e','#ab8b75','#78859d','#999799'][i];
+  metal([[-w*.63,0],[-w,-h],[w,-h],[w*.67,0]],'#35404d');
+  polygon(g,steel,[[-w*.63,0],[-w,-h],[0,-h],[0,-19]]);
+  line(g,[[-w*.6,-5],[-w+2,-h]],'#dfd4b7',3);
+  line(g,[[0,-19],[0,-h]],'#1d2835',5);
+  for(let n=0;n<65;n++){
+    const u=(rand()-.5)*w*1.46,v=-rand()*h;
+    polygon(g,n%3?'#804332':'#c07441',[[u,v],[u+rand()*6,v-3],[u+2,v+rand()*21],[u-3,v+6]]);
   }
-  const crest=top.slice(1,5);
-  const lip=[...crest,[x+w*.19+offset,y-h*(brow-.16)],[x-w*.42+offset,y-h*.76]];
-  polygon(g,colors===dry?'#5e3944':'#465c6e',lip);
-  line(g,crest,colors===dry?'#a56b57':'#8397a4',1.3);
-  line(g,lip.slice(3),'#ced8ff60',1);
-  for(let k=0;k<16;k++){
-    const px=x+offset+rand()*w-w*.56,py=y-h*(.87+rand()*.07);
-    pixel(g,px,py,1+rand()*4,1,k%2?'#08172c54':'#dcf6ff33');
-  }
-  if(colors!==dry&&rand()<.7){
-    for(let k=0;k<20;k++){
-      const u=x+offset+rand()*w-w*.58,v=y-h*.94+rand()*6;
-      ellipse(g,colors[k%3],u,v,rand()*6+1,rand()*2+1);
-      if(k%5===0){
-        for(let f=0;f<3+rand()*11;f++)ellipse(g,colors[f%3],u+Math.sin(f),v+f*2,1.8,1.5);
-      }
+  // A recessed fuller, chased shoulders and broken bands of bronze.
+  for(const side of [-1,1]){
+    g.save();g.scale(side,1);
+    line(g,[[1,-24],[5,-h+52],[w-4,-h+28]],'#242637',4);
+    line(g,[[1,-45],[5,-h+52],[w-4,-h+28]],'#b99461',1.4);
+    for(let j=0;j<=i%3;j++){
+      const v=-h+21+j*8;
+      line(g,[[0,v+14],[w-2,v]],'#251e2a',5);
+      line(g,[[0,v+14],[w-2,v]],'#ce9254',2);
     }
+    g.restore();
+  }
+  g.translate(0,-h);
+  metal([[-8,0],[-6,-68],[7,-68],[9,0]],'#532e2c');
+  for(let j=0;j<8;j++)line(g,[[-7,-10-j*7],[7,-15-j*7]],j%2?'#bd8653':'#764938',4);
+  for(const d of [-1,1]){
+    g.save();g.scale(d,1);
+    metal([[0,-13],[reach*.6,-6],[reach,-sweep-10],[reach-6,8-sweep],[w,12],[0,18]],'#804731');
+    line(g,[[0,-12],[reach*.6,-5],[reach-2,-sweep-9]],'#e2b475',3);
+    line(g,[[9,5],[reach*.62,1],[reach-9,-sweep]],'#c3874b',2);
+    for(let j=1;j<5;j++){
+      const t=j/6,u=reach*t,v=2-sweep*t*t;
+      ellipse(g,'#332630',u,v,3,3);ellipse(g,'#dca860',u-1,v-1,1.6,1.6);
+    }
+    g.restore();
+  }
+  for(const [v,r] of [[-68,11+i],[0,17]]){
+    metal([[0,v-r],[r,v],[0,v+r],[-r,v]],'#c48748');
+    polygon(g,'#343442',[[0,v-r*.66],[r*.62,v],[0,v+r*.66],[-r*.62,v]]);
+    line(g,[[-4,v],[0,v-6],[4,v]],'#ffcf86',2);
+  }
+  g.restore();
+  for(let j=0;j<10;j++){
+    const u=x+(rand()-.5)*w*2,v=y+rand()*9;
+    polygon(g,'#293442',[[u-11,v],[u-6,v-14*rand()],[u+9,v-4],[u+13,v+4]]);
+    line(g,[[u-11,v],[u-5,v-7],[u+4,v-5]],'#7d8181');
+  }
+}
+
+function debris(g,x,y,rand){
+  const straw=['#584336','#876643','#b7955c','#e0bd80'];
+  if(rand()<.31)herb(g,x,y,8+rand()*9,straw,rand,false);
+  else if(rand()<.055){
+    g.save();g.translate(x,y);g.rotate(rand()*2-1);
+    polygon(g,'#63372d',[[-4,0],[-3,-22],[4,-17],[3,0]]);
+    line(g,[[-3,0],[-3,-21],[3,-17]],'#956344',2);
+    line(g,[[-8,-11],[7,-10]],'#795336',3);g.restore();
+  }else for(let i=0;i<5;i++){
+    const u=x+rand()*15-7,v=y+rand()*8-4,r=1+rand()*5;
+    polygon(g,'#252837',[[u-r,v],[u,v-r],[u+r,v],[u+r*.5,v+r*.48]]);
+    polygon(g,i%2?'#908778':'#727784',[[u-r,v],[u,v-r*.87],[u+r*.65,v-1]]);
   }
 }
 
@@ -175,15 +201,7 @@ export function details(g,left,top,span){
       const x=i*42+Math.floor(rand()*41),y=j*32+Math.floor(rand()*31);
       const k=Math.round(y/cell)*cols+Math.round(x/cell);
       const colors=heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
-      if(margin[k]<0){
-        if(!visible(x,y,134,166)||margin[k]<-156||rand()<.46)continue;
-        const front=margin[k+cols*5]>0;
-        g.save();
-        g.globalAlpha=Math.max(.35,Math.min(1,1.45+margin[k]/105));
-        bluffs(g,x,y,26+rand()*35,front?78+rand()*64:24+rand()*49,rand,colors);
-        for(let l=0;l<2;l++)bluffs(g,x+(l?1:-1)*(18+rand()*16),y+6,10+rand()*13,12+rand()*18,rand,colors);
-        g.restore();
-      }else if(visible(x,y,71,53)&&road[k]>43&&shore[k]<-10){
+      if(margin[k]>71&&visible(x,y,71,53)&&road[k]>43&&shore[k]<-10){
         const patch=field(x/110,y/65,85);
         if(patch<.37)continue;
         if(colors===dry&&rand()<.23){
@@ -196,6 +214,15 @@ export function details(g,left,top,span){
       }
     }
   }
+  for(let v=top-32;v<=top+span+32;v+=16)for(let u=left-32;u<=left+span+32;u+=16){
+    const rand=randomFrom(Math.imul(u,37871)^Math.imul(v,43217)^5177);
+    const x=u+rand()*16,y=v+rand()*16,k=Math.round(y/cell)*cols+Math.round(x/cell);
+    if(k<0||k>=rows*cols||margin[k]<6||margin[k]>46||road[k]<67||shore[k]>-15||onCourt(x,y,56))continue;
+    debris(g,x,y,rand);
+  }
+  relics.forEach((blade,i)=>{
+    if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i);
+  });
   causeway(g,visible);
   if(visible(altar.x,altar.y,565,360))paintAltar(g);
   if(visible(pool.x,pool.y-65,380,275))paintSpring(g);

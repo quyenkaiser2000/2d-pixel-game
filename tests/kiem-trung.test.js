@@ -1,3 +1,4 @@
+import {relics} from '../src/maps/kiem-trung/wilderness.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
@@ -144,5 +145,23 @@ test('Mỗi loại Tinh có đúng một nguồn, tỷ lệ và số lượng t�
     const {odds,counts}=foundationDrops(lootSources[source]).find(({gift})=>gift.id===id);
     assert.deepEqual([odds,counts],[[50,65,80],[4,6,9]]);
     assert.ok(!lootSources[source].guaranteed.some(gift=>gift.id===id));
+  }
+});
+
+test('Kiếm Trủng: cây có đất dưới chân, cự kiếm nằm trọn bên vách',()=>{
+  const {props,margin,solid}=landscape();
+  for(const p of props.filter(p=>p.w)){
+    assert.ok(margin[Math.round(p.y/cell)*cols+Math.round(p.x/cell)]>=6,p.kind);
+  }
+  assert.ok(relics.length>=5&&relics.length<=7);
+  for(const [x,y,angle,height,width,reach] of relics){
+    for(let j=-15;j<height+10;j+=2){
+      const radius=j<16?width+16:Math.abs(j-height+80)<44?reach+2:width+5;
+      for(let i=-radius;i<=radius;i+=2){
+        const u=x+i*Math.cos(angle)+j*Math.sin(angle),v=y+i*Math.sin(angle)-j*Math.cos(angle);
+        const k=Math.round(v/cell)*cols+Math.round(u/cell);
+        assert.ok(solid[k]&&margin[k]<6,`${x},${y}`);
+      }
+    }
   }
 });

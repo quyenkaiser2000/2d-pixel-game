@@ -31,9 +31,9 @@ function render(event,reduced=false) {
 }
 
 const cast={x:10,y:30,tx:120,ty:75,level:maxArtifactLevel,age:.68};
-test('Six artifact effects project to the owner or target, with stable reduced-motion poses',()=>{
-  // Huyền Kim Chung vẽ bằng hình, theo khiên thật: xem bell-fx.test.js.
-  for(const {id} of artifacts.filter(({id})=>id!=='huyen-chung')) {
+test('Drawn artifact effects project to the owner or target, with stable reduced-motion poses',()=>{
+  // Các món vẽ bằng hình có bài kiểm tra riêng.
+  for(const {id} of artifacts.filter(({id})=>!['huyen-chung','loi-an','nhat-nguyet'].includes(id))) {
     const event={...cast,id};
     const self=id==='thanh-lien';
     const first=render(event);
@@ -50,4 +50,29 @@ test('Unknown, off-timeline and invalid artifact effects do not touch the canvas
   for(const patch of [{id:'unknown'},{age:1.6},{age:-.1},{age:NaN},{tx:Infinity}]) {
     assert.deepEqual(render({...cast,id:artifacts[0].id,...patch}),[]);
   }
+});
+
+test('Nhật Nguyệt Luân và Tử Lôi Ấn: trận đồ nằm dưới chân, phần còn lại ở trên, đúng chỗ mục tiêu',t=>{
+  const before=globalThis.Image;
+  globalThis.Image=class { complete=true; naturalWidth=1; };
+  t.after(()=>{globalThis.Image=before;});
+  const sheets=(id,layer,reduced=false)=>{
+    const seen=new Set(), moves=[];
+    const g=new Proxy({globalAlpha:1},{get:(target,key)=>key in target ? target[key] : (...args)=>{
+      if (key==='drawImage') {
+        assert.ok(args.slice(1).every(Number.isFinite));
+        seen.add(args[0].src.match(/([\w-]+)\.webp/)[1]);
+      }
+      if (key==='translate') moves.push(args);
+    }});
+    for (let age=0;age<1.6;age+=.02) drawArtifactSkill(g,{...cast,id,age},reduced,layer);
+    assert.ok(moves.every(([x,y])=>x===cast.tx && y===cast.ty));
+    return [...seen].sort();
+  };
+  assert.deepEqual(sheets('nhat-nguyet','ground'),['nn-dat']);
+  assert.deepEqual(sheets('nhat-nguyet','air'),['nn-cot','nn-nguyet','nn-nhat','nn-thuc']);
+  assert.deepEqual(sheets('loi-an','ground'),['la-dau']);
+  assert.deepEqual(sheets('loi-an','air'),['la-an','la-no','la-set']);
+  assert.equal(sheets('loi-an').length,4);
+  assert.deepEqual(sheets('xich-ho-lo','ground'),[]);
 });

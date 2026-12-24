@@ -1,4 +1,5 @@
 import {activeArtifact} from '../characters/artifact-catalog.js';
+import {loadArtifactArt} from './artifact-skill-fx.js';
 
 const sprites = new Map();
 const turn = Math.PI * 2;
@@ -66,6 +67,7 @@ export function drawArtifactOrbit(ctx,hero,now,reduced,crowded) {
   const treasure=activeArtifact(hero.player.equipment);
   if (!treasure) return;
   const {id,level,color,light}=treasure;
+  loadArtifactArt(id);
   const sprite=spriteFor(id);
   if (!sprite.naturalWidth) return;
   const animated=!reduced && !crowded;

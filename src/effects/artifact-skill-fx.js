@@ -1,5 +1,7 @@
 import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
-import {drawBellCast} from './bell-fx.js';
+import {drawBellCast,loadBellArt} from './bell-fx.js';
+import {drawSunMoon,loadSunMoonArt} from './sun-moon-fx.js';
+import {drawThunderSeal,loadThunderSealArt} from './thunder-seal-fx.js';
 
 const {sin,cos,PI}=Math;
 const turn=PI*2;
@@ -258,149 +260,19 @@ function mirror(g,t,{color,light,level,reduced}) {
   sparks(g,t,61,98,light,level,reduced);
 }
 
-function bolt(g,x,y,tx,ty,phase,width,bend=0) {
-  const points=[x,y];
-  for(let i=1;i<12;i++) {
-    const p=i/12, offset=sin(i*13.44+phase)*5+sin(i*3.2-phase*.46)*4;
-    points.push(x+(tx-x)*p+offset+sin(PI*p)*bend,y+(ty-y)*p);
-  }
-  points.push(tx,ty);
-  path(g,points);
-  paint(g,'#8133fc',width*7,.27);
-  paint(g,'#b16aff',width*3,.86);
-  paint(g,'#fff1ff',width);
-}
-
-function thunder(g,t,{color,light,level,reduced}) {
-  const drop=out(span(t,.01,.46)), y=-127+drop*43;
-  const strike=span(t,.28,.39);
-  seal(g,t,56,color,light,level,reduced);
-  g.save();
-  g.globalAlpha*=1-span(t,.8,1.26);
-  const phase=t*14;
-  if (strike>0) {
-    const end=y+strike*(-y-6);
-    glow(g,0,end,43,color,.58);
-    bolt(g,0,y,0,end,phase,2.4,18);
-    for(const side of [-1,1]) {
-      bolt(g,side*15,y,side*34,end,phase+side,1.3);
-      if (level>=3) bolt(g,side*31,y*.47,side*56,end-11,phase+side*3,.9);
-      spark(g,side*34,end,6,light);
-    }
-    spark(g,0,end,13,white);
-  }
-  g.restore();
-  g.save();
-  g.translate(0,y);
-  glow(g,0,0,46,color,.9);
-  ring(g,0,0,32,32,light,1,.65);
-  ring(g,0,0,46,10,color,1.4,.85,t*.8);
-  ring(g,0,0,46,10,light,1,.78,-t*.8);
-  g.save();
-  g.rotate(PI/4);
-  for(let i=0;i<4;i++) {
-    g.rotate(PI/2);
-    path(g,[-20,-20,-20,-25,-14,-25,-14,-21,14,-21,14,-25,20,-25,20,-20]);
-    paint(g,gold,1.4);
-    spark(g,-20,-20,3,light);
-  }
-  g.fillStyle='#351566';
-  g.fillRect(-17,-17,34,34);
-  g.strokeStyle=gold;
-  g.lineWidth=1.6;
-  g.strokeRect(-17,-17,34,34);
-  g.strokeStyle='#bf7ffe';
-  g.strokeRect(-14,-14,28,28);
-  g.restore();
-  path(g,[7,-17,-10,1,-1,2,-7,17,10,-3,2,-3]);
-  paint(g,white);
-  paint(g,'#ffceff',1);
-  g.restore();
-  sparks(g,t,66,104,light,level,reduced);
-}
-
-function eclipse(g,t,{color,light,level,reduced}) {
-  const merge=span(t,.06,.64), pulse=span(t,.61,.91);
-  const align=(1+cos(merge*PI))*.5;
-  const y=-85+8*align-10*span(t,.89,1.6);
-  const moon='#63caff';
-  seal(g,t,72,gold,light,level,reduced);
-  ring(g,0,0,58,19,moon,1.5);
-  g.save();
-  g.translate(0,y);
-  if (merge>.64) {
-    g.save();
-    g.globalAlpha*=span(merge,.64,1)*(1-span(t,.81,1.32));
-    const beam=5+9*sin(pulse*PI);
-    for (const sign of [-1,1]) {
-      const x=sign*beam;
-      g.beginPath();
-      g.moveTo(x,0);
-      g.bezierCurveTo(x*1.8,38,-x*3,47,0,-y);
-      paint(g,sign>0?color:moon,beam,.35);
-      paint(g,sign>0?light:'#c5f8ff',2);
-    }
-    spark(g,0,-y,11+sin(pulse*PI)*5,white);
-    g.restore();
-  }
-  const r=20+4*merge+2*sin(pulse*PI);
-  for(const sign of [-1,1]) {
-    const hue=sign>0?moon:gold;
-    g.save();
-    g.translate(sign*53*align,sign*sin(merge*turn)*15);
-    glow(g,0,0,56,hue,.75);
-    ring(g,0,0,38,38,hue,1,.88);
-    ring(g,0,0,34,34,sign>0?light:moon,1.2,.85);
-    g.rotate(t*sign*.78);
-    for(let i=0;i<8;i++) {
-      g.rotate(PI/4);
-      path(g,[-5,-35,0,-48,5,-35,0,-31,-5,-35]);
-      paint(g,hue,0,.42);
-      paint(g,hue,1);
-      path(g,[-7,-33,0,-41,7,-33]);
-      paint(g,light,1);
-      spark(g,0,-39,2,white);
-    }
-    g.restore();
-  }
-  for(const sign of [-1,1]) {
-    const x=sign*53*align;
-    ring(g,x,sign*sin(merge*turn)*15,r,r,sign>0?'#131635':'#ff9423',0);
-    ring(g,x,sign*sin(merge*turn)*15,r,r,sign>0?moon:gold,2);
-  }
-  const flare=span(merge,.5,1);
-  if(flare>0) {
-    g.save();
-    g.globalAlpha*=flare;
-    ring(g,0,0,r+2,r+2,color,5,.5);
-    ring(g,0,0,r+2,r+2,white,1.7);
-    g.beginPath();
-    g.arc(0,0,r,-PI*.52,PI*.74);
-    g.arc(-4,-4,r-1,PI*.74,-PI*.52,true);
-    paint(g,light,0,.94);
-    spark(g,r*.74,r*.72,11,white);
-    for(const side of [-1,1]) {
-      const a=side*t*.76;
-      g.beginPath();
-      g.ellipse(0,0,67,12,a,-1.03,PI+1.03);
-      paint(g,side===1?gold:moon,1.3);
-      spark(g,side*67*cos(a),side*67*sin(a),6,white);
-    }
-    g.restore();
-  }
-  g.restore();
-  sparks(g,t,74,112,light,level,reduced);
-}
-
 const spells=new Map([
   ['thanh-lien',lotus], ['huyen-chung',drawBellCast], ['xich-ho-lo',dragon],
-  ['bang-kinh',mirror], ['loi-an',thunder], ['nhat-nguyet',eclipse]
+  ['bang-kinh',mirror], ['loi-an',drawThunderSeal], ['nhat-nguyet',drawSunMoon]
 ]);
+// Món vẽ bằng hình: tải trước khi mang, và tách phần nằm trên đất để vẽ dưới chân mọi người.
+const loaders=new Map([['huyen-chung',loadBellArt],['loi-an',loadThunderSealArt],['nhat-nguyet',loadSunMoonArt]]);
+const grounded=new Set(['loi-an','nhat-nguyet']);
+export const loadArtifactArt=id=>loaders.get(id)?.();
 
 // All coordinates are projected foot positions. No timers or random samples: a late network frame can start directly in the current pose.
-export function drawArtifactSkill(ctx,{id,level=1,x,y,tx=x,ty=y,age,alone},reduced=false) {
+export function drawArtifactSkill(ctx,{id,level=1,x,y,tx=x,ty=y,age,alone},reduced=false,layer) {
   const draw=spells.get(id);
-  if (!draw || !(age>=0 && age<1.6) || ![x,y,tx,ty].every(Number.isFinite)) return;
+  if (!draw || layer==='ground' && !grounded.has(id) || !(age>=0 && age<1.6) || ![x,y,tx,ty].every(Number.isFinite)) return;
   const rank=Number.isInteger(level) ? Math.max(1,Math.min(maxArtifactLevel,level)) : 1;
   const scale=.80+.04*rank;
   const self=draw===lotus || draw===drawBellCast;
@@ -411,6 +283,6 @@ export function drawArtifactSkill(ctx,{id,level=1,x,y,tx=x,ty=y,age,alone},reduc
   ctx.lineCap='round';
   ctx.globalAlpha*=span(age,0,.13)*(1-span(age,1.02,1.6))*(reduced ? .72:1);
   const {color,light}=getArtifact(id);
-  draw(ctx,reduced ? .68:age,{level:rank,color,light,reduced,alone,sx:(x-tx)/scale,sy:(y-ty)/scale});
+  draw(ctx,reduced ? .68:age,{level:rank,color,light,reduced,alone,layer,sx:(x-tx)/scale,sy:(y-ty)/scale});
   ctx.restore();
 }

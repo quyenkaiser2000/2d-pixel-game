@@ -144,6 +144,10 @@ export function createTowerSession(player,options){
         if(featured) featured(ctx,e,hero,state,reduced,fall(e),remaining);
         else drawTowerEnemy(ctx,e,time,reduced);
       };
+      // Use the duel clock across repeated snapshots. Only interpolate the gap between packets.
+      const cast=!finalFrame && hero.artifactCast;
+      const age=artifactAge(victory?.age??(send?clamp(time-receivedAt,0,.08):0));
+      if(cast && age>=0 && age<1.6) drawArtifactSkill(ctx,{...cast,x:hero.x,y:hero.y,age},reduced,'ground');
       // Keep the player visible in front of large guardians at close range.
       const depth=hero.y+(featured?15:0);
       for(const e of enemies) if(e.y<=depth) enemyArt(e);
@@ -172,15 +176,12 @@ export function createTowerSession(player,options){
       if(beast && !victory) drawBeastImpacts(ctx,state.attacks,reduced);
       if(cobra && !victory) drawCobraImpacts(ctx,focus,state.attacks,reduced);
       if((mountain || king) && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
-      // Use the duel clock across repeated snapshots. Only interpolate the gap between packets.
-      const cast=hero.artifactCast;
-      const age=artifactAge(victory?.age??(send?clamp(time-receivedAt,0,.08):0));
-      if(!finalFrame && cast && age>=0 && age<1.6) {
+      if(cast && age>=0 && age<1.6) {
         if(lastArtifactCue!==cast.at) {
           lastArtifactCue=cast.at;
           playCombatCue('bao-'+cast.id);
         }
-        drawArtifactSkill(ctx,{...cast,x:hero.x,y:hero.y,age},reduced);
+        drawArtifactSkill(ctx,{...cast,x:hero.x,y:hero.y,age},reduced,'air');
         if(age<1 && cast.shield>0) {
           ctx.save();
           ctx.globalAlpha=clamp((1-age)*4,0,1);

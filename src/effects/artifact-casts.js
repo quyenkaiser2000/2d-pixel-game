@@ -19,7 +19,8 @@ export function createArtifactEffects(hero,canSee) {
     active.push({...event,start:performance.now(),mine,name:skill.name});
     if (mine) playCombatCue('bao-'+id);
   }
-  function draw(ctx,project,now,reduced,actor) {
+  // layer 'ground' gọi trước khi vẽ người, 'air' gọi sau.
+  function draw(ctx,project,now,reduced,actor,layer) {
     for (let i=active.length-1;i>=0;i--) {
       const cast=active[i],age=(now-cast.start)/1000;
       if (age>=1.6) {active.splice(i,1);continue;}
@@ -29,8 +30,8 @@ export function createArtifactEffects(hero,canSee) {
       const {id,level}=cast;
       ctx.save();
       if (!cast.mine) ctx.globalAlpha*=.68;
-      drawArtifactSkill(ctx,{id,level,x,y,tx,ty,age},reduced || (!cast.mine && active.length>3));
-      if (cast.mine && age>=.1) {
+      drawArtifactSkill(ctx,{id,level,x,y,tx,ty,age},reduced || (!cast.mine && active.length>3),layer);
+      if (cast.mine && age>=.1 && layer!=='ground') {
         ctx.globalAlpha*=Math.min(1,(age-.1)*7,(1.6-age)*3);
         const height=Math.round(y-80-(reduced?0:age*7));
         ctx.font='bold 11px system-ui';

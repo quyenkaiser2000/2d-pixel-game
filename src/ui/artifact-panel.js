@@ -1,6 +1,6 @@
 import {inspect,pinButton} from './material-guide.js';
 import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
-import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
+import {drawArtifactSkill,loadArtifactArt} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {drawLotusFlight,lotusStyles} from '../effects/lotus-flight.js';
 import {drawWindSword,windStyles} from '../effects/wind-sword.js';
@@ -160,6 +160,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     const start=performance.now();
     stage.classList.add('is-previewing');
     playCombatCue('bao-'+id);
+    loadArtifactArt(id);
     function animate(now) {
       const age=(now-start)/1000;
       if (age>=1.6 || !stage.getClientRects().length) return stopPreview();

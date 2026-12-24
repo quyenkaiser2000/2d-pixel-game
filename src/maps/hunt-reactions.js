@@ -1,6 +1,27 @@
 /* Quái trúng đòn: khựng lại rung một nhịp, bật lùi theo hướng bị chém rồi về chỗ cũ; chết thì văng ra.
    Chỉ dời hình vẽ. Vị trí, máu và sát thương vẫn là của máy chủ. */
+import {drawImpact} from '../effects/impact-art.js';
+
 const hold=42, push=70, back=170, fallMs=300;
+
+/** Hiện vết chém, dùng chung cho mọi loài: x,y là điểm trúng trên thân. */
+export function drawHuntHit(ctx,struck,age,x,y,scale=1) {
+  drawImpact(ctx,struck.kind,struck.axis,x,y,age,scale);
+}
+
+/** Vẽ thân, rồi chồng một lớp cộng sáng lúc vừa trúng. */
+export function drawStruckBody(ctx,struck,age,body) {
+  const bright=struck ? huntFlash(struck,age) : 0;
+  if (bright<=.04) { body(); return; }
+  ctx.save();
+  body();
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha*=bright;
+  body();
+  ctx.restore();
+}
 
 export function createHuntReactions() {
   const mobs=new Map();
@@ -10,6 +31,8 @@ export function createHuntReactions() {
   function read(hunt,hero,now,{boss,elite,critical}={}) {
     let entry=mobs.get(hunt.id);
     if (!entry) mobs.set(hunt.id,entry={hp:hunt.hp});
+    // Vừa vào lại tầm nhìn: máu mất lúc khuất không tính là cú trúng bây giờ.
+    if (now-entry.seen>400) entry.hp=hunt.hp;
     entry.seen=now;
     const lost=entry.hp-hunt.hp;
     entry.hp=hunt.hp;

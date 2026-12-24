@@ -54,7 +54,9 @@ test('Quái trúng đòn bật ra xa người chém rồi về chỗ cũ, chết
   assert.ok(huntRecoil(heavy,10).x<peak*.4);
   assert.deepEqual(huntRecoil(heavy,400),{x:0,y:0,lift:0});
   assert.deepEqual(huntRecoil(heavy,60,true),{x:0,y:0,lift:0});
-  const dead=reactions.read({...mob,hp:0},hero,900);
+  // Khuất tầm nhìn rồi quay lại: máu đã mất từ trước không diễn thành cú trúng mới.
+  assert.equal(reactions.read({...mob,hp:20},hero,900),undefined);
+  const dead=reactions.read({...mob,hp:0},hero,920);
   assert.ok(dead.dying && huntRecoil(dead,400).x>20);
   assert.equal(reactions.read({...mob,hp:0},hero,1500),undefined);
   reactions.read({...mob,id:'boss',hp:16000,maxHp:16000},hero,0,{boss:true});

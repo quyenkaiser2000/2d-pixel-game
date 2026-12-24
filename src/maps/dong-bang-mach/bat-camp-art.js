@@ -1,5 +1,6 @@
 import {canvas, clamp, ellipse, pixel, randomFrom} from '../../engine/pixels.js';
 import {bossLock} from '../../net/boss-lock.js';
+import {createHuntReactions,drawHuntHit,drawStruckBody,huntRecoil} from '../hunt-reactions.js';
 
 import {projectY} from './layout.js';
 
@@ -181,7 +182,8 @@ const particleSeeds=Array.from({length:19},(_,i)=>{
   return {angle:(random()-.5)*2.35,speed:55+random()*120,rise:53+random()*82,size:i%4===0?4:2+i%2};
 });
 
-export function createBatCampArt(sheet,reducedEffects) {
+export function createBatCampArt(sheet,reducedEffects,hero) {
+  const hits=createHuntReactions();
   const art=sheet&&paintCaveBat(sheet);
   const bats=new Map();
 
@@ -236,6 +238,10 @@ export function createBatCampArt(sheet,reducedEffects) {
       const age=ageOf(bat,time);
       if(!hp && age>720) continue;
       const reduced=reducedEffects.matches;
+      const now=performance.now(), last=hero?.lastImpact;
+      const struck=hits.read({id:bat.id,x:source.x,y:source.y,hp,maxHp,dx:Math.cos(bat.heading ?? 0),dy:Math.sin(bat.heading ?? 0)},hero,now,
+        {critical:Boolean(last?.critical && now-last.at<130 && Math.hypot(source.x-hero.x,source.y-hero.y)<330)});
+      const hitAge=struck ? now-struck.at : -1, recoil=struck ? huntRecoil(struck,hitAge,reduced) : undefined;
       const diving=phase==='dive' && attack;
       const biting=phase==='bite' && attack;
       const winding=phase==='windup' || phase==='bite-windup';
@@ -259,12 +265,12 @@ export function createBatCampArt(sheet,reducedEffects) {
       g.save();
       g.imageSmoothingEnabled=false;
       if(!hp) g.globalAlpha=clamp(1-age/720,0,1);
-      g.translate(x+dirX*snap,feet+dirY*snap);
+      g.translate(x+dirX*snap+(recoil?.x ?? 0),feet+dirY*snap+(recoil?.y ?? 0)-(recoil?.lift ?? 0));
       g.rotate(turn+(diving?.23*facing:Math.sin(sway)*.045));
       g.scale(facing,folded);
-      if(bat.flash && !reduced) g.filter='brightness(1.38)';
-      g.drawImage(art,frame*tile,0,tile,tile,-artSize/2,-artSize*.58,artSize,artSize);
+      drawStruckBody(g,reduced ? undefined : struck,hitAge,()=>g.drawImage(art,frame*tile,0,tile,tile,-artSize/2,-artSize*.58,artSize,artSize));
       g.restore();
+      if(struck && !reduced) drawHuntHit(g,struck,hitAge,x-struck.axis.x*10,feet-10-struck.axis.y*8,Math.max(.8,batSize));
 
       if(!hp) continue;
       if(bossLock.targetId===bat.id) {

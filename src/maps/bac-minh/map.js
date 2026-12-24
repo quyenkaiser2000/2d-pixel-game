@@ -37,7 +37,7 @@ export function createMap(ctx,atlases) {
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     const viewZoom=createViewZoom({response:4});
-    const boss=createKunBossRenderer(atlases,effects.reducedEffects);
+    const boss=createKunBossRenderer(atlases,effects.reducedEffects,hero);
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const inArena=inKunWaters(hero.x,hero.y);

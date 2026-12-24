@@ -1,3 +1,5 @@
+import {createHuntReactions,drawHuntHit,drawStruckBody,huntRecoil} from './hunt-reactions.js';
+import {drawImpactDust} from '../effects/impact-art.js';
 import {downstream,riverLength} from './snow-river.js';
 import {createCanopySnow} from '../effects/canopy-snow.js';
 import {paintCourts} from './snow-court-art.js';
@@ -8,11 +10,11 @@ import {graphics} from '../engine/graphics.js';
 import {wolfRanks} from '../npcs/hunt-tactics.js';
 import {centeredView} from '../engine/player-camera.js';
 import {entrancePerson} from '../npcs/people.js';
-import {cameraRecoil,swordFighter} from '../effects/sword-response.js';
+import {cameraRecoil} from '../effects/sword-response.js';
 import {wolfGaitLift, wolfRunPose, wolfWalkFrame} from '../characters/snow-wolf-motion.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom, viewWidth, viewHeight} from '../engine/pixels.js';
 import {gameFont} from '../engine/game-font.js';
-import {directions, directionReach, directionFromVector} from '../characters/directions.js';
+import {directions, directionReach} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawSnowCampCreature} from '../npcs/snow-camp-creatures.js';
@@ -183,9 +185,14 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.restore();
   }
 
-  let lastRecoil=0, wolfImpulse;
+  const wolfHits=createHuntReactions();
   function drawWolf() {
-    const {x,y,state,age}=wolf;
+    const {x,y,state,age}=wolf, now=performance.now();
+    const struck=wolfHits.read({id:'wolf',x,y,hp:wolf.hp,maxHp:enemy.wolfMaxHealth,dx:wolf.dx,dy:wolf.dy},hero,now,
+      {elite:true,critical:Boolean(hero.lastImpact?.critical && now-hero.lastImpact.at<130)});
+    const hitAge=struck ? now-struck.at : -1, recoil=struck ? huntRecoil(struck,hitAge,reducedEffects.matches) : undefined;
+    const dust=()=>{ if (struck?.heavy && !reducedEffects.matches) drawImpactDust(ctx,x,y+2,hitAge,.8); };
+    const mark=()=>{ if (struck && !reducedEffects.matches) drawHuntHit(ctx,struck,hitAge,x-struck.axis.x*8,y-17-struck.axis.y*6,.85); };
     if (state==='down') {
       // Đốm linh khí chỉ minh họa. Phát thưởng vẫn do luồng hạ quái quyết định.
       if (age<1.25 && !reducedEffects.matches && (!encounter.remote || hero.wolfPickupUntil>performance.now())) {
@@ -199,7 +206,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
           pixel(ctx,u-1,v-1,2,2,'#fff');
         }
       }
-      if (age<wolfDissolveDuration) drawWolfDissolve(x,y,age);
+      dust();
+      if (age<wolfDissolveDuration) drawWolfDissolve(x+(recoil?.x ?? 0),y+(recoil?.y ?? 0)-(recoil?.lift ?? 0),age);
+      mark();
       if (age>=wolfDissolveDuration*.7 && encounter.respawnAt !== undefined) drawWolfGrave(wolfHome.x,wolfHome.y);
       return;
     }
@@ -228,7 +237,6 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       else if (age<.39) tweenFrame=4;
       else if (age<.53) tweenFrame=3;
     }
-    const recoil=3*wolf.recoil/.19;
     const snap=motionFrame===5?Math.sin(Math.min(age/.20,1)*Math.PI)*5:0;
     const breath=state==='idle' || state==='recover'?1+.022*Math.sin(age*6):1;
     const crouch=state==='biteWindup'?1-.05*clamp(age/wolfBiteWindup,0,1):1;
@@ -242,24 +250,20 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       ctx.stroke();
       ctx.restore();
     }
+    dust();
     ctx.save();
-    ctx.translate(renderPixel(x+wolf.dx*snap),renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)));
-    if (recoil>lastRecoil) {
-      wolfImpulse=swordFighter(hero) ? directions[directionFromVector(wolf.x-hero.x,wolf.y-hero.y) || hero.direction || 2] : null;
-    }
-    lastRecoil=recoil;
-    if (recoil>0 && wolfImpulse && !reducedEffects.matches) {
-      ctx.translate(renderPixel(recoil*wolfImpulse.x),renderPixel(recoil*wolfImpulse.y));
-    }
+    ctx.translate(renderPixel(x+wolf.dx*snap+(recoil?.x ?? 0)),renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)+(recoil?.y ?? 0)));
     const scale=1+wolf.rank*.055;
     ctx.scale(wolf.facing*scale,breath*crouch*scale);
-    if (recoil>0 && !wolfImpulse) ctx.translate(-recoil,0);
-    const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait),wolf.rank);
-    if (!usedWalk && !drawWolfTween(tweenFrame,wolf.rank) && !drawWolfMotion(motionFrame,wolf.rank)) {
-      const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3,wolf.rank);
-      if (!usedRunningFallback) drawWolfSprite(frame || (wolf.moving && Math.floor(gait)%2?1:0),wolf.rank);
-    }
+    drawStruckBody(ctx,struck,hitAge,()=>{
+      const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait),wolf.rank);
+      if (!usedWalk && !drawWolfTween(tweenFrame,wolf.rank) && !drawWolfMotion(motionFrame,wolf.rank)) {
+        const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3,wolf.rank);
+        if (!usedRunningFallback) drawWolfSprite(frame || (wolf.moving && Math.floor(gait)%2?1:0),wolf.rank);
+      }
+    });
     ctx.restore();
+    mark();
     if (state!=='idle' || wolf.hp<enemy.wolfMaxHealth) {
       pixel(ctx,x-17,y-41,34,4,'#213342');
       pixel(ctx,x-16,y-40,32*wolf.hp/enemy.wolfMaxHealth,2,'#da8a76');

@@ -53,9 +53,7 @@ export const cues=Object.freeze({
 
   'rite-gather':cue('nghi-tu',.85), 'rite-bell':cue('nghi-chuong',1), 'rite-storm':cue('nghi-bao',1), ascend:cue('thang-cap',1,{duck:.5}),
   'lava-burst':cue('nham-no',.32,{gap:.2,jitter:.1}), 'lava-crackle':cue('nham-tach',.3,{gap:.1,jitter:.15}),
-  step:cue(several('buoc',3),.2,{jitter:.12}), 'step-snow':cue(several('buoc-tuyet',3),.24,{jitter:.12}),
 
-  tap:cue('bam',.45), open:cue('mo-bang',.7), close:cue('dong-bang',.6),
   loot:cue('nhat-do',.7,{gap:.12}), stones:cue('linh-thach',.6,{gap:.18}), 'loot-rare':cue('do-hiem',.9,{gap:.6}), reward:cue('nhan-thuong',.75,{gap:.3}),
   notice:cue('thong-bao',.7,{gap:.5}), 'forge-hammer':cue(several('dap-bua',2),.8,{gap:.12,jitter:.05}),
   'forge-success':cue('ren-duoc',.95), 'forge-failure':cue('ren-hong',.9), brew:cue('lo-dan',.85), 'brew-success':cue('dan-thanh',.95), 'brew-failure':cue('dan-hong',.9)

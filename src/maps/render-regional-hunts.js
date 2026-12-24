@@ -1,3 +1,4 @@
+import {guardAura} from './kiem-trung/relics.js';
 import {createHuntReactions,huntFlash,huntRecoil} from './hunt-reactions.js';
 import {drawImpact,drawImpactDust} from '../effects/impact-art.js';
 import {bossPoses,bossFallMs} from './boss-poses.js';
@@ -208,6 +209,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         // Lóe bằng cách vẽ chồng thân một lớp cộng sáng: nhẹ hơn bộ lọc và chạy được trên iPhone.
         const bright=struck ? huntFlash(struck,hitAge)*(dragon ? .5 : 1) : hunt.flash ? .35 : 0;
         const tint=[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
+        if(tomb)guardAura(ctx,species,size,hunt,reduced?0:now/1000);
         const body=()=>{
           ctx.imageSmoothingEnabled=false;
           if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);

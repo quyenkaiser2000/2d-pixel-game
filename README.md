@@ -127,6 +127,8 @@ npm start
 
 Mở [http://127.0.0.1:8000](http://127.0.0.1:8000), chọn **Đăng ký**, rồi vào game. Bản trên GitHub Pages vẫn chạy ở chế độ khách.
 
+`npm start` chạy thẳng từ mã nguồn, sửa file rồi tải lại trang là thấy. Để chạy thử bản đã gói như trên máy chủ thật, dùng `npm run start:dist`. Cách đưa lên Railway nằm ở [hướng dẫn triển khai](docs/trien-khai.md).
+
 Tiến độ được tự động lưu khi chơi và được gửi trước khi đăng xuất. SQLite tích hợp trong Node.js lưu tài khoản và bản lưu vào `~/.luyen-kiem/game.sqlite`, bên ngoài thư mục mã nguồn. Tắt server trước khi sao lưu hoặc chuyển DB sang máy khác. Nếu có `~/.luyen-kiem/accounts.json` từ bản cũ, server sẽ nhập dữ liệu một lần và giữ nguyên file cũ.
 
 Có thể đặt `GAME_DB_FILE` để đổi đường dẫn SQLite, `PORT` để đổi port và `HOST=0.0.0.0` để lắng nghe trên mạng nội bộ. Nếu bản cũ dùng `GAME_DATA_FILE` riêng, giữ biến đó để chỉ đường dẫn file JSON cần nhập. Khi không đặt `GAME_DB_FILE`, DB mới được tạo cạnh file JSON tùy chỉnh.

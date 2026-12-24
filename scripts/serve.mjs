@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
@@ -9,10 +9,16 @@ import { promisify } from 'node:util';
 import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import { createAccountApi } from './accounts.mjs';
 import { attachPresence } from './presence.mjs';
-import { buildIdSource } from './build-id.mjs';
+import { buildIdSource, bundledBuildId } from './build-id.mjs';
 import { cacheControl, compressible, fileValidators, isUnchanged, preferredEncoding } from './static-cache.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+// Bản đã gói bằng "npm run build": dùng khi chạy thật (NODE_ENV=production) hoặc có cờ --dist.
+// Còn lại, như "npm start" trên máy, thì chạy thẳng từ mã nguồn để sửa là thấy ngay.
+const distFolder = resolve(root, 'dist');
+const dist = process.argv.includes('--dist') ||
+  process.env.NODE_ENV === 'production' && existsSync(resolve(distFolder, 'index.html')) ? distFolder : undefined;
+const pageFile = resolve(dist ?? root, 'index.html');
 const host = process.env.HOST ?? '127.0.0.1';
 const localDungeonPreview = host === '127.0.0.1' && process.env.GAME_LOCAL_DUNGEON_PREVIEW === '1';
 const dataDirectory = resolve(homedir(), '.luyen-kiem');
@@ -25,13 +31,16 @@ const trialName=process.argv[2]==='--local-admin' ? process.argv[3] : undefined;
 if (process.argv[2]==='--local-admin' && (!trialName || host!=='127.0.0.1' || process.env.DATABASE_URL)) {
   throw Error('Dùng node scripts/serve.mjs --local-admin "Tên nhân vật" với SQLite trên 127.0.0.1');
 }
-const currentBuild = buildIdSource(root);
+const currentBuild = dist ? await bundledBuildId(pageFile).then(id => () => id, () => {
+  throw Error('Chưa có bản đóng gói trong dist/. Chạy "npm run build" trước.');
+}) : buildIdSource(root);
 const accounts = await createAccountApi(dataFile, legacyFile,{trialName});
 const contentTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
   ['.webmanifest', 'application/manifest+json; charset=utf-8'],
+  ['.map', 'application/json; charset=utf-8'],
   ['.png', 'image/png'],
   ['.webp', 'image/webp'],
   ['.mp3', 'audio/mpeg'],
@@ -49,7 +58,9 @@ async function compressedFile(filename, etag, encoding) {
   const key = `${encoding} ${filename}`;
   const cached = compressed.get(key);
   if (cached?.etag === etag) return cached.body;
-  const body = await compressors[encoding](await readFile(filename));
+  // Bản đóng gói có sẵn file nén bên cạnh. Mã nguồn thì nén ở lần gửi đầu tiên.
+  const body = await readFile(filename + (encoding === 'br' ? '.br' : '.gz')).catch(() => undefined) ??
+    await compressors[encoding](await readFile(filename));
   compressed.set(key, {etag, body});
   return body;
 }
@@ -69,11 +80,13 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) return await accounts(req, res, url.pathname);
     if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405);
-    const filename = resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
+    const path = decodeURIComponent(url.pathname);
+    const homePage = path === '/' || path === '/index.html';
+    const buildFile = Boolean(dist) && path.startsWith('/build/');
+    const filename = homePage ? pageFile : resolve(buildFile ? dist : root, '.' + path);
     const type = contentTypes.get(extname(filename));
-    const homePage = filename === resolve(root, 'index.html');
-    const publicFile = homePage ||
-      ['src', 'assets'].some(folder => filename.startsWith(resolve(root, folder) + sep));
+    const publicFile = homePage || (buildFile ? [resolve(dist, 'build')] : [resolve(root, 'src'), resolve(root, 'assets')])
+      .some(folder => filename.startsWith(folder + sep));
     if (!publicFile || !type || filename === dataFile || filename === legacyFile) return respond(res, 404);
     const file = await stat(filename);
     if (!file.isFile()) return respond(res, 404);
@@ -167,5 +180,5 @@ accounts.onNews = presence.news;
 accounts.onUpperGradeCrafted = presence.announceForge;
 
 server.listen(Number(process.env.PORT ?? 8000), host, () => {
-  console.log(`http://${host}:${server.address().port}`);
+  console.log(`http://${host}:${server.address().port} (${dist ? 'bản đã gói' : 'mã nguồn'})`);
 });

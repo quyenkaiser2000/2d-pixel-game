@@ -39,18 +39,6 @@ export function zoneAt(x,y) {
   }
   return label;
 }
-export const paths=[
-  [spawn,point(2400,3240),point(2352,3050),point(2400,2848)],
-  [point(2400,2848),point(2010,2920),point(1600,2830),point(1330,2780),point(984,2704)],
-  [point(984,2704),point(800,2380),point(720,2060),point(896,1800),point(896,1584)],
-  [point(896,1584),point(1300,1690),point(1620,1880),point(2000,2010),point(2400,2040)],
-  [point(2400,2848),point(2800,2930),point(3200,2860),point(3500,2850),point(3840,2872)],
-  [point(3840,2872),point(4230,2760),point(4180,2420),point(4060,2100),point(3904,1800),point(3904,1584)],
-  [point(3904,1584),point(3490,1690),point(3180,1880),point(2800,2010),point(2400,2040)],
-  [point(2400,2848),point(2440,2540),point(2370,2280),point(2400,2040)],
-  [point(2400,2040),point(2400,1700),point(2400,1344),point(2400,1000),[altar.x,altar.y]]
-];
-
 export const plans=[
   [...local(entry,0,-71),284,133,81,121,20,'#8adccc','ns'],
   [...local(crossing),246,137,96,146,0,'#8dc5ce','nsew'],
@@ -67,6 +55,56 @@ export function onCourt(x,y,pad=0){
   });
 }
 
+export const roadRadius=48, stairOffset=40, stairRun=37;
+const axes={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
+// The burial mosaic has a circular stone lip inside its flower border.
+export function stairLip(index){
+  return index===2?[164,95]:plans[index].slice(2,4);
+}
+export function landing(index,side){
+  const [x,y]=plans[index],[w,h]=stairLip(index),[dx,dy]=axes[side];
+  return [x+dx*(w+stairRun),y+dy*(h+stairRun)+(dx?stairOffset:0)];
+}
+function approach(index,side){
+  const [x,y]=landing(index,side),[dx,dy]=axes[side];
+  return [[x,y],[x+dx*164,y+dy*164]];
+}
+const arrive=(index,side)=>approach(index,side).reverse();
+export const fork=[markers[3].x,markers[3].y,90];
+const junction=fork.slice(0,2);
+
+// Round each bend once for both paving and collision. Leave at least 100
+// pixels of the normal at either stair before the first curved course.
+function roundRoad(points){
+  const out=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const [x,y]=points[i];
+    const trim=([u,v])=>{
+      const t=Math.min(.38,115/Math.hypot(u-x,v-y));
+      return [(u-x)*t,(v-y)*t];
+    };
+    const [a,b]=trim(points[i-1]),[c,d]=trim(points[i+1]);
+    for(let j=0;j<=6;j++){
+      const t=j/6;
+      out.push([x+a*(1-t)**2+c*t*t,y+b*(1-t)**2+d*t*t]);
+    }
+  }
+  return [...out,points.at(-1)];
+}
+export const paths=[
+  [...approach(0,'n'),...arrive(1,'s')],
+  [...approach(1,'w'),point(1600,2830),...arrive(2,'e')],
+  [...approach(2,'n'),point(800,2380),point(720,2060),...arrive(4,'s')],
+  [...approach(4,'e'),point(1620,1880),...arrive(3,'w')],
+  [...approach(1,'e'),point(3200,2860),junction],
+  [junction,point(4140,2872),point(4230,2760),point(4180,2420),point(4060,2100),...arrive(5,'s')],
+  [...approach(5,'w'),point(3180,1880),...arrive(3,'e')],
+  [...approach(1,'n'),...arrive(3,'s')],
+  [landing(3,'n'),landing(6,'s')],
+  [landing(6,'n'),[altar.x,altar.y+altar.ry]],
+  [junction,[junction[0],pool.y+pool.ry+4]]
+].map(roundRoad);
+
 const at=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
 let cache;
 /* margin: số điểm ảnh tới mép vách, dương là trong thung lũng. road: tới tim đường. */
@@ -81,19 +119,19 @@ export function landscape() {
     for (let y=Math.floor((Math.min(ay,ay+dy)-reach)/cell)*cell;y<=Math.max(ay,ay+dy)+reach;y+=cell)
       for (let x=Math.floor((Math.min(ax,ax+dx)-reach)/cell)*cell;x<=Math.max(ax,ax+dx)+reach;x+=cell) {
         if (x<0 || y<0 || x>mapWidth || y>mapHeight) continue;
-        const u=x+(field(x/120,y/90,816)-.5)*64, v=y+(field(x/110,y/84,817)-.5)*52;
-        const t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/length)), k=at(x,y);
-        road[k]=Math.min(road[k],Math.hypot(u-ax-t*dx,(v-ay-t*dy)*1.25));
+        const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/length)), k=at(x,y);
+        road[k]=Math.min(road[k],Math.hypot(x-ax-t*dx,y-ay-t*dy));
       }
   }
   for (let j=0,k=0;j<rows;j++) for (let i=0;i<cols;i++,k++) {
     const x=i*cell, y=j*cell;
+    road[k]=Math.min(road[k],Math.max(0,Math.hypot(x-fork[0],y-fork[1])-fork[2]+roadRadius));
     let m=-900;
     for (const [,u,v,w,h] of sites) {
       const dx=(x-u)/w, dy=(y-v)/h;
       if (Math.abs(dx)<1.5 && Math.abs(dy)<1.7) m=Math.max(m,(1-Math.hypot(dx,dy))*Math.min(w,h));
     }
-    m=Math.max(m,128-road[k]);
+    m=Math.max(m,147-road[k]);
     m+=(field(x/190,y/120,811)-.5)*118+(field(x/52,y/38,812)-.5)*40+(field(x/17,y/13,813)-.5)*12;
     // Vòng ngoài luôn là vách, không có lối ra mép bản đồ.
     margin[k]=Math.min(m,x-225,mapWidth-225-x,y-225,mapHeight-180-y);
@@ -113,7 +151,7 @@ export function landscape() {
 export function kindAt(x,y) {
   if (!(x>=0 && y>=0 && x<=mapWidth && y<=mapHeight)) return ROCK;
   const {margin,road,shore}=landscape(), k=at(x,y);
-  return margin[k]<6?ROCK:shore[k]>=0?WATER:road[k]<50?ROAD:LAND;
+  return margin[k]<6?ROCK:shore[k]>=0?WATER:road[k]<=roadRadius?ROAD:LAND;
 }
 export function canWalk(x,y,open=true) {
   if (!(x>=0 && y>=0 && x<=mapWidth && y<=mapHeight)) return false;
@@ -179,12 +217,12 @@ function plant({margin,road,shore,solid}){
     place(entry,'lamp',315,53);
     place(crossing,'split',308,-148,.82);
     place(crossing,'lamp',142,-165);
-    place(forest,'tablet',108,-210,1.05,d<0?3:1);
-    place(forest,'tablet',244,-195,.94,d<0?0:2);
-    place(forest,'cord',176,-194);
-    place(forest,'tablet',373,131,.75,d<0?1:3);
+    place(forest,'tablet',145,-210,1.05,d<0?3:1);
+    place(forest,'tablet',281,-195,.94,d<0?0:2);
+    place(forest,'cord',213,-194);
+    place(forest,'tablet',373,238,.75,d<0?1:3);
     place(forest,'tablet',350,-143,.8,d<0?2:0);
-    place(forest,'tablet',477,45,.62,d<0?3:2);
+    place(forest,'tablet',509,-98,.62,d<0?3:2);
     place(forest,'lamp',280,183);
     place(lock,'lamp',283,-99);
     place(lock,'lamp',184,183);
@@ -213,14 +251,14 @@ function plant({margin,road,shore,solid}){
     });
   }
   grove(entry,'ember',[[-404,-100,194],[411,-94,224],[-388,138,160],[390,147,156]]);
-  grove(forge,'ember',[[-389,-114,203],[394,-87,225],[445,173,161],[-289,258,159]]);
-  grove(tomb,'maple',[[-401,-85,212],[380,-113,199],[-434,173,174],[281,255,162]]);
-  grove(crossing,'pine',[[-282,322,177],[274,315,195],[-388,-141,189],[384,-141,190],[356,265,156],[-470,240,128],[-610,-62,145]]);
+  grove(forge,'ember',[[-389,-114,203],[394,-87,225],[383,285,161],[-289,258,159]]);
+  grove(tomb,'maple',[[-401,-85,212],[380,-113,199],[-376,280,174],[281,255,162]]);
+  grove(crossing,'pine',[[-282,322,177],[274,315,195],[-388,-141,189],[384,-141,190],[356,265,156],[-470,240,128],[-610,-113,145]]);
   grove(forest,'pine',[[-442,-254,204],[447,-267,187],[-610,290,155],[621,293,169],[-722,-285,140],[-795,78,154],[640,-305,169],[795,89,142]]);
-  grove(valley,'ember',[[-390,-65,156],[323,280,172],[528,-23,138],[621,291,177]]);
-  grove(valley,'dead',[[-576,-278,185],[-224,-208,185],[563,-221,194],[-298,277,166],[-83,-409,169],[-679,126,161],[706,-147,171]]);
-  grove(spring,'pine',[[-573,-274,160],[464,242,156],[301,-364,155],[675,-190,173]]);
-  grove(spring,'maple',[[116,-431,147],[657,-292,147],[-146,-380,180],[-481,-43,136],[-600,350,171],[-756,-72,171]]);
+  grove(valley,'ember',[[-390,-65,156],[323,280,172],[528,-87,138],[621,291,177]]);
+  grove(valley,'dead',[[-576,-278,185],[-224,-208,185],[563,-221,194],[-298,277,166],[-335,-393,169],[-679,126,161],[706,-147,171]]);
+  grove(spring,'pine',[[-573,-274,160],[452,395,156],[301,-364,155],[675,-190,173]]);
+  grove(spring,'maple',[[116,-431,147],[657,-292,147],[-146,-380,180],[-481,-43,136],[-574,358,171],[-756,-72,171]]);
   grove(lock,'pine',[[-395,-41,213],[395,-41,197],[-324,131,151],[324,131,146]]);
   grove(summit,'pine',[[-752,122,190],[750,122,202],[-658,-309,158],[658,-309,174]]);
 
@@ -237,7 +275,7 @@ function plant({margin,road,shore,solid}){
   function scatter(kind,count,gap,off,guard){
     for(let n=0,tries=0;n<count&&tries<count*300;tries++){
       const x=Math.round(rng()*(mapWidth-400)+200),y=Math.round(rng()*(mapHeight-400)+200),k=at(x,y);
-      if(margin[k]<off*.6||road[k]<off||shore[k]>-off||onCourt(x,y,off+20))continue;
+      if(margin[k]<off*.6||road[k]<Math.max(off,roadRadius+46+feet[kind][0])||shore[k]>-off||onCourt(x,y,off+20))continue;
       if(Math.hypot((x-altar.x)/760,(y-altar.y)/540)<1||Math.hypot((x-pool.x)/459,(y-pool.y)/350)<1)continue;
       if([forge,tomb].some(([,u,v])=>Math.abs(x-u)<306&&y<v-145&&y>v-556))continue;
       if(units.some(p=>Math.hypot(p.x-x,(p.y-y)*1.25)<guard))continue;

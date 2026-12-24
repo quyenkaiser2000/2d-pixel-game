@@ -1,46 +1,37 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {outline,wash} from '../tong-mon/inlay-art.js';
 import {field} from '../tong-mon/terrain-field.js';
-import {surveyRoad} from '../snow-road-art.js';
 import {paintAltar} from './altar.js';
 import {paintSpring} from './spring.js';
-import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,spring,lock,pool,paths,kindAt,WATER} from './layout.js';
+import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,spring,lock,pool,paths,roadRadius,fork} from './layout.js';
 
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const lower=(p,h)=>p.map(([x,y])=>[x,y+h]);
 const select=(a,rand)=>a[Math.floor(rand()*a.length)];
 const heat=(x,y)=>Math.abs(x-forge[1])+1.15*Math.abs(y-forge[2]+34)<538+200*field(x/96,y/79,66);
-const shale=['#55677b','#697685','#637586','#516171','#637082'];
-const russet=['#6e565c','#806266','#786261','#705659'];
-const quartz=['#56637c','#616d83','#566983','#505978'];
+const shale=['#768798','#697685','#637586','#758291','#637082'];
+const russet=['#997777','#806266','#786261','#705659'];
+const quartz=['#7885a0','#616d83','#566983','#505978'];
 const fern=['#123d3b','#206055','#4d8c69','#8ab977'];
 const dry=['#422733','#75372d','#984931','#bc763c'];
 const iris=['#1c3147','#264965','#51779b','#86aab5'];
 
-// Round the bends in the same plane as the stone courts. Two neighbouring
-// courses share their end section so there are no seams at a turn.
-function bend(route){
-  const out=[route[0]];
-  for(let i=1;i<route.length-1;i++){
-    const [x,y]=route[i];
-    const approach=([u,v])=>{
-      const f=Math.min(.4,64/Math.hypot(u-x,v-y));
-      return [(u-x)*f,(v-y)*f];
-    };
-    const [a,b]=approach(route[i-1]),[c,d]=approach(route[i+1]);
-    for(let j=0;j<=8;j++){
-      const f=(1-j/8)**2,h=(j/8)**2;
-      out.push([x+a*f+c*h,y+b*f+d*h]);
-    }
+// Shared cross sections meet exactly at every joint. Split long runs into
+// courses, retaining the exact first and last sections at the stair feet.
+function sections(route){
+  const rows=[route[0]];
+  for(let i=1;i<route.length;i++){
+    const [x,y]=route[i-1],[u,v]=route[i];
+    const count=Math.max(1,Math.round(Math.hypot(u-x,v-y)/29));
+    for(let j=1;j<=count;j++)rows.push([x+(u-x)*j/count,y+(v-y)*j/count]);
   }
-  return [...out,route.at(-1)];
+  return rows.map(([x,y],i)=>{
+    const [a,b]=rows[i-1]??rows[i],[u,v]=rows[i+1]??rows[i];
+    const scale=roadRadius/Math.hypot(u-a,v-b);
+    return {x,y,dx:(b-v)*scale,dy:(u-a)*scale};
+  });
 }
-
-// The two paths on either side of the spring meet on open ground, unlike
-// the other junctions that are hidden under a terrace.
-const routes=paths.filter(p=>p[0][0]!==spring[1]).map(p=>p.at(-1)[0]===spring[1]?
-  [...p,...paths.find(r=>r[0][0]===spring[1]).slice(1)]:p);
-const roads=routes.map(p=>surveyRoad(bend(p),()=>34));
+const roads=paths.map(sections);
 function paving(g,at,lo,hi,rand,tones){
   const p=(u,v)=>at(.025+.947*u,lo+(hi-lo)*(.018+.964*v));
   const chip=.06+rand()*.17;
@@ -62,43 +53,60 @@ function paving(g,at,lo,hi,rand,tones){
   for(let i=0;i<4;i++)pixel(g,...p(.12+rand()*.77,.12+rand()*.77),rand()*2+1,1,i%2?'#1b273862':'#d0dbdf53');
 }
 
-function causeway(g,visible){
-  for(const track of roads)for(let j=0;j<track.length-2;j+=2){
-    const a=track[j],b=track[j+2],{x,y}=a;
-    if(!visible(x,y,88,68))continue;
-    const rand=randomFrom(7117+Math.floor(x)*239+Math.floor(y)*37);
-    const exposed=field(x/125,y/95,291);
-    const bank=Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry);
-    const w=(31+exposed*13)*Math.max(.56,Math.min(1,(bank-1)*3.6));
-    const at=(u,v)=>{
-      const [ax,ay]=a.point(0,a.drift+w*v),[bx,by]=b.point(0,b.drift+w*v);
-      return [ax+u*(bx-ax),ay+u*(by-ay)];
-    };
-    const tones=heat(x,y)?russet:x>tomb[1]-906&&y<tomb[2]+774?quartz:shale;
-    const cuts=j%4?[-1,0,1]:[-1,-.45,.48,1];
-    for(let k=1;k<cuts.length;k++){
-      if(bank>1.72&&exposed<.32&&rand()<.31)continue;
-      if(bank<1.4&&kindAt(...at(.5,(cuts[k-1]+cuts[k])*.5))===WATER)continue;
-      paving(g,at,cuts[k-1],cuts[k],rand,tones);
+function roundel(g){
+  g.save();g.translate(fork[0],fork[1]);
+  const r=fork[2],gold='#d9aa66',ink='#172639';
+  for(const [radius,color] of [[r,ink],[r-3,'#8f9dac'],[r-17,ink],[r-20,gold],[r-23,'#34475c']]){
+    ellipse(g,color,0,0,radius,radius);
+  }
+  for(let i=0;i<24;i++){
+    g.rotate(Math.PI/12);
+    line(g,[[0,-r+3],[0,-r+16]],ink,2);
+    if(i%3===0)polygon(g,gold,[[0,-65],[6,-57],[0,-48],[-6,-57]]);
+  }
+  for(let i=0;i<16;i++){
+    g.rotate(Math.PI/8);
+    line(g,[[0,-65],[0,-60]],'#829698',2);
+    if(i%2){
+      polygon(g,'#52667a',[[0,-58],[7,-43],[0,-33],[-7,-43]]);
+      line(g,[[0,-58],[-7,-43],[0,-35]],'#99aab8');
+    }else{
+      ellipse(g,ink,0,-80,5,5);ellipse(g,gold,0,-80,3,3);
     }
-    for(const s of [-1,1]){
-      if(exposed>.43){
-        const edging=[at(0,s*1.03),at(1,s*1.03),at(.96,s*1.22),at(.05,s*1.22)];
-        polygon(g,'#1e283c',lower(edging,2));
-        polygon(g,'#435066',edging);
-        line(g,edging.slice(0,2),'#b19066');
-        line(g,edging.slice(2),'#798192');
-      }
-      if(rand()<.54){
-        const [u,v]=at(rand(),s*1.2);
-        for(let n=0;n<6;n++){
-          const dx=u+rand()*16-8,dy=v+rand()*8-4;
-          ellipse(g,'#172c35ae',dx,dy,3,2);
-          ellipse(g,tones===russet?'#844836':n%2?'#386251':'#617e5e',dx,dy-1.2,2,1);
-        }
+  }
+  const blade=[[0,-55],[10,-32],[7,17],[32,10],[26,22],[5,27],[5,44],[0,53],[-5,44],[-5,27],[-26,22],[-32,10],[-7,17],[-10,-32]];
+  polygon(g,gold,blade);outline(g,blade,ink,3);
+  polygon(g,'#caf5ec',[[0,-50],[0,17],[-5,15],[-8,-31]]);
+  polygon(g,'#598d99',[[0,-50],[8,-31],[5,15],[0,17]]);
+  ellipse(g,ink,0,21,6,6);ellipse(g,'#8de3d8',0,21,4,4);
+  g.restore();
+}
+
+function causeway(g,visible){
+  for(const track of roads)for(let j=1;j<track.length;j++){
+    const a=track[j-1],b=track[j],{x,y}=a;
+    if(!visible(x,y,104,104))continue;
+    const rand=randomFrom(7117+Math.floor(x)*239+Math.floor(y)*37);
+    const at=(u,v)=>[x+(b.x-x)*u+v*(a.dx+(b.dx-a.dx)*u),y+(b.y-y)*u+v*(a.dy+(b.dy-a.dy)*u)];
+    const tones=heat(x,y)?russet:x>tomb[1]-906&&y<tomb[2]+774?quartz:shale;
+    const slab=(l,h)=>[at(0,l),at(1,l),at(1,h),at(0,h)];
+    const bed=slab(-1,1);
+    polygon(g,'#263448',bed);outline(g,bed,'#263448',1);
+    const cuts=j%2?[-.81,0,.81]:[-.81,-.4,.4,.81];
+    for(let k=1;k<cuts.length;k++)paving(g,at,cuts[k-1],cuts[k],rand,tones);
+    for(const side of [-1,1]){
+      const curb=slab(side*.82,side);
+      polygon(g,'#465569',curb);
+      polygon(g,'#68798c',lower(curb,-3));
+      line(g,lower(curb.slice(0,2),-3),'#c3cbd0',1.5);
+      line(g,lower(curb.slice(1,3),-3),'#344258',2);
+      if(j%6===0){
+        const [u,v]=at(.5,.91*side);
+        ellipse(g,'#303747',u,v-3,4,4);ellipse(g,'#dfb674',u,v-3,2.5,2.5);
       }
     }
   }
+  if(visible(fork[0],fork[1],fork[2],fork[2]))roundel(g);
 }
 
 function herb(g,x,y,h,colors,rand,bloom){
@@ -201,7 +209,7 @@ export function details(g,left,top,span){
       const x=i*42+Math.floor(rand()*41),y=j*32+Math.floor(rand()*31);
       const k=Math.round(y/cell)*cols+Math.round(x/cell);
       const colors=heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
-      if(margin[k]>71&&visible(x,y,71,53)&&road[k]>43&&shore[k]<-10){
+      if(margin[k]>71&&visible(x,y,71,53)&&road[k]>78&&shore[k]<-10){
         const patch=field(x/110,y/65,85);
         if(patch<.37)continue;
         if(colors===dry&&rand()<.23){

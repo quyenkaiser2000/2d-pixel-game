@@ -7,7 +7,7 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,landing,roadRadius,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
 import {frameOf} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
@@ -66,7 +66,7 @@ test('Kiếm Trủng: chân vật chắn đường đúng vị trí, tim đườ
     assert.ok(frameOf(p).every(Number.isFinite),p.kind);
     for(const [x,y,w] of footprints(p)){
       assert.equal(canWalk(x,y),false,p.kind);
-      assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>w+44,p.kind);
+      assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>=w+roadRadius+40,p.kind);
       if(p.kind!=='gate')assert.ok(!onCourt(x,y),p.kind);
     }
   }
@@ -162,6 +162,27 @@ test('Kiếm Trủng: cây có đất dưới chân, cự kiếm nằm trọn b�
         const k=Math.round(v/cell)*cols+Math.round(u/cell);
         assert.ok(solid[k]&&margin[k]<6,`${x},${y}`);
       }
+    }
+  }
+});
+
+test('Kiếm Trủng: tim đường vuông góc bậc và đủ rộng suốt tuyến',()=>{
+  assert.equal(roadRadius,48);
+  for(const [index,plan] of plans.entries())for(const side of plan[8]){
+    if(index===0&&side==='s')continue; // Lối xuất phát ở sân phía nam.
+    const [x,y]=landing(index,side);
+    const ends=paths.flatMap(p=>[[p[0],p[1]],[p.at(-1),p.at(-2)]]);
+    const matches=ends.filter(([[u,v]])=>Math.hypot(x-u,y-v)<=4);
+    assert.equal(matches.length,1,plan.join()+side);
+    const [[,[u,v]]]=matches;
+    const [dx,dy]={e:[1,0],w:[-1,0],n:[0,-1],s:[0,1]}[side];
+    assert.equal(Math.abs((u-x)*dy-(v-y)*dx),0);
+    assert.ok((u-x)*dx+(v-y)*dy>=90);
+  }
+  for(const path of paths)for(let i=1;i<path.length;i++){
+    const [x,y]=path[i-1],[u,v]=path[i],len=Math.hypot(u-x,v-y);
+    for(let d=0;d<len;d+=2)for(let w=-roadRadius;w<=roadRadius;w+=4){
+      assert.ok(canWalk(x+((u-x)*d-(v-y)*w)/len,y+((v-y)*d+(u-x)*w)/len));
     }
   }
 });

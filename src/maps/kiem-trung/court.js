@@ -1,4 +1,4 @@
-import {plans} from './layout.js';
+import {plans,stairLip,stairOffset,stairRun} from './layout.js';
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,path,TAU,wash,cloudMark} from '../tong-mon/inlay-art.js';
 import {jewel} from '../tong-mon/seal-stone-art.js';
@@ -41,7 +41,7 @@ function stair(g,side,w,h){
   g.save();
   g.scale(side==='w'?-1:1,side==='n'?-1:1);
   // Rotate in plan, not on the screen, so the depth of side steps matches.
-  if(across)g.transform(0,.62,1,0,w-17,40);else g.translate(0,h-17);
+  if(across)g.transform(0,.62,1,0,w+stairRun-54,stairOffset);else g.translate(0,h+stairRun-54);
   for(let i=4;i>=0;i--){
     const width=67+i*1.7,y=i*10;
     face(g,[[-width,y],[width,y],[width+2,y+14],[-width-2,y+14]],'#1c2639');
@@ -292,6 +292,7 @@ export function paintCourt(x,y,w,h,surface=canvas){
   const rng=randomFrom(x*19+y);
   if(k===2){
     burial(g,rng);graveFlowers(g,rng);
+    for(const side of exits)stair(g,side,...stairLip(k));
   }else{
     floor(g,w,h,cut,k,exits,rng);
     if([0,4,5,6].includes(k))runner(g,k,h,r,dy);

@@ -161,7 +161,7 @@ test('Tàn quyển: đủ 10, 20, 30 người chắc chắn rơi 1, 2, 3 mảnh;
   assert.deepEqual(drawScrolls([]),[]);
 });
 
-test('Mỗi người chỉ tính 3 trận mỗi ngày, một trận không quay hai lần, mảnh bán được ở chợ',()=>{
+test('Mỗi người chỉ tính 2 trận mỗi ngày, một trận không quay hai lần, mảnh bán được ở chợ',()=>{
   const receipts=[];
   const run=(ids,event,roll)=>{
     const work=rewardTideScrolls(event,ids,Date.UTC(2026,11,23),roll);
@@ -178,10 +178,10 @@ test('Mỗi người chỉ tính 3 trận mỗi ngày, một trận không quay 
     return step.value;
   };
   const ids=Array.from({length:10},(_,i)=>i+1);
-  for (let i=1;i<=3;i++) assert.equal(run(ids,'e'+i).filter(r=>r.gifts?.length).length,1);
-  assert.equal(receipts.length,30);
-  assert.ok(run(ids,'e4').every(r=>r.gifts===null));
-  assert.equal(receipts.length,30);
+  for (let i=1;i<=2;i++) assert.equal(run(ids,'e'+i).filter(r=>r.gifts?.length).length,1);
+  assert.equal(receipts.length,20);
+  assert.ok(run(ids,'e3').every(r=>r.gifts===null));
+  assert.equal(receipts.length,20);
   const before=receipts.length;
   run([50],'solo',()=>0);
   assert.equal(JSON.parse(receipts[before][6])[0].id,domainScroll);

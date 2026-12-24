@@ -88,6 +88,7 @@ export const maps = new Map([
     name: 'Rừng Tuyết',
     load: () => import('./snow-session.js?v=snow-valley'),
     assets: {
+      snowOverview: new URL('../../assets/maps/rung-tuyet/overview.webp', import.meta.url).href,
       ...snowWolfFiles,
       campRat: new URL('../../assets/npcs/snow-camps/han-nha-thu.png', import.meta.url).href,
       campBeetle: new URL('../../assets/npcs/snow-camps/tuyet-dinh-trung.png', import.meta.url).href,

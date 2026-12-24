@@ -9,7 +9,11 @@ const outcomes={
 const lanes=['Tây','Trung','Đông'];
 const number=n=>n.toLocaleString('vi-VN');
 const elem=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e;};
-export const clock=ms=>[Math.floor(Math.ceil(ms/1000)/60),Math.ceil(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
+const pad=n=>String(n).padStart(2,'0');
+export const clock=ms=>{
+  const total=Math.ceil(ms/1000),hours=Math.floor(total/3600);
+  return (hours?hours+':':'')+pad(Math.floor(total/60)%60)+':'+pad(total%60);
+};
 
 function rewards(root,receipts){
   root.replaceChildren();

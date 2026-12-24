@@ -27,7 +27,11 @@ export function isUnchanged(headers, {etag, lastModified}) {
 const assetMaxAge = 24 * 60 * 60;
 const longLived = new Set(['.png', '.webp', '.woff2', '.mp3']);
 
+// Tên file trong /build có mã theo nội dung: nội dung đổi thì tên đổi, nên giữ được lâu dài.
+const buildMaxAge = 365 * 24 * 60 * 60;
+
 export function cacheControl(pathname) {
+  if (pathname.startsWith('/build/')) return `public, max-age=${buildMaxAge}, immutable`;
   const extension = pathname.slice(pathname.lastIndexOf('.')).toLowerCase();
   return pathname.startsWith('/assets/') && longLived.has(extension)
     ? `public, max-age=${assetMaxAge}` : 'no-cache';

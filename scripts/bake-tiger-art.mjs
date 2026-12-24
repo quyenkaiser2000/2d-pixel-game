@@ -7,7 +7,7 @@ const dir='assets/mounts';
 const run=(exe,args,input)=>execFileSync(exe,args,{input,maxBuffer:80*1024*1024});
 const canvas=(w,h)=>({w,h,p:Buffer.alloc(w*h*4)});
 function read(name) {
-  const path=dir+'/tiger-source/'+name+'.webp';
+  const path='art-source/mounts/tiger-source/'+name+'.webp';
   const [w,h]=run('identify',['-format','%w %h',path]).toString().split(' ').map(Number);
   return {w,h,p:run('convert',[path,'-depth','8','rgba:-'])};
 }

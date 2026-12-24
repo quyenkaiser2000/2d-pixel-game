@@ -1,15 +1,10 @@
 import {lootSources} from '../characters/loot-catalog.js';
-import {worldBossSchedule,worldBossWindows} from '../maps/bac-minh/boss-schedule.js';
+import {vietnamTime,worldBossSchedule,worldBossWindows} from '../maps/bac-minh/boss-schedule.js';
 
 const pad = value => String(value).padStart(2,'0');
 const clock = ms => {
   const total = Math.max(0,Math.ceil(ms/1000));
   return `${pad(Math.floor(total/3600))}:${pad(Math.floor(total%3600/60))}:${pad(total%60)}`;
-};
-// Giờ trong ngày theo giờ Việt Nam, không phụ thuộc múi giờ máy.
-const vietnamTime = ms => {
-  const date = new Date(ms+7*3600*1000);
-  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 };
 
 const formatDamage=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});

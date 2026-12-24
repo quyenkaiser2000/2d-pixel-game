@@ -68,7 +68,7 @@ export function winDomainTrial(player, rank) {
 /* Mảnh rơi ở Ma Uyên khi thắng trận. ranked xếp từ hạng 1 xuống, chỉ gồm người đủ điều kiện.
    Từ 10 người: cứ 10 người chắc chắn có 1 mảnh, tối đa 3. Dưới 10 người: quay một lần theo tổng tỷ lệ của mọi người có mặt.
    Mảnh đã rơi thì luôn có đúng một người nhận, chia theo tỷ lệ của hạng. Mỗi người tối đa 1 mảnh mỗi trận. */
-export const scrollRules = Object.freeze({top:30, best:5, last:5/3, kills:5, daily:3});
+export const scrollRules = Object.freeze({top:30, best:5, last:5/3, kills:5, daily:2});
 export const scrollOdds = rank => scrollRules.best-(scrollRules.best-scrollRules.last)*(rank-1)/(scrollRules.top-1);
 
 export function drawScrolls(ranked, roll = Math.random) {

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {readdir, stat} from 'node:fs/promises';
+import {readFile, readdir, stat} from 'node:fs/promises';
 import {join, relative} from 'node:path';
 
 // Dấu của bản code đang chạy: đổi khi bất kỳ file nào trong src/ hay index.html đổi.
@@ -22,6 +22,11 @@ export async function computeBuildId(root) {
     hash.update(`${relative(root, path)}\0${info.size}\0${Math.floor(info.mtimeMs)}\n`);
   }
   return hash.digest('hex').slice(0, 16);
+}
+
+// Bản đã gói: trang chứa tên các file có mã theo nội dung, nên code đổi thì trang cũng đổi.
+export async function bundledBuildId(page) {
+  return createHash('sha1').update(await readFile(page)).digest('hex').slice(0, 16);
 }
 
 // Tính lại tối đa mỗi vài giây: đủ nhanh khi sửa file lúc máy chủ cục bộ đang chạy.

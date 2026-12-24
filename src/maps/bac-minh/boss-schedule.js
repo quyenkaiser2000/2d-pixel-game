@@ -7,6 +7,9 @@ export const scheduledWindows = [
 // null: mở 24/24 (boss hồi sinh sau mỗi lần bị hạ). Hiện tại đang mở liên tục.
 export const worldBossWindows = null;
 
+// Giờ trong ngày theo giờ Việt Nam, không phụ thuộc múi giờ máy.
+export const vietnamTime = ms => new Date(ms+offsetMs).toISOString().slice(11,16);
+
 const hourMs = 60*60*1000, dayMs = 24*hourMs, offsetMs = 7*hourMs;
 
 // Trả về khung đang mở (nếu có) và lần mở tiếp theo.

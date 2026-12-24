@@ -666,7 +666,7 @@ test('Rời sớm mất một lượt, không nhận rương và không trừ ha
   assert.equal(used(),1);
 });
 
-test('Thú Triều · mỗi mốc độc lập, chống nhận trùng và mở lại qua ngày',async t=>{
+test('Thú Triều · mỗi mốc 2 lượt mỗi ngày, chống nhận trùng và mở lại qua ngày',async t=>{
   const {store,playerAccount}=await fixture(t);
   const {id}=await playerAccount('tide-participant');
   const now=Date.parse('2026-03-02T22:00:00+07:00');
@@ -675,8 +675,9 @@ test('Thú Triều · mỗi mốc độc lập, chống nhận trùng và mở l
     const [{gifts}]=await grant('one');
     assert.deepEqual(gifts,lootSources[source].guaranteed);
     assert.deepEqual(await grant('one'),[]);
-    assert.equal((await grant('two'))[0].gifts,null);
-    assert.deepEqual((await grant('three',now+7200000))[0].gifts,gifts);
+    assert.deepEqual((await grant('two'))[0].gifts,gifts);
+    assert.equal((await grant('three'))[0].gifts,null);
+    assert.deepEqual((await grant('four',now+7200000))[0].gifts,gifts);
   }
 });
 

@@ -1,5 +1,5 @@
-import {randomUUID} from 'node:crypto';
-import {tideId,battlefield,gatheringMs,battleMs,resetMs} from '../src/maps/tran-uyen/event.js';
+import {tideId,battlefield,gatheringMs,battleMs,resetMs,tideSchedule} from '../src/maps/tran-uyen/event.js';
+import {vietnamTime} from '../src/maps/bac-minh/boss-schedule.js';
 import {scrollRules} from '../src/skills/tuyet-hoc.js';
 import {createTide,slowEnemy,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
 import {roster} from '../src/maps/tran-uyen/enemies.js';
@@ -15,8 +15,10 @@ import {kunHit} from './mount-combat.mjs';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const keyOf=m=>'uyen:'+m.id;
 const radius=m=>Math.round(roster[m.kind].size*.28);
-export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce=()=>{},multiplier=()=>1,wait=gatheringMs}){
-  let run,status='ready',deadline=0,event,count=0,emptySince;
+export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce=()=>{},multiplier=()=>1,wait=gatheringMs,schedule=tideSchedule}){
+  // closed: ngoài giờ, hoặc khung giờ này đã đánh xong. gather: tập kết từ đầu khung giờ.
+  // ready: hết giờ tập kết mà chưa có ai, người đầu tiên vào là khai chiến.
+  let run,status='closed',deadline=0,event,count=0,emptySince,slot,played;
   const fighters=new Map(),scores=new Map(),units=new WeakMap();
   const kills=new Map(),names=new Map(),contributors=new Set();
   let ranking,frame,startAt,waveAt,bossAt,ending,breach;
@@ -55,11 +57,19 @@ export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce
     ranking=frame=startAt=waveAt=bossAt=ending=breach=undefined;
     participants.clear();crossed.clear();ledger=new Map();
   }
-  function begin(now){
-    event='tide:'+randomUUID();clear();
-    status='gather';deadline=now+wait;
-    announce('Ma Uyên dị động! Thú Triều sẽ bắt đầu sau 5 phút. Mở Thú Triều để tập kết tại Trấn Uyên.');
+  // Khung giờ đang mở mà chưa có trận nào kết thúc.
+  function openSlot(now){
+    const current=schedule(now);
+    return current.open&&current.windowStart!==played?current:undefined;
   }
+  function begin(now,start){
+    // Mã trận theo khung giờ: máy chủ khởi động lại giữa giờ cũng không trả thưởng hai lần.
+    slot=start;event='tide:'+start;clear();
+    status='gather';deadline=start+wait;
+    const minutes=Math.ceil((deadline-now)/60_000);
+    if(minutes>0)announce('Ma Uyên dị động! Thú Triều sẽ bắt đầu sau '+minutes+' phút. Mở Thú Triều để tập kết tại Trấn Uyên.');
+  }
+  function close(){status='closed';run=undefined;deadline=0;clear();}
   function finish(result,now){
     const reason=result==='won'?'victory':run.altar.hp<=0?'altar':'timeout';
     const order=ranks(),ranked=order.map(({id,rank,kills})=>({...participants.get(id),kills,rank}));
@@ -68,7 +78,7 @@ export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce
     ending={reason,elapsed:Math.min(battleMs,now-startAt),completed:run.wave-(result==='won'?0:1),ranked};
     announce(result==='won'?'Trấn Uyên đại thắng! Phong ấn đã khôi phục.'+(podium?' Dẫn đầu · '+podium:''):
       reason==='altar'?'Trấn Uyên thất thủ! Trận nhãn đã bị phá hủy.':'Phong ấn sụp đổ! Đã hết thời gian đẩy lùi Thú Triều.');
-    status=result;deadline=now+resetMs;
+    status=result;deadline=now+resetMs;played=slot;
     if(result==='won'){
       const ids=[...scores].filter(([,n])=>n>0).map(([id])=>id);
       if(ids.length)grant(tideId,ids,now);
@@ -83,18 +93,26 @@ export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce
     count=visitors.length;
     if(!count){
       emptySince??=now;
-      if((status==='gather'&&now>=deadline)||(now-emptySince>=resetMs&&status==='running')){
-        announce('Thú Triều đã khép lại vì không còn đạo hữu trên chiến trường.');
-        run=undefined;status='ready';deadline=0;clear();
+      if(status==='running'&&now-emptySince>=resetMs){
+        const current=openSlot(now);
+        close();
+        if(current){status='ready';deadline=current.closesAt;}
+        announce('Thú Triều đã khép lại vì không còn đạo hữu trên chiến trường.'+
+          (current?' Có thể vào lại trước '+vietnamTime(current.closesAt)+'.':''));
       }
     }else emptySince=undefined;
     if((status==='lost'||status==='won')&&now>=deadline){
-      if(!count){status='ready';run=undefined;clear();deadline=0;}
+      if(!count)close();
       // Never enrol an idle player in successive rounds.
       return;
     }
-    if(status==='ready'&&count)begin(now);
-    if(status==='gather'&&now>=deadline){
+    if(status==='closed'||status==='ready'){
+      const current=openSlot(now);
+      if(!current){if(status==='ready')close();return;}
+      if(status==='closed')begin(now,current.windowStart);
+    }
+    if(status==='gather'&&now>=deadline&&!count){status='ready';deadline=schedule(now).closesAt;}
+    if(count&&(status==='ready'||status==='gather'&&now>=deadline)){
       startAt=waveAt=now;
       announce('Thú Triều giáng lâm! Ba Ma Môn đã mở. Các đạo hữu có thể tiếp viện tại Trấn Uyên.');
       run=createTide(battlefield.canWalk,()=>count);status='running';deadline=now+battleMs;}
@@ -211,6 +229,19 @@ export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce
       score:Math.floor(scores.get(id)??0),slow:p?.slow,mark:p?.mark,burn:!!p?.burn,bleed:!!p?.bleed,stun:p?.stun,
       last:p?.last&&now-p.last.at<700?p.last:undefined};
   }
-  return {tick,snapshot,nearby,expired:now=>(status==="won"||status==="lost")&&now>=deadline,get running(){return status==='running';},
-    summary:now=>({event:status==='ready'?undefined:event,deadline,reason:ending?.reason,status,count,remaining:Math.max(0,deadline-now),wave:run?.wave??0})};
+  const over=()=>status==='won'||status==='lost';
+  const shut=now=>status==='closed'&&!openSlot(now);
+  function summary(now){
+    // Khi đã đóng, đếm ngược tới khung giờ kế tiếp.
+    const opensAt=over()||status==='closed'?schedule(now).nextStart:undefined;
+    const until=status==='closed'?opensAt:deadline;
+    return {event:status==='closed'?undefined:event,deadline:until,opensAt,reason:ending?.reason,status,count,
+      remaining:Math.max(0,until-now),wave:run?.wave??0};
+  }
+  // Lý do chưa vào được, hoặc undefined nếu cửa đang mở.
+  function refusal(now){
+    if(over())return 'Trận đã kết thúc. Trấn Uyên mở lại lúc '+vietnamTime(schedule(now).nextStart)+'.';
+    if(shut(now))return 'Trấn Uyên chưa mở. Trận kế tiếp lúc '+vietnamTime(schedule(now).nextStart)+'.';
+  }
+  return {tick,snapshot,nearby,summary,refusal,expired:now=>over()&&now>=deadline||shut(now),get running(){return status==='running';}};
 }

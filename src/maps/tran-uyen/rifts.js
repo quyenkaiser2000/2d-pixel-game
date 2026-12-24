@@ -1,4 +1,4 @@
-import {field} from '../tong-mon/terrain-field.js';
+import {fieldRow} from '../tong-mon/terrain-field.js';
 import {randomFrom} from '../../engine/pixels.js';
 
 // Pools are excavated in local coordinates. Distances are in ground units.
@@ -64,11 +64,16 @@ export function carveRifts(axis,marginAt){
   };
   const vents=[],falls=[];
   for(const {x0,y0,w,h,depth,kind} of beds){
-    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-      const x=x0+i,y=y0+j,k=j*w+i;
-      if(depth[k]<-180)continue;
-      const chip=(field(x/44,y/27,21)-.5)*29+(field(x/11,y/8,34)-.5)*11+(field(x/3,y/2,24)-.5)*4;
-      depth[k]=Math.round(Math.min(depth[k]/4+chip,marginAt(x,y)-11)*4);
+    const [broad,middle,fine]=[[44,21],[11,34],[3,24]].map(([sx,seed])=>fieldRow(x0,w,sx,seed));
+    const [a,b,c]=[0,1,2].map(()=>new Float64Array(w));
+    for(let j=0;j<h;j++){
+      const y=y0+j;
+      broad(y/27,a);middle(y/8,b);fine(y/2,c);
+      for(let i=0,k=j*w;i<w;i++,k++){
+        if(depth[k]<-180)continue;
+        const chip=(a[i]-.5)*29+(b[i]-.5)*11+(c[i]-.5)*4;
+        depth[k]=Math.round(Math.min(depth[k]/4+chip,marginAt(x0+i,y)-11)*4);
+      }
     }
     const rng=randomFrom(x0+y0);
     if(kind!==1&&y0<0){

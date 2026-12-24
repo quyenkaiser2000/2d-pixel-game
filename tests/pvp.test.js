@@ -1353,10 +1353,11 @@ for(const finish of [false,true])test(finish
   let offset=0;
   const clock=Date.now.bind(Date);
   t.mock.method(Date,'now',()=>clock()+offset);
-  const server=createServer(),saved=[];
+  const server=createServer(),saved=[],windowStart=clock();
   const multiplayer=attachPresence(server,()=>({accountId:101,name:'Đạo hữu',location:{map:m,x,y:y+50},
     stats:{attack:60,defense:0,maxHp:1,maxQi:120,maxStamina:120}}),
-    {saveLocation:async(id,pos)=>saved.push(pos),saveHealth:async()=>{}});
+    {saveLocation:async(id,pos)=>saved.push(pos),saveHealth:async()=>{}},
+    {tideSchedule:()=>({open:true,windowStart,closesAt:windowStart+3_600_000,nextStart:windowStart+7_200_000})});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{await multiplayer.close();server.close();});
   const peer=await open(server.address().port,'101');

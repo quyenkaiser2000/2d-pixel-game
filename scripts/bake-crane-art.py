@@ -1,6 +1,6 @@
 """Pack painted crane key poses with the same saddle and feather technique used for Côn.
 
-Requires Pillow, NumPy and SciPy. The source sheets are kept losslessly in assets/mounts/crane-source.
+Requires Pillow, NumPy and SciPy. The source sheets are kept losslessly in art-source/mounts/crane-source.
 """
 import argparse
 import json
@@ -336,7 +336,7 @@ def bake(poses_path, spirit_path, portraits_path, rear_path, diagonal_path, outp
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source",type=Path,default=Path("assets/mounts/crane-source"))
+    parser.add_argument("--source",type=Path,default=Path("art-source/mounts/crane-source"))
     parser.add_argument("--output",type=Path,default=Path("assets/mounts"))
     parser.add_argument("--frame-module",type=Path,default=Path("src/characters/crane-sprite-frames.js"))
     args=parser.parse_args()

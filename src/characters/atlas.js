@@ -14,7 +14,6 @@ export const swordsmanFiles = {
   ...Object.fromEntries(Object.keys(costumeSwordVisuals).map(id =>
     [id,new URL(`../../assets/characters/costume-swords/${id.slice(5)}.png`,import.meta.url).href])),
   hitPoses: new URL('../../assets/characters/pvp-hit-poses.webp', import.meta.url).href,
-  body:bodyAtlas,
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,
   heroDash: new URL('../../assets/characters/thanh-van-luot.png', import.meta.url).href,
   heroWalk: new URL('../../assets/characters/thanh-van-di-bo.webp', import.meta.url).href,
@@ -75,6 +74,7 @@ export const costumeArtFiles = {
   moonLotusSeat: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-lotus-288.webp?v=4', import.meta.url).href,
   ...lotusFiles,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
+  body: bodyAtlas,
   azureMove: new URL('../../assets/characters/lam-phong/move-288.webp', import.meta.url).href,
   azureReaction: new URL('../../assets/characters/lam-phong/reaction-288.webp', import.meta.url).href,
   azureRide: new URL('../../assets/characters/lam-phong/ride-288.webp?v=2', import.meta.url).href,

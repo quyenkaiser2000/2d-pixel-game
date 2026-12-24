@@ -2,7 +2,8 @@ import {createPlayer} from '../../src/characters/player.js';
 import {foundationTier} from '../../src/characters/cultivation-tiers.js';
 import {getSkillCatalog} from '../../src/skills/skill-catalog.js';
 import {createGuardState,raiseGuard,guardAgainst} from '../../src/skills/sword-guard.js';
-import {swordDomainPvpControl} from '../../src/skills/sword-domain.js';
+import {swordDomainEffect,swordDomainPvpControl} from '../../src/skills/sword-domain.js';
+import {domainGrade} from '../../src/skills/tuyet-hoc.js';
 import {calculateHitDamage} from '../../src/skills/combat-stats.js';
 
 export const spells=new Map(getSkillCatalog('kiem-tu').map(s=>[s.action,s]));
@@ -96,12 +97,13 @@ export function resolveSpell(a,b,packet,time){
     targetHp:h.hp,targetMaxHp:h.player.stats.maxHp,direct,opening});
   const result={amount,first};
   if(first){
-    const {stunMs,slowMs,fraction,dodgeStartMs,dodgeEndMs}=swordDomainPvpControl;
+    const {dodgeStartMs,dodgeEndMs}=swordDomainPvpControl;
+    const {slowSeconds,slowFraction}=swordDomainEffect,{stunSeconds}=cast.grade??domainGrade(3);
     const age=b.dash?.age*1000;
     if(age>=dodgeStartMs&&age<=dodgeEndMs)result.evaded=true;
     else{
-      if(!b.down)result.down=stunMs/1000;
-      defence.slow(slowMs/1000,fraction);
+      if(stunSeconds&&!b.down)result.down=stunSeconds;
+      defence.slow(stunSeconds+slowSeconds,slowFraction);
     }
   }
   return result;

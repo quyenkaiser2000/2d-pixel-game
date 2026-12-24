@@ -6,3 +6,6 @@ test-results
 *.sqlite
 *.sqlite-*
 accounts.json
+# Ảnh gốc chỉ dùng khi vẽ lại, game không tải.
+art-source
+scripts/kun-source

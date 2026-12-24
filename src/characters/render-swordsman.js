@@ -13,7 +13,7 @@ import {kunMountIds} from './kun.js';
 import {createMountFollower} from './mount-follower.js';
 import {tigerReady} from './tiger-loader.js';
 import {mountArtReady} from './mount-art.js';
-import {costumeArtReady,talismanArtReady} from './costume-art.js';
+import {costumeArtReady,bodyArtReady,talismanArtReady} from './costume-art.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
@@ -137,7 +137,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         continue;
       }
       ctx.globalAlpha=alpha*.23;
-      if (hero.bodyStance) drawBodyFrame(ctx,atlases.body,ghost.direction,bodyArt.dash);
+      if (hero.bodyStance && bodyArtReady(atlases)) drawBodyFrame(ctx,atlases.body,ghost.direction,bodyArt.dash);
       else if (hero.talismanStance && talismanArtReady(atlases)) drawTalismanPose(ctx,atlases.talisman,hero.player,ghost.direction,talismanPose.dash,atlases);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
@@ -467,7 +467,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       drawRobe(ctx,flightArt,flightDirection,'flight',0,0,-.65);
     } else if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);
-    } else if (hero.bodyStance) {
+    } else if (hero.bodyStance && bodyArtReady(atlases)) {
       const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);
       const pose=bodyPose?.column ?? (hero.meditating || hero.cultivationRite ? bodyArt.meditate : dash.active ? bodyArt.dash :
         hero.jumpProgress!==undefined ? bodyArt.jump : walkCycleFrame(hero.stride));
@@ -478,7 +478,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         drawPose();
       }
     } else if (hero.talismanStance && talismanArtReady(atlases)) drawTalismanHero(now,walkLift);
-    // A talisman fighter is drawn in the sword look until its sheet loads.
+    // Talisman and body fighters are drawn in the sword look until their sheet loads.
     else drawSwordsman(now,walkLift,casting);
     ctx.restore();
     if (hit && !showHitPose && !hit.down && age<75 && !reducedEffects.matches) {

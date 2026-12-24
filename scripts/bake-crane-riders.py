@@ -50,10 +50,10 @@ def resize_pose(image,anchor,scale):
 def bake():
     root=Path('assets/mounts')
     atlas=Image.new('RGBA',(CELL*len(VIEWS),CELL*len(RIDERS)))
-    diagonal=art_tools['connected_art'](root/'crane-source'/'seated-diagonal.webp')
+    diagonal=art_tools['connected_art'](Path('art-source/mounts/crane-source')/'seated-diagonal.webp')
     diagonal_atlas=Image.new('RGBA',(DIAGONAL_CELL*2,DIAGONAL_CELL*len(RIDERS)))
     for row,name in enumerate(RIDERS):
-        sheet,boxes=art_tools['sprite_sheet'](root/'crane-source'/f'{name}.webp',3,2)
+        sheet,boxes=art_tools['sprite_sheet'](Path('art-source/mounts/crane-source')/f'{name}.webp',3,2)
         for col,(view,flip) in enumerate(VIEWS):
             art,(x,y)=pose(sheet,boxes,view,name)
             output,cell,seat=atlas,CELL,SEAT

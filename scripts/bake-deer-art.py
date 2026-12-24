@@ -8,7 +8,7 @@ from PIL import Image, ImageOps
 from scipy.ndimage import binary_dilation, binary_erosion, find_objects, label
 
 ART = Path("assets/mounts")
-SOURCE = ART / "deer-source"
+SOURCE = Path("art-source/mounts/deer-source")
 STAGES = ("son-loc", "linh-loc", "bach-loc", "van-loc", "tien-loc")
 HEIGHTS = (70, 77, 92, 98, 111)
 REFERENCE_SADDLES = {

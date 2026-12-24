@@ -67,3 +67,17 @@ test('Costume and talisman sheets load only for the looks in use', async () => {
     ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction','heroineBambooRide','heroineBambooFlight','heroineBambooLotusSeat', 'talisman']);
   for (const url of Object.values(ownCostumeFiles({appearance:'female'}, 'talisman'))) assert.ok(url);
 });
+
+test('Thể tu sheet loads only for a player on that path', async () => {
+  const {costumeArtFiles} = await import('../src/characters/atlas.js');
+  const {bodyArtReady, ownCostumeFiles} = await import('../src/characters/costume-art.js');
+  assert.ok(costumeArtFiles.body);
+  assert.ok(!('body' in swordsmanFiles));
+  assert.ok(!('body' in ownCostumeFiles({appearance:'male', skin:'default'}, 'sword')));
+  assert.equal(ownCostumeFiles({appearance:'male', skin:'default'}, 'body').body, costumeArtFiles.body);
+  assert.equal(bodyArtReady({body:{}}), true);
+});
+
+test('Rừng Tuyết brings its stored minimap picture', () => {
+  assert.match(maps.get('rung-tuyet').assets.snowOverview, /rung-tuyet\/overview\.webp/);
+});

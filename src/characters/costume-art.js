@@ -47,10 +47,14 @@ export function talismanArtReady(atlases) {
   return ready(atlases,['talisman']);
 }
 
+export function bodyArtReady(atlases) {
+  return ready(atlases,['body']);
+}
+
 // Sheets to bring with a map for the player's own look and practice path.
 export function ownCostumeFiles(player,practicePath) {
   const keys=costumeArtKeys(player);
-  if (practicePath==='talisman') keys.push('talisman');
+  if (practicePath==='talisman' || practicePath==='body') keys.push(practicePath);
   return Object.fromEntries(keys.map(key=>[key,costumeArtFiles[key]]));
 }
 

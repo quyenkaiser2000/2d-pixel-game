@@ -30,6 +30,8 @@ const campLockRange = 122;
 export function createSession(ctx,atlases,input,hud,reducedEffects,player,manualZoom) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
   const terrain=createMap(ctx,item=>effects.plantBend(item));
+  // Drawing the whole forest for the minimap takes seconds: use the stored picture.
+  if(atlases.snowOverview) terrain.createOverview=()=>atlases.snowOverview;
   const world=playerTerrain(terrain,player);
   const autoRun=createAutoRun(world);
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player,

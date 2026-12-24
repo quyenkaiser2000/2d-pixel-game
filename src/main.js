@@ -788,8 +788,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
   practicePath:() => practicePath,
   async setPracticePath(path) {
     if (!game || pendingMap || !liveHero || (path==='body' && liveHero.player.appearance!=='male')) return;
-    if (path==='talisman' && currentAtlases) {
-      // The talisman sheet loads on demand; switch once it is here.
+    if (path!=='sword' && currentAtlases) {
+      // The talisman and body sheets load on demand; switch once they are here.
       const scene=game;
       await loadCostumeArt(currentAtlases,ownCostumeFiles(undefined,path)).catch(()=>{});
       if (game!==scene || pendingMap || !liveHero) return;
@@ -1492,7 +1492,8 @@ function preferredMount(avatar) {
 function preloadOwnMount(atlases,avatar) {
   if (!avatar) return;
   const {legacy,mount}=preferredMount(avatar);
-  if (mount===conMount.id && !legacy) return;
+  // Guests start with the Côn. Its 4 MB sheet can wait until they ride it.
+  if (mount===conMount.id && (!legacy || !onlineAccount)) return;
   const later=globalThis.requestIdleCallback ?? (run=>setTimeout(run,1500));
   later(()=>{
     if (currentAtlases!==atlases) return;

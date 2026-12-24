@@ -1,3 +1,4 @@
+import {inscription} from './inscriptions.js';
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {graphics} from '../../engine/graphics.js';
 import {gameFont} from '../../engine/game-font.js';
@@ -18,22 +19,14 @@ function cornice(g,w,y){
   base(g,w+1,23,y+7,y+10,schist);
 }
 
-// The sword forest — different cutters' seals, individual chips and split crowns.
-// Strokes are paths so their appearance does not depend on local CJK fonts.
-const seals=[
-  'M-13 -5L0 -16L10 -7 M-6 -5H6 M-9 0H7 M-8 5L-4 12 M5 4L0 13 M12 -7V11L7 16 M-1 1V10',
-  'M-12 -12H11 M-8 -6H8L6 2H-8L-8 -6 M-13 8H13 M0 -13V15 M-8 3L-13 14 M9 4L12 13',
-  'M-11 -12H11 M-7 -5H8 M-12 4H12 M0 -12V4L-11 14 M0 4L10 15 M6 10L14 10',
-  'M-10 -12H10L-6 -5L11 0H-12L-8 -8 M-12 6H12 M0 1V15 M-7 8L-12 14 M7 8L11 14'
-];
 function prayer(g,x,y,h,rng){
   g.save();g.translate(x,y);g.rotate(rng()*.44-.22);
   const p=[[0,0],[7,-1],[6,h-1],[3,h-3],[-1,h]];
   shape(g,p,'#dbbb79',.8);
-  line(g,[[2,3],[5,6],[1,10],[4,11],[2,h-4]],'#993729',1.25);
+  diamond(g,3,7,2,3,'#993729');
   g.restore();
 }
-const tablets=seals.map((_,index)=>carve(120,185,20,g=>{
+const tablets=Array.from({length:4},(_,index)=>carve(120,185,20,g=>{
   const rng=randomFrom(1936+index*249);
   cornice(g,42,0);base(g,34,17,10,25,basalt);cornice(g,36,25);
   for(let i=-2;i<=2;i++)jewel(g,10*i,-10,2,3,i?gold:jade);
@@ -44,12 +37,8 @@ const tablets=seals.map((_,index)=>carve(120,185,20,g=>{
   for(let j=0;j<350;j++)pixel(g,rng()*46-23,-34-rng()*103,1+rng()*2,1,j%2?'#c8dde529':'#1213284d');
   shape(g,beveled(0,-87,19,48,7),'#0d2231');
   outline(g,beveled(0,-87,17,46,6),'#a48855',1);
-  for(let i=0;i<3;i++){
-    g.save();g.translate(0,-116+i*28);g.scale(.79,.69);
-    const rune=new Path2D(seals[(i+index)%4]);
-    for(const [c,w] of [[ink,6],['#785335',3.5],[i===0?jade:gold,2]]){g.strokeStyle=c;g.lineWidth=w;g.stroke(rune);}
-    g.restore();
-  }
+  inscription(g,index,0,-87,29,jade);
+  for(const y of [-118,-56])jewel(g,0,y,3,6,gold);
   for(let i=0;i<3;i++){
     const x=i%2?26:-26,y=-130+rng()*70;
     line(g,[[x,y],[x*.74,y+3],[x*.84,y+6],[x*.6,y+9]],ink,1.1);

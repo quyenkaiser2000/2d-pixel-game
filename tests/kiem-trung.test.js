@@ -6,7 +6,8 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {frameOf} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
 import {describeItem} from '../src/ui/item-detail.js';
@@ -34,8 +35,44 @@ test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm
   }
   // Vừa vào không bị quái vây: trại gần nhất còn ngoài tầm nhìn thấy.
   assert.ok(camps.every(([,x,y])=>Math.hypot(x-spawn[0],y-spawn[1])>400));
-  for (const {kind} of landscape().props) assert.ok(frames[kind],kind);
+  for (const kind of Object.keys(frames)) assert.ok(landscape().props.some(p=>p.kind===kind),kind);
   for (const art of ['co-vat','yeu-thu']) assert.ok(existsSync(new URL(`../assets/maps/kiem-trung/${art}.webp`,import.meta.url)));
+});
+
+test('Kiếm Trủng: nới khoảng cách, giữ nguyên cỡ đài, hồ và cổng',()=>{
+  assert.deepEqual([mapWidth,mapHeight,...spawn,sealY],[7200,5760,3600,5244,1764]);
+  assert.deepEqual(altar,{x:3600,y:960,rx:470,ry:292});
+  assert.deepEqual(pool,{x:5844,y:3984,rx:268,ry:142});
+  assert.equal(sites.length,9);
+  assert.equal(encounters().length,57);
+  for(const [,x,y] of camps)assert.ok(canWalk(x,y,false),[x,y].join());
+  const [,y,,h]=plans[1];
+  // Include the stair run and the full raster bounds, even transparent pixels.
+  assert.ok(gates[0].y-290-(y+h+64)>=160);
+  assert.ok(gates[1].y-290*gates[1].size-(altar.y+360)>=160);
+  for(const [,x,y] of sites){
+    for(const [u,v,w,h] of [...plans,[altar.x,altar.y,565,360]]){
+      if(Math.abs(u-x)<w&&Math.abs(v-y)<h)continue;
+      // 640×360 logical pixels, minimum zoom .7, up to .43 camera lead.
+      assert.ok(Math.abs(u-x)>w+64+320/.7||Math.abs(v-y)>h+64+360*.93/.7);
+    }
+  }
+});
+
+test('Kiếm Trủng: chân vật chắn đường đúng vị trí, tim đường thông suốt',()=>{
+  const {props,road}=landscape();
+  for(const p of props){
+    assert.ok(frameOf(p).every(Number.isFinite),p.kind);
+    for(const [x,y,w] of footprints(p)){
+      assert.equal(canWalk(x,y),false,p.kind);
+      assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>w+44,p.kind);
+      if(p.kind!=='gate')assert.ok(!onCourt(x,y),p.kind);
+    }
+  }
+  for(const route of paths)for(let i=1;i<route.length;i++){
+    const [x,y]=route[i-1],[u,v]=route[i],steps=Math.ceil(Math.hypot(u-x,v-y)/cell);
+    for(let j=0;j<=steps;j++)assert.ok(canWalk(x+(u-x)*j/steps,y+(v-y)*j/steps));
+  }
 });
 
 test('Kiếm Trủng: máy chủ mở phòng đủ quái, hạ hết quái và hộ pháp mới tới boss',()=>{

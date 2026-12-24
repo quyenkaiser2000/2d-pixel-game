@@ -4,12 +4,12 @@ import {field} from '../tong-mon/terrain-field.js';
 import {surveyRoad} from '../snow-road-art.js';
 import {paintAltar} from './altar.js';
 import {paintSpring} from './spring.js';
-import {cols,cell,landscape,pool,paths,kindAt,WATER} from './layout.js';
+import {cols,cell,landscape,altar,forge,tomb,spring,lock,pool,paths,kindAt,WATER} from './layout.js';
 
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const lower=(p,h)=>p.map(([x,y])=>[x,y+h]);
 const select=(a,rand)=>a[Math.floor(rand()*a.length)];
-const heat=(x,y)=>Math.abs(x-896)+1.15*Math.abs(y-1550)<538+200*field(x/96,y/79,66);
+const heat=(x,y)=>Math.abs(x-forge[1])+1.15*Math.abs(y-forge[2]+34)<538+200*field(x/96,y/79,66);
 const shale=['#55677b','#697685','#637586','#516171','#637082'];
 const russet=['#6e565c','#806266','#786261','#705659'];
 const quartz=['#56637c','#616d83','#566983','#505978'];
@@ -38,8 +38,8 @@ function bend(route){
 
 // The two paths on either side of the spring meet on open ground, unlike
 // the other junctions that are hidden under a terrace.
-const routes=paths.filter(p=>p[0][0]!==3840).map(p=>p.at(-1)[0]===3840?
-  [...p,...paths.find(r=>r[0][0]===3840).slice(1)]:p);
+const routes=paths.filter(p=>p[0][0]!==spring[1]).map(p=>p.at(-1)[0]===spring[1]?
+  [...p,...paths.find(r=>r[0][0]===spring[1]).slice(1)]:p);
 const roads=routes.map(p=>surveyRoad(bend(p),()=>34));
 function paving(g,at,lo,hi,rand,tones){
   const p=(u,v)=>at(.025+.947*u,lo+(hi-lo)*(.018+.964*v));
@@ -74,7 +74,7 @@ function causeway(g,visible){
       const [ax,ay]=a.point(0,a.drift+w*v),[bx,by]=b.point(0,b.drift+w*v);
       return [ax+u*(bx-ax),ay+u*(by-ay)];
     };
-    const tones=heat(x,y)?russet:x>3300&&y<2100?quartz:shale;
+    const tones=heat(x,y)?russet:x>tomb[1]-906&&y<tomb[2]+774?quartz:shale;
     const cuts=j%4?[-1,0,1]:[-1,-.45,.48,1];
     for(let k=1;k<cuts.length;k++){
       if(bank>1.72&&exposed<.32&&rand()<.31)continue;
@@ -174,7 +174,7 @@ export function details(g,left,top,span){
       const rand=randomFrom(i*39719+j*67337);
       const x=i*42+Math.floor(rand()*41),y=j*32+Math.floor(rand()*31);
       const k=Math.round(y/cell)*cols+Math.round(x/cell);
-      const colors=heat(x,y)?dry:y<1480||x>3400&&y<2180?iris:fern;
+      const colors=heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
       if(margin[k]<0){
         if(!visible(x,y,134,166)||margin[k]<-156||rand()<.46)continue;
         const front=margin[k+cols*5]>0;
@@ -197,6 +197,6 @@ export function details(g,left,top,span){
     }
   }
   causeway(g,visible);
-  if(visible(2400,640,565,360))paintAltar(g);
+  if(visible(altar.x,altar.y,565,360))paintAltar(g);
   if(visible(pool.x,pool.y-65,380,275))paintSpring(g);
 }

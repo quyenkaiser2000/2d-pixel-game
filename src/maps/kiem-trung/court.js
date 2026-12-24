@@ -1,26 +1,12 @@
+import {plans} from './layout.js';
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,path,TAU,wash,cloudMark} from '../tong-mon/inlay-art.js';
 import {jewel} from '../tong-mon/seal-stone-art.js';
 
 // The lip of each landing follows the route on the shared movement grid.
 // cx, cy, half-spans, corner, radius, offset of floor seal, enamel, exits.
-const plans=[
-  [2400,3425,284,133,81,121,20,'#8adccc','ns'],
-  [2400,2848,246,137,96,146,0,'#8dc5ce','nsew'],
-  [1001,2704,211,135,110,137,0,'#ffc48c','ne'],
-  [2400,2040,303,172,92,208,0,'#8de3d8','nesw'],
-  [896,1530,243,162,54,119,35,'#ffad58','es'],
-  [3904,1530,242,162,65,125,32,'#c3afff','ws'],
-  [2400,1326,252,176,62,134,16,'#79dbf8','ns']
-];
 export const courtPad=64;
 export const courts=plans.map(p=>p.slice(0,4));
-export function onCourt(x,y,pad=0){
-  return plans.some(([a,b,w,h,cut])=>{
-    const u=Math.abs(x-a)-w,v=Math.abs(y-b)-h;
-    return u<pad&&v<pad&&u+v*2<3*pad-cut;
-  });
-}
 
 const ink='#0c1527',metal='#b98c50',gold='#efc275',ivory='#ffefbb';
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);

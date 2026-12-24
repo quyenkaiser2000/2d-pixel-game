@@ -1,3 +1,4 @@
+import {local,entry,crossing,valley,spring,forest,forge,tomb,lock,summit} from './layout.js';
 import {graphics} from '../../engine/graphics.js';
 import {polygon,randomFrom} from '../../engine/pixels.js';
 import {diamond,wash} from '../tong-mon/inlay-art.js';
@@ -17,7 +18,7 @@ function atmosphere(color){
     const shaft=g.createLinearGradient(0,-472,0,46);
     shaft.addColorStop(0,color+'00');shaft.addColorStop(.5,color+'1c');shaft.addColorStop(1,color+'00');
     for(const [x,w] of [[-50,14],[0,40],[-9,63],[22,12],[64,5],[90,27]]){
-      polygon(g,shaft,[[x+174,-472],[x+w+174,-472],[x+w,36],[x-w,36]]);
+      polygon(g,shaft,[[x-174,-472],[x+w-174,-472],[x+w,36],[x-w,36]]);
     }
     wash(g,-16,-4,144,55,color+'22');
   },{density:.5});
@@ -26,9 +27,11 @@ function atmosphere(color){
 const air=tones.map(atmosphere);
 // These pools of light stay attached to openings in the ravine as the eye moves.
 const lights=[
-  [2275,3435,1],[2650,3400,1],[2220,2890,0],[1000,2710,3],[3930,2670,0],
-  [2190,2120,0],[2670,2040,0],[3904,1550,2],[2340,1370,2],[2600,700,0],
-  [1840,2820,1],[3140,2860,0],[808,2020,1],[4110,2220,2],[2470,2468,0]
+  [...local(entry,-125,-61),1],[...local(entry,250,-96),1],[...local(crossing,-180,42),0],
+  [...local(valley,16,6),3],[...local(spring,90,-34),0],[...local(forest,-210,80),0],
+  [...local(forest,270),0],[...local(tomb,0,-34),2],[...local(lock,-60,26),2],
+  [...local(summit,200,60),0],[...local(crossing,-840,-42),1],[...local(crossing,1110,18),0],
+  [...local(forge,-132,654),1],[...local(tomb,309,954),2],[...local(forest,105,642),0]
 ];
 export function drawAir(g,x,y,w,h,t,reduced){
   g.save();
@@ -51,7 +54,7 @@ export function drawAir(g,x,y,w,h,t,reduced){
         const k=i*11+j*79,f=(t*.13+k*.309)%1;
         if(k%100>=graphics.particles)continue;
         const u=i*120+60+38*cos(k)+f*38,v=j*120-145*f+43*sin(k);
-        const red=u<1520||v>3200,blue=u>3350&&v<2140;
+        const red=u<valley[1]+804||v>entry[2]-444,blue=u>tomb[1]-831&&v<tomb[2]+834;
         g.globalAlpha=.76*sin(f*Math.PI)**2;
         if(red&&k%3){
           g.save();g.translate(u,v+240*f-120);g.rotate(k+t*2);

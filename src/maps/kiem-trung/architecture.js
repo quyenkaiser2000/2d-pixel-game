@@ -439,7 +439,7 @@ const eastern=engraving(tomb,843);
 const western=engraving(furnace,844);
 
 export function drawArchitecture(g,p,time,reduced){
-  const t=reduced?0:time,gate=p.kind==='gate',sealed=gate&&p.y<2000,forge=p.kind==='forge';
+  const t=reduced?0:time,gate=p.kind==='gate',sealed=gate&&p.sealed,forge=p.kind==='forge';
   g.save();
   if(graphics.shadows){
     if(gate){

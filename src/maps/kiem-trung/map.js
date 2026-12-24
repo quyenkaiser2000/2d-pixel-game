@@ -6,14 +6,19 @@ import {graphics} from '../../engine/graphics.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {createSealClock,drawSealLocks} from '../trial-seal.js';
-import {mapWidth,mapHeight,spawn,sealY,altar,pool,canWalk,landscape,zoneAt,markers,encounters} from './layout.js';
+import {mapWidth,mapHeight,local,entry,forest,forge,tomb,lock,gates,spawn,sealY,altar,pool,canWalk,landscape,zoneAt,markers,encounters} from './layout.js';
 import {createGround,overview} from './terrain.js';
 import {drawSpring} from './spring.js';
 import {blade} from './relics.js';
 import {arc,diamond,wash,TAU} from '../tong-mon/inlay-art.js';
 import {stage,covers,drawProp,frameOf} from './scenery.js';
 
-const openMs=1500, gap=112*1.18;
+const openMs=1500, gap=112*gates[1].size;
+const focusPoints=[local(entry,0,-56),local(lock,0,-34),local(forge,0,-74),local(tomb,0,-74),[pool.x,pool.y+134]];
+const lights=[
+  [...local(forge,0,-178),'#ff57204a'],[...local(tomb,0,-188),'#2aefec36'],
+  [gates[0].x,gates[0].y-20,'#59d9dc25'],[gates[1].x,gates[1].y-2,'#68f5ee35']
+];
 
 // Kết giới ở Khóa Kiếm Môn: hàng phi kiếm cắm chéo khóa lối, tan thành ánh sáng khi quái đã sạch.
 function drawSeal(g,time,age) {
@@ -57,7 +62,7 @@ export function createMap(ctx) {
   const current=()=>{ const trial=presence.trial(); return trial?.id==='kiem-trung'?trial:undefined; };
   const {props}=landscape(), ground=createGround();
   const scenery=stage(props);
-  const lock=[{x:spawn[0],y:sealY,w:gap*2,h:0}], tall=385;
+  const sealOverlay=[{x:spawn[0],y:sealY,w:gap*2,h:0}], tall=385;
   let raster;
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
@@ -67,17 +72,18 @@ export function createMap(ctx) {
       const reduced=effects.reducedEffects.matches, t=reduced?0:time, view=canvasViewport(ctx), room=current();
       // Lại gần đài thì lùi khung hình để thấy trọn chiêu của boss.
       const near=Math.max(0,Math.min(1,(760-Math.hypot(hero.x-altar.x,(hero.y-altar.y)*1.3))/420));
-      const focus=Math.max(0,...[[2400,3440],[2400,1310],[896,1510],[3904,1510],[3896,2790]].map(([x,y])=>
+      const focus=Math.max(0,...focusPoints.map(([x,y])=>
         Math.min(1,(450-Math.hypot(hero.x-x,hero.y-y))/300)));
-      const grove=Math.max(0,1-Math.hypot(hero.x-2400,hero.y-2040)/385);
-      const scale=zoom({scene:.82-.1*near-.11*focus-.09*grove,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
+      const grove=Math.max(0,1-Math.hypot(hero.x-forest[1],hero.y-forest[2])/385);
+      const shrineFocus=focus*Math.max(0,Math.min(1,(forge[2]+156-hero.y)/156));
+      const scale=zoom({scene:.82-.1*near-.11*focus-.01*shrineFocus-.09*grove,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/scale, height=view.height/scale, density=ctx.canvas.width/width;
       // Fit the finial at the default 360-unit viewport. Keep the lower path visible when zoomed in.
-      const entrance=Math.max(0,Math.min(1,(hero.y-3360)/136))*focus;
-      const shrine=focus*Math.max(0,Math.min(1,(1740-hero.y)/180));
-      const lift=hero.x>1750&&hero.x<3050?427:399;
-      const look=.07+.06*near+.07*grove+.12*focus+entrance*Math.max(0,Math.min(.21,458/height-.69))
-        +shrine*Math.max(0,Math.min(.16,lift/height-.69));
+      const entrance=Math.max(0,Math.min(1,(hero.y-entry[2]+136)/136))*focus;
+
+      const lift=Math.abs(hero.x-lock[1])<650?505:468;
+      const look=.07+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.21,458/height-.69))
+        +shrineFocus*Math.max(0,Math.min(.24,lift/height-.69));
       const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*look},width,height,mapWidth,mapHeight,density);
       const age=sealClock(room,reduced,performance.now());
       charge+=((room?.open && !room.cleared?1:0)-charge)*Math.min(1,dt*2);
@@ -90,7 +96,7 @@ export function createMap(ctx) {
       if (cx<altar.x+565 && cx+width>altar.x-565 && cy<altar.y+360 && cy+height>altar.y-360)
         drawAltar(ctx,t,reduced,charge);
       if(graphics.light){
-        for(const [x,y,c] of [[896,1430,'#ff57204a'],[3904,1420,'#2aefec36'],[2400,3310,'#59d9dc25'],[2400,1190,'#68f5ee35']]){
+        for(const [x,y,c] of lights){
           if(Math.abs(x-hero.x)<width && Math.abs(y-hero.y)<height)wash(ctx,x,y,350,240,c);
         }
       }
@@ -122,7 +128,7 @@ export function createMap(ctx) {
     canWalk:(x,y)=>canWalk(x,y,!!current()?.open),objects:props,trainingPosts:[],
     minimapMarkers:markers,minimapPatrols:encounters(),dispose:ground.dispose,createRenderer,
     createOverview:()=>raster??=overview(),overviewRevision:()=>!!current()?.open,
-    drawOverviewOverlay(g,x,y,scale,whole) { if (!current()?.open) drawSealLocks(g,x,y,scale,whole,lock,'#7ff0dd'); },
+    drawOverviewOverlay(g,x,y,scale,whole) { if (!current()?.open) drawSealLocks(g,x,y,scale,whole,sealOverlay,'#7ff0dd'); },
     leavesFootprint:()=>false,emitsDashDust:()=>false,
     environment:{palette:{cloudLight:['#a9d7d6','#e9fbf6'],cloudShadow:'#1f2a3a',cloudMid:'#5a7884',dustShadow:'#2c303c',dustLight:'#a8b2b4'},
       showsGroundTrace:()=>false,emitsWindDust:()=>false,showsWindTrace:()=>false,rippleOrigin:()=>undefined,showsRipple:()=>false}};

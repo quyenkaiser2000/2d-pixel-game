@@ -1,3 +1,5 @@
+import {spawn} from './layout.js';
+import {inscription} from './inscriptions.js';
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../tong-mon/inlay-art.js';
 import {etch,jewel,mirrored,scroll,stoneCourse} from '../tong-mon/seal-stone-art.js';
@@ -184,14 +186,7 @@ function stele(g,v){
   line(g,lip,schist[4],1.1);
   const face=beveled(-2,-h*.45,10,h*.41,3);
   shape(g,face,'#182635');outline(g,face,'#97835d',1.2);
-  // Two carved seal-script motifs on a recessed face, flanked by a pair of
-  // countersunk rivets. They read in silhouette even on the smallest stones.
-  for(let i=0;i<2;i++){
-    const y=-h*.72+17*i;
-    const p=[[-7,y],[-2,y-3],[4,y],[-2,y+3],[-7,y],[0,y+6],[-5,y+10]];
-    line(g,p,ink,3);line(g,p,(v+i)%2?gold:'#6aafab',1.3);
-    line(g,[[4,y+3],[4,y+11]],gold,1.2);
-  }
+  inscription(g,v,-2,-h*.45,17,v%2?gold:'#6aafab');
   for(const x of [-15,11]){
     clasp(g,x,-h+10,1.5,gold);clasp(g,x,-6,1.5,gold);
   }
@@ -242,7 +237,7 @@ export function relic(g,kind,variant=0){
 // Back layer only. Keep the targeting telegraph visible during a wind-up.
 export function guardAura(g,species,size,hunt,t){
   if(!hunt.hp||hunt.phase==='windup')return;
-  const boss=species.rank==='boss',mini=species.rank==='mini',hot=boss?hunt.hp*2<=hunt.maxHp:mini&&hunt.x<2400;
+  const boss=species.rank==='boss',mini=species.rank==='mini',hot=boss?hunt.hp*2<=hunt.maxHp:mini&&hunt.x<spawn[0];
   const color=hot?'#ff9b42':'#76f3f4';
   g.save();
   g.translate(0,-size*.45);

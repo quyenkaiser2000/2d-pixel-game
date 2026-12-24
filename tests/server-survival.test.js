@@ -78,7 +78,7 @@ test('Chiêu của một người bị lỗi thì chỉ người đó mất chi�
 });
 
 test('Rớt mạng trong bí cảnh rồi nối lại khi kết nối cũ còn treo: đứng đúng chỗ, không để lại bóng',async t=>{
-  const map='kiem-trung', entered={x:2254,y:3056};
+  const map='kiem-trung', entered={x:3381,y:4584};
   const run={id:'run',mode:0,size:1,revives:5,expiresAt:Date.now()+3_600_000,position:entered};
   const {join}=await open(t,async()=>({accountId:1,name:'a',play:{hash:'h',tab:'t'},cultivationPoints:20,location:{map},
     stats:{attack:1,defense:9000,maxHp:900000,maxQi:100,maxStamina:100}}),{play:async()=>({status:200}),enterDungeonRun:async()=>true,

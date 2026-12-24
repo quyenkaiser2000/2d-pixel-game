@@ -3,7 +3,7 @@ import {courts,paintCourt,courtPad} from './court.js';
 import {canvas} from '../../engine/pixels.js';
 import {createDungeonTiles} from '../dungeon-tiles.js';
 import {field,fieldNode} from '../tong-mon/terrain-field.js';
-import {landscape,cell,cols,rows,mapWidth,mapHeight,altar,kindAt,ROCK,ROAD,WATER} from './layout.js';
+import {landscape,cell,cols,rows,mapWidth,mapHeight,plans,forge,tomb,lock,altar,kindAt,ROCK,ROAD,WATER} from './layout.js';
 
 export {paintCourt};
 export const span=320;
@@ -24,9 +24,9 @@ export function paintTile(left,top,surface=canvas) {
     const x=left+i*2,y=top+j*2,z=(j*n+i)*4;
     const large=field(x/133,y/98,16),medium=field(x/36,y/27,67),fine=field(x/8,y/5,81),grain=fieldNode(x,y,13);
     const m=sample(margin,x,y)+(fine-.5)*6;
-    const hot=unit((820-Math.abs(x-896)-Math.abs(y-1550)*1.15)/444);
-    const violet=unit((820-Math.abs(x-3904)-Math.abs(y-1550)*1.15)/462);
-    const cold=unit((1660-y)/724);
+    const hot=unit((820-Math.abs(x-forge[1])-Math.abs(y-forge[2]+34)*1.15)/444);
+    const violet=unit((820-Math.abs(x-tomb[1])-Math.abs(y-tomb[2]+34)*1.15)/462);
+    const cold=unit((lock[2]+474-y)/724);
     let r,gr,b;
     if(m<0){
       const apron=unit((m+111)/101);
@@ -93,6 +93,20 @@ export function overview() {
     d[z]=r; d[z+1]=gr; d[z+2]=b; d[z+3]=255;
   }
   g.putImageData(image,0,0);
+  // Project the same chamfered landings as the tile renderer, including the
+  // off-centre approaches. The world scale also applies to the minimap.
+  g.save();
+  g.scale(scale,scale);
+  for(const [x,y,w,h,cut,r,dy,tone] of plans){
+    g.beginPath();
+    for(const [u,v] of [[-w+cut,-h],[w-cut,-h],[w,-h+cut/2],[w,h-cut/2],
+      [w-cut,h],[-w+cut,h],[-w,h-cut/2],[-w,-h+cut/2]])g.lineTo(x+u,y+v);
+    g.closePath();g.fillStyle='#3b495e';g.fill();
+    g.lineWidth=7;g.strokeStyle='#be9c69';g.stroke();
+    g.beginPath();g.ellipse(x,y+dy,r,r*.55,0,0,2*Math.PI);
+    g.strokeStyle=tone;g.stroke();
+  }
+  g.restore();
   for (const {kind,x,y} of landscape().props) {
     const size={great:5,cairn:5,stele:3,lamp:2,forge:16,tomb:16,gate:10}[kind];
     if (!size) continue;

@@ -298,7 +298,7 @@ test('Bảng Tu luyện offline ghi đúng phần nhận: Đạo Cơ 20%, 60 ph�
   assert.deepEqual([report.ms, report.element, report.from], [3600000, 'dao-co', .2]);
   assert.ok(Math.abs(report.to - .7) < 1e-9);
   assert.equal(report.to, player.cultivation.progress);
-  assert.equal(retreatBar(player, report.element), 'Đạo Cơ');
+  assert.equal(retreatBar(player, report.element), player.tier.label);
   assert.equal(claimRetreat(player, start + 6 * 3600000), undefined);
 });
 

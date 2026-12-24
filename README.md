@@ -112,9 +112,9 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 ### Trúc Cơ và Đạo Cơ
 
-Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Mỗi tầng cần 2 giờ vận công trong Linh Trì, dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
+**Tu vi** quyết định tầng. Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Từ Trúc Cơ, các hành không tu riêng nữa mà chỉ còn một thanh tu vi, mỗi tầng cần 2 giờ vận công trong Linh Trì dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
 
-**Đạo Cơ** có trang riêng: **Menu → Đạo Cơ**, hoặc nút **Mở Đạo Cơ** trong bảng Tu Vi. Khắc Đạo Văn và dung hợp hành mới đều làm ở đây. Hai nút trên đầu bảng đổi qua lại giữa Đạo Cơ và Linh căn. Đạo Cơ thay cho cách tu từng Linh căn. Mọi hành đã mở nhập vào một thanh chung và lên tầng cùng nhau. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
+**Đạo Cơ** tách riêng với tu vi, thay vai trò của Linh căn và có trang riêng ở **Menu → Đạo Cơ**. Phẩm của Đạo Cơ theo số hành đã nhập: 1 đến 5 hành là Hạ, Trung, Thượng, Cực và Thiên phẩm. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Khắc Đạo Văn và dung hợp hành mới đều làm ở trang này. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
 
 Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần một hành. Giá chốt theo kỳ lúc bắt đầu. Thanh dung hợp đầy tới đâu thì hành góp sức tới đó, đầy thì bằng người mở từ Luyện Khí.
 

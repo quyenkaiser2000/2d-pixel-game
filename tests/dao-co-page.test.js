@@ -19,3 +19,10 @@ test('Icon nút Đạo Cơ cùng cỡ với các nút Menu khác',()=>{
   const size=path=>{ const png=readFileSync(new URL('../assets/ui/'+path,import.meta.url)); return [png.readUInt32BE(16),png.readUInt32BE(20)]; };
   assert.deepEqual(size('dao-co-shortcut.png'),size('spirit-roots-shortcut.png'));
 });
+
+test('Tu vi và Đạo Cơ không trộn vào nhau: thanh vận công gọi là Tu vi, trang Đạo Cơ không hiện tu vi',()=>{
+  for (const path of ['src/ui/awakening.js','src/ui/advance.js','src/ui/phase-two.js','src/main.js','scripts/play-session.mjs'])
+    assert.doesNotMatch(read(path).replace(/^\s*\/\/.*$/gm,''),/thanh Đạo Cơ[.'"`]|Tu vi (của )?Đạo Cơ|Đạo Cơ (còn|đã đầy)/,path);
+  assert.doesNotMatch(read('src/ui/dao-co-panel.js'),/cultivationRootProgress|daoBarId/);
+  assert.doesNotMatch(read('index.html'),/data-practice-dao/);
+});

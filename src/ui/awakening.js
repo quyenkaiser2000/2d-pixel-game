@@ -6,7 +6,7 @@ import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '
 import { falseCoreTier, mortalTier, qiRefiningMaxLevel } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import {getSpiritRoot, spiritRootColors} from '../characters/spirit-roots.js';
-import { daoBarId, daoGrade, fusedRoots, fusionOf, pendingPatterns } from '../characters/dao-co.js';
+import { daoBarId, fusionOf } from '../characters/dao-co.js';
 import { setText } from './hud.js';
 
 const ratePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:5});
@@ -16,7 +16,7 @@ const chancePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFrac
 function practiceSource(player, pool) {
   if (!separateRootCultivation(player)) {
     const hours = barSeconds(player) / 3600;
-    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`} · Đạo Cơ ${daoGrade(player)}, ${fusedRoots(player).length}/5 hành`;
+    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`}`;
   }
   const rate = pool ? '1% mỗi 10 giây trong Linh Trì' : `${ratePercent.format(cultivationRate(false))}/giây ngoài Linh Trì`;
   return player.tier === mortalTier ? rate : `${rate} · Mỗi Linh căn tu riêng, lên tầng riêng`;
@@ -41,7 +41,7 @@ function falseCoreChanceText(preview) {
   return `Tỷ lệ thành công ${chancePercent.format(preview.total)} · ${parts.join(' · ')}`;
 }
 
-const barName = id => id === daoBarId ? 'Đạo Cơ' : getSpiritRoot(id)?.name ?? '';
+const barName = id => id === daoBarId ? 'Tu vi' : getSpiritRoot(id)?.name ?? '';
 
 export function bindAwakeningNotice(notice, openRoots, onContinue) {
   const summary = notice.querySelector('[data-awakening-summary]');
@@ -136,16 +136,16 @@ export function bindQuietSeat(dialog, openDialog, {
         const value = document.createElement('strong');
         label.textContent = barName(id);
         progress.max = 1;
-        progress.setAttribute('aria-label', `Tu vi ${label.textContent}`);
+        progress.setAttribute('aria-label', !merged ? `Tu vi ${label.textContent}` : id===daoBarId ? 'Tu vi' : `Dung hợp ${label.textContent}`);
         row.append(label,progress,value);
         return {id,row,label,progress,value};
       });
       rootList.replaceChildren(...rootRows.map(({row})=>row));
-      element.replaceChildren(...ids.map(id=>new Option(id===daoBarId ? 'Đạo Cơ' : merged ? 'Dung hợp '+barName(id) : barName(id),id)));
+      element.replaceChildren(...ids.map(id=>new Option(merged && id!==daoBarId ? 'Dung hợp '+barName(id) : barName(id),id)));
     }
     for (const {id,row,label,progress,value} of rootRows) {
       const level = rootCultivationLevel(player,id);
-      setText(label,player.tier === mortalTier ? barName(id) : id === daoBarId ? player.tier.label : merged ? `Dung hợp ${barName(id)}` : `${barName(id)} · Tầng ${level}`);
+      setText(label,player.tier === mortalTier || id === daoBarId ? barName(id) : merged ? `Dung hợp ${barName(id)}` : `${barName(id)} · Tầng ${level}`);
       row.toggleAttribute('data-selected',id === selected);
       row.toggleAttribute('data-max-layer',!merged && level === qiRefiningMaxLevel);
       progress.value = cultivationRootProgress(player,id);
@@ -158,7 +158,7 @@ export function bindQuietSeat(dialog, openDialog, {
     if (active) return onFusion ? `Đang dung hợp hành ${barName(player.cultivation.initiation.element)}. Chỉ số tăng dần theo thanh.` : 'Đang vận công.';
     if (meditating) return 'Đang xác nhận lượt vận công…';
     if (onFusion) return 'Vận công để đầy thanh dung hợp.';
-    if (cultivationRootProgress(player, daoBarId) < 1) return 'Vận công để đầy thanh Đạo Cơ.';
+    if (cultivationRootProgress(player, daoBarId) < 1) return 'Vận công để đầy tu vi.';
     if (plan.heart && !plan.heartCleared) return `Muốn ${plan.falseCore ? 'ngưng Giả Đan' : `lên ${plan.next.label}`} phải thắng Tâm Ma. Nó có đủ chiêu của bạn nhưng đánh nhẹ hơn, thua thì đấu lại ngay.`;
     if (pills < plan.cost) return `Cần thêm ${plan.pill.name}.`;
     return plan.falseCore && !pool ? 'Xuống vùng nước Linh Trì để ngưng Giả Đan.' : 'Kiểm tra điều kiện tiến tầng.';
@@ -210,18 +210,16 @@ export function bindQuietSeat(dialog, openDialog, {
       if (owned < 1) protect.checked = false;
       setText(protectLabel, owned > 0
         ? `Dùng Hộ Mạch Đan (${owned}) · thất bại vẫn giữ nguyên Tu vi`
-        : atMax ? 'Không có Hộ Mạch Đan · thất bại thì mọi Linh căn còn 50% Tu vi tầng 9' : 'Không có Hộ Mạch Đan · thất bại thì Đạo Cơ còn 80% Tu vi');
+        : atMax ? 'Không có Hộ Mạch Đan · thất bại thì mọi Linh căn còn 50% Tu vi tầng 9' : 'Không có Hộ Mạch Đan · thất bại thì Tu vi còn 80%');
     }
-    // Lối sang trang Đạo Cơ, nói rõ còn việc gì ở đó.
-    const dao = field('dao'), uncarved = pendingPatterns(player);
-    dao.hidden = separateRootCultivation(player);
-    setText(dao, uncarved ? `Mở Đạo Cơ · còn ${uncarved} Đạo Văn chưa khắc` : 'Mở Đạo Cơ');
     renderRoots(player);
-    // Đạo Cơ một thanh thì thanh lớn phía trên đã đủ.
+    // Từ Trúc Cơ chỉ còn một thanh tu vi thì thanh lớn phía trên đã đủ.
     rootList.hidden = rootRows.length < 2 && !separateRootCultivation(player);
     element.disabled = busy || !initiation.learned || Boolean(meditating);
+    // Từ Trúc Cơ không còn tu theo hệ, chỉ chọn vận công vào tu vi hay vào hành đang dung hợp.
+    element.closest('label').firstChild.data = separateRootCultivation(player) ? 'Hệ dẫn khí ' : 'Vận công vào ';
     element.closest('label').hidden = rootRows.length < 2 && !separateRootCultivation(player);
-    setText(dialog.querySelector('label[for="practice-progress"]'),onFusion ? `Dung hợp hành ${barName(fusing.id)}` : separateRootCultivation(player) ? 'Tu vi căn đang luyện' : 'Tu vi Đạo Cơ');
+    setText(dialog.querySelector('label[for="practice-progress"]'),onFusion ? `Dung hợp hành ${barName(fusing.id)}` : separateRootCultivation(player) ? 'Tu vi căn đang luyện' : 'Tu vi');
     meter.value = progress;
     setText(field('percent'),formatCultivationPercent(progress));
     setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${misses?' · Tích lũy +'+misses*5+'% sau '+misses+' lần thất bại':''}${atMax ? ' · Tốn 1 viên mỗi lần · Từ Trúc Cơ, mở thêm hành tốn nhiều hơn' : ''}` : '');

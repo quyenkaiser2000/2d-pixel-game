@@ -92,9 +92,9 @@ export function bindHuntSettings(camps,onChange) {
   };
 }
 
-// Tên thanh đã nhận tu vi: Linh căn ở Luyện Khí, Đạo Cơ hoặc hành đang dung hợp ở Trúc Cơ.
+// Thanh đã nhận: từng Linh căn ở Luyện Khí, tu vi của tầng hoặc hành đang dung hợp ở Trúc Cơ.
 export function retreatBar(player,element) {
-  if (element===daoBarId) return 'Đạo Cơ';
+  if (element===daoBarId) return player.tier.label;
   const name=getSpiritRoot(element)?.name;
   if (!name) return '';
   return inFoundation(player) ? 'Dung hợp hành '+name : 'Linh căn '+name;

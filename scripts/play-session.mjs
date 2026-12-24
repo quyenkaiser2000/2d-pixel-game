@@ -170,7 +170,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     else if (!canAct) reason = 'Hãy đợi hết trạng thái giao tranh.';
     else if (!plan) reason = 'Đã đạt cảnh giới cao nhất hiện tại.';
     else if (plan.kind === 'root' && cultivationRootProgress(player, plan.element) !== 1) reason = 'Cần đầy 100% Tu vi ở Linh căn đang chọn.';
-    else if (plan.kind === 'layer' && cultivationRootProgress(player, daoBarId) !== 1) reason = 'Cần đầy 100% Tu vi của Đạo Cơ.';
+    else if (plan.kind === 'layer' && cultivationRootProgress(player, daoBarId) !== 1) reason = 'Cần đầy 100% Tu vi.';
     else if (plan.heart && !plan.heartCleared) reason = 'Hãy thắng Tâm Ma trước khi đột phá cửa ải này.';
     else if (plan.falseCore && !inPool) reason = 'Hãy xuống vùng nước Linh Trì để ngưng Giả Đan.';
     else if (plan.kind === 'foundation' && !allCultivationRootsFull(player)) reason = 'Mọi Linh căn phải đạt tầng 9 và đầy 100% Tu vi mới đột phá Trúc Cơ.';
@@ -185,7 +185,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
       if (!outcome) reason='Linh căn hoặc đan đã thay đổi. Hãy chọn lại.';
       if (outcome==='root-failed') reason='Tiến tầng thất bại · Còn 90% tu vi · Lần sau +5% tỷ lệ thành công.';
       if (outcome==='layer-failed') reason = preview.guardQuality ? 'Ngưng Giả Đan thất bại. Hộ Mạch Đan đã giữ nguyên Tu vi · Lần sau +5% tỷ lệ thành công.'
-        : `${plan.falseCore ? 'Ngưng Giả Đan' : 'Tiến tầng'} thất bại · Đạo Cơ còn ${Math.round(cultivationRootProgress(player,daoBarId)*100)}% Tu vi · Lần sau +5% tỷ lệ thành công.`;
+        : `${plan.falseCore ? 'Ngưng Giả Đan' : 'Tiến tầng'} thất bại · Tu vi còn ${Math.round(cultivationRootProgress(player,daoBarId)*100)}% · Lần sau +5% tỷ lệ thành công.`;
       if (outcome === 'breakthrough-failed') reason = preview.guardQuality
         ? 'Đột phá Trúc Cơ thất bại. Hộ Mạch Đan đã giữ nguyên Tu vi.'
         : `Đột phá Trúc Cơ thất bại. Mọi Linh căn còn ${Math.round(cultivationRootProgress(player) * 100)}% Tu vi tầng 9.`;

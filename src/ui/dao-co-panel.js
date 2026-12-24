@@ -1,7 +1,7 @@
-import {daoBarId, daoGrade, daoPatterns, fusedRoots, fusionOf, fusionShare, fusionStages, patternCounts, patternMilestones, patternRank, patternSlots, pendingPatterns, recarveCost} from '../characters/dao-co.js';
+import {daoGrade, daoGrades, daoPatterns, fusedRoots, fusionOf, fusionShare, fusionStages, patternCounts, patternMilestones, patternRank, patternSlots, pendingPatterns, recarveCost} from '../characters/dao-co.js';
 import {fusionQuote} from '../characters/dao-fusion.js';
 import {falseCoreTier} from '../characters/cultivation-tiers.js';
-import {canPracticeBar, cultivationRootProgress, formatCultivationPercent} from '../characters/intro-cultivation.js';
+import {formatCultivationPercent} from '../characters/intro-cultivation.js';
 import {spiritRootModifiers} from '../characters/spirit-root-passives.js';
 import {getSpiritRoot, spiritRoots} from '../characters/spirit-roots.js';
 import {setText} from './hud.js';
@@ -16,12 +16,13 @@ const around = (index, total, radius) => {
   return `left:${(50 + radius * Math.cos(angle)).toFixed(2)}%;top:${(50 + radius * Math.sin(angle)).toFixed(2)}%`;
 };
 
-// Trang Đạo Cơ, mở từ Trúc Cơ. Bên trái là đồ hình: vòng ngoài các đường Đạo Văn, vòng trong năm hành, giữa là phẩm và tu vi.
+// Trang Đạo Cơ, mở từ Trúc Cơ. Bên trái là đồ hình: vòng ngoài các đường Đạo Văn, vòng trong năm hành, giữa là phẩm.
+// Tu vi không thuộc trang này. Chỉ thanh dung hợp hành mới là việc của Đạo Cơ.
 // Bên phải khắc Đạo Văn hoặc dung hợp hành còn thiếu.
 export function bindDaoCoPanel(host, {carve, fuse, practice, recipe}) {
   host.innerHTML = `
     <div class="dao-stage">
-      <header><h3 data-dao-grade></h3><span data-dao-tier></span></header>
+      <header><h3 data-dao-grade></h3></header>
       <div class="dao-ring">
         <ol class="dao-lines" data-dao-lines aria-label="Các đường Đạo Văn"></ol>
         <div class="dao-elements" role="group" aria-label="Năm hành trong Đạo Cơ">${spiritRoots.map(({id, name}, index) => `
@@ -32,7 +33,7 @@ export function bindDaoCoPanel(host, {carve, fuse, practice, recipe}) {
         <div class="dao-core" data-dao-core><strong data-dao-percent></strong><small data-dao-bar></small></div>
       </div>
       <p data-dao-summary></p>
-      <button type="button" class="dao-button" data-dao-practice>Mở Tu Vi để vận công</button>
+      <button type="button" class="dao-button" data-dao-practice hidden></button>
     </div>
     <div class="dao-side">
       <nav class="item-workspace-tabs" aria-label="Phần của Đạo Cơ">
@@ -70,7 +71,7 @@ export function bindDaoCoPanel(host, {carve, fuse, practice, recipe}) {
   const views = [...host.querySelectorAll('[data-dao-view]')];
   const info = find('.dao-fusion'), core = find('[data-dao-core]');
   const fuseButton = find('[data-dao-fuse]'), recipeButton = find('[data-dao-recipe]');
-  let player, picked, element, tab = 'patterns', busy = false;
+  let player, picked, element, tab = 'patterns', busy = false, shownFusion;
 
   async function run(action) {
     if (busy) return;
@@ -128,7 +129,7 @@ export function bindDaoCoPanel(host, {carve, fuse, practice, recipe}) {
     setText(find('[data-dao-hint]'), picked !== undefined
       ? `Khắc lại đường ${picked + 1} · tốn ${recarveCost.fragments} Mảnh Linh Căn và ${recarveCost.stones} Linh thạch${affordable ? '' : ' · Chưa đủ'}. Chọn loại Đạo Văn mới.`
       : pending ? `Còn ${pending} đường chưa khắc. Mỗi tầng Trúc Cơ được khắc một đường.`
-        : 'Mỗi tầng Trúc Cơ được khắc một đường. Bấm vào một đường đã khắc trên vòng tròn để đổi loại.');
+        : 'Mỗi tầng Trúc Cơ được khắc một đường. Bấm vào một đường đã khắc trên vòng tròn để đổi loại. Chỉ số gốc là chưa tính trang bị.');
     for (const [index, card] of cards.entries()) {
       const {id, tiers, healing, text:[each, rankText]} = daoPatterns[index];
       const rank = patternRank(counts[id]);
@@ -197,23 +198,28 @@ export function bindDaoCoPanel(host, {carve, fuse, practice, recipe}) {
     setText(tabs[1], `Dung hợp Ngũ hành · ${fused.size}/5`);
   }
 
+  // Lõi hiện phẩm và số hành. Khi đang dung hợp thì hiện hành đó đã nhập được bao nhiêu.
   function tick() {
     if (!player) return;
-    const fusing = fusionOf(player), {element:bar} = player.cultivation.initiation;
-    const onFusion = Boolean(fusing) && bar === fusing.id;
-    find('[data-dao-practice]').hidden = !fusing && !canPracticeBar(player);
-    const share = onFusion ? fusionShare(player, bar) : cultivationRootProgress(player, daoBarId);
+    const fusing = fusionOf(player)?.id;
+    if (fusing !== shownFusion) return render();
+    const count = fusedRoots(player).length, share = fusing ? fusionShare(player, fusing) : count / spiritRoots.length;
     core.style.setProperty('--share', share);
-    core.dataset.fusing = String(onFusion);
-    setText(find('[data-dao-percent]'), formatCultivationPercent(share));
-    setText(find('[data-dao-bar]'), onFusion ? `Dung hợp ${getSpiritRoot(bar).name}` : 'Đạo Cơ');
+    core.dataset.fusing = String(Boolean(fusing));
+    setText(find('[data-dao-percent]'), fusing ? formatCultivationPercent(share) : `${count}/${spiritRoots.length}`);
+    setText(find('[data-dao-bar]'), fusing ? `Dung hợp ${getSpiritRoot(fusing).name}` : 'hành');
+    if (fusing) find(`[data-dao-element="${fusing}"]`).style.setProperty('--share', share);
   }
 
   function render() {
+    const count = fusedRoots(player).length, practiceButton = find('[data-dao-practice]');
+    shownFusion = fusionOf(player)?.id;
     setText(find('[data-dao-grade]'), `Đạo Cơ ${daoGrade(player)}`);
-    setText(find('[data-dao-tier]'), player.tier.label);
-    setText(find('[data-dao-summary]'), `${fusedRoots(player).length}/5 hành đã nhập`
-      + (player.tier.cultivationQi ? ' · Mọi hành lên tầng cùng Đạo Cơ' : ' · Đạo Cơ đã tới Giả Đan'));
+    setText(find('[data-dao-summary]'), count < spiritRoots.length
+      ? `${count}/${spiritRoots.length} hành đã nhập · Thêm một hành để lên ${daoGrades[count]}`
+      : 'Đủ năm hành · Phẩm cao nhất');
+    practiceButton.hidden = !shownFusion;
+    if (shownFusion) setText(practiceButton, `Vận công dung hợp ${getSpiritRoot(shownFusion).name}`);
     renderPatterns();
     renderElements();
     for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.daoTab === tab));

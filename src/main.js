@@ -404,7 +404,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
         const outcome = advanceFromPractice(hero, atCultivationSeat(), {protect,choice});
         advanced = outcome === 'advanced' || outcome === 'breakthrough';
         failed = failedOutcomes.has(outcome);
-        if (outcome==='layer-failed') reason=`${promotion} thất bại · Đạo Cơ còn ${formatCultivationPercent(player.cultivation.initiation.rootProgress[daoBarId])} Tu vi · Lần sau +5% tỷ lệ thành công.`;
+        if (outcome==='layer-failed') reason=`${promotion} thất bại · Tu vi còn ${formatCultivationPercent(player.cultivation.initiation.rootProgress[daoBarId])} · Lần sau +5% tỷ lệ thành công.`;
         if (outcome==='root-failed') reason='Tiến tầng thất bại · Còn 90% tu vi · Lần sau +5% tỷ lệ thành công.';
         if (outcome==='breakthrough-failed') reason = protect && plan.protection?.owned > 0
           ? 'Đột phá Trúc Cơ thất bại. Hộ Mạch Đan đã giữ nguyên Tu vi.'
@@ -1431,7 +1431,7 @@ const hud = {
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng Tu Vi để tiến tầng' :
       allCultivationRootsFull(player) ? 'Tất cả Linh căn đã đầy Tu vi · Kiểm tra điều kiện tiến tầng' :
-        player.tier.realmId==='truc-co' ? 'Đạo Cơ đã đầy Tu vi · Mở bảng Tu Vi để xem điều kiện tiến tầng' :
+        player.tier.realmId==='truc-co' ? 'Tu vi đã đầy · Mở bảng Tu Vi để xem điều kiện tiến tầng' :
         'Linh căn đang luyện đã đầy · Mở Tu Vi để chọn căn khác');
     persistProgress();
     // Viên Mãn comes from the final tick, without an advance button.
@@ -1913,14 +1913,10 @@ function openCultivationSheet() {
 }
 
 document.querySelector('#open-cultivation-hud').addEventListener('click', openCultivationSheet);
-quietSeatDialog.querySelector('[data-practice-dao]').addEventListener('click', () => {
-  quietSeatDialog.close();
-  openItemFeature('dao-co');
-});
 
 const advanceMessages = {
   'max-tier': 'Đã tới Giả Đan, cảnh giới cao nhất hiện tại.',
-  'layer-failed': 'Tiến tầng thất bại. Đạo Cơ còn 90% Tu vi, lần sau +5% tỷ lệ thành công.',
+  'layer-failed': 'Tiến tầng thất bại. Tu vi còn 90%, lần sau +5% tỷ lệ thành công.',
   'need-progress': 'Cần đạt 100% tu vi để tiến cảnh.',
   'need-stability': 'Cần hoàn thành bài ổn định căn cơ.',
   'need-story': 'Cần hoàn thành mốc chính tuyến trước khi đột phá.',

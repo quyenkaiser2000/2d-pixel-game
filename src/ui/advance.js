@@ -78,7 +78,7 @@ export function choosePills(player,plan,protect) {
     if (preview.convergence) parts.push('Hội tụ +'+pct(preview.convergence));
     if (preview.guard) parts.push('Hộ mạch +'+pct(preview.guard));
     const risk=foundation?(choice.guardQuality?'Mất 1 Hộ Mạch Đan, giữ nguyên tu vi.':'Mọi linh căn còn 50% tu vi.'):
-      plan.kind==='layer'?(choice.guardQuality?'Mất 1 Hộ Mạch Đan, giữ nguyên tu vi.':'Đạo Cơ còn '+(plan.falseCore?80:90)+'% tu vi, lần sau +5% tỷ lệ thành công.'):'Căn này còn 90% tu vi, lần sau +5% tỷ lệ thành công.';
+      plan.kind==='layer'?(choice.guardQuality?'Mất 1 Hộ Mạch Đan, giữ nguyên tu vi.':'Tu vi còn '+(plan.falseCore?80:90)+'%, lần sau +5% tỷ lệ thành công.'):'Căn này còn 90% tu vi, lần sau +5% tỷ lệ thành công.';
     summary.innerHTML=`<b>Tỷ lệ thành công ${pct(preview.total)}</b> · ${parts.join(' · ')}
       <p>${foundation?'Mọi linh căn sẽ nhập thành một Đạo Cơ.':plan.falseCore?'Giả Đan là cảnh giới cao nhất hiện tại.':'Tu vi đầu tầng mới '+pct(preview.surplus)+'.'} Tiêu ${plan.cost} viên ${plan.pill.name}.</p>
       ${preview.total<1?`<p class="rite-risk">Thất bại · ${risk}</p>`:''}`;
@@ -106,7 +106,7 @@ export function showRiteResult(plan,preview,success,progress,before,after) {
     const foundation=plan.kind==='foundation';
     const bonus=Math.min(foundation?foundationFailureBonusCap:1,preview.persistence+.05);
     lines.push(['Giữ nguyên tầng',foundation?'Luyện Khí 9':plan.kind==='layer'?foundationTiers[plan.next.level-2].label:'Luyện Khí '+(plan.next.level-1)],
-      [foundation?'Tu vi mọi linh căn':plan.kind==='layer'?'Tu vi Đạo Cơ':'Tu vi căn đang luyện','100% → '+pct(progress)],
+      [foundation?'Tu vi mọi linh căn':plan.kind==='layer'?'Tu vi':'Tu vi căn đang luyện','100% → '+pct(progress)],
       ['Tích lũy lần sau','+'+pct(bonus)+' tỷ lệ thành công']);
   }
   dialog.querySelector('section').innerHTML=lines.map(([key,value])=>`<div class="rite-row"><span>${key}</span><b>${value}</b></div>`).join('');

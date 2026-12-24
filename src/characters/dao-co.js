@@ -27,11 +27,11 @@ const pattern = (id, name, each, tiers, text, healing = []) => Object.freeze({id
   tiers:Object.freeze(tiers), text:Object.freeze(text), healing:Object.freeze(healing)});
 export const daoPatterns = Object.freeze([
   pattern('cong', 'Công Văn', {attack:.015}, [.03, .06, .10],
-    ['+1,5% Tấn công của Đạo Cơ', value => `+${percent(value)} sát thương trực tiếp`]),
+    ['+1,5% Tấn công gốc', value => `+${percent(value)} sát thương trực tiếp`]),
   pattern('thu', 'Thủ Văn', {maxHp:.015, defense:.01}, [.025, .05, .08],
-    ['+1,5% Máu, +1% Phòng ngự của Đạo Cơ', value => `−${percent(value)} sát thương nhận vào`]),
+    ['+1,5% Máu gốc, +1% Phòng ngự gốc', value => `−${percent(value)} sát thương nhận vào`]),
   pattern('linh', 'Linh Văn', {maxQi:.025, maxStamina:.01}, [.10, .20, .35],
-    ['+2,5% Chân khí, +1% Thể lực của Đạo Cơ', (value, healing) => `+${percent(value)} hồi Chân khí và trị liệu, hồi ${percent(healing)} Máu mỗi giây khi giao tranh`],
+    ['+2,5% Chân khí gốc, +1% Thể lực gốc', (value, healing) => `+${percent(value)} hồi Chân khí và trị liệu, hồi ${percent(healing)} Máu mỗi giây khi giao tranh`],
     [.003, .006, .009])
 ]);
 const patternById = new Map(daoPatterns.map(item => [item.id, item]));

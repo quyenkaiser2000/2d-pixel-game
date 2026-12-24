@@ -831,7 +831,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
         if (ghosts.length > 9) ghosts.shift();
       }
       if (teleported || hero.ko) ghosts.length = 0;
-      hero.jumpLanding = hero.ko ? 0 : Math.max(0, (state.jl ?? 0) - late);
+      // late âm khi đang vẽ khoảnh khắc trước lúc máy chủ phát gói. Không đáp đất thì giữ 0, kẻo đứng yên cũng khuỵu gối.
+      hero.jumpLanding = hero.ko || !state.jl ? 0 : Math.max(0, state.jl - Math.max(0, late));
       if (hero.ko || teleported || startingJump || combat.fight.index >= 0 || combat.dash.active) hero.dashRecovery = 0;
       else if (wasDashing) hero.dashRecovery = 1;
       else if (hero.dashRecovery > 0) hero.dashRecovery = Math.max(0, hero.dashRecovery - dt / dashRecoverySeconds);

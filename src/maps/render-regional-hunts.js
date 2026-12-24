@@ -67,6 +67,8 @@ const palaceFrames={
 // The second row of the original trial boss sheet is Ma Viên.
 const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
 const bossFrames=palace=>palace?apeFrames:treeFrames;
+// Dáng đi sáu khung, ô 560x460, chân ở (280,420). step: quãng đường trên đất của một khung, để chân không trượt.
+const bossWalks={'van-moc':{file:'van-moc/boss/thu-yeu-di',step:19},'xich-diem':{file:'xich-diem/boss/ma-vien-di',step:25}};
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -93,7 +95,7 @@ function forestSprite(image,frame,w,h){
 }
 
 export function createHuntRenderer(ctx,hero,reducedEffects) {
-  const images=new Map(),forestSprites=new Map();
+  const images=new Map(),forestSprites=new Map(),gaits=new Map();
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
@@ -121,6 +123,12 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         const sheet=new Image();
         sheet.src=new URL('../../assets/maps/thien-loi/loi-long.webp',import.meta.url).href;
         images.set('loi-long',sheet);
+      }
+      const walk=boss && bossWalks[species.area];
+      if(walk && !images.has(walk.file)){
+        const sheet=new Image();
+        sheet.src=new URL(`../../assets/maps/${walk.file}.webp`,import.meta.url).href;
+        images.set(walk.file,sheet);
       }
       const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
@@ -211,6 +219,12 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
               -size/2,-height+bob+6,size,height);
           }
         } else if (boss && frame) {
+          let gait=gaits.get(hunt.id);
+          if(!gait)gaits.set(hunt.id,gait={x:hunt.x,y:hunt.y,run:0});
+          const moved=Math.hypot(hunt.x-gait.x,hunt.y-gait.y);
+          if(hunt.phase!=='chase')gait.run=0;
+          else if(moved<90)gait.run+=moved;
+          gait.x=hunt.x;gait.y=hunt.y;
           // Vẽ thẳng từ ảnh gốc, mọi dáng chung một tỉ lệ để thân không đổi cỡ giữa các dáng.
           const unit=size*.92/bossFrames(palace)[0][3], w=Math.round(frame[2]*unit), h=Math.round(frame[3]*unit);
           let overlap;
@@ -218,7 +232,10 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
             const [hx,hy]=project(hero.x,hero.y);
             if(Math.abs(hx-x)<w*.55 && hy-y>-h)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
           }
-          paintBody(ctx,image,[...frame,-Math.round(w/2),-h+bob+2,w,h],overlap);
+          const sheet=hunt.phase==='chase' && !reduced && images.get(walk.file);
+          if(sheet?.naturalWidth)paintBody(ctx,sheet,[Math.floor(gait.run/walk.step)%6*560,0,560,460,
+            -Math.round(280*unit),2-Math.round(420*unit),Math.round(560*unit),Math.round(460*unit)],overlap);
+          else paintBody(ctx,image,[...frame,-Math.round(w/2),2-h,w,h],overlap);
         } else {
           const height=frame?Math.round(size*(boss ? .92 : .90)):boss?size:Math.round(size*image.naturalHeight/image.naturalWidth);
           const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;

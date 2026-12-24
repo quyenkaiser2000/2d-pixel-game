@@ -11,7 +11,8 @@ import {createSectWalkability} from '../../src/maps/tong-mon/map.js';
 import {safeMaps,comboKnockdownMs} from '../../src/net/pvp-rules.js';
 import {dashStaminaCost} from '../../src/skills/combat-stats.js';
 import {spells,spellKeys} from './cultivator.js';
-import {swordDomainPvpControl} from '../../src/skills/sword-domain.js';
+import {swordDomainEffect} from '../../src/skills/sword-domain.js';
+import {domainGrade,domainRank} from '../../src/skills/tuyet-hoc.js';
 
 const walk=createSectWalkability();
 
@@ -187,9 +188,12 @@ test('Guard absorbs all waves from one cast, without absorbing a basic cut or an
   assert.ok(b.hero.hp<hp);
 });
 
-test('First domain pulse uses PvP stun/slow and a well-timed dash evades only control',()=>{
+test('First domain pulse stuns and slows by its grade, and a well-timed dash evades only control',()=>{
   for(const dash of [false,true]){
     const d=trainingPair(),{player:a,npc:b}=d;
+    // Both sparring masters hold the middle grade.
+    const {stunSeconds}=domainGrade(domainRank(a.hero.player));
+    assert.equal(stunSeconds,1);
     a.motion.trigger('sword-domain');
     d.update(.68);
     if(dash){
@@ -200,11 +204,13 @@ test('First domain pulse uses PvP stun/slow and a well-timed dash evades only co
     assert.equal(a.spellHits,1);
     assert.ok(b.hero.hp<b.hero.player.stats.maxHp);
     assert.equal(!!b.down,!dash);
-    if(!dash)assert.equal(b.duration,swordDomainPvpControl.stunMs/1000);
-    d.update(.7);
+    // Stand still after the dash, so every later pulse still lands.
+    b.motion.setMove(0,0);
+    if(!dash)assert.equal(b.duration,stunSeconds);
+    d.update(stunSeconds+.05);
     assert.equal(b.down,0);
-    assert.equal(b.hero.speedScale,dash?1:1-swordDomainPvpControl.fraction);
-    d.update(2.4);
+    assert.equal(b.hero.speedScale,dash?1:1-swordDomainEffect.slowFraction);
+    d.update(swordDomainEffect.slowSeconds);
     assert.equal(a.spellHits,11);
     assert.equal(b.hero.speedScale,1);
   }

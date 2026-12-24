@@ -69,8 +69,8 @@ Phần mở rộng phía nam và đông Rừng Tuyết có ba bãi quái mới, 
 
 | Quái | Bãi | Rơi |
 |---|---|---|
-| Bạch Vĩ Thử | Hang Thử Sương (Khe Sương Lam) | Tuyết Liên Tử 55%, Tuyết Vĩ Mao 30%, Linh thảo 6% |
-| Băng Tàm | Bãi Kén Băng (đường tuần sơn) | Băng Tàm Dịch 55%, Băng Tàm Ti 30%, Hàn tinh luyện đan 8% |
+| Bạch Vĩ Thử | Hang Thử Sương (Khe Sương Lam) | Tuyết Liên Tử 45%, Tuyết Vĩ Mao 30%, Linh thảo 6% |
+| Băng Tàm | Bãi Kén Băng (đường tuần sơn) | Băng Tàm Dịch 45%, Băng Tàm Ti 30%, Hàn tinh luyện đan 18% |
 | Hàn Sơn Trư Vương | Hang Trư Vương (Vọng Tuyết Lĩnh) | Trư Vương Đởm 45%, Da Trư Vương 45%, Yêu đan 25%, Phù Hộ Rèn 5%, chắc chắn có 2 Da Sương Bì. Tối đa 6 lượt mỗi giờ, người gây từ 15% máu đều nhận |
 
 Việc phụ mới ở Rừng Tuyết: Nén hương Miếu đá, Bầu nước Ngọc Tuyền (từ LK1) và Cờ hiệu Thiên Tuyết Quan (từ LK2) làm lại ở mỗi tầng. Ba chuyến săn đầu tiên chỉ làm một lần: Đuôi trắng trong sương (hạ 3 Bạch Vĩ Thử, 12 Linh thạch), Kén băng ven đường tuần (hạ 3 Băng Tàm, 15 Linh thạch) và Vết nanh trên Vọng Tuyết Lĩnh (hạ Trư Vương, 20 Linh thạch).
@@ -104,9 +104,9 @@ Mô phỏng từ LK1 đến Trúc Cơ 1 tại Linh Trì, giữ nguyên số căn
 
 | Linh căn | Vận công | Linh thảo | Yêu đan | Hàn tinh |
 |---|---|---|---|---|
-| 1 | 2 giờ 30 | 40 | 26 | 14 |
-| 3 | 7 giờ 30 | 110 | 72 | 38 |
-| 5 | 12 giờ 30 | 180 | 118 | 62 |
+| 1 | 2 giờ 30 | 84 | 39 | 21 |
+| 3 | 7 giờ 30 | 234 | 109 | 57 |
+| 5 | 12 giờ 30 | 384 | 179 | 93 |
 
 Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `python tests/browser_phase21.py` để kiểm tra giao diện bằng Playwright với Chromium.
 
@@ -126,6 +126,17 @@ Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần 
 | Tầng 4–6 | 5 | 8 | 5 giờ |
 | Tầng 7–9 | 6 | 10 | 6 giờ |
 | Đại Viên Mãn, Giả Đan | 8 | 12 | 8 giờ |
+
+**Bậc Linh căn** là việc riêng của từng hành, làm ở **Menu → Linh căn** từ Trúc Cơ và không đụng tới phẩm Đạo Cơ: phẩm đếm số hành, bậc là độ mạnh của từng hành. Hành nào cũng bắt đầu ở Hạ, dù mở ở Luyện Khí hay dung hợp ở Trúc Cơ, và nâng dần bằng Tinh cùng hành với Mảnh Linh Căn. Nâng bậc không cần vận công.
+
+| Lên bậc | Mở từ | Tinh cùng hành | Mảnh Linh Căn | Tỷ lệ | Lực chiến khi đủ 5 hành |
+| --- | --- | --- | --- | --- | --- |
+| Trung | Tầng 1 | 3 | 0 | 80% | khoảng +3% |
+| Thượng | Tầng 4 | 6 | 1 | 65% | khoảng +7% |
+| Cực | Tầng 7 | 10 | 2 | 50% | khoảng +11% |
+| Thiên | Đại Viên Mãn | 15 | 3 | 35% | khoảng +15% |
+
+Mỗi bậc cộng 5% phần chỉ số riêng và 2,5% thiên phú của chính hành đó. Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau được cộng 10% tỷ lệ. Giữa hai người cùng trang bị, đủ năm hành Thiên lợi hơn năm hành Hạ khoảng 1,3 lần, còn năm hành Hạ vẫn hơn bốn hành Thiên.
 
 Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ. Mỗi món quay riêng, tỷ lệ ghi theo Thường / Khó / Cực hạn.
 
@@ -153,7 +164,7 @@ Quy tắc chung cho boss và bí cảnh: vật phẩm từ Huyền cấp trở l
 | Bản Mệnh Phi Kiếm | Tầng 4 | 6 Tàn Quyển Táng Kiếm | Phi kiếm theo người 12 giây, tự đánh mỗi 0,8 giây |
 | Nhất Kiếm Khai Thiên | Tầng 7 | Thắng Tâm Ma cửa tầng 7 | Tụ lực gần 1 giây rồi bổ một đường, 1.300% Tấn công |
 
-Số liệu nằm trong [Đạo Cơ](src/characters/dao-co.js), [nguồn rơi](src/characters/loot-catalog.js), [trang bị](src/characters/equipment.js) và [võ kỹ](src/skills/dao-catalog.js). Hiệu ứng của năm võ kỹ ở [kiem-truc-co.js](src/effects/kiem-truc-co.js).
+Số liệu nằm trong [Đạo Cơ](src/characters/dao-co.js), [bậc Linh căn](src/characters/root-grade.js), [nguồn rơi](src/characters/loot-catalog.js), [trang bị](src/characters/equipment.js) và [võ kỹ](src/skills/dao-catalog.js). Hiệu ứng của năm võ kỹ ở [kiem-truc-co.js](src/effects/kiem-truc-co.js).
 
 ## Âm thanh
 

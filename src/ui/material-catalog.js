@@ -10,6 +10,8 @@ import {recipe,restoreSpirit,slots} from '../characters/linh-thu.js';
 import {groundBranches,mountStableSlots} from '../characters/mount-stable.js';
 import {craneFeather} from '../characters/crane.js';
 import {refinementCosts} from '../characters/equipment-crafting.js';
+import {rootGradeQuote,rootGrades} from '../characters/root-grade.js';
+import {spiritRoots} from '../characters/spirit-roots.js';
 
 export const canonical=id=>id!=='frost' && Object.hasOwn(alchemyMaterials,id)?'alchemy:'+id:id;
 export const ingredient=(id,medicine=false)=>id==='stones'?'linh-thach':medicine?'alchemy:'+id:canonical(id);
@@ -48,6 +50,13 @@ export function recipesFor(player){
     const base=initial?{'linh-thiet':initial.iron,frost:initial.frost}:item.recipe;
     add(page,item,{...view?.costs??base,'linh-thach':view?.stones??initial?.stones??item.stones},'Mở',tier(item.tier),
       {hint:'Tầng '+((view?.level??0)+1)});
+  }
+  if(player?.tier&&player.spiritRoots)for(const root of spiritRoots){
+    const quote=rootGradeQuote(player,root.id);
+    if(!quote?.step||!quote.fused)continue;
+    const {cores,fragments,level}=quote.step;
+    add('spirit-roots',{name:'Linh căn '+root.name+' lên bậc '+rootGrades[quote.grade+1],id:root.id},
+      {['alchemy:'+quote.core]:cores,...(fragments&&{'root-fragment':fragments})},'Nâng',10+level);
   }
   const pets=mountStableSlots(player);
   pets.forEach((pet,index)=>{

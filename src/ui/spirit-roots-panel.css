@@ -559,3 +559,36 @@
   .convergence-art li { min-height: 35px; font-size: .65rem }
   .convergence-art .spirit-root-glyph { width: 18px }
 }
+
+/* Bậc Linh căn: màu theo đúng năm cấp vật phẩm của game, Hạ xám tới Thiên vàng. */
+.spirit-roots-panel [data-root-grade="0"] { --grade: #b9c6cc }
+.spirit-roots-panel [data-root-grade="1"] { --grade: #8fe0a4 }
+.spirit-roots-panel [data-root-grade="2"] { --grade: #86bdff }
+.spirit-roots-panel [data-root-grade="3"] { --grade: #cf9dff }
+.spirit-roots-panel [data-root-grade="4"] { --grade: #ffd45e }
+.spirit-root-option[data-root-grade] small { color: var(--grade) !important; font-weight: 650 }
+.spirit-root-option:is([data-root-grade="3"], [data-root-grade="4"]) .spirit-root-glyph {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--grade) 70%, transparent));
+}
+
+.spirit-root-grade[hidden], .root-grade-costs[hidden] { display: none }
+.spirit-root-grade h5 { color: var(--grade) }
+[data-root-grade-chance] { padding: 2px 7px; border: 1px solid #777d88; background: #1c2939; color: #f7e7c3; font-size: .77rem; font-weight: 650 }
+.root-grade-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none }
+.root-grade-track li {
+  padding-top: 4px;
+  border-top: 4px solid #3b4957;
+  color: #8f9ca5;
+  font-size: .73rem;
+  text-align: center;
+}
+.root-grade-track [data-reached] { border-color: var(--grade); color: var(--grade) }
+.root-grade-track [aria-current] { font-weight: 750 }
+.root-grade-costs { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: .8rem }
+.root-grade-costs li { display: flex; flex: 1 1 130px; justify-content: space-between; gap: 8px; padding: 5px 8px; background: #112233a6 }
+.root-grade-costs [data-enough="true"] strong { color: #a7e9c4 }
+.root-grade-costs [data-enough="false"] strong { color: #ffb08f }
+.spirit-root-grade .spirit-root-actions button { flex: 1; min-height: 36px; font-size: .86rem; font-weight: 650 }
+.spirit-root-talent-card .root-grade-note { color: var(--roots-muted); font-size: .77rem }
+.root-grade-note[data-outcome="raised"] { color: #a7e9c4 !important; font-weight: 700 }
+.root-grade-note[data-outcome="failed"] { color: #ffb08f !important; font-weight: 700 }

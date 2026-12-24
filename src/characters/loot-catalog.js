@@ -143,7 +143,7 @@ export const lootSources=Object.freeze({
     bonus:[fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'hau-tho-thach-quan':{name:'Hậu Thổ Thạch Quân',limit:2,minShare:.1,
     guaranteed:[reward('xich-sa-thach','Xích Sa Thạch',4),reward('linh-thach','Linh Thạch',15)],
-    foundation:foundation('tinh-tho','Mậu Thổ Tinh',[3]),scroll:scroll('tan-quyen-tho-cuong','Tàn Quyển Thổ Cương',[35]),
+    foundation:foundation('tinh-tho','Mậu Thổ Tinh',[3],[50]),scroll:scroll('tan-quyen-tho-cuong','Tàn Quyển Thổ Cương',[35]),
     bonus:[huyen('sa-giap-hach','Sa Giáp Hạch'),fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',

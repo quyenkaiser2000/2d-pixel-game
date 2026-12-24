@@ -1,5 +1,6 @@
 import { applyPatterns, fusionShare, inFoundation as foundation } from './dao-co.js';
 import { mortalTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
+import { rootGradeOf } from './root-grade.js';
 
 export const rootStatKeys = Object.freeze(['maxHp', 'maxQi', 'maxStamina', 'attack', 'defense']);
 
@@ -20,6 +21,8 @@ export const rootStatWeights = Object.freeze({
 export const realmStatShare = .8;
 export const rootStatShare = .2;
 export const convergenceFoundationBonus = .1;
+// Mỗi bậc Linh căn cộng thêm 5% phần riêng của chính hành đó, bậc Thiên là +20%.
+export const rootGradeStatBonus = .05;
 
 const statsOf = tier => tier.stats;
 
@@ -54,7 +57,7 @@ export function rootStatContributions(player) {
   if (!profile?.awakened) return [];
   const converged = foundation(player) && profile.convergenceAwakened === true;
   return profile.rootIds.map(id => {
-    const share = rootStatShare * (converged ? 1 + convergenceFoundationBonus : 1) * (foundation(player) ? fusionShare(player, id) : 1);
+    const share = rootStatShare * (converged ? 1 + convergenceFoundationBonus : 1) * (foundation(player) ? fusionShare(player, id) * (1 + rootGradeStatBonus * rootGradeOf(player, id)) : 1);
     const layer = rootLayer(player, id);
     const table = layerTable(player, layer);
     const stats = Object.fromEntries(rootStatKeys.map(key =>

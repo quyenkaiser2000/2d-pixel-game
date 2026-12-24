@@ -5,6 +5,7 @@ import { daoBarId, daoCoOf, fusionOf, fusionStages, heartCleared, heartGate, inF
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import { pillGrades, bestPillQuality, foundationPillId, pillCount, pillEffects, pillEffectValue, protectionPillId, requiredPill, restoreAlchemy, takePills } from './alchemy.js';
 import { refreshPlayerStats } from './player.js';
+import { restoreRootGrades } from './root-grade.js';
 
 export const starterStones = 3;
 export const stoneDuration = 60;
@@ -106,6 +107,7 @@ function restoreRootLevel(stored, tier) {
 export function restoreIntroCultivation(saved, roots, legacyProgress = 0, tier = mortalTier, legacyTierId) {
   const learned = roots.awakened && saved?.learned === true;
   const daoCo = roots.awakened ? restoreDaoCo(saved?.daoCo, roots, tier) : undefined;
+  const rootGrades = roots.awakened ? restoreRootGrades(saved?.rootGrades, roots, tier) : undefined;
   // Ở Trúc Cơ chỉ còn hai thanh: Đạo Cơ chung và hành đang dung hợp.
   const fusing = daoCo?.fusion?.id;
   const element = daoCo ? saved?.element && saved.element === fusing ? fusing : daoBarId
@@ -130,7 +132,7 @@ export function restoreIntroCultivation(saved, roots, legacyProgress = 0, tier =
   return {
     learned, practiced: learned && saved?.practiced === true, element,
     rootFragments: Number.isSafeInteger(saved?.rootFragments) && saved.rootFragments > 0 ? saved.rootFragments : 0,
-    rootTiers, rootProgress, ...(daoCo && {daoCo}), ...(Object.keys(rootFailures).length?{rootFailures}:{}),
+    rootTiers, rootProgress, ...(daoCo && {daoCo}), ...(rootGrades && {rootGrades}), ...(Object.keys(rootFailures).length?{rootFailures}:{}),
     stoneTime: learned && Number.isFinite(saved?.stoneTime) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, saved.stoneTime)) : 0,
     ...(Number.isSafeInteger(failures) && failures > 0 ? {foundationFailures:Math.min(failures, 1000)} : {}),
     alchemy: restoreAlchemy(saved?.alchemy)

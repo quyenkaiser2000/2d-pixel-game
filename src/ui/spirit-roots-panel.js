@@ -2,14 +2,18 @@ import {gradeMaterial} from './material-grade.js';
 import {bindFiveElementsPanel,fiveElementsMarkup} from './five-elements-panel.js';
 import { getSpiritRoot, spiritRoots, spiritRootUnlockCost } from '../characters/spirit-roots.js';
 import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
-import { setText } from './hud.js';
-import { rootContributionText, rootContributionView } from './root-contribution.js';
+import { formatNumber, setText } from './hud.js';
+import { inspect } from './material-guide.js';
+import { rootContributionText, rootContributionView, rootGradeGain } from './root-contribution.js';
 import { spiritRootTalentFullLayer } from '../characters/spirit-root-passives.js';
 import { fusionOf, fusionShare, inFoundation } from '../characters/dao-co.js';
 import { foundationComparison } from '../characters/dao-preview.js';
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
+import { rootGradeName, rootGradeOf, rootGradeQuote, rootGrades, rootGradeSteps } from '../characters/root-grade.js';
+import { alchemyMaterials, alchemyMaterialSources } from '../characters/alchemy.js';
+import { foundationTiers } from '../characters/cultivation-tiers.js';
 
-export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoCo, selectTrainingRoot, selectPrimaryRoot, awakenFiveElements}) {
+export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoCo, selectTrainingRoot, selectPrimaryRoot, raiseRoot, awakenFiveElements}) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -38,6 +42,21 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
             <p data-spirit-root-role></p>
           </div>
           <span data-spirit-root-ownership></span>
+        </div>
+        <div class="spirit-root-talent-card spirit-root-grade" data-root-grade-card hidden>
+          <header class="spirit-root-talent-heading">
+            <div>
+              <p class="spirit-root-label">Bậc Linh căn</p>
+              <h5 data-root-grade-title></h5>
+            </div>
+            <span data-root-grade-chance></span>
+          </header>
+          <ol class="root-grade-track" data-root-grade-track aria-label="Năm bậc Linh căn">${rootGrades.map((name, grade) => `
+            <li data-root-grade="${grade}">${name}</li>`).join('')}</ol>
+          <p data-root-grade-gain></p>
+          <ul class="root-grade-costs" data-root-grade-costs></ul>
+          <div class="spirit-root-actions"><button type="button" data-raise-root></button></div>
+          <p class="root-grade-note" data-root-grade-note role="status"></p>
         </div>
         <div class="spirit-root-talent-card">
           <header class="spirit-root-talent-heading">
@@ -92,6 +111,14 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
   const requirement = find('data-spirit-root-requirement');
   const advice = find('data-spirit-root-advice');
   const choose = find('data-select-training-root');
+  const gradeCard = find('data-root-grade-card');
+  const gradeTitle = find('data-root-grade-title');
+  const gradeChance = find('data-root-grade-chance');
+  const gradeTrack = find('data-root-grade-track');
+  const gradeGain = find('data-root-grade-gain');
+  const gradeCosts = find('data-root-grade-costs');
+  const gradeNote = find('data-root-grade-note');
+  const raise = find('data-raise-root');
   const buttons = Array.from(options.querySelectorAll('button'));
   let ownedIds = new Set();
   let trialActive = false;
@@ -100,7 +127,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
   let choosing = false, madeChoice = false, fragments = 0, canUnlock = false, busy = false;
   let previousProfile;
   let selectedId;
-  let contributions = new Map(), foundation = false, viewed;
+  let contributions = new Map(), foundation = false, viewed, lastRaise;
 
   function rootRank(id) {
     if (!ownedIds.has(id)) return 'locked';
@@ -108,6 +135,58 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
   }
 
   const rankLabel = {primary:'Chủ căn', secondary:'Phụ căn', locked:'Chưa thức tỉnh'};
+
+  const stepRealm = level => foundationTiers.find(tier => tier.level === level).label;
+
+  // Bậc của hành đang xem: chỉ có từ Trúc Cơ, tách riêng với phẩm Đạo Cơ.
+  function showGrade(root) {
+    const quote = !trialActive && viewed ? rootGradeQuote(viewed, root.id) : undefined;
+    gradeCard.hidden = !quote;
+    if (!quote) return;
+    const {grade, step, failures} = quote, ready = quote.fused && quote.unlocked;
+    gradeCard.dataset.rootGrade = grade;
+    setText(gradeTitle, step ? `${rootGrades[grade]} → ${rootGrades[grade + 1]}` : `${rootGrades[grade]} Linh Căn`);
+    gradeChance.hidden = !step;
+    if (step) setText(gradeChance, `Thành công ${formatRootPercent(quote.chance)}`);
+    for (const [index, item] of [...gradeTrack.children].entries()) {
+      item.toggleAttribute('data-reached', index <= grade);
+      if (index === grade) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+      item.title = index ? `Mở từ ${stepRealm(rootGradeSteps[index - 1].level)}` : '';
+    }
+    gradeGain.hidden = gradeCosts.hidden = !step;
+    raise.hidden = !step || !ready;
+    if (step) {
+      const gain = rootGradeGain(viewed, root.id);
+      setText(gradeGain, `${gain.text} · +${formatNumber(Math.max(0, gain.power))} lực chiến · Thiên phú thành: ${gain.talent}`);
+      gradeCosts.replaceChildren(...[
+        [alchemyMaterials[quote.core], `alchemy:${quote.core}`, quote.cores, step.cores],
+        ['Mảnh Linh Căn', 'root-fragment', quote.fragments, step.fragments]
+      ].filter(([,,, need]) => need).map(([label, material, have, need]) => {
+        const row = document.createElement('li'), text = document.createElement('span'), amount = document.createElement('strong');
+        text.textContent = label;
+        amount.textContent = `${formatNumber(have)}/${need}`;
+        row.dataset.enough = String(have >= need);
+        inspect(row, material);
+        row.append(text, amount);
+        return row;
+      }));
+      setText(raise, `Nâng lên bậc ${rootGrades[grade + 1]}`);
+      raise.disabled = busy || !quote.ready;
+    }
+    const result = lastRaise?.id === root.id ? lastRaise.outcome : undefined;
+    if (result) gradeNote.dataset.outcome = result;
+    else delete gradeNote.dataset.outcome;
+    setText(gradeNote, result === 'raised' ? `Thành công! ${root.name} đã lên bậc ${rootGrades[grade]}.${step && !quote.unlocked ? ` Bậc sau mở từ ${stepRealm(step.level)}.` : ''}`
+      : result === 'failed' ? `Thất bại, mất nguyên liệu. Bậc giữ nguyên, tỷ lệ lần này đã được cộng ${formatRootPercent(quote.chance - step.chance)}.`
+      : !step ? 'Đã ở bậc cao nhất.'
+      : !quote.fused ? 'Dung hợp xong hành này mới nâng bậc được.'
+      : !quote.unlocked ? `Mở từ ${stepRealm(step.level)}.`
+      : quote.cores < step.cores ? `${alchemyMaterials[quote.core]}: ${alchemyMaterialSources[quote.core]}.`
+      : quote.fragments < step.fragments ? 'Mảnh Linh Căn: săn thủ lĩnh vùng, vượt bí cảnh hoặc điểm danh.'
+      : failures ? `Đã hỏng ${failures} lần, tỷ lệ được cộng ${formatRootPercent(quote.chance - step.chance)}.`
+      : 'Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau +10% tỷ lệ.');
+  }
 
   function showSelectedRoot(id) {
     const root = getSpiritRoot(id);
@@ -119,7 +198,8 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
     stage.dataset.owned = String(owned);
     info.dataset.rootElement = root.id;
     info.dataset.owned = String(owned);
-    setText(name, root.name);
+    setText(name, owned && foundation ? `${rootGradeName(viewed, id)} Linh Căn · ${root.name}` : root.name);
+    showGrade(root);
     setText(role, root.role);
     const rank = rootRank(id);
     info.dataset.rootRank = rank;
@@ -154,12 +234,13 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
     else setText(requirement, showUnlock ? `Mảnh Linh Căn · ${fragments}/${spiritRootUnlockCost} · Săn thủ lĩnh vùng, vượt bí cảnh hoặc điểm danh.` : '');
   }
 
-  section.closest('dialog')?.addEventListener('close', () => { choosing = madeChoice = false; });
+  section.closest('dialog')?.addEventListener('close', () => { choosing = madeChoice = false; lastRaise = undefined; });
 
   options.addEventListener('click', event => {
     const button = event.target.closest('[data-spirit-root-option]');
     if (!button || busy) return;
     if (choosing) madeChoice = true;
+    lastRaise = undefined;
     showSelectedRoot(button.dataset.spiritRootOption);
   });
 
@@ -175,6 +256,20 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
     } finally {
       busy = false;
       showSelectedRoot(selectedId);
+    }
+  });
+
+  raise.addEventListener('click', async () => {
+    if (raise.hidden || raise.disabled || busy) return;
+    const id = selectedId;
+    busy = true;
+    showSelectedRoot(id);
+    try {
+      const outcome = await raiseRoot(id);
+      lastRaise = outcome ? {id, outcome} : undefined;
+    } finally {
+      busy = false;
+      refresh();
     }
   });
 
@@ -203,9 +298,8 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
 
   return function showSpiritRoots(profile, {
     testing = false, trainingLesson = false, canSelectPrimary = false,
-    choosingRoot = false, rootFragments = 0, unlockable = false, player
+    choosingRoot = false, rootFragments = 0, unlockable = false, player, focus
   } = {}) {
-    contributions = rootContributionView(player);
     foundation = inFoundation(player);
     viewed = player;
     showAdvice(player, profile);
@@ -224,17 +318,28 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, openDaoC
     section.dataset.awakened = String(awakened);
     test.hidden = !testing;
     setText(count, awakened ? `${ownedIds.size} linh căn` : choosing ? 'Chọn một Linh căn để thức tỉnh' : 'Chưa thức tỉnh');
-    for (const button of buttons) {
-      const root = getSpiritRoot(button.dataset.spiritRootOption);
-      const rank = rootRank(root.id);
-      button.dataset.owned = String(rank !== 'locked');
-      button.dataset.rootRank = rank;
-      setText(button.querySelector('[data-spirit-root-rank]'), rank === 'locked' ? '—' : rankLabel[rank]);
-      button.setAttribute('aria-label', `${root.name} · ${rankLabel[rank]}`);
-    }
-    if (!selectedId || (profileChanged && !ownedIds.has(selectedId))) {
+    if (getSpiritRoot(focus)) selectedId = focus;
+    else if (!selectedId || (profileChanged && !ownedIds.has(selectedId))) {
       selectedId = profile?.primaryId ?? ownedIds.values().next().value ?? spiritRoots[0].id;
     }
-    showSelectedRoot(selectedId);
+    refresh();
   };
+
+  // Vẽ lại năm ô hành và hành đang xem theo nhân vật hiện tại.
+  function refresh() {
+    // Vừa nâng bậc thì hồ sơ Linh căn đã đổi, nên lấy lại từ nhân vật.
+    if (viewed) previousProfile = viewed.spiritRoots;
+    contributions = rootContributionView(viewed);
+    for (const button of buttons) {
+      const root = getSpiritRoot(button.dataset.spiritRootOption);
+      const rank = rootRank(root.id), graded = rank !== 'locked' && foundation;
+      button.dataset.owned = String(rank !== 'locked');
+      button.dataset.rootRank = rank;
+      if (graded) button.dataset.rootGrade = rootGradeOf(viewed, root.id);
+      else delete button.dataset.rootGrade;
+      setText(button.querySelector('[data-spirit-root-rank]'), rank === 'locked' ? '—' : graded ? rootGradeName(viewed, root.id) : rankLabel[rank]);
+      button.setAttribute('aria-label', `${root.name} · ${rankLabel[rank]}${graded ? ` · Bậc ${rootGradeName(viewed, root.id)}` : ''}`);
+    }
+    showSelectedRoot(selectedId);
+  }
 }

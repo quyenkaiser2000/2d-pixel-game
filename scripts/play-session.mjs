@@ -6,6 +6,7 @@ import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining,
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
 import {carvePattern, daoBarId, recarveCost} from '../src/characters/dao-co.js';
 import {settleFusion, startFusion} from '../src/characters/dao-fusion.js';
+import {raiseRootGrade, rootGradeMercy, rootGradeName, rootGradeQuote} from '../src/characters/root-grade.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {handleOrder} from '../src/characters/alchemy-service.js';
 import {nearDanElder} from '../src/maps/tong-mon/layout.js';
@@ -19,7 +20,7 @@ export const ownsPlay = (state, hash, tab, now) => state?.hash===hash && state.t
 
 // Thao tác làm đổi nhân vật nên tăng số hiệu bản lưu. Hai kho SQLite và Postgres dùng chung danh sách này.
 export const progressActions = new Set(['boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather',
-  'select-root','select-primary-root','awaken-root','unlock-root','fuse-root','carve-pattern','awaken-convergence']);
+  'select-root','select-primary-root','awaken-root','unlock-root','fuse-root','carve-pattern','raise-root','awaken-convergence']);
 // Chỉ các thao tác này được ghi thêm Linh căn mới vào kho.
 export const newRootActions = new Set(['awaken-root','unlock-root','fuse-root']);
 
@@ -52,7 +53,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const until = interrupted ? Math.min(end,combatAt) : end;
   // Phiên vận công mở trước khi có Đạo Cơ còn ghi tên Linh căn cũ: tính vào thanh đang chọn.
   if (active && state.element) selectCultivationElement(player,state.element);
-  const edits = ['fuse-root','carve-pattern','boost','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','awaken-root','unlock-root'].includes(action);
+  const edits = ['fuse-root','carve-pattern','raise-root','boost','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','awaken-root','unlock-root'].includes(action);
   // Old sessions accrued at the single-root rate. Settle that time before changing their rate.
   const priorRootCount = active ? state.rateRootCount ?? 1 : rootCount;
   const rateChanged = active && priorRootCount !== rootCount;
@@ -82,7 +83,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     state.started=now;
     state.rateRootCount=rootCount;
   }
-  let reason, gathered, brewed, applied = false;
+  let reason, gathered, brewed, raised, applied = false;
   if (action==='boost') {
     applied = active && state.inPool && startCultivationStone(player, details.count ?? 1);
     if (!applied) reason = 'Cần đang vận công trong Linh Trì và đủ Linh thạch.';
@@ -156,6 +157,15 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     reason = applied ? 'Đã khắc Đạo Văn.' : details.index===undefined ? 'Chưa có Đạo Văn mới để khắc.'
       : `Khắc lại cần ${recarveCost.fragments} Mảnh Linh Căn và ${recarveCost.stones} Linh thạch.`;
   }
+  if (action==='raise-root') {
+    raised = canAct && raiseRootGrade(player,details.element,roll);
+    applied = Boolean(raised);
+    const root = getSpiritRoot(details.element);
+    reason = raised==='raised' ? `Linh căn ${root.name} đã lên bậc ${rootGradeName(player,root.id)}.`
+      : raised ? `Nâng bậc Linh căn ${root.name} thất bại · Mất nguyên liệu, bậc giữ nguyên · Lần sau +${rootGradeMercy*100}% tỷ lệ.`
+      : !canAct ? 'Hãy đợi hết trạng thái giao tranh.'
+      : rootGradeQuote(player,details.element) ? 'Chưa nâng bậc được. Kiểm tra tầng Trúc Cơ, Tinh cùng hành và Mảnh Linh Căn.' : 'Chỉ nâng bậc hành đã có, từ Trúc Cơ.';
+  }
   if (action==='awaken-convergence') {
     applied = canAct && !active && awakenConvergence(player);
     if (!applied) reason = 'Cần đủ năm Linh căn đã nhập trọn, dừng vận công và kết thúc giao tranh.';
@@ -199,12 +209,12 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   return {status:200,state:next,progress,practiced,...(gathered?{gathered}:{}),view:{
     at:now, active, offlineMs:offline?.ms, offline, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
-    rootFailures:initiation.rootFailures??{}, foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id, barSeconds:barSeconds(player), daoCo:initiation.daoCo ?? null, ...(fused && {fused}),
+    rootFailures:initiation.rootFailures??{}, foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id, barSeconds:barSeconds(player), daoCo:initiation.daoCo ?? null, rootGrades:initiation.rootGrades ?? null, ...(fused && {fused}),
     alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
     progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
     ...(edits || action==='advance' || action==='awaken-convergence'?{changed:action==='advance'?advanced:applied,
       balance:player.currency.linhThach}:{}),
-    ...(brewed?{brew:brewed}:{}),
+    ...(brewed?{brew:brewed}:{}), ...(raised?{raised}:{}),
     ...(action==='select-primary-root'?{changed:applied,primaryId:player.spiritRoots.primaryId}:{}),
     ...(action==='advance'?{tier:player.tier.id,catchUp:false,breakthroughCount:player.cultivation.breakthroughCount,
       ...(outcome?{outcome,preview}:{}),foundationFailures:initiation.foundationFailures ?? 0}:{}),
@@ -216,7 +226,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
 // Progress fields updated by the server survive an autosave captured during practice.
 export function protectCultivation(saved, incoming) {
   if (!saved) return {...incoming,spiritRoots:undefined,tier:'pham-nhan',cultivation:{...incoming.cultivation,progress:0,breakthroughCount:0,breakthroughPills:0,
-    initiation:{...incoming.cultivation?.initiation,rootProgress:undefined,rootTiers:undefined,rootFragments:undefined,rootFailures:undefined,foundationFailures:undefined,daoCo:undefined,alchemy:undefined,stoneTime:0}},
+    initiation:{...incoming.cultivation?.initiation,rootProgress:undefined,rootTiers:undefined,rootFragments:undefined,rootFailures:undefined,foundationFailures:undefined,daoCo:undefined,rootGrades:undefined,alchemy:undefined,stoneTime:0}},
     journeys:{...incoming.journeys,realm:undefined,'tu-luyen':undefined}};
   const practice=saved.cultivation?.initiation ?? saved.journeys?.['tu-luyen'];
   const {cultivation}=incoming;
@@ -227,7 +237,7 @@ export function protectCultivation(saved, incoming) {
     breakthroughPills:saved.cultivation.breakthroughPills,
     initiation:{...cultivation?.initiation,learned:practice?.learned === true || cultivation?.initiation?.learned === true,
       element:selected ?? practice?.element,rootProgress:practice?.rootProgress,rootTiers:practice?.rootTiers,rootFragments:practice?.rootFragments, alchemy:practice?.alchemy,
-      daoCo:practice?.daoCo,rootFailures:practice?.rootFailures,foundationFailures:practice?.foundationFailures,
+      daoCo:practice?.daoCo,rootGrades:practice?.rootGrades,rootFailures:practice?.rootFailures,foundationFailures:practice?.foundationFailures,
       stoneTime:practice?.stoneTime ?? 0,practiced:Boolean(practice?.practiced)}
   }};
 }

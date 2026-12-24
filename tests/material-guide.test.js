@@ -6,6 +6,7 @@ import {describeItem} from '../src/ui/item-detail.js';
 import {materialIconUrl} from '../src/ui/loot-icons.js';
 import {pillRecipes} from '../src/characters/alchemy.js';
 import {forgeRecipes} from '../src/characters/equipment.js';
+import {sourcePicture} from '../src/ui/material-guide.js';
 
 test('Tách Hàn Tinh Dược khỏi nguyên liệu rèn cả về kho, hình ảnh và công thức',()=>{
   const player={cultivation:{initiation:{alchemy:{materials:{frost:2}}}},equipment:{materials:{frost:7}}};
@@ -36,4 +37,13 @@ test('Nguồn thức ăn linh thú có đúng bốn bãi, nguyên liệu riêng 
   assert.deepEqual(describeItem('thuc-an-linh-thu').routes.filter(r=>r.site).map(r=>r.site),
     ['hac-bai-lau','loc-hai-thao','ho-hai-thao','kun-hai-thao']);
   assert.equal(describeItem('long-hac-rung').routes[0].site,'hac-bai-lau');
+});
+
+test('Mậu Thổ Tinh ghi đúng một tỷ lệ của boss Sa Mạc và có ảnh nguồn',t=>{
+  const route=describeItem('alchemy:tinh-tho').routes.find(({key})=>key==='hau-tho-thach-quan');
+  assert.match(route.label,/ 50% /);
+  assert.doesNotMatch(route.label,/50\/65/);
+  globalThis.Image=class{};
+  t.after(()=>delete globalThis.Image);
+  assert.ok(existsSync(new URL(sourcePicture(null,'hau-tho-thach-quan').src)));
 });

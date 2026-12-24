@@ -21,16 +21,16 @@ export const milestones = [
   'Cộng hưởng Linh căn · Tăng 10% thiên phú · Tinh luyện',
   'Linh lực cực hạn · Luyện Trúc Cơ Đan',
   'Linh khí hội tụ · Đột phá tại Linh Trì',
-  'Trúc Cơ 1 · Uy áp đẩy lùi quái thường · Đạo Cơ và Đạo Văn',
+  'Trúc Cơ 1 · Uy áp đẩy lùi quái thường · Đạo Cơ, Đạo Văn và nâng bậc Linh căn',
   'Trúc Cơ 2 · Khắc thêm một Đạo Văn',
   'Trúc Cơ 3 · Đủ ba Đạo Văn, mở được nội tại đầu tiên',
-  'Trúc Cơ Trung kỳ · Trang bị Táng Kiếm',
+  'Trúc Cơ Trung kỳ · Trang bị Táng Kiếm, Linh căn bậc Thượng',
   'Trúc Cơ 5 · Khắc thêm một Đạo Văn',
   'Trúc Cơ 6 · Đủ sáu Đạo Văn, mở được nội tại bậc hai',
-  'Trúc Cơ Hậu kỳ · Trang bị Hỗn Nguyên, võ kỹ Nhất Kiếm Khai Thiên',
+  'Trúc Cơ Hậu kỳ · Trang bị Hỗn Nguyên, Linh căn bậc Cực, võ kỹ Nhất Kiếm Khai Thiên',
   'Trúc Cơ 8 · Khắc thêm một Đạo Văn',
   'Trúc Cơ 9 · Đủ chín Đạo Văn, mở được nội tại bậc ba',
-  'Trúc Cơ Đại Viên Mãn · Chuẩn bị ngưng Giả Đan',
+  'Trúc Cơ Đại Viên Mãn · Linh căn bậc Thiên, chuẩn bị ngưng Giả Đan',
   'Giả Đan · Nửa bước Kim Đan'
 ];
 export const featureLevels = Object.freeze({

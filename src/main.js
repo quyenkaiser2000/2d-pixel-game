@@ -41,6 +41,7 @@ import {claimRetreat, leavePool, remaining} from './characters/offline-retreat.j
 import {featureLevels, maxRealmLevel, milestoneLevels, milestones, realmLevel} from './characters/realm.js';
 import {carvePattern, daoBarId, daoGrade, fusionOf, fusionShare, heartTrial, inFoundation, pendingPatterns} from './characters/dao-co.js';
 import {settleFusion, startFusion} from './characters/dao-fusion.js';
+import {raiseRootGrade} from './characters/root-grade.js';
 import {choosePills,showRiteResult} from './ui/advance.js';
 import { advancePreview,advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -253,12 +254,14 @@ function applyOnlinePractice(view) {
   cultivation.initiation.rootFailures=view.rootFailures??{};
   if (view.daoCo) cultivation.initiation.daoCo=view.daoCo;
   else delete cultivation.initiation.daoCo;
+  if (view.rootGrades) cultivation.initiation.rootGrades=view.rootGrades;
+  else delete cultivation.initiation.rootGrades;
   if (view.foundationFailures > 0) cultivation.initiation.foundationFailures=view.foundationFailures;
   else delete cultivation.initiation.foundationFailures;
   // Tầng từng Linh căn quyết định chỉ số, nên tính lại khi máy chủ báo đổi tầng hay cảnh giới.
   const tier=cultivationTiers.find(candidate=>candidate.id===view.tierId) ?? (view.tierId===mortalTier.id ? mortalTier : undefined);
   const fusing=view.daoCo?.fusion?.id;
-  const layers=JSON.stringify([view.rootTiers ?? {},view.daoCo,view.spiritRoots?.rootIds,fusing && Math.floor((view.roots[fusing] ?? 0)*100)]);
+  const layers=JSON.stringify([view.rootTiers ?? {},view.daoCo,view.rootGrades,view.spiritRoots?.rootIds,fusing && Math.floor((view.roots[fusing] ?? 0)*100)]);
   if ((tier && tier!==player.tier) || layers!==onlineRootLayers) {
     if (tier) player.tier=tier;
     if (liveHero?.player===player) {
@@ -832,6 +835,17 @@ const showFeature = bindFeatureDialog(featureDialog, {
     refreshHeroHud();
     persistProgress();
     return true;
+  },
+  // Nâng bậc một Linh căn từ Trúc Cơ. Trả về 'raised', 'failed' hoặc false.
+  async raiseRoot(element) {
+    if (!liveHero || pendingMap || liveHero.hp <= 0) return false;
+    if (onlineAccount) return (await accounts.play('raise-root',{element}))?.raised ?? false;
+    const outcome=raiseRootGrade(player,element);
+    if (!outcome) return false;
+    refreshPlayerStats(liveHero);
+    refreshHeroHud();
+    persistProgress();
+    return outcome;
   },
   async unlockRoot(element) {
     if (!liveHero || pendingMap || isCultivating() || liveHero.hp <= 0) return false;
@@ -3557,7 +3571,7 @@ function showItemInteraction() {
 async function goToMaterial({page,id,shop,...options}){
   if(!liveHero||pendingMap||!liveHero.hp||playBlocked||tower?.active)return;
   const destination=page==='smith'?'enhancement':page==='refine'?'craft':page;
-  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','tower','market','site','hunt','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
+  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','spirit-roots','tower','market','site','hunt','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
   closeItemDetail();
   for(const dialog of [featureDialog,quietSeatDialog,alchemistDialog,itemDialog])if(dialog.open)dialog.close();
   itemWorkspace.close();

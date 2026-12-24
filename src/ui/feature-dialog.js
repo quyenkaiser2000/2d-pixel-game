@@ -58,6 +58,7 @@ export function bindFeatureDialog(dialog, actions) {
       if (changed && dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
       return changed;
     },
+    raiseRoot:actions.raiseRoot,
     openDaoCo(element) { showFeature('dao-co', viewedHero, viewedCombatPower, element); }
   });
   const daoCo = bindDaoCoPanel(dialog.querySelector('[data-hud-panel="dao-co"]'), {
@@ -188,7 +189,7 @@ export function bindFeatureDialog(dialog, actions) {
       const {profile, testing} = choosingRoot ? {profile:player.spiritRoots, testing:false} : actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, canSelectPrimary:actions.canSelectPrimaryRoot(player),
         trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root',
-        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, player:testing ? undefined : player,
+        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, player:testing ? undefined : player, focus:highlight?.id,
         unlockable:profile.awakened && player.tier.level > 0 && (player.tier.realmId === 'truc-co' || featureUnlocked(player, 'root-unlock'))});
     }
   }

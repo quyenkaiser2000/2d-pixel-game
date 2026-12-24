@@ -39,7 +39,7 @@ const closed={crystal:false,bats:0,camp:false};
 const current=()=>presence.me()?.iceProgress??closed;
 const stepText=[
   'Theo mạch sáng lên Dược Cốc','Qua suối, tìm Mỏ Hàn Tinh',
-  'Đến gần tinh trụ giữa mỏ','Hạ Hàn Dực Băng Bức',
+  'Hạ Trấn Mỏ Trư Vương','Hạ Hàn Dực Băng Bức',
   'Lên cầu phía bắc','Qua cầu đến Hồ Lõi','Hạ Hàn Băng Huyền Thú'
 ];
 function direction(hero,p){

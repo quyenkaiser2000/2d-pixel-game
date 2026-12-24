@@ -21,7 +21,7 @@ test('Lôi Long · ngưỡng nửa máu, khe né giữa sáu tia, dấu sét kh�
     return room.snapshot(now).mobs[0];
   };
   const [dragon]=room.nearby(home);
-  assert.equal(dragon.snapshot(now).maxHp,113889);
+  assert.equal(dragon.snapshot(now).maxHp,80000);
   dragon.hit(a,1,now,{reflected:plan.hp/2});
   const star=step(50);
   assert.equal(star.attack.index,3);
@@ -82,7 +82,7 @@ for(const mode of [0,1,2])test('Lôi Long · đánh thường và hồi chiêu �
   const room=createTrialRoom(plan,{preview:true,mode},1,()=>true,()=>1,()=>{});
   const [boss]=room.nearby(home),hero=player(1,80);
   assert.equal(boss.snapshot(0).attackPower,[500,650,850][mode]);
-  assert.equal(boss.snapshot(0).defense,[222,266,333][mode]);
+  assert.equal(boss.snapshot(0).defense,[60,72,90][mode]);
   const last=new Map(),repeated=new Set();
   let phase,needBasic=false,count=0;
   for(let now=1000;now<=71000;now+=50){

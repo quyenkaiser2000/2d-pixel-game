@@ -702,7 +702,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (lockedHero() && (!safe() || isPveLock(lockedId))) return;
     const distance=m=>Math.hypot(m.x-hero.x,m.y-hero.y)-m.radius;
     const nearest=defending ? nearbyHunts().filter(m=>distance(m)<=100).sort((a,b)=>distance(a)-distance(b))[0]
-      : nearbyBats(batLockRange)[0];
+      : nearbyBats(batLockRange)[0] ?? nearbyHunts().sort((a,b)=>distance(a)-distance(b)).find(m=>distance(m)<=100);
     const id=nearest?.id ?? (nearbyWorldBoss() ? bossRules().id : null);
     if (!id) return;
     setLock(id,true);

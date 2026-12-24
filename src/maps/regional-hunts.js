@@ -1,4 +1,5 @@
 import {combatSites} from './dung-nham/expedition-layout.js';
+import {icePackSpecies} from './dong-bang-mach/pack-rules.js';
 import {chapterCamps,snowElite,snowWildCamps} from './snow-camp-layout.js';
 
 const line=(name,reach,width,windup,recovery,extra={})=>({name,shape:'line',reach,width,windup,recovery,...extra});
@@ -86,6 +87,8 @@ export const huntCamps=new Map([
   ]]
 ]);
 export const huntSpecies=new Map([...huntCamps.values()].flat().map(species=>[species.id,species]));
+
+for(const species of icePackSpecies)huntSpecies.set(species.id,species);
 
 // Instance-only enemies are registered for display and lock-on, never as public camps.
 import {trials,trialSpeciesId,trialStats} from './trials.js';

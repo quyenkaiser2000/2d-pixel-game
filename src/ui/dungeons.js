@@ -3,7 +3,7 @@ import {gradeMaterial} from './material-grade.js';
 import {trialModes} from '../maps/trials.js';
 import {pointsLabel} from '../skills/skill-grades.js';
 import {bindLobby} from './dungeon-lobby.js';
-import {dungeons,difficultyModes,bossHpScale} from '../maps/dungeons.js';
+import {dungeons,difficultyModes,bossHpScale,dungeonMinutes} from '../maps/dungeons.js';
 
 function element(tag,text) {
   const node=document.createElement(tag);
@@ -83,7 +83,6 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
 
   function updateContents() {
     banner.style.setProperty('--dungeon-banner',`url("${selected.banner}")`);
-    find('.dungeon-banner-copy small').textContent=pointsLabel(selected.level??5)+' · 1–3 người'+(selected.minutes?' · '+selected.minutes+' phút':'');
     for(const el of dialog.querySelectorAll('[data-drop-source]'))el.hidden=el.dataset.dropSource!==selected.id;
     find('[data-dungeon-name]').textContent=selected.name;
     find('[data-dungeon-boss]').textContent=selected.boss;
@@ -118,6 +117,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     const exhausted=visit && !visit.unlimited && visit.used>=visit.limit;
     const cleared=visit?.cleared??[];
     const low=points()<(selected.level??5);
+    find('.dungeon-banner-copy small').textContent=pointsLabel(selected.level??5)+' · 1–3 người'+(selected.minutes?' · '+dungeonMinutes(selected,mode)+' phút':'');
     const config={...difficultyModes[mode],...(selected.level?trialModes[mode]:{})},locked=low || mode>0 && !cleared.includes(mode-1);
     find('[data-lobby]').disabled=points()<5;
     const preview=visit && (mode!==visit.mode || party && party.destination!==selected.id);

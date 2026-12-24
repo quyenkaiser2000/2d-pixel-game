@@ -2,6 +2,7 @@ import {dragonSpell,drawDragon,dragonTitle} from './thien-loi/dragon.js';
 import {lightningImpact} from './thien-loi/impact.js';
 import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
+import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
@@ -94,7 +95,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
       if (!species || !hunt.hp && !(hunt.downAge<540)) continue;
-      const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
+      const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
       const palace=species.area==='xich-diem';
@@ -142,7 +143,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       } else if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
-        const slope=palace || thunder || species.area==='van-moc';
+        const slope=palace || thunder || species.area==='van-moc' || species.area===iceVeinMapId;
         if(slope)ctx.translate(-Math.round(x),-Math.round(y));
         else {
           const [tx,ty]=project(hunt.attack.x,hunt.attack.y);
@@ -186,13 +187,13 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
           // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
           const [row,frame]=sheetFrame(hunt,now);
           const height=Math.round(size*sheet.cellHeight/sheet.cellWidth);
-          if(species.area==='rung-tuyet') {
+          if(species.area==='rung-tuyet' || species.area===iceVeinMapId) {
             // Keep the fur, armour and tusks on the same pixel grid as the base pose.
             ctx.translate(0,bob);
             ctx.scale(size/sheet.cellWidth,height/sheet.cellHeight);
             ctx.drawImage(image,frame*64,row*48,64,48,-32,-38,64,48);
             if(!hunt.flash) ctx.filter='none';
-            drawWildDetails(ctx,species.id,row,frame);
+            drawWildDetails(ctx,species.wild??species.id,row,frame);
           } else {
             ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
               -size/2,-height+bob+6,size,height);
@@ -227,7 +228,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         continue;
       }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
-      let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
+      let top=existing?(species.elite?-Math.max(43,Math.round(size*.62)):Math.round(-30*(species.scale??1))):-size-5;
       if(frame)top=-Math.round(size*(boss ? .92 : .90))-4+dip;
       const named=locked===hunt.id || species.elite || species.leader;
       if(species.area==='rung-tuyet' && hero) {

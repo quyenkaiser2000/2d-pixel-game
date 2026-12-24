@@ -94,17 +94,21 @@ test('Chu Thiên Kiếm Trận: kéo quái vào tâm, boss đứng yên, khép t
   duel.cast(formation, {aim:point(100)});
   duel.tick(500);
   assert.equal(duel.hits[0].push, 12);
+  assert.ok(Math.abs(duel.hits[0].power - .8 * .8) < 1e-9, 'lên người chơi còn 80% uy lực');
+  const shadow = fight([enemy('bong', 170, 0, {kind:'shadow'})]);
+  shadow.cast(formation, {aim:point(100)});
+  shadow.tick(500);
+  assert.deepEqual([shadow.hits[0].push, shadow.hits[0].power], [12, duel.hits[0].power], 'bóng Tâm Ma tính như người chơi');
 });
 
-test('Kiếm Cương Bất Hoại: khiên 30% Máu, phản 40% phần đỡ, cạn thì vỡ, hết 5 giây thì tan', () => {
+test('Kiếm Cương Bất Hoại: khiên 20% Máu, phản 30% phần đỡ, cạn thì vỡ, hết 5 giây thì tan', () => {
   assert.ok(isDaoGuard(aegis));
   const f = fight();
   const cast = f.cast(aegis);
   assert.equal(daoStatus(f.state, 0).defense, aegis);
-  assert.deepEqual(f.defend(10), {damage:0, reflect:40, blocked:true, cast});
-  assert.deepEqual(f.defend(20), {damage:0, reflect:40, blocked:true, cast:null});
+  assert.deepEqual(f.defend(10), {damage:0, reflect:30, blocked:true, cast});
   assert.equal(releaseDaoGuard(f.state, 25), false, 'không bấm lần hai để tắt');
-  assert.deepEqual(f.defend(30, {damage:250}), {damage:150, reflect:40, blocked:false, cast:null});
+  assert.deepEqual(f.defend(30, {damage:250}), {damage:150, reflect:30, blocked:false, cast:null});
   assert.equal(daoStatus(f.state, 40).defense, null);
   assert.equal(f.defend(50).damage, 100);
   const kept = fight();

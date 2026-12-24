@@ -13,6 +13,8 @@ import {swordGuardSkillId} from '../src/skills/sword-guard.js';
 
 const stats={maxHp:5000,maxQi:120,maxStamina:100,attack:40,defense:5};
 const damage=multiplier=>calculateHitDamage(multiplier,stats.attack,stats.defense);
+// Võ kỹ Trúc Cơ đánh người chơi còn 80% uy lực.
+const duel=multiplier=>damage(multiplier*.8);
 const hits=peer=>peer.inbox.filter(event=>event.t==='hit');
 
 // Keep network I/O and server ticks real, but advance the game clock at exact skill beats.
@@ -335,10 +337,10 @@ test('Chu Thiên Kiếm Trận: máy chủ chặn điểm đặt quá tầm, ké
   await step(500);
   const pull=await target.next(e=>e.t==='sword-pull');
   assert.ok(pull.dx<0 && pull.dx>=-12.001,'kéo về phía tâm, tối đa 12');
-  assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[damage(.8)]);
+  assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[duel(.8)]);
   await step(3900);
   const mine=hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg);
-  assert.deepEqual(mine,[...Array(8).fill(damage(.8)),damage(2.5)]);
+  assert.deepEqual(mine,[...Array(8).fill(duel(.8)),duel(2.5)]);
 });
 
 test('Kiếm Cương Bất Hoại: khiên đỡ hộ người chơi, phản đòn về kẻ đánh, vỡ thì cả phòng thấy',async t=>{
@@ -353,7 +355,7 @@ test('Kiếm Cương Bất Hoại: khiên đỡ hộ người chơi, phản đò
   await step(110);
   const blow=damage(.9);
   assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[0]);
-  assert.deepEqual(hits(caster).filter(e=>e.s==='dao-reflect').map(e=>e.dmg),[Math.floor(blow*.4)]);
+  assert.deepEqual(hits(caster).filter(e=>e.s==='dao-reflect').map(e=>e.dmg),[Math.floor(blow*.3)]);
   await step(400);
   assert.equal(other.inbox.some(e=>e.action===aegis && e.phase==='release'),false);
   caster.send(daoEvent(cleave));
@@ -362,7 +364,7 @@ test('Kiếm Cương Bất Hoại: khiên đỡ hộ người chơi, phản đò
   assert.equal(hits(caster).some(e=>e.s===cleave),false);
   await step(1);
   const big=hits(caster).find(e=>e.s===cleave && e.v===ids.target);
-  assert.equal(big.dmg,damage(13)-(300-3*blow));
+  assert.equal(big.dmg,duel(13)-(200-3*blow));
   await other.next(e=>e.action===aegis && e.phase==='release' && e.a===ids.target);
   await target.next(e=>e.t==='dao-status' && !e.defense);
 });
@@ -376,12 +378,12 @@ test('Phân Hóa và Bản Mệnh qua máy chủ: chưa học thì không ra chi
   assert.notEqual(cast.a,ids.target);
   await step(760);
   const to=name=>hits(caster).filter(e=>e.v===ids[name]).map(e=>e.dmg);
-  assert.deepEqual(to('target'),[damage(2.2),damage(1.3),damage(1.3)]);
-  assert.deepEqual(to('other'),[damage(1.3),damage(1.3)]);
+  assert.deepEqual(to('target'),[duel(2.2),duel(1.3),duel(1.3)]);
+  assert.deepEqual(to('other'),[duel(1.3),duel(1.3)]);
   assert.deepEqual(other.inbox.filter(e=>e.action==='dao-hit' && e.skill===split).map(e=>e.index),[0,1,2,3,4]);
   caster.inbox.length=0;
   caster.send(daoEvent(bound));
   await target.next(e=>e.action===bound);
   await step(2400);
-  assert.deepEqual(hits(caster).map(e=>[e.v,e.dmg]),Array(3).fill([ids.target,damage(.55)]));
+  assert.deepEqual(hits(caster).map(e=>[e.v,e.dmg]),Array(3).fill([ids.target,duel(.55)]));
 });

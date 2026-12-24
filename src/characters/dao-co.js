@@ -23,14 +23,16 @@ export const fusionPills = Object.freeze({kim:'canh-kim', moc:'at-moc', thuy:'qu
 export const daoGrades = Object.freeze(['Hạ phẩm', 'Trung phẩm', 'Thượng phẩm', 'Cực phẩm', 'Thiên phẩm']);
 
 // Đạo Văn: mỗi tầng Trúc Cơ khắc một đường. Đủ 3, 6, 9 đường cùng loại thì mở nội tại.
-const pattern = (id, name, each, tiers, text) => Object.freeze({id, name, each:Object.freeze(each), tiers:Object.freeze(tiers), text:Object.freeze(text)});
+const pattern = (id, name, each, tiers, text, healing = []) => Object.freeze({id, name, each:Object.freeze(each),
+  tiers:Object.freeze(tiers), text:Object.freeze(text), healing:Object.freeze(healing)});
 export const daoPatterns = Object.freeze([
   pattern('cong', 'Công Văn', {attack:.015}, [.03, .06, .10],
     ['+1,5% Tấn công của Đạo Cơ', value => `+${percent(value)} sát thương trực tiếp`]),
   pattern('thu', 'Thủ Văn', {maxHp:.015, defense:.01}, [.025, .05, .08],
     ['+1,5% Máu, +1% Phòng ngự của Đạo Cơ', value => `−${percent(value)} sát thương nhận vào`]),
   pattern('linh', 'Linh Văn', {maxQi:.025, maxStamina:.01}, [.10, .20, .35],
-    ['+2,5% Chân khí, +1% Thể lực của Đạo Cơ', value => `+${percent(value)} hồi Chân khí và trị liệu`])
+    ['+2,5% Chân khí, +1% Thể lực của Đạo Cơ', (value, healing) => `+${percent(value)} hồi Chân khí và trị liệu, hồi ${percent(healing)} Máu mỗi giây khi giao tranh`],
+    [.003, .006, .009])
 ]);
 const patternById = new Map(daoPatterns.map(item => [item.id, item]));
 export const getDaoPattern = id => patternById.get(id);
@@ -80,11 +82,11 @@ export const patternRank = count => patternMilestones.filter(need => count >= ne
 
 export function daoModifiers(patterns) {
   const counts = patternCounts(patterns);
-  const value = id => {
+  const value = (id, part = 'tiers') => {
     const rank = patternRank(counts[id]);
-    return rank ? patternById.get(id).tiers[rank - 1] : 0;
+    return rank ? patternById.get(id)[part][rank - 1] : 0;
   };
-  return Object.freeze({damage:value('cong'), reduction:value('thu'), recovery:value('linh')});
+  return Object.freeze({damage:value('cong'), reduction:value('thu'), recovery:value('linh'), healing:value('linh', 'healing')});
 }
 
 // Đạo Văn cộng theo phần trăm chỉ số của Đạo Cơ, chưa tính trang bị.

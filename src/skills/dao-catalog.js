@@ -1,7 +1,12 @@
+// Võ kỹ Trúc Cơ tung ra gần như không khựng người, dồn cả bộ vào một đối thủ thì trận tỷ thí quá ngắn.
+const foundationDuelPower = .8;
+const duelNote = `Lên người chơi chỉ còn ${foundationDuelPower * 100}% uy lực.`;
+
 // Tầm theo điểm ảnh trong bản đồ, hồi chiêu theo giây. Mỗi dòng sát thương là một loại đòn.
 function skill(dao, daoLevel, id, name, qiCost, cooldown, range, description, stages = []) {
   return Object.freeze({id, name, action:id, kind:'active', icon:id, dao, daoLevel, qiCost, cooldown,
-    effect:Object.freeze({range}), description, damageStages:Object.freeze(stages.map(stage => Object.freeze(stage)))});
+    ...(!dao && stages.length && {duelPower:foundationDuelPower}),
+    effect:Object.freeze({range}), description:!dao && stages.length ? `${description} ${duelNote}` : description, damageStages:Object.freeze(stages.map(stage => Object.freeze(stage)))});
 }
 
 export const daoSkills = Object.freeze([
@@ -61,7 +66,7 @@ export const daoSkills = Object.freeze([
       {name:'Khép trận', damageMultiplier:2.5, description:'Nhịp cuối, trúng địch còn trong trận.'}
     ]),
   skill(null, 0, 'kiem-cuong-bat-hoai', 'Kiếm Cương Bất Hoại', 30, 30, 0,
-    'Vận kiếm cương thành khiên bằng 30% Máu tối đa trong 5 giây, phản lại 40% phần khiên đỡ được. ' +
+    'Vận kiếm cương thành khiên bằng 20% Máu tối đa trong 5 giây, phản lại 30% phần khiên đỡ được. ' +
     'Khiên cạn thì vỡ. Không dùng cùng lúc với Bàn Thạch Kiếm Thế hoặc Thủy Kính Hồi Phong.'),
   skill(null, 0, 'nhat-kiem-khai-thien', 'Nhất Kiếm Khai Thiên', 45, 60, 230,
     'Tụ lực gần 1 giây rồi bổ một kiếm dọc đường thẳng trước mặt. Đường kiếm hiện sẵn trên đất nên đối thủ có thể né, ' +

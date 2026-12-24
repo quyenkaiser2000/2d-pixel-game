@@ -112,7 +112,7 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Mỗi tầng cần 2 giờ vận công trong Linh Trì, dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp.
 
-**Đạo Cơ** thay cho cách tu từng Linh căn. Mọi hành đã mở nhập vào một thanh chung và lên tầng cùng nhau. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại.
+**Đạo Cơ** thay cho cách tu từng Linh căn. Mọi hành đã mở nhập vào một thanh chung và lên tầng cùng nhau. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
 
 Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần một hành. Giá chốt theo kỳ lúc bắt đầu. Thanh dung hợp đầy tới đâu thì hành góp sức tới đó, đầy thì bằng người mở từ Luyện Khí.
 
@@ -136,13 +136,13 @@ Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần 
 
 **Trang bị Huyền cấp** gồm ba bộ, chỉ rèn và mặc được từ Trúc Cơ: Lôi Tiêu (tầng 1), Táng Kiếm (tầng 4) và Hỗn Nguyên (tầng 7).
 
-**Võ kỹ Trúc Cơ** dùng được với mọi Kiếm Đạo. Tàn Quyển không giao dịch được và chỉ mất khi tham ngộ thành công.
+**Võ kỹ Trúc Cơ** dùng được với mọi Kiếm Đạo. Tàn Quyển không giao dịch được và chỉ mất khi tham ngộ thành công. Bốn chiêu gây sát thương chỉ còn 80% uy lực khi đánh người chơi.
 
 | Võ kỹ | Được thử từ | Cần có | Công dụng |
 | --- | --- | --- | --- |
 | Kiếm Quang Phân Hóa | Tầng 1 | 4 Tàn Quyển Táng Kiếm | Một kiếm tách thành 6 kiếm ảnh, càng đông địch càng mạnh |
 | Chu Thiên Kiếm Trận | Tầng 2 | 5 Tàn Quyển Lôi Trận | Dựng trận 4 giây, kéo địch vào tâm rồi nổ. Boss không bị kéo |
-| Kiếm Cương Bất Hoại | Tầng 2 | 4 Tàn Quyển Thổ Cương | Khiên bằng 30% Máu tối đa trong 5 giây, phản 40% phần đỡ được |
+| Kiếm Cương Bất Hoại | Tầng 2 | 4 Tàn Quyển Thổ Cương | Khiên bằng 20% Máu tối đa trong 5 giây, phản 30% phần đỡ được |
 | Bản Mệnh Phi Kiếm | Tầng 4 | 6 Tàn Quyển Táng Kiếm | Phi kiếm theo người 12 giây, tự đánh mỗi 0,8 giây |
 | Nhất Kiếm Khai Thiên | Tầng 7 | Thắng Tâm Ma cửa tầng 7 | Tụ lực gần 1 giây rồi bổ một đường, 1.300% Tấn công |
 

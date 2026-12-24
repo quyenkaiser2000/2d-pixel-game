@@ -56,6 +56,8 @@ export function canCastDao(id, opts) {
   return !!skill && (skill.daoLevel < 3 || (opts.dao === skill.dao && opts.level >= 3));
 }
 
+// Người chơi trên máy chủ, hoặc bóng của người chơi trong trận Tâm Ma và truyền thừa.
+const isPerson = target => Boolean(target.victim) || target.kind === 'shadow';
 const finite = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 const copy = p => ({x:p.x, y:p.y});
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -198,7 +200,8 @@ function pulse(cast, opts, from, profile) {
   const targets = samples(opts, cast);
   const scale = daoRangeScale(opts);
   const hit = (target, stage = 0, pull) => {
-    const multiplier = cast.rain ? 1 : skills.get(id).damageStages[stage].damageMultiplier;
+    const {damageStages, duelPower = 1} = skills.get(id);
+    const multiplier = cast.rain ? 1 : damageStages[stage].damageMultiplier * (isPerson(target) ? duelPower : 1);
     return opts.hit({cast, target, multiplier,
       critical:!cast.rain && id === 'kinh-hong-nhat-thuan',
       push:pull ? pull.length : !cast.rain && id === 'thien-ha-dao-quyen' ? 8 : 0,
@@ -272,7 +275,7 @@ function pulse(cast, opts, from, profile) {
       const closing = index === profile.pulses.length - 1;
       around(targets, cast.aim, profile.radius * scale, target => {
         if (closing) return hit(target, 1);
-        const center = centerOf(target), length = Math.min(target.victim ? formationPull.player : formationPull.mob, distance(center, cast.aim));
+        const center = centerOf(target), length = Math.min(isPerson(target) ? formationPull.player : formationPull.mob, distance(center, cast.aim));
         hit(target, 0, length < 1 ? undefined : {...direction(center, cast.aim), length});
       });
       break;

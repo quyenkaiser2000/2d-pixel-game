@@ -16,6 +16,7 @@ import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-sta
 import {questRows, readQuests} from '../scripts/account-store.mjs';
 import {settleTower} from '../scripts/tower-store.mjs';
 import {createShadowTrial} from '../src/tower/shadow.js';
+import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 
 const all = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
 
@@ -224,6 +225,17 @@ test('Đạo Văn: mỗi tầng một đường, mốc 3-6-9 có nội tại, kh
   assert.deepEqual([player.currency.linhThach, player.cultivation.initiation.rootFragments], [0, 0]);
   assert.equal(player.spiritRoots.daoModifiers.damage, daoPatterns[0].tiers[1]);
   assert.equal(carvePattern(player, 'la', 1), false);
+});
+
+test('Linh Văn: hồi Chân khí nhanh hơn và hồi Máu đều khi giao tranh, cộng với thiên phú Mộc', () => {
+  const rates = [['kim'], ['moc']].map(roots => [0, 3, 6, 9].map(count => {
+    const {player, hero} = foundation(9, roots);
+    for (let i = 0; i < count; i++) assert.ok(carvePattern(player, 'linh'));
+    refreshPlayerStats(hero);
+    return spiritRootModifiers(player.spiritRoots).combatHealingRate;
+  }));
+  assert.deepEqual(rates[0], [0, .003, .006, .009]);
+  assert.ok(rates[1].every((rate, i) => rate - rates[0][i] > .005 - 1e-9));
 });
 
 test('Đạo Cơ, thanh dung hợp và Đạo Văn còn nguyên sau khi lưu vào cơ sở dữ liệu', () => {

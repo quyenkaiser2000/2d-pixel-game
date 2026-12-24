@@ -5,7 +5,7 @@ const execute = new Set(['luu-tinh-kiem', 'nhat-kiem-cach-the', 'kinh-hong-nhat-
 const flying = new Set(['ngu-kiem-phi-hong', 'linh-kiem-ho-than', 'tam-tai-phi-kiem', 'truy-tinh-kiem', 'thien-ha-dao-quyen', 'van-kiem-quy-tong',
   'kiem-quang-phan-hoa', 'ban-menh-phi-kiem']);
 // Kiếm Cương Bất Hoại: phần Máu tối đa làm khiên và phần phản lại của lượng đã đỡ.
-const aegis = Object.freeze({pool:.3, reflect:.4});
+const aegis = Object.freeze({pool:.2, reflect:.3});
 const guards = new Set(['ban-thach-kiem-the', 'thuy-kinh-hoi-phong', 'kiem-cuong-bat-hoai']);
 export const isDaoGuard = id => guards.has(id);
 const counter = new Set(['kim-cuong-tran-kiem', 'thien-kiem-tram']);

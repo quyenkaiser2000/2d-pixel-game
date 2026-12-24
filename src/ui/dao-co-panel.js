@@ -79,14 +79,14 @@ export function bindDaoCoPanel(host, carve) {
       : pending ? `Còn ${pending} đường chưa khắc. Mỗi tầng Trúc Cơ được khắc một đường.`
         : 'Mỗi tầng Trúc Cơ được khắc một đường. Bấm vào một đường đã khắc để đổi loại.');
     for (const [index, card] of cards.entries()) {
-      const {id, tiers, text:[each, rankText]} = daoPatterns[index];
+      const {id, tiers, healing, text:[each, rankText]} = daoPatterns[index];
       const rank = patternRank(counts[id]);
       setText(card.querySelector('[data-dao-count]'), `${counts[id]} đường`);
       setText(card.querySelector('[data-dao-each]'), `Mỗi đường ${each}`);
       card.querySelector('[data-dao-ranks]').replaceChildren(...patternMilestones.map((need, step) => {
         const row = document.createElement('li');
         row.dataset.reached = String(rank > step);
-        row.textContent = `${need} đường · ${rankText(tiers[step])}`;
+        row.textContent = `${need} đường · ${rankText(tiers[step], healing[step])}`;
         return row;
       }));
       const button = card.querySelector('button');

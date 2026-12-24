@@ -9,7 +9,7 @@ import {traceWalk} from '../src/engine/walk-collision.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 
-const stats={attack:32,defense:16};
+const stats={attack:50,defense:16};
 const aggroRange=610, respawnMs=45_000, leashGraceMs=6500;
 const chaseSpeed=151, biteTrigger=91, specialPauseMs=4400;
 

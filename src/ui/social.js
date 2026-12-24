@@ -674,7 +674,7 @@ export function bindSocial({presence,showStatus,openLobby,player,getHero,openDia
     if (invites.length || offer.open()) syncOffer();
     refreshPartySummary();
     socialScene.muted=fighting();
-    selection.tick(key && enabled() && !fighting(),isDialogOpen());
+    selection.tick(key && enabled(),isDialogOpen(),fighting());
     if (panel.open && (!enabled() || fighting())) panel.close();
     hud.hidden=!key || !enabled() || isDialogOpen() || fighting();
     if (pendingPulse && !hud.hidden) {

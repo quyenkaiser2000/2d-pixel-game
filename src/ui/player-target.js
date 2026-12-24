@@ -234,12 +234,13 @@ export function bindPlayerTarget({presence,getHero,openDialog,relation,canInvite
       socialScene.selected=actor;
       if (update()) card.hidden=false;
     },
-    tick(available,hidden) {
+    tick(available,hidden,fighting) {
       if (socialScene.selected==null) return;
       if (!available) return clear();
       if (update()) {
         card.hidden=hidden;
-        if (hidden && !menu.hidden) closeMenu();
+        portrait.disabled=!!fighting;
+        if ((hidden || fighting) && !menu.hidden) closeMenu();
       }
     },
     receive(data) {

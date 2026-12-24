@@ -1,11 +1,5 @@
 /* Đạo hữu · the small plaque shares the player's portrait and nine-slice trim. */
 .hud-center:has(#peer-target:not([hidden])) {z-index:7}
-@media(min-height:541px) and (orientation:landscape) {
-  .hud-center:has(#peer-target:not([hidden])) .hud-location {min-height:clamp(68px,5.7vw,85px)}
-}
-@media(max-height:540px) {
-  .hud-center:has(#peer-target:not([hidden])) .hud-location:has(#combat-status[hidden]) {display:none}
-}
 #peer-target {
   position:relative;isolation:isolate;pointer-events:auto;grid-column:1/-1;justify-self:center;
   display:flex;align-items:center;gap:9px;padding:9px 16px 9px 12px;
@@ -35,7 +29,7 @@
 }
 .peer-hp i {position:absolute;inset:0 auto 0 0;background:linear-gradient(#ff9971,#ba3230 43%,#811b22 55%,#b94730)}
 .peer-hp span {position:relative}
-#peer-target .peer-dismiss {position:absolute;top:5px;right:6px;width:34px;height:32px;font-size:21px;color:#dcc89e}
+#peer-target .peer-dismiss {position:absolute;top:4px;right:5px;width:21px;height:21px;font-size:16px;color:#ffeab3;background:#102833;border:1px solid #a88c52;border-radius:50%;line-height:1;z-index:1}
 #peer-target .peer-dismiss:hover {color:white}
 #peer-actions,#peer-target output {
   position:absolute;top:100%;left:0;min-width:172px;padding:6px;background:linear-gradient(125deg,#1e4242,#0b202c);
@@ -98,4 +92,93 @@
 }
 @media(max-width:540px) and (orientation:portrait) {
   .peer-layout {grid-template-columns:1fr}
+}
+
+/* Reserve the centre line for the active target. A hidden location banner
+   must not push either target down, even while its fade is finishing. */
+.hud-center:has(:is(#peer-target,#encounter):not([hidden])) .hud-location {order:2}
+.hud-center:has(:is(#peer-target,#encounter):not([hidden])) .hud-location.is-quiet {display:none}
+#encounter-notice {order:1}
+.hud-center #encounter {
+  width:var(--target-width,clamp(212px,20cqw,306px));max-width:100%;
+  padding:6px 12px;align-self:start
+}
+#encounter .hud-target-heading {margin-bottom:3px;flex-wrap:nowrap;gap:5px}
+#encounter #hud-target-name {
+  min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font-size:clamp(13px,1.06cqw,17px)
+}
+#encounter #hud-target-detail {margin:0 0 3px;font-size:clamp(10px,.78cqw,13px)}
+#encounter .hud-enemy-health {min-height:14px;font-size:clamp(11px,.85cqw,14px)}
+.hud-center #peer-target {
+  width:min(244px,100%);padding:7px 13px 7px 10px;gap:7px;
+  font-size:clamp(11px,.88cqw,13px);align-self:start
+}
+.hud-center #peer-target .hud-portrait {width:46px}
+#peer-target .peer-meta {gap:1px}
+#peer-target .peer-meta b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:landscape), (pointer:fine) {
+  .hud-overlay .hud-center:has(:is(#peer-target,#encounter):not([hidden])) {
+    --target-width:clamp(196px,19cqw,306px);
+    --profile-width:clamp(304px,25cqw,446px);
+    --peer-space:calc(50cqw - var(--profile-width) - var(--inset) - var(--target-width)/2 - 16px);
+    top:var(--mobile-top,var(--inset));left:50%;right:auto;transform:translateX(-50%);
+    width:var(--target-width);max-width:none
+  }
+  .hud-center:has(#encounter:not([hidden])) #peer-target {
+    position:absolute;top:0;right:calc(100% + 7px);
+    width:clamp(130px,var(--peer-space),234px);max-width:none;
+    font-size:clamp(11px,.82cqw,13px);padding-inline:9px 12px;gap:5px
+  }
+  .hud-center:has(#encounter:not([hidden])) #peer-target .hud-portrait {width:clamp(30px,2.85cqw,46px)}
+}
+@media(max-width:1140px),(max-height:540px) {
+  .hud-center #encounter {padding:5px 8px}
+  #encounter #hud-lock-state {font-size:0;gap:0;padding:1px 3px}
+  .hud-center:has(#encounter:not([hidden])) #peer-target .hud-portrait {width:28px}
+  #peer-target .peer-meta strong {font-size:1.04em;padding-right:16px}
+  #peer-target .peer-meta b::before {content:none}
+}
+@media(orientation:landscape) and (max-width:1140px), (orientation:landscape) and (max-height:540px) {
+  .hud-overlay .hud-center:has(#encounter:not([hidden])):has(#peer-target:not([hidden])) {
+    --target-width:clamp(146px,17cqw,184px);
+    left:max(50%,calc(var(--profile-width) + var(--mobile-left,var(--inset)) + 143px + var(--target-width)/2))
+  }
+  #encounter .hud-target-sigil {display:none}
+  #encounter #hud-target-name {font-size:12px}
+}
+@media(max-width:860px),(max-height:540px) {
+  .hud-overlay .hud-center:has(:is(#peer-target,#encounter):not([hidden])) {
+    --profile-width:var(--mobile-sidebar-width,clamp(174px,23cqw,250px))
+  }
+}
+@media(orientation:landscape) and (min-height:541px) and (min-width:861px) and (max-width:1089px) {
+  .hud-overlay:has(#peer-target:not([hidden])):has(#encounter:not([hidden])) {
+    --compact-profile:clamp(228px,calc(41vw - 146px),304px)
+  }
+  .hud-overlay:has(#peer-target:not([hidden])):has(#encounter:not([hidden])) #player-panel {width:var(--compact-profile)}
+  .hud-overlay:has(#peer-target:not([hidden])):has(#encounter:not([hidden])) #player-panel .hud-portrait {width:54px}
+  .hud-overlay .hud-center:has(#peer-target:not([hidden])):has(#encounter:not([hidden])) {
+    --profile-width:var(--compact-profile);
+    --target-width:clamp(146px,16cqw,176px)
+  }
+}
+@media(orientation:landscape) and (min-height:541px) and (min-width:861px) and (max-width:960px) {
+  .hud-overlay:has(#encounter:not([hidden])) #hud-navigator #hud-activities {--columns:2}
+}
+@media(max-width:615px) and (orientation:landscape) {
+  .hud-overlay .hud-center:has(#encounter:not([hidden])):has(#peer-target:not([hidden])) {
+    --target-width:126px;
+    left:calc(var(--mobile-left,var(--inset)) + var(--profile-width) + 185px)
+  }
+  .hud-center:has(#encounter:not([hidden])) #peer-target {width:110px;padding-inline:7px}
+  .hud-center:has(#encounter:not([hidden])) #peer-target .hud-portrait {width:22px}
+}
+@media(pointer:coarse) and (orientation:portrait) {
+  .hud-overlay:has(#peer-target:not([hidden])) .hud-location {display:none}
+  .hud-overlay:has(#peer-target:not([hidden])):has(#encounter[hidden]) {padding-top:68px;top:var(--inset)}
+  .hud-overlay #peer-target {position:absolute;top:0;width:min(216px,100%);padding:6px 10px;gap:4px}
+  .hud-overlay #peer-target .hud-portrait {width:30px}
+  .hud-overlay:has(#encounter:not([hidden])) #peer-target {position:relative;grid-area:4/1;justify-self:end;width:100%}
+  .hud-overlay:has(#peer-target:not([hidden])) #encounter {grid-area:4/2;width:100%}
 }

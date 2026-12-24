@@ -95,6 +95,17 @@ test('Lên từ tầng 1 tới Giả Đan: đủ đan, đủ Tu vi, thắng Tâm
   assert.equal(canCultivateTier(player), false);
 });
 
+test('Mỗi kỳ Trúc Cơ tốn 1, 2 rồi 3 viên, bước qua kỳ mới là tốn nhất', () => {
+  const costs = Array.from({length:10}, (_, index) => {
+    const {pill, cost} = practiceAdvancePlan(foundation(index + 1).player);
+    return [pill.id, cost];
+  });
+  assert.deepEqual(costs, [
+    ...['ngung-nguyen-so', 'ngung-nguyen-trung', 'ngung-nguyen-hau'].flatMap(id => [[id, 1], [id, 2], [id, 3]]),
+    ['ket-nguyen', 1]
+  ]);
+});
+
 test('Tiến tầng thất bại còn 90% Tu vi, Giả Đan còn 80%, Hộ Mạch Đan giữ nguyên, lần sau +5%', () => {
   const small = foundation(1);
   const fill = ({player}, pills) => {

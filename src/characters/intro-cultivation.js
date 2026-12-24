@@ -219,7 +219,8 @@ export function practiceAdvancePlan(player) {
     const next = foundationTiers[player.tier.level];
     if (!next) return;
     const falseCore = next === falseCoreTier;
-    return {kind:'layer', pill:requiredPill(player.tier), cost:falseCore ? 1 : (next.level - 1) % 3 + 1, next, element:daoBarId, catchUp:false,
+    // Mỗi kỳ tốn 1, 2 rồi 3 viên, nên bước qua kỳ mới là tốn nhất.
+    return {kind:'layer', pill:requiredPill(player.tier), cost:falseCore ? 1 : (player.tier.level - 1) % 3 + 1, next, element:daoBarId, catchUp:false,
       // Lên tầng 4, 7 và Giả Đan phải thắng Tâm Ma trước.
       ...(heartGate(next) && {heart:next.level, heartCleared:heartCleared(player, next.level)}),
       ...(falseCore && {falseCore, protection:{id:protectionPillId, owned:pillCount(player, protectionPillId)}})};

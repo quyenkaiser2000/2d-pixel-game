@@ -114,6 +114,8 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 **Tu vi** quyết định tầng. Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Từ Trúc Cơ, các hành không tu riêng nữa mà chỉ còn một thanh tu vi, mỗi tầng cần 2 giờ vận công trong Linh Trì dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
 
+Tiến tầng cần **Ngưng Nguyên Đan** đúng kỳ (Sơ, Trung, Hậu). Ba lần tiến tầng trong mỗi kỳ tốn lần lượt 1, 2 và 3 viên, nên bước qua kỳ mới tốn nhất. Từ Đại Viên Mãn lên Giả Đan cần 1 **Kết Nguyên Đan**. Thất bại vẫn mất đan, lần sau được cộng 5% tỷ lệ.
+
 **Đạo Cơ** tách riêng với tu vi, thay vai trò của Linh căn và có trang riêng ở **Menu → Đạo Cơ**. Phẩm của Đạo Cơ theo số hành đã nhập: 1 đến 5 hành là Hạ, Trung, Thượng, Cực và Thiên phẩm. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Khắc Đạo Văn và dung hợp hành mới đều làm ở trang này. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
 
 Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần một hành. Giá chốt theo kỳ lúc bắt đầu. Thanh dung hợp đầy tới đâu thì hành góp sức tới đó, đầy thì bằng người mở từ Luyện Khí.

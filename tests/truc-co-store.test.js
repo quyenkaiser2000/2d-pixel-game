@@ -27,7 +27,7 @@ async function roundTrip(store, t) {
   assert.equal((await store.save(hash, 0, {tier:'truc-co-3', location:pool, skills:{learned:['kiem-khi'], slots:['kiem-khi']},
     spiritRoots:{awakened:true, rootIds:['kim', 'moc'], primaryId:'kim'},
     cultivation:{progress:1, initiation:{learned:true, practiced:true, element:'dao-co', rootFragments:4, rootProgress:{'dao-co':1},
-      daoCo:{patterns:['cong']}, alchemy:{pills:{'binh-hoa':6, 'ngung-nguyen-so':3}}}}}, undefined, {trusted:true})).status, 200);
+      daoCo:{patterns:['cong']}, alchemy:{pills:{'binh-hoa':6, 'ngung-nguyen-so':5}}}}}, undefined, {trusted:true})).status, 200);
   await play('claim');
   assert.equal((await play('carve-pattern', {pattern:'linh'})).view.changed, true);
   assert.equal((await play('fuse-root', {element:'thuy'})).view.changed, false);
@@ -72,6 +72,7 @@ async function roundTrip(store, t) {
   assert.equal(up.view.tier, 'truc-co-4');
   const last = practiceOf(await read());
   assert.deepEqual(last.daoCo, {patterns:['cong', 'linh'], heart:4});
+  // Bước qua kỳ mới tốn 3 viên.
   assert.equal(last.alchemy.pills['ngung-nguyen-so'], 2);
 }
 

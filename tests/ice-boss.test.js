@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createIceBoss} from '../scripts/pve-ice-boss.mjs';
+import {breathFrame,fallPose,iceBossFallMs} from '../src/maps/dong-bang-mach/boss-renderer.js';
 import {iceBoss,iceRitualCue} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {directions} from '../src/characters/directions.js';
 import {techniques} from '../src/skills/sword-combo.js';
@@ -225,4 +226,15 @@ test('Cảnh báo theo vị trí từng người và đúng ranh giới sát th�
   assert.equal(iceRitualCue(cast,{x:x+123,y})[0],'open');
   assert.equal(iceRitualCue(cast,{x:x+280,y})[0],'danger');
   assert.equal(iceRitualCue({phase:'windup',attack:{kind:'charge'}},{x,y}),undefined);
+});
+
+test('Huyền Thú thở đều, gục đủ sáu dáng, nằm lại rồi mờ hẳn trước khi hồi sinh',()=>{
+  assert.deepEqual(new Set(Array.from({length:40},(_,i)=>breathFrame(i*.1,false))),new Set([0,1,2,3]));
+  assert.equal(breathFrame(.7,true),0);
+  const ages=Array.from({length:iceBossFallMs/20+1},(_,i)=>i*20), poses=ages.map(fallPose);
+  assert.deepEqual([...new Set(poses.map(p=>p.frame))],[0,1,2,3,4,5]);
+  assert.ok(poses.every((p,i)=>!i || p.frame>=poses[i-1].frame && p.alpha<=poses[i-1].alpha));
+  assert.equal(fallPose(1500).alpha,1);
+  assert.equal(poses.at(-1).alpha,0);
+  assert.ok(iceBossFallMs<iceBoss.respawnMs);
 });

@@ -13,7 +13,8 @@ import {seaMapId, seaName} from './bac-minh/layout.js';
 
 const iceVeinAssets = Object.fromEntries(Object.entries({
   crystals:'crystals',
-  iceBoss:'han-bang-huyen-thu', iceBossMotion:'han-bang-huyen-thu-motion', caveBat:'cave-bat'
+  iceBoss:'han-bang-huyen-thu', iceBossMotion:'han-bang-huyen-thu-motion',
+  iceBossIdle:'boss/huyen-thu-dung', iceBossFall:'boss/huyen-thu-guc', caveBat:'cave-bat'
 }).map(([key,file])=>[key,new URL(`../../assets/maps/dong-bang-mach/${file}.webp`,import.meta.url).href]));
 
 export const defaultMap = 'tong-mon';

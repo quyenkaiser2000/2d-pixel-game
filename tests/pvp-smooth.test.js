@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
 import {createPresenceTimeline} from '../src/net/presence-timeline.js';
-import {presence} from '../src/net/presence.js';
+import {createRemoteRenderer,presence} from '../src/net/presence.js';
 import {createPvp} from '../src/net/pvp.js';
 import {createSwordAim} from '../src/skills/sword-aim.js';
 import {swordVisuals,costumeSwordVisuals} from '../src/characters/sword-visuals.js';
@@ -183,4 +183,19 @@ test('Không khóa ai thì ngắm tay như cũ',t=>{
   const h=aimHarness(t);
   h.press('star-vortex',200); h.release();
   assert.deepEqual(h.casts.at(-1).center,{x:500,y:620});
+});
+
+test('Người khác đứng yên thì không khuỵu gối, nhảy xong mới có nhịp đáp đất',t=>{
+  const images=Object.fromEntries(Object.keys({...swordVisuals,...costumeSwordVisuals}).map(id=>[id,{dataset:{}}]));
+  const renderer=createRemoteRenderer({},images,{reducedEffects:{matches:true}},.225);
+  const state={x:10,y:15,d:2};
+  let age=0;
+  presence.remotes().set('dung-yen',{state,timeline:{sample:()=>({x:10,y:15,age,state})},shown:{x:10,y:15}});
+  t.after(()=>presence.remotes().delete('dung-yen'));
+  const landing=(late,jl)=>{ age=late; state.jl=jl; renderer.update(.016,1); return renderer.actor('dung-yen').jumpLanding; };
+  // Máy xem vẽ trễ hơn lúc máy chủ phát gói nên tuổi động tác có thể âm.
+  for (const late of [-.2,-.06,-.01,0,.05]) assert.equal(landing(late,undefined),0,String(late));
+  assert.equal(landing(-.05,.1),.1);
+  assert.ok(Math.abs(landing(.04,.1)-.06)<1e-9);
+  assert.equal(landing(.2,.1),0);
 });

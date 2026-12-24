@@ -1,7 +1,9 @@
 import {cultivationPoints} from './skill-grades.js';
 import {swordGuardSkillId} from './sword-guard.js';
 
-export const swordDefenseSkills = Object.freeze([swordGuardSkillId, 'ban-thach-kiem-the', 'thuy-kinh-hoi-phong']);
+const cuongTrial = [swordGuardSkillId, 'ban-thach-kiem-the', 'thuy-kinh-hoi-phong'];
+// Chiêu đỡ đòn: chỉ tính điểm thông thạo khi thật sự đỡ được đòn.
+export const swordDefenseSkills = Object.freeze([...cuongTrial, 'kiem-cuong-bat-hoai']);
 function school(id, name, description, trialName, trialSkills) {
   return Object.freeze({id, name, description, trialName, trialSkill:trialSkills[0], trialSkills:Object.freeze(trialSkills)});
 }
@@ -11,7 +13,7 @@ export const daoSchools = Object.freeze([
   school('anh', 'Kiếm Ảnh', 'Lướt xuyên đối thủ, tích Ảnh Ấn và kết liễu bằng bạo kích.',
     'Phá Phong Kiếm', ['tang-phong-bo']),
   school('cuong', 'Kiếm Cương', 'Đỡ đòn, tích Cương Khí và phản công đúng lúc.',
-    'Tổng Hộ Thể + Bàn Thạch + Thủy Kính', swordDefenseSkills)
+    'Tổng Hộ Thể + Bàn Thạch + Thủy Kính', cuongTrial)
 ]);
 const schools = new Map(daoSchools.map(school => [school.id,school]));
 export const isSwordDao = id => schools.has(id);

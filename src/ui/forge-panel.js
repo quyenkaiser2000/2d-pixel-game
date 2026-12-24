@@ -6,7 +6,8 @@ import {
   enhancementMetalId, enhancementProtectionId, refinementMaterialId, equipmentLadder, equipmentMaterials,
   bagCapacity, equipmentSlots, forgeRecipes, getEnhancedItemStats, getEnhancementLevel, getForgeRecipe
 } from '../characters/equipment.js';
-import { furBonus, forgeBoosters, forgeSalePrice, previewForge } from '../characters/equipment-crafting.js';
+import { furBonus, forgeBoosters, forgeSalePrice, materialStock, previewForge } from '../characters/equipment-crafting.js';
+import {alchemyMaterials, alchemyMaterialSources, elementCores} from '../characters/alchemy.js';
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
 import { formatNumber, setText } from './hud.js';
 import { playForgeStriking } from './forge-striking.js';
@@ -14,8 +15,12 @@ import {playCombatCue} from '../effects/combat-sound.js';
 import {materialIconUrl} from './loot-icons.js';
 
 const recipeMaterials=new Set(forgeRecipes.flatMap(({recipe})=>Object.keys(recipe)));
-const craftMaterials = equipmentMaterials.filter(({id}) =>
-  id!==enhancementMetalId && id!==enhancementProtectionId && (recipeMaterials.has(id) || id===refinementMaterialId));
+const craftMaterials = [
+  ...equipmentMaterials.filter(({id}) =>
+    id!==enhancementMetalId && id!==enhancementProtectionId && (recipeMaterials.has(id) || id===refinementMaterialId)),
+  // Tinh của năm hành để ở kho Đan Phòng nhưng bộ Hỗn Nguyên cũng cần.
+  ...Object.values(elementCores).map(id=>({id:'alchemy:'+id,label:alchemyMaterials[id],source:alchemyMaterialSources[id],available:true}))
+];
 const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 materialNames.set('tuyet-vi-mao','Tuyết Vĩ Mao');
 materialNames.set('bang-tam-ti','Băng Tàm Ti');
@@ -446,7 +451,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
       const row = document.createElement('li');
       const count = document.createElement('strong');
       const amount = odds.recipe[material.id];
-      const stock = materials[material.id] ?? 0;
+      const stock = materialStock(player, material.id);
       row.dataset.enough = String(stock >= amount);
       row.insertAdjacentHTML('afterbegin', materialIconMarkup(material.id) + materialSourceMarkup(material));
       setText(count, `${formatNumber(stock)} / ${formatNumber(amount)}`);
@@ -481,7 +486,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
 
   function render() {
     for (const count of materialCounts) {
-      setText(count, formatNumber(player.equipment.materials[count.dataset.equipmentMaterial] ?? 0));
+      setText(count, formatNumber(materialStock(player, count.dataset.equipmentMaterial)));
     }
     const ranked = forgeRecipes.filter(item => item.rankId === selectedRank.id);
     const selectedSlot = slotFilter.value;

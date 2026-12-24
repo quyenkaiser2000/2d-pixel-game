@@ -15,8 +15,7 @@ export const skillTreeStates = Object.freeze({
   gate:{text:'Chưa tới ngưỡng', mark:'◆'},
   locked:{text:'Thiếu bí kíp', mark:'◆'},
   designed:{text:'Sắp mở', mark:'✦'},
-  planned:{text:'Dự kiến', mark:'⌛'},
-  sealed:{text:'Chưa khai mở', mark:'🔒'}
+  planned:{text:'Dự kiến', mark:'⌛'}
 });
 
 // Trạng thái thật của một nút: chiêu đã có lấy từ bí kíp và ngưỡng Tham Ngộ, chiêu chưa làm hiện "Sắp mở".
@@ -174,7 +173,7 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
       ['Mốc ngộ (50%)', pointsLabel(profile.mark)],
       ['Phát huy đủ', pointsLabel(profile.full)],
       ['Hợp linh căn', profile.affinity.length ? profile.affinity.map(id => ({kim:'Kim', moc:'Mộc', thuy:'Thủy', hoa:'Hỏa', tho:'Thổ'})[id]).join(', ') : 'Không kén'],
-      ['Nguồn', secret ? 'Chưa rõ' : design?.source ?? (node.status === 'sealed' ? `Cảnh giới ${node.realm}` : 'Chưa rõ')]
+      ['Nguồn', secret ? 'Chưa rõ' : design?.source ?? 'Chưa rõ']
     ];
     const table = element('dl', 'skills-tree-preview-stats');
     for (const [label, value] of rows) table.append(element('dt', '', label), element('dd', '', value));

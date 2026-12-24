@@ -1,7 +1,7 @@
 import {isDeepStrictEqual} from 'node:util';
 import {createSkillBook} from '../src/skills/skill-book.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
-import {dailyTrainingLimit, swordPresetCount, trainingDay} from '../src/skills/sword-archive.js';
+import {dailyTrainingLimit, passiveSlotCount, swordPresetCount, trainingDay} from '../src/skills/sword-archive.js';
 import {canChooseDao, isSwordDao} from '../src/skills/sword-dao.js';
 import {learnSwordSkill, swordPassives} from '../src/skills/sword-study.js';
 import {verifiedSwordXP} from './sword-ledger.mjs';
@@ -215,7 +215,7 @@ function guardSwordBook(base, claim, accountId, notes, swordLocked) {
     accepted.sword = {...prior, ...choices(claim.sword, prior), presets:layouts};
   }
   // Lọc lại mọi ô và Biến thức theo chiêu đã học và điểm máy chủ vừa xác nhận.
-  const result = createSkillBook(catalog, accepted).snapshot();
+  const result = createSkillBook(catalog, accepted, {passiveLimit:() => passiveSlotCount(base.tier)}).snapshot();
   if (swordLocked && !isDeepStrictEqual(prior, result.sword)) {
     notes.push('bo-chieu:giao-chien');
     if (prior) result.sword = prior;

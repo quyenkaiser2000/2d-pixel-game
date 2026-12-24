@@ -165,6 +165,9 @@
 [data-hud-page="spirit-roots"] .hud-shortcut-icon, #feature-icon[data-hud-page="spirit-roots"] {
   background: url("../../assets/ui/spirit-roots-shortcut.png") center / 100% 100% no-repeat;
 }
+[data-hud-page="dao-co"] .hud-shortcut-icon, #feature-icon[data-hud-page="dao-co"] {
+  background: url("../../assets/ui/dao-co-shortcut.png") center / 100% 100% no-repeat;
+}
 [data-hud-page="mounts"] .hud-shortcut-icon, #feature-icon[data-hud-page="mounts"] {
   background: url("../../assets/ui/mount-shortcut.png") center / 100% 100% no-repeat;
 }

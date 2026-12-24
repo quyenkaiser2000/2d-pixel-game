@@ -13,8 +13,10 @@ import {displacePlayer} from './sword-arts.mjs';
 
 const skills=new Map(daoSkills.map(skill=>[skill.id,skill]));
 const projectileSkills=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','thien-ha-dao-quyen',
-  'ngu-kiem-phi-hong','linh-kiem-ho-than']);
-const impactEffects=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','phong-loi-bo-kiem','luu-tinh-kiem','kinh-hong-nhat-thuan','kim-cuong-tran-kiem']);
+  'ngu-kiem-phi-hong','linh-kiem-ho-than','kiem-quang-phan-hoa','ban-menh-phi-kiem']);
+const impactEffects=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','phong-loi-bo-kiem','luu-tinh-kiem','kinh-hong-nhat-thuan','kim-cuong-tran-kiem',
+  'kiem-quang-phan-hoa','ban-menh-phi-kiem','nhat-kiem-khai-thien']);
+const aegis='kiem-cuong-bat-hoai';
 const moves=new Set(['phong-loi-bo-kiem','kinh-hong-nhat-thuan']);
 const options=(player,now)=>({now,dao:player.sword?.dao,level:daoLevel(player),
   equipped:id=>player.sword?.passives?.includes(id)===true});
@@ -86,10 +88,16 @@ export function createServerDao({locks,lockKey,swordLungeLocks,send,inPlayerRoom
 
   function defense(player,damage,now,{attackerId,cast,castKey,projectile,blocked,reflected,attacker}={}) {
     if (!player.daoState && !player.sword?.dao && !player.sword?.passives?.length) return {damage};
+    const shield=player.daoState?.guard?.id===aegis;
     const result=daoDefense(stateOf(player),{...options(player,now),damage,hp:player.health.hp,
       maxHp:player.stats.maxHp,attackerId,castKey:castKey??cast,blocked,reflected,guardSince:player.guard.since,
       projectile:projectile??projectileSkills.has(cast?.swordId)});
     player.health.daoShieldReadyAt=player.daoState.shieldReady;
+    // Người xung quanh không có số liệu khiên, nên báo cho họ lúc khiên vỡ.
+    if (shield && !player.daoState.guard) {
+      const event={t:'dao',m:player.map,a:player.id,action:aegis,at:now,phase:'release',origin:{x:player.state.x,y:player.state.y}};
+      for (const [ws] of inPlayerRoom(player)) if (ws!==player.ws) send(ws,event);
+    }
     if (result.cast) practiceSword(player,result.cast,attackerId??'guard');
     if (result.reflect && attackerId) {
       (player.daoProcs??=[]).push({reflect:result.reflect,targetId:attackerId,x:attacker?.x??player.state.x,y:attacker?.y??player.state.y});

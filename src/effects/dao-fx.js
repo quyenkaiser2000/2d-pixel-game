@@ -1,6 +1,7 @@
 import {stoneGuard,defense,reflect,slam} from './kiem-cuong.js';
 import {meteorThrust,shadowStep,moonCharge,shadowHit,shadowSkills} from './kiem-anh.js';
 import {triad,pursuit,river,qiImpact} from './kiem-khi.js';
+import {aegis,boundSword,cleave,formation,foundationArtSkills,foundationImpact,splitLight} from './kiem-truc-co.js';
 import {daoAim} from '../skills/dao-combat.js';
 
 const flat=(x,y,z=0)=>[x,y-z];
@@ -65,6 +66,7 @@ function impact(view,e,t) {
   if (e.action==='dao-hit' && shadowSkills.has(e.skill)) return shadowHit(view,e,t);
   if (!front) return;
   if (e.action==='dao-hit' && qiSkills.has(e.skill)) return qiImpact(view,e,t,daoAim(e.skill));
+  if (e.action==='dao-hit' && foundationArtSkills.has(e.skill)) return foundationImpact(view,e,t);
   if (e.action==='dao-reflect') return reflect(view,e,t);
   if (t>=240) return;
   const alpha=1-fade(t,72,240);
@@ -122,6 +124,11 @@ export function drawDaoEffects(ctx,project=flat,layer,hero,events,status,reduced
       case 'ban-thach-kiem-the':
       case 'thuy-kinh-hoi-phong': defense(view,e,t,profile); break;
       case 'kim-cuong-tran-kiem': slam(view,e,t,profile); break;
+      case 'kiem-quang-phan-hoa': splitLight(view,e,t,profile); break;
+      case 'ban-menh-phi-kiem': boundSword(view,e,t,profile); break;
+      case 'chu-thien-kiem-tran': formation(view,e,t,profile); break;
+      case 'kiem-cuong-bat-hoai': aegis(view,e,t,profile); break;
+      case 'nhat-kiem-khai-thien': cleave(view,e,t,profile); break;
       case 'dao-rain': rain(view,e,t); break;
       case 'dao-hit':
       case 'dao-reflect':

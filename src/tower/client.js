@@ -7,6 +7,7 @@ import {hasGuardianSheet,loadGuardianArt} from './guardian-art.js';
 import {createTowerSession} from './arena.js';
 import {createShadowSession} from './shadow-session.js';
 import {domainGrades,openDomainTrial,tuyetHocJourney,winDomainTrial,domainTrial} from '../skills/tuyet-hoc.js';
+import {daoCoOf,heartTrial,winHeartTrial} from '../characters/dao-co.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
@@ -16,7 +17,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   const requests=new Map();
   const panel=createTowerPanel({player,openDialog,onRefresh:refresh,onStart:start,onAction:action,onExit:exit});
   function request(command){
-    if(!online) return Promise.resolve(command.type.startsWith('trial')?localTrial(command):applyTower(player,command));
+    if(!online) return Promise.resolve(/^(trial|heart)/.test(command.type)?localTrial(command):applyTower(player,command));
     const request=++serial;
     return new Promise(resolve=>{
       const complete=result=>{
@@ -31,6 +32,11 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   }
   // Chơi một mình: trình duyệt tự giữ bí tịch và bậc.
   function localTrial({type,rank}){
+    if(type.startsWith('heart')){
+      const trial=heartTrial(player);
+      if(trial?.level!==rank || type==='heart-win' && !winHeartTrial(player,rank)) return fail('Hiện không có Tâm Ma cần vượt qua.');
+      return {ok:true,rank:trial.rank,daoCo:daoCoOf(player)};
+    }
     if(type==='trial-open') return openDomainTrial(player)?{ok:true}:fail('Chưa đủ tàn quyển.');
     if(type==='trial-win') return winDomainTrial(player,rank)?{ok:true}:fail('Trận truyền thừa này không còn hiệu lực.');
     const trial=domainTrial(player);
@@ -41,6 +47,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     if(online){
       if(opened) player.equipment.materials['tan-quyen-kiem-vuc']-=opened;
       if(result.arts) (player.journeys??={})[tuyetHocJourney]=result.arts;
+      if(result.daoCo) player.cultivation.initiation.daoCo=result.daoCo;
       if(result.arts?.['kiem-vuc']) player.skillBook.learn('kiem-vuc',player.tier);
       accounts.acceptTower(result.revision);
     } else saveGuest();
@@ -60,35 +67,36 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     const cost=domainTrial(player)?.scrolls;
     return guarded(async()=>applyTrial(await request({type:'trial-open'}),cost));
   };
-  async function startTrial(rank){
+  // heart: rank là bậc Trúc Cơ sắp lên, không phải bậc Kiếm Vực.
+  async function startTrial(rank,heart=false){
     if(run && !run.settled) return fail('Đang khiêu chiến.');
-    const covered=mapTransition.startTimed('Truyền thừa Kiếm Vực','Kiếm Ảnh đang ngưng tụ…');
+    const covered=mapTransition.startTimed(heart?'Tâm Ma':'Truyền thừa Kiếm Vực',heart?'Tâm Ma đang thành hình…':'Kiếm Ảnh đang ngưng tụ…');
     const audio=createTowerAudio();
     let accepted;
     try{
       audio.start();
       const court=await loadGuardianArt(5);
       await covered;
-      accepted=await guarded(()=>request({type:'trial',rank}));
+      accepted=await guarded(()=>request({type:heart?'heart':'trial',rank}));
       if(!accepted.ok) return accepted;
       const {runId,now,snapshot}=accepted;
       const {player:copy}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       copy.name=player.name;
-      const session=createShadowSession(copy,{...sessionOptions(),audio,panel,rank,now,court,
+      const session=createShadowSession(copy,{...sessionOptions(),audio,panel,rank:accepted.rank??rank,heart,now,court,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
-        onFinish(won,ms,reason){ void finishTrial(won,ms,won?localTrial({type:'trial-win',rank}):fail(reason)); }
+        onFinish(won,ms,reason){ void finishTrial(won,ms,won?localTrial({type:heart?'heart-win':'trial-win',rank}):fail(reason)); }
       });
       if(snapshot) session.accept(snapshot);
       run?.session.dispose();
-      run={runId,trial:rank,session};
+      run={runId,trial:rank,heart,session};
       panel.close();
-      enter(session,{auto:false,title:'Truyền thừa Kiếm Vực'});
+      enter(session,{auto:false,title:heart?'Tâm Ma':'Truyền thừa Kiếm Vực'});
       session.start();
       return accepted;
     }catch(error){
       console.error(error);
       if(online && accepted?.runId) presence.sendTower({t:'tower-input',runId:accepted.runId,leave:true});
-      return fail('Không mở được truyền thừa.');
+      return fail(heart?'Không vào được tâm cảnh.':'Không mở được truyền thừa.');
     }finally{
       if(!accepted?.ok) audio.dispose();
       mapTransition.finish(Boolean(accepted?.ok));
@@ -96,14 +104,14 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   }
   function finishTrial(won,ms,data){
     if(!run || run.finished || leaving) return;
-    const rank=run.trial;
+    const {trial:rank,heart}=run;
     run.finished=true;
     if(won) applyTrial(data);
     run.session.finish(won && data.ok,()=>{
       run.settled=true;
-      panel.result({trial:rank,grade:domainGrades[rank-1].name,won:won && data.ok,ms,reason:data.message,retry(){
+      panel.result({trial:rank,heart,grade:domainGrades[rank-1]?.name,won:won && data.ok,ms,reason:data.message,retry(){
         panel.close();
-        void startTrial(rank);
+        void startTrial(rank,heart);
       }});
     });
   }
@@ -138,7 +146,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   async function exit(){
     if(!run || leaving || (run.finished && !run.settled)) return;
     leaving=true;
-    const covered=mapTransition.startTimed(returnMapName(),'Đang rời Thông Thiên Tháp…');
+    const covered=mapTransition.startTimed(returnMapName(),run.heart?'Đang rời tâm cảnh…':run.trial?'Đang rời truyền thừa…':'Đang rời Thông Thiên Tháp…');
     try{
       if(online && !run.settled) presence.sendTower({t:'tower-input',runId:run.runId,leave:true});
       run.session.dispose();

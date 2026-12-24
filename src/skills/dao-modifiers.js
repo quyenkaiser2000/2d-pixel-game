@@ -2,7 +2,12 @@
 // A cast object is the unit of accounting even for attacks hitting many times.
 const dash = new Set(['tang-phong-bo', 'phong-loi-bo-kiem']);
 const execute = new Set(['luu-tinh-kiem', 'nhat-kiem-cach-the', 'kinh-hong-nhat-thuan']);
-const flying = new Set(['ngu-kiem-phi-hong', 'linh-kiem-ho-than', 'tam-tai-phi-kiem', 'truy-tinh-kiem', 'thien-ha-dao-quyen', 'van-kiem-quy-tong']);
+const flying = new Set(['ngu-kiem-phi-hong', 'linh-kiem-ho-than', 'tam-tai-phi-kiem', 'truy-tinh-kiem', 'thien-ha-dao-quyen', 'van-kiem-quy-tong',
+  'kiem-quang-phan-hoa', 'ban-menh-phi-kiem']);
+// Kiếm Cương Bất Hoại: phần Máu tối đa làm khiên và phần phản lại của lượng đã đỡ.
+const aegis = Object.freeze({pool:.2, reflect:.3});
+const guards = new Set(['ban-thach-kiem-the', 'thuy-kinh-hoi-phong', 'kiem-cuong-bat-hoai']);
+export const isDaoGuard = id => guards.has(id);
 const counter = new Set(['kim-cuong-tran-kiem', 'thien-kiem-tram']);
 const equipped = (opts, id) => opts.equipped?.(id) === true;
 
@@ -162,6 +167,14 @@ export function daoDefense(state, opts) {
       damage -= reduction;
       reflect = Math.floor(reduction / 2);
       if (reduction && !guard.triggered) cast = guard;
+    } else if (guard.id === 'kiem-cuong-bat-hoai') {
+      guard.pool ??= Math.round(maxHp * aegis.pool);
+      const taken = Math.min(guard.pool, damage);
+      guard.pool -= taken;
+      damage -= taken;
+      reflect = Math.floor(taken * aegis.reflect);
+      if (taken && !guard.triggered) cast = guard;
+      if (!guard.pool) state.guard = null;
     }
     if (cast) cast.triggered = true;
   }

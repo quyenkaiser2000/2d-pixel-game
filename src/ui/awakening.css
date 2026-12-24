@@ -128,6 +128,7 @@
   align-items: center;
   padding: .2rem .45rem;
 }
+.cultivation-roots[hidden] { display: none; }
 .cultivation-roots [data-selected] { background: #9fe5c715; color: #bbf4d9; }
 .cultivation-roots progress { width: 100%; }
 .cultivation-roots strong { text-align: end; }
@@ -350,3 +351,9 @@ dialog.rite-sheet {
   .rite-summary {margin-top:5px}
 }
 @media(max-width:540px){.rite-slots {grid-auto-flow:row}.rite-sheet label {grid-template-columns:auto 1fr;align-items:center}}
+.rite-compare {background:#0c2530;border:1px solid #4d7c86;padding:8px 10px;margin-bottom:10px;font-size:13px;line-height:1.45}
+.rite-compare p {margin:0}
+.rite-compare ul {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:7px 0;padding:0;list-style:none}
+.rite-compare li {display:grid;gap:1px;padding:7px 8px;background:#091e28}
+.rite-compare li:last-child {box-shadow:inset 0 0 0 1px #e9c46a}
+.rite-compare span {color:#bcd6d8}

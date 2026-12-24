@@ -27,8 +27,9 @@ function fight(dao, passives = [], level = 3) {
     status:() => daoStatus(state,opts.now)};
 }
 
-test('Đủ chín chiêu, chỉ tuyệt kỹ khóa theo đạo và thử luyện. Không nhận tọa độ hỏng', () => {
-  assert.equal(daoSkills.length, 9);
+test('Đủ chín chiêu của ba đạo và năm võ kỹ Trúc Cơ, chỉ tuyệt kỹ khóa theo đạo và thử luyện. Không nhận tọa độ hỏng', () => {
+  assert.equal(daoSkills.filter(skill => skill.dao).length, 9);
+  assert.equal(daoSkills.length, 14);
   for (const {id,dao,daoLevel,effect} of daoSkills) {
     assert.ok(isDaoSkill(id));
     assert.equal(daoAim(id).range, effect.range);

@@ -5,7 +5,7 @@ import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js
 import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
 import {previewDecompose,forgeBoosters} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
-import {lootExchanges, lootSources} from '../characters/loot-catalog.js';
+import {atMode, foundationDrops, lootExchanges, lootSources} from '../characters/loot-catalog.js';
 import {huntCamps} from '../maps/regional-hunts.js';
 import {maps} from '../maps/index.js';
 import {materialGradeName} from '../characters/material-grades.js';
@@ -24,7 +24,7 @@ const tabs = {
   exchange: [['all','Tất cả'],['tide','Bắc Minh'],['ice','Băng Mạch'],['other','Đổi khác']]
 };
 const titles = {bag:'Túi đồ',rewards:'Thưởng chờ nhận',hunts:'Săn quái',exchange:'Đổi thưởng',relics:'Sưu tầm'};
-const groups = {'van-moc':'ice','xich-diem':'ice','thien-loi':'ice','ice-bat':'ice','ice-boss':'ice','kun-boss':'boss','pvp-victory':'pvp'};
+const groups = {'van-moc':'ice','xich-diem':'ice','thien-loi':'ice','kiem-trung':'ice','ice-bat':'ice','ice-boss':'ice','kun-boss':'boss','pvp-victory':'pvp'};
 const camps = new Map([...huntCamps].map(([id,units]) => [id,[...units]]));
 camps.get('rung-tuyet').push({id:'tuyet-lang',points:[[885,172]]});
 
@@ -219,7 +219,7 @@ export function bindItemWorkspace(dialog, actions) {
     if (page === 'rewards') return (receipts ?? []).filter(({source}) => tab==='all' || (groups[source]??'hunt')===tab)
       .map(receipt=>entry(receipt.id,lootSources[receipt.source].name,`${receipt.gifts.length} loại vật phẩm`,{receipt,icon:receipt.gifts[0]?.id}));
     if (page === 'hunts') return camps.get(tab).map(camp => {
-      return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
+      return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.field?'Boss ngoài đồng':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
         {camp});
     });
     return lootExchanges.filter(({cost,counter}) => {
@@ -343,10 +343,12 @@ export function bindItemWorkspace(dialog, actions) {
     };
     const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(gift=>drop(gift));
     const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>drop(gift,odds));
+    chances.unshift(...foundationDrops(source).map(({gift,odds,counts})=>drop({...gift,count:atMode(counts,0),name:'Trúc Cơ · '+gift.name},atMode(odds,0))));
     const eligibility=lootEligibility(source);
     if (eligibility) detail.append(node('p',eligibility));
     const suggested=cultivationTiers.find(tier=>tier.id===camp.suggestedTier);
     if (suggested) detail.append(node('p',`Cảnh giới gợi ý · ${suggested.label}`));
+    if (camp.field) detail.append(node('p',`Hồi sinh sau ${camp.respawn/60000} phút · Đứng yên cho tới khi có người lại gần`));
     if (camp.attacks) detail.append(itemList('Chiêu của quái',camp.attacks.map(({name})=>name)));
     if(camp.id==='tuyet-lang')detail.append(node('small','Số lượng theo cấp sói I / II / III / IV'));
     showDrops('Rơi bảo đảm',guaranteed);

@@ -1,6 +1,7 @@
 import {totalCombatPower} from '../characters/character-power.js';
 import {drawDaoEffects} from '../effects/dao-fx.js';
 import {createDaoClient} from './dao-client.js';
+import {isDaoGuard} from './dao-combat.js';
 import { swordSkillPower } from './sword-study.js';
 import { comprehensionEarly } from './comprehension.js';
 import { cultivationPoints } from './skill-grades.js';
@@ -40,7 +41,7 @@ import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
 import { createSwordGuardFx, guardSwordScale } from '../effects/sword-guard-fx.js';
 import { createFlyingSwordFx, flyingSwordScales, seedEvents } from '../effects/flying-sword-fx.js';
-import { createHeavenBladeCast, heavenBladeAim, heavenBladeEffect, heavenBladeLockEnd, heavenBladeSkillId } from './heaven-blade.js';
+import { createHeavenBladeCast, heavenBladeAim, heavenBladeEffect, heavenBladeLockEnd, heavenBladeSkillId, heavenBladeTiming } from './heaven-blade.js';
 import { createHeavenBladeFx, heavenBladeSwordScales } from '../effects/heaven-blade-fx.js';
 import { warmSwordSprites } from '../effects/sword-sprite.js';
 import { qiArt, riteArt, stamp } from '../effects/qi-art.js';
@@ -260,7 +261,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function castLockLeft() {
     if (!casting) return 0;
     const {action,cast}=casting;
-    const end=cast.dao ? .2 : action==='heaven-blade' ? heavenBladeLockEnd(cast) : castLockDuration[action];
+    const end=cast.dao ? cast.lock ?? .2 : action==='heaven-blade' ? heavenBladeLockEnd(cast) : castLockDuration[action];
     return Math.max(0,end-castAge(cast));
   }
   const windingUp = () => castLockLeft()>0;
@@ -291,11 +292,12 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     targets:()=>swordTargetsFor({owner:'local',includePlayers:true}),resolveAim,aimedTarget,aimedFacing,
     canAct,canPracticeOnPosts,announce:announceDao,hitSwordTarget,
     commit(id,name) {
-      const blocking=id==='ban-thach-kiem-the' || id==='thuy-kinh-hoi-phong';
+      const blocking=isDaoGuard(id);
       const thrust=id==='luu-tinh-kiem' || id==='kinh-hong-nhat-thuan' || id==='phong-loi-bo-kiem';
       markCombat();
-      commitCast(blocking ? 'sword-guard' : thrust ? 'moon-sword' : 'guardian-sword',
-        {dao:true,age:0,direction:hero.direction});
+      const cleave=id==='nhat-kiem-khai-thien';
+      commitCast(blocking ? 'sword-guard' : cleave ? 'heaven-blade' : thrust ? 'moon-sword' : 'guardian-sword',
+        {dao:true,age:0,direction:hero.direction,...(cleave && {lock:heavenBladeTiming.busy})});
       qiDelay=qiRecoveryDelay;
       spiritNotice=1.2;
       playCombatCue(id);
@@ -1682,7 +1684,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   // Đòn đang bay của người này, để đối thủ do máy điều khiển đọc và né.
-  const threats = () => combatThreats({hero,fight,dash,domainCasts,bladeCasts,heavenCasts,swordSweeps,artCasts,moonCasts,swordCasts});
+  const threats = () => combatThreats({hero,fight,dash,domainCasts,bladeCasts,heavenCasts,swordSweeps,artCasts,moonCasts,swordCasts,dao});
   const guarding = () => guardUntil>clock();
 
   return {threats,guarding,castLockLeft,statusLeft:()=>Math.max(0,heroStatus.status.stunUntil-clock()),fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,

@@ -18,7 +18,8 @@ const bodyBox={w:300,h:260,x:150,y:190};
 /* Phiên đấu với bóng. Hình bóng là chính nhân vật người chơi, vẽ ra khung phụ rồi nhuộm sắc ngọc,
    nên trang phục, kiếm và mọi dáng ra chiêu đều có sẵn. */
 export function createShadowSession(player,options) {
-  const {ctx,atlases,reducedEffects,audio,panel,rank,send,onFinish,court}=options;
+  const {ctx,atlases,reducedEffects,audio,panel,rank,heart,send,onFinish,court}=options;
+  const foeName=heart ? 'Tâm Ma' : 'Kiếm Ảnh';
   const duel=(send ? createShadowMirror : createShadowTrial)(player,options);
   const {hero,combat,effects,buttons,shadow}=duel;
   const actor=createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{drawSpirit:false});
@@ -45,7 +46,7 @@ export function createShadowSession(player,options) {
     ink.setTransform(1,0,0,1,0,0);
     ink.globalCompositeOperation='source-atop';
     ink.globalAlpha=.62;
-    ink.fillStyle='#0b3b46';
+    ink.fillStyle=heart ? '#4a1030' : '#0b3b46';
     ink.fillRect(0,0,w,h);
     ink.globalAlpha=1;
     ctx.save();
@@ -150,7 +151,7 @@ export function createShadowSession(player,options) {
         {local:true,showHealth:true,now:time,reducedEffects:reduced});
       if (!fade && appear===1) {
         const y=foe.y-(shadow.combat.spiritCasterPose()?.nameplateLift ?? foe.jumpHeight ?? 0)-62;
-        label('Kiếm Ảnh',foe.x,y,'#8ff0dc');
+        label(foeName,foe.x,y,heart ? '#ff9db8' : '#8ff0dc');
         ctx.fillStyle='#122028'; ctx.fillRect(foe.x-20,y+3,40,4);
         ctx.fillStyle='#ff6a55'; ctx.fillRect(foe.x-19,y+4,Math.ceil(38*clamp(state.enemies[0].hp/state.enemies[0].maxHp,0,1)),2);
       }
@@ -167,9 +168,9 @@ export function createShadowSession(player,options) {
   }
   function hud(state,intro=0,finished=false) {
     const {stun,root}=state.status, foe=state.enemies[0];
-    panel.battle({floor:1,label:'Truyền thừa · Bậc '+duel.grade.name,title:'Kiếm Vực',enemies:[{...foe,name:'Kiếm Ảnh',boss:true}],attacks:[],
+    panel.battle({floor:1,label:heart ? 'Tâm cảnh' : 'Truyền thừa · Bậc '+duel.grade.name,title:heart ? 'Tâm Ma' : 'Kiếm Vực',enemies:[{...foe,name:foeName,boss:true}],attacks:[],
       remaining:Math.max(0,limit-state.elapsed),finished,
-      warning:intro>0 ? 'Kiếm Ảnh thức tỉnh…' : stun ? 'Choáng' : root ? 'Trói chân' : ''});
+      warning:intro>0 ? foeName+' thức tỉnh…' : stun ? 'Choáng' : root ? 'Trói chân' : ''});
   }
   function frame(now,resumed=false,minPaintMs=0,skipPaint=false) {
     if (ended) return false;
@@ -198,7 +199,7 @@ export function createShadowSession(player,options) {
     const state=duel.state();
     events(state);
     if (!send && (state.won || !hero.hp || state.elapsed>=limit)) {
-      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp ? 'Đã hết 180 giây.' : 'Kiếm Ảnh đã thắng.');
+      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp ? 'Đã hết 180 giây.' : foeName+' đã thắng.');
     }
     combat.updateHUD();
     if (skipPaint) return false;

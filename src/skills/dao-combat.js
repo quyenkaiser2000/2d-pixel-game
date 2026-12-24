@@ -2,7 +2,7 @@ import {directions} from '../characters/directions.js';
 import {daoSkills} from './dao-catalog.js';
 import {daoRangeScale, syncDao, targetId} from './dao-modifiers.js';
 
-export {createDaoState, daoActive, daoDefense, daoImpact, daoRangeScale,
+export {createDaoState, daoActive, isDaoGuard, daoDefense, daoImpact, daoRangeScale,
   daoStatus, releaseDaoGuard} from './dao-modifiers.js';
 
 // One timeline for training, local enemies, and the presence server. A cast holds
@@ -12,28 +12,52 @@ function timeline(id, type, duration, pulses = [], lane) {
   const {range} = skills.get(id).effect;
   return [id, Object.freeze({type, range, duration, pulses:Object.freeze(pulses), lane})];
 }
+const zone = ([id, profile], radius) => [id, Object.freeze({...profile, radius})];
+const every = (count, first, gap) => Array.from({length:count}, (_, i) => first + i * gap);
 
 const profiles = new Map([
   timeline('tam-tai-phi-kiem', 'self', 6000, [180, 2180, 4180]),
   timeline('truy-tinh-kiem', 'target', 1040, [180, 480, 780, 1040]),
-  timeline('thien-ha-dao-quyen', 'direction', 5000, Array.from({length:10}, (_, i) => 350 + i * 500), 36),
+  timeline('thien-ha-dao-quyen', 'direction', 5000, every(10, 350, 500), 36),
   timeline('luu-tinh-kiem', 'direction', 380, [110, 240, 380], 15),
   timeline('phong-loi-bo-kiem', 'direction', 470, [70, 270, 470], 18),
   timeline('kinh-hong-nhat-thuan', 'target', 140, [140]),
   timeline('ban-thach-kiem-the', 'self', 2000),
   timeline('thuy-kinh-hoi-phong', 'self', 600),
-  timeline('kim-cuong-tran-kiem', 'self', 450, [450])
+  timeline('kim-cuong-tran-kiem', 'self', 450, [450]),
+  // Nhịp đầu là chủ kiếm, sáu nhịp sau là kiếm ảnh.
+  timeline('kiem-quang-phan-hoa', 'direction', 760, [200, ...every(6, 460, 60)], 14),
+  timeline('ban-menh-phi-kiem', 'self', 12000, every(15, 800, 800)),
+  zone(timeline('chu-thien-kiem-tran', 'ground', 4400, [...every(8, 500, 500), 4400]), 95),
+  timeline('kiem-cuong-bat-hoai', 'self', 5000),
+  timeline('nhat-kiem-khai-thien', 'direction', 970, [970], 26)
 ]);
+// Vùng kiếm ảnh tìm địch quanh chỗ tách, và lực kéo mỗi nhịp của kiếm trận (người chơi bị kéo nhẹ hơn quái).
+export const splitReach = 110;
+const formationPull = {mob:26, player:12};
 const rain = {pulses:[180]};
 
 export const isDaoSkill = id => skills.has(id);
 export const daoAim = id => profiles.get(id);
+
+/** Vùng sắp trúng của các chiêu chốt chỗ trên đất, tính bằng giây. Chiêu bám mục tiêu không có vùng để né. */
+export function laneThreat(cast, now, scale = 1) {
+  const profile = profiles.get(cast.id), age = (now - cast.at) / 1000;
+  if (cast.rain || !profile) return;
+  const wait = profile.pulses[cast.index] / 1000 - age, until = profile.pulses.at(-1) / 1000 - age;
+  if (cast.id === 'nhat-kiem-khai-thien') return {kind:'cleave', age, start:wait, end:until + .05, power:9, center:cast.aim,
+    inside:(p, slack = 0) => inLane([{id:0, x:p.x, y:p.y}], cast.origin, cast.axis, profile.range + slack, profile.lane * scale + slack).length > 0};
+  if (cast.id === 'chu-thien-kiem-tran') return {kind:'formation', age, start:wait, end:until + .05, power:4, center:cast.aim,
+    inside:(p, slack = 0) => distance(p, cast.aim) <= profile.radius * scale + slack};
+}
 
 export function canCastDao(id, opts) {
   const skill = skills.get(id);
   return !!skill && (skill.daoLevel < 3 || (opts.dao === skill.dao && opts.level >= 3));
 }
 
+// Người chơi trên máy chủ, hoặc bóng của người chơi trong trận Tâm Ma và truyền thừa.
+const isPerson = target => Boolean(target.victim) || target.kind === 'shadow';
 const finite = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 const copy = p => ({x:p.x, y:p.y});
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -89,6 +113,11 @@ export function startDaoCast(state, opts) {
       cast.axis = direction(origin, aim);
     }
     cast.aim = advance(origin, cast.axis, profile.range);
+  } else if (profile.type === 'ground') {
+    // Allow for a step taken while the packet was in flight.
+    if (!aim || distance(origin, aim) > profile.range + 24) return null;
+    cast.aim = copy(aim);
+    if (distance(origin, aim)) cast.axis = direction(origin, aim);
   }
   if (!profile.pulses.length) state.guard = cast;
   else state.casts.push(cast);
@@ -148,16 +177,35 @@ function step(cast, opts, from, targets, width, hit) {
   return copy(to);
 }
 
+// Each shadow takes the least-hit target, then the closest to where the sword split.
+function shadowTarget(targets, cast, reach) {
+  cast.shadows ??= new Map();
+  const from = cast.split;
+  let best, bestScore = Infinity;
+  for (const target of targets) {
+    const taken = cast.shadows.get(targetId(target)) ?? 0;
+    const d = distance(from, centerOf(target)) - radius(target);
+    if (taken >= 2 || d > reach) continue;
+    const score = taken * 1000 + d;
+    if (score >= bestScore) continue;
+    best = target;
+    bestScore = score;
+  }
+  if (best) cast.shadows.set(targetId(best), (cast.shadows.get(targetId(best)) ?? 0) + 1);
+  return best;
+}
+
 function pulse(cast, opts, from, profile) {
   const {id, axis, index, origin} = cast;
   const targets = samples(opts, cast);
   const scale = daoRangeScale(opts);
-  const hit = (target, stage = 0) => {
-    const multiplier = cast.rain ? 1 : skills.get(id).damageStages[stage].damageMultiplier;
+  const hit = (target, stage = 0, pull) => {
+    const {damageStages, duelPower = 1} = skills.get(id);
+    const multiplier = cast.rain ? 1 : damageStages[stage].damageMultiplier * (isPerson(target) ? duelPower : 1);
     return opts.hit({cast, target, multiplier,
       critical:!cast.rain && id === 'kinh-hong-nhat-thuan',
-      push:!cast.rain && id === 'thien-ha-dao-quyen' ? 8 : 0,
-      dx:axis?.x ?? 0, dy:axis?.y ?? 0}) !== false;
+      push:pull ? pull.length : !cast.rain && id === 'thien-ha-dao-quyen' ? 8 : 0,
+      dx:(pull ?? axis)?.x ?? 0, dy:(pull ?? axis)?.y ?? 0}) !== false;
   };
 
   if (cast.rain) {
@@ -205,7 +253,36 @@ function pulse(cast, opts, from, profile) {
       return copy(to);
     }
     case 'kim-cuong-tran-kiem':
-      around(targets, from, range * scale, hit);
+      around(targets, from, range * scale, target => hit(target));
+      break;
+    case 'kiem-quang-phan-hoa': {
+      if (index === 0) {
+        const target = inLane(targets, origin, axis, range, lane * scale)[0];
+        cast.split = target ? copy(target) : advance(origin, axis, range);
+        if (target) hit(target);
+        break;
+      }
+      const target = shadowTarget(targets, cast, splitReach * scale);
+      if (target) hit(target, 1);
+      break;
+    }
+    case 'ban-menh-phi-kiem': {
+      const target = nearest(targets, from, range);
+      if (target) hit(target);
+      break;
+    }
+    case 'chu-thien-kiem-tran': {
+      const closing = index === profile.pulses.length - 1;
+      around(targets, cast.aim, profile.radius * scale, target => {
+        if (closing) return hit(target, 1);
+        const center = centerOf(target), length = Math.min(isPerson(target) ? formationPull.player : formationPull.mob, distance(center, cast.aim));
+        hit(target, 0, length < 1 ? undefined : {...direction(center, cast.aim), length});
+      });
+      break;
+    }
+    case 'nhat-kiem-khai-thien':
+      // The lane shown on the ground at cast time is the lane that lands.
+      for (const target of inLane(targets, origin, axis, range, lane * scale)) hit(target);
       break;
   }
   return from;

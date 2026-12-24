@@ -67,9 +67,15 @@ const palaceFrames={
   'xich-hat':[1034,6,502,472],'nham-nha-tru':[5,554,514,442],
   'hoa-ve':[545,512,403,501],'dia-hoa-ho-phap':[1031,513,505,500]
 };
+// Khung do scripts/bake-sword-tomb.py in ra.
+const tombFrames={
+  'tan-kiem-linh':[0,0,144,182],'thiet-thi':[148,0,194,198],'kiem-giap-trung':[346,0,214,140],
+  'kiem-vu-nha':[564,0,196,170],'kiem-no':[764,0,256,238],'thu-mo-tuong':[1024,0,512,426]
+};
+// Boss vẽ theo dải: phần thân trong khung đầu của dáng đứng, dùng để tính tỉ lệ và vẽ tạm khi dải khác chưa tải.
+const poseBodies={'kiem-trung':['kiem-trung/boss/kiem-khoi-dung',[62,56,404,368]],'sa-mac':['sa-mac/boss/thach-quan-dung',[144,92,258,336]]};
 // The second row of the original trial boss sheet is Ma Viên.
 const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
-const bossFrames=palace=>palace?apeFrames:treeFrames;
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -109,9 +115,12 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       const thunder=species.area==='thien-loi';
       const dragon=species.skin==='loi-long';
       const reduced=!!reducedEffects?.matches;
-      const frame=thunder?thunderFrames[species.skin]:palace?(boss?bossFrames(palace)[pose]:palaceFrames[species.skin]):
-        species.area==='van-moc'?(boss?bossFrames(palace)[pose]:forestFrames[species.skin]):null;
-      const atlas=frame?(thunder?'thien-loi/yeu-thu':boss?'van-moc/thu-yeu':palace?'xich-diem/yeu-thu':
+      const tomb=species.area==='kiem-trung';
+      const still=boss?poseBodies[species.area]:undefined;
+      const bodies=palace?apeFrames:treeFrames;
+      const frame=still?still[1]:thunder?thunderFrames[species.skin]:tomb?tombFrames[species.skin]:palace?(boss?bodies[pose]:palaceFrames[species.skin]):
+        species.area==='van-moc'?(boss?bodies[pose]:forestFrames[species.skin]):null;
+      const atlas=still?still[0]:frame?(thunder?'thien-loi/yeu-thu':tomb?'kiem-trung/yeu-thu':boss?'van-moc/thu-yeu':palace?'xich-diem/yeu-thu':
         'van-moc/'+(species.rank==='mini'?species.skin:'yeu-thu')):null;
       const key=atlas??(boss?species.id+pose:existing || species.trial?species.art:species.id);
       let image=images.get(key);
@@ -158,7 +167,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       } else if(boss && !thunder && attack){
         ctx.save();
         ctx.translate(-Math.round(x),-Math.round(y));
-        bossSpell(ctx,hunt,attack,project,now,reduced);
+        bossSpell(ctx,hunt,attack,project,now,reduced,species.area);
         ctx.restore();
       } else if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
@@ -233,7 +242,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
             else if(moved<90)gait.run+=moved;
             gait.x=hunt.x;gait.y=hunt.y;
             // Vẽ thẳng từ ảnh gốc, mọi dáng chung một tỉ lệ để thân không đổi cỡ giữa các dáng.
-            const unit=size*.92/bossFrames(palace)[0][3], w=Math.round(frame[2]*unit), h=Math.round(frame[3]*unit);
+            const unit=size*.92/(still?frame:bodies[0])[3], w=Math.round(frame[2]*unit), h=Math.round(frame[3]*unit);
             let overlap;
             if(hero && hero.y<hunt.y){
               const [hx,hy]=project(hero.x,hero.y);

@@ -49,7 +49,7 @@ Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo
 
 Chỉ khi trang bị Pháp Khí, nhân vật mới bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường.
 
-**Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Khi lên Trúc Cơ, nhân vật không mở thêm Linh căn được nữa.
+**Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Luyện Khí là lúc mở thêm Linh căn dễ nhất. Lên Trúc Cơ vẫn mở được nhưng tốn hơn, xem [Trúc Cơ và Đạo Cơ](#trúc-cơ-và-đạo-cơ).
 
 **Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
 
@@ -61,7 +61,7 @@ Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu 
 
 **Linh Dược Các** cho một cây khi hái lần đầu. Từ Luyện Khí 1, luống mọc một cây mỗi phút và tích tối đa 5 cây. Phải đến luống để thu hoạch. Nhật vụ ghi nhận số cây thực hái.
 
-Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim, thưởng theo thứ tự bốn hạng sói và mọi lò đan đều thành. Với 12 lượt nhận thưởng sói và thành công lần đầu, cần 84 Linh thảo tính cả Nhập Môn Đan, cùng 7 lần hạ Bạch Vĩ Thử, 24 lần hạ Băng Tàm và 8 lần hạ Hàn Sơn Trư Vương. Không tính thời gian di chuyển, chiến đấu, chờ quái hồi sinh hoặc lò đan thất bại.
+Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim, thưởng theo thứ tự bốn hạng sói và mọi lò đan đều thành. Với 12 lượt nhận thưởng sói và thành công lần đầu, cần 84 Linh thảo tính cả Nhập Môn Đan, 7 Tuyết Liên Tử, 24 Băng Tàm Dịch và 8 Trư Vương Đởm. Mô phỏng cho mỗi lần hạ quái đều rơi món cần, còn ngoài game phải tính theo tỷ lệ rơi: 8 Trư Vương Đởm trung bình mất 18 lần hạ. Không tính thời gian di chuyển, chiến đấu, chờ quái hồi sinh hoặc lò đan thất bại.
 
 ### Rừng Tuyết mở rộng và Luyện Đan Sư
 
@@ -69,9 +69,9 @@ Phần mở rộng phía nam và đông Rừng Tuyết có ba bãi quái mới, 
 
 | Quái | Bãi | Rơi |
 |---|---|---|
-| Bạch Vĩ Thử | Hang Thử Sương (Khe Sương Lam) | Tuyết Liên Tử 55%, Tuyết Vĩ Mao 30%, Linh thảo 6% |
-| Băng Tàm | Bãi Kén Băng (đường tuần sơn) | Băng Tàm Dịch 55%, Băng Tàm Ti 30%, Hàn tinh luyện đan 8% |
-| Hàn Sơn Trư Vương | Hang Trư Vương (Vọng Tuyết Lĩnh) | Bảo đảm Trư Vương Đởm và Da Trư Vương, Yêu đan 25%, Phù Hộ Rèn 10%. Tối đa 6 lượt mỗi giờ, người gây từ 15% máu đều nhận |
+| Bạch Vĩ Thử | Hang Thử Sương (Khe Sương Lam) | Tuyết Liên Tử 45%, Tuyết Vĩ Mao 30%, Linh thảo 6% |
+| Băng Tàm | Bãi Kén Băng (đường tuần sơn) | Băng Tàm Dịch 45%, Băng Tàm Ti 30%, Hàn tinh luyện đan 18% |
+| Hàn Sơn Trư Vương | Hang Trư Vương (Vọng Tuyết Lĩnh) | Trư Vương Đởm 45%, Da Trư Vương 45%, Yêu đan 25%, Phù Hộ Rèn 5%, chắc chắn có 2 Da Sương Bì. Tối đa 6 lượt mỗi giờ, người gây từ 15% máu đều nhận |
 
 Việc phụ mới ở Rừng Tuyết: Nén hương Miếu đá, Bầu nước Ngọc Tuyền (từ LK1) và Cờ hiệu Thiên Tuyết Quan (từ LK2) làm lại ở mỗi tầng. Ba chuyến săn đầu tiên chỉ làm một lần: Đuôi trắng trong sương (hạ 3 Bạch Vĩ Thử, 12 Linh thạch), Kén băng ven đường tuần (hạ 3 Băng Tàm, 15 Linh thạch) và Vết nanh trên Vọng Tuyết Lĩnh (hạ Trư Vương, 20 Linh thạch).
 
@@ -86,7 +86,9 @@ Việc phụ mới ở Rừng Tuyết: Nén hương Miếu đá, Bầu nước N
 | Hộ Mạch Đan | 5 Linh thảo, 2 Yêu đan, 3 Hàn tinh, 2 Tuyết Liên Tử | 60% |
 | Trúc Cơ Đan | 8 Linh thảo, 4 Yêu đan, 3 Hàn tinh, 2 Tuyết Liên Tử, 2 Trư Vương Đởm | 50% |
 
-Lò thất bại trả lại một nửa mỗi loại nguyên liệu (làm tròn xuống). Lò thành có thể **nổ hũ** ra 2 viên, từ Tam phẩm có thể ra 3 viên. Mỗi lò, kể cả thất bại, cho kinh nghiệm **Luyện Đan Sư** (Đan Đồng, Nhất phẩm đến Ngũ phẩm Đan Sư ở 40, 150, 400, 900 và 1800 kinh nghiệm) và tăng **thành thạo** của loại đan đó (Nhập môn 5 lò, Thuần thục 15, Tinh thông 35, Hóa cảnh 70). Mỗi phẩm cấp và mỗi bậc thành thạo cộng 3% tỷ lệ thành (tối đa 97%), lần lượt 2,5% và 2% tỷ lệ nổ hũ (tối đa 35%), và nâng cơ hội ra viên phẩm chất cao.
+Lò thất bại trả lại một nửa mỗi loại nguyên liệu (làm tròn xuống). Lò thành có thể **nổ hũ** ra 2 viên, từ Tam phẩm có thể ra 3 viên. Mỗi lò, kể cả thất bại, cho kinh nghiệm **Luyện Đan Sư** (Đan Đồng, Nhất phẩm đến Ngũ phẩm Đan Sư ở 40, 150, 400, 900 và 1800 kinh nghiệm) và tăng **thành thạo** của loại đan đó (Nhập môn 5 lò, Thuần thục 15, Tinh thông 35, Hóa cảnh 70). Mỗi phẩm cấp và mỗi bậc thành thạo cộng 3% tỷ lệ thành, lần lượt 2,5% và 2% tỷ lệ nổ hũ (tối đa 35%), và nâng cơ hội ra viên phẩm chất cao.
+
+Trừ Nhập Môn Đan của bài hướng dẫn, đan nào cũng có thể hỏng dù tay nghề và lò cao tới đâu. Tỷ lệ thành tối đa 90%. Đan hiếm (Trúc Cơ Đan, Ngưng Nguyên Đan, Kết Nguyên Đan và năm loại đan ngũ hành) tối đa 80%. Đan mang theo khi đi săn cũng quay tỷ lệ: 80% cho bản thường, 65% cho bản mạnh, cộng 3% mỗi phẩm Đan Sư. Phù, hương và đèn chỉ ghép vật liệu nên luôn thành.
 
 Viên đan có bốn phẩm chất: Hạ, Trung, Thượng, Cực phẩm. Viên tốt nhất được dùng trước. Hiệu ứng kèm theo Trung/Thượng/Cực phẩm:
 
@@ -102,11 +104,67 @@ Mô phỏng từ LK1 đến Trúc Cơ 1 tại Linh Trì, giữ nguyên số căn
 
 | Linh căn | Vận công | Linh thảo | Yêu đan | Hàn tinh |
 |---|---|---|---|---|
-| 1 | 2 giờ 30 | 40 | 26 | 14 |
-| 3 | 7 giờ 30 | 110 | 72 | 38 |
-| 5 | 12 giờ 30 | 180 | 118 | 62 |
+| 1 | 2 giờ 30 | 84 | 39 | 21 |
+| 3 | 7 giờ 30 | 234 | 109 | 57 |
+| 5 | 12 giờ 30 | 384 | 179 | 93 |
 
 Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `python tests/browser_phase21.py` để kiểm tra giao diện bằng Playwright với Chromium.
+
+### Trúc Cơ và Đạo Cơ
+
+**Tu vi** quyết định tầng. Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Từ Trúc Cơ, các hành không tu riêng nữa mà chỉ còn một thanh tu vi, mỗi tầng cần 2 giờ vận công trong Linh Trì dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
+
+Tiến tầng cần **Ngưng Nguyên Đan** đúng kỳ (Sơ, Trung, Hậu). Ba lần tiến tầng trong mỗi kỳ tốn lần lượt 1, 2 và 3 viên, nên bước qua kỳ mới tốn nhất. Từ Đại Viên Mãn lên Giả Đan cần 1 **Kết Nguyên Đan**. Thất bại vẫn mất đan, lần sau được cộng 5% tỷ lệ.
+
+**Đạo Cơ** tách riêng với tu vi, thay vai trò của Linh căn và có trang riêng ở **Menu → Đạo Cơ**. Phẩm của Đạo Cơ theo số hành đã nhập: 1 đến 5 hành là Hạ, Trung, Thượng, Cực và Thiên phẩm. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Khắc Đạo Văn và dung hợp hành mới đều làm ở trang này. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
+
+Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần một hành. Giá chốt theo kỳ lúc bắt đầu. Thanh dung hợp đầy tới đâu thì hành góp sức tới đó, đầy thì bằng người mở từ Luyện Khí.
+
+| Bắt đầu dung hợp ở | Mảnh Linh Căn | Đan của hành đó | Vận công |
+| --- | --- | --- | --- |
+| Tầng 1–3 | 4 | 6 | 4 giờ |
+| Tầng 4–6 | 5 | 8 | 5 giờ |
+| Tầng 7–9 | 6 | 10 | 6 giờ |
+| Đại Viên Mãn, Giả Đan | 8 | 12 | 8 giờ |
+
+**Bậc Linh căn** là việc riêng của từng hành, làm ở **Menu → Linh căn** từ Trúc Cơ và không đụng tới phẩm Đạo Cơ: phẩm đếm số hành, bậc là độ mạnh của từng hành. Hành nào cũng bắt đầu ở Hạ, dù mở ở Luyện Khí hay dung hợp ở Trúc Cơ, và nâng dần bằng Tinh cùng hành với Mảnh Linh Căn. Nâng bậc không cần vận công.
+
+| Lên bậc | Mở từ | Tinh cùng hành | Mảnh Linh Căn | Tỷ lệ | Lực chiến khi đủ 5 hành |
+| --- | --- | --- | --- | --- | --- |
+| Trung | Tầng 1 | 3 | 0 | 80% | khoảng +3% |
+| Thượng | Tầng 4 | 6 | 1 | 65% | khoảng +7% |
+| Cực | Tầng 7 | 10 | 2 | 50% | khoảng +11% |
+| Thiên | Đại Viên Mãn | 15 | 3 | 35% | khoảng +15% |
+
+Mỗi bậc cộng 5% phần chỉ số riêng và 2,5% thiên phú của chính hành đó. Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau được cộng 10% tỷ lệ. Giữa hai người cùng trang bị, đủ năm hành Thiên lợi hơn năm hành Hạ khoảng 1,3 lần, còn năm hành Hạ vẫn hơn bốn hành Thiên.
+
+Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ. Mỗi món quay riêng, tỷ lệ ghi theo Thường / Khó / Cực hạn.
+
+| Nguồn | Nguyên liệu | Số lượng khi rơi | Tỷ lệ | Tàn Quyển |
+| --- | --- | --- | --- | --- |
+| Kiếm Trủng · Vạn Kiếm Khôi | Canh Kim Tinh | 3 / 4 / 5 | 50 / 65 / 80% | Táng Kiếm, 30 / 45 / 60% |
+| | Táng Kiếm Thiết | 4 / 6 / 9 | 50 / 65 / 80% | |
+| Vạn Mộc | Ất Mộc Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
+| Động Băng Mạch | Quý Thủy Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
+| Xích Diễm | Bính Hỏa Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
+| Sa Mạc · Hậu Thổ Thạch Quân, 2 lần mỗi ngày | Mậu Thổ Tinh | 3 | 50% | Thổ Cương, 35% |
+| Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long | Lôi Tủy, Lôi Văn Thiết | 4 / 6 / 9 | 50 / 65 / 80% | Lôi Trận, 30 / 45 / 60% |
+
+Quy tắc chung cho boss và bí cảnh: vật phẩm từ Huyền cấp trở lên (viền xanh dương, tím, vàng) không bao giờ rơi chắc chắn. Một lượt thắng luôn có Linh Thạch hoặc nguyên liệu thường, còn đồ hiếm tùy vận. Bảng Bí Cảnh ghi tỷ lệ từng món theo độ khó đang chọn. Phần thưởng do thành tích như Top 10 Trấn Uyên, Ấn Kiếm Đấu, Nhật Vụ, điểm danh và mốc tháp vẫn trao đủ.
+
+**Trang bị Huyền cấp** gồm ba bộ, chỉ rèn và mặc được từ Trúc Cơ: Lôi Tiêu (tầng 1), Táng Kiếm (tầng 4) và Hỗn Nguyên (tầng 7).
+
+**Võ kỹ Trúc Cơ** dùng được với mọi Kiếm Đạo. Tàn Quyển không giao dịch được và chỉ mất khi tham ngộ thành công. Bốn chiêu gây sát thương chỉ còn 80% uy lực khi đánh người chơi.
+
+| Võ kỹ | Được thử từ | Cần có | Công dụng |
+| --- | --- | --- | --- |
+| Kiếm Quang Phân Hóa | Tầng 1 | 4 Tàn Quyển Táng Kiếm | Một kiếm tách thành 6 kiếm ảnh, càng đông địch càng mạnh |
+| Chu Thiên Kiếm Trận | Tầng 2 | 5 Tàn Quyển Lôi Trận | Dựng trận 4 giây, kéo địch vào tâm rồi nổ. Boss không bị kéo |
+| Kiếm Cương Bất Hoại | Tầng 2 | 4 Tàn Quyển Thổ Cương | Khiên bằng 20% Máu tối đa trong 5 giây, phản 30% phần đỡ được |
+| Bản Mệnh Phi Kiếm | Tầng 4 | 6 Tàn Quyển Táng Kiếm | Phi kiếm theo người 12 giây, tự đánh mỗi 0,8 giây |
+| Nhất Kiếm Khai Thiên | Tầng 7 | Thắng Tâm Ma cửa tầng 7 | Tụ lực gần 1 giây rồi bổ một đường, 1.300% Tấn công |
+
+Số liệu nằm trong [Đạo Cơ](src/characters/dao-co.js), [bậc Linh căn](src/characters/root-grade.js), [nguồn rơi](src/characters/loot-catalog.js), [trang bị](src/characters/equipment.js) và [võ kỹ](src/skills/dao-catalog.js). Hiệu ứng của năm võ kỹ ở [kiem-truc-co.js](src/effects/kiem-truc-co.js).
 
 ## Âm thanh
 
@@ -155,7 +213,7 @@ Trên điện thoại, giữ cần điều khiển và dùng tay kia bấm Chém
 Mở **Kỹ năng → Kiếm Tu**. Trong **Cây kỹ năng**, chọn một chiêu rồi bấm **Xem bí kíp** để mở **Kiếm phổ**. Tại đây bạn có thể xem nguồn học, cảnh giới, điểm còn thiếu và tỷ lệ tham ngộ. Học xong, vào **Bộ chiêu** để xếp võ kỹ và tâm pháp.
 
 - Tại sân gỗ Tông Môn, đứng gần cọc, nhấn **Q** rồi bấm **J** ba lần. Ba thức trúng liên tiếp cho 4 điểm Kiếm Khí. Đạt 3 điểm hoặc hoàn thành bài **Ba thức liên hoàn** để học **Dẫn Khí Quy Kiếm**. Khi đã trang bị, Xuyên Tuyết trúng đích hoàn 4 chân khí, tối đa một lần mỗi 4 giây.
-- Mỗi bộ có **8 ô võ kỹ** và **3 ô tâm pháp**. Kiếm Khí luôn ở ô 1. Lần đầu chuyển sang một bộ trống, game sao chép bố trí hiện tại. Sau đó ba bộ lưu riêng. Đợi 5 giây sau khi hết giao tranh để đổi bộ hoặc thay tâm pháp.
+- Mỗi bộ có **8 ô võ kỹ** và **3 ô tâm pháp**. Lên Trúc Cơ mở thêm ô tâm pháp thứ 4. Kiếm Khí luôn ở ô 1. Lần đầu chuyển sang một bộ trống, game sao chép bố trí hiện tại. Sau đó ba bộ lưu riêng. Đợi 5 giây sau khi hết giao tranh để đổi bộ hoặc thay tâm pháp.
 - Mỗi lần thi triển trúng đích cho **1 điểm luyện cọc** hoặc **3 điểm thực chiến**. Đòn kết Kiếm Khí, nửa gần Thiên Kiếm Trảm và tâm Thiên Kiếm Liệt Địa cộng thêm 1 điểm. Kiếm Khí Hộ Thể chỉ nhận điểm khi chặn thành công. Chiêu đánh nhiều nhịp chỉ tính điểm một lần.
 - Khi chơi online, luyện cọc tại Tông Môn. Giới hạn luyện tập chung là **30 điểm/ngày**, đặt lại lúc 0 giờ Việt Nam. Thực chiến không giới hạn theo ngày.
 
@@ -185,7 +243,7 @@ Từ **Luyện Khí tầng 4**, mở **Bộ chiêu → Kiếm Đạo**. Chọn h
 
 Để thử học võ kỹ đầu của mỗi hướng, cần **15 điểm Kiếm Khí** ở ô 1. Đến tầng 7, luyện Tam Tài Phi Kiếm hoặc Lưu Tinh Kiếm tới 15 điểm để học chiêu kế tiếp tương ứng. Với Kiếm Cương, chỉ cần học Bàn Thạch Kiếm Thế trước Thủy Kính Hồi Phong. Hai võ kỹ đầu vẫn dùng được khi đổi đạo. Muốn học chiêu Trúc Cơ, cần học chiêu tầng 7 và hoàn thành thử luyện cùng hướng. Thông thạo tích từ trước vẫn được tính. Khi thi triển chiêu Trúc Cơ, hãy chọn đúng Kiếm Đạo.
 
-Mỗi hướng có ba tâm pháp để thử học lần lượt từ tầng 4, tầng 7 và Viên Mãn. Bạn có thể phối hợp chúng với tâm pháp cũ trong ba ô hiện có.
+Mỗi hướng có ba tâm pháp để thử học lần lượt từ tầng 4, tầng 7 và Viên Mãn. Bạn có thể phối hợp chúng với tâm pháp cũ trong các ô hiện có.
 
 | Hướng | Luyện Khí tầng 4 | Luyện Khí tầng 7 | Luyện Khí Viên Mãn |
 | --- | --- | --- | --- |
@@ -195,7 +253,7 @@ Mỗi hướng có ba tâm pháp để thử học lần lượt từ tầng 4, 
 
 #### Biến thức, Kiếm Ý và Tuyệt kỹ
 
-Cả **22 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** của một chiêu, chọn chiêu đó trong Kiếm Phổ rồi chọn một Biến thức hoặc quay về **Gốc**. Mỗi bộ chiêu lưu lựa chọn riêng. Đợi 5 giây sau giao tranh để thay đổi. Ví dụ, Xuyên Tuyết với **Tụ Ý** cho thêm 10 Kiếm Ý, còn **Hồi Khí** hoàn thêm 2 chân khí.
+Cả **27 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** của một chiêu, chọn chiêu đó trong Kiếm Phổ rồi chọn một Biến thức hoặc quay về **Gốc**. Mỗi bộ chiêu lưu lựa chọn riêng. Đợi 5 giây sau giao tranh để thay đổi. Ví dụ, Xuyên Tuyết với **Tụ Ý** cho thêm 10 Kiếm Ý, còn **Hồi Khí** hoàn thêm 2 chân khí.
 
 | Võ kỹ | Điều kiện học | Biến thức | Tuyệt kỹ khi đủ 100 Kiếm Ý |
 | --- | --- | --- | --- |
@@ -250,6 +308,8 @@ Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn
 | Ngự Kiếm Phi Hồng | Đưa tâm ngắm lên mục tiêu đến khi hiện khung xanh rồi thả. |
 | Vạn Kiếm Quy Tông | Đặt tâm trận vàng. Bốn đợt phi kiếm và một thần kiếm lần lượt giáng xuống vùng đó. |
 | Nhất Kiếm Cách Thế | Bấm nhanh để lướt hoặc giữ tối đa 1,2 giây để tăng tầm và sát thương. Thả để lướt theo hướng ngắm. Vết chém nổ sau khi dừng 0,5 giây. |
+| Kiếm Quang Phân Hóa, Nhất Kiếm Khai Thiên | Chọn hướng phóng hoặc hướng bổ kiếm. |
+| Chu Thiên Kiếm Trận | Đặt tâm trận trong tầm, tốt nhất giữa đám địch. |
 | Kiếm Dẫn Tinh Hà | Đặt xoáy tím để gom quái. Trận nổ sau 2 giây. Người chơi chịu lực hút nhẹ hơn và thủ lĩnh miễn nhiễm lực hút. |
 
 Ngắm tay chỉ thay đổi đích của lần tung chiêu đó. **Q** vẫn giữ mục tiêu đã khóa. Bấm nhanh để dùng hướng hoặc mục tiêu sẵn có. Với chiêu đặt vùng hoặc chọn mục tiêu, khi chưa khóa, game tìm mục tiêu phù hợp gần nhất. Nếu chưa có đích hợp lệ, bấm lên bản đồ để chọn hoặc bấm lại ô chiêu để hủy.

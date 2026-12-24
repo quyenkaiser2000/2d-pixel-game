@@ -17,9 +17,8 @@ const alchemyLabels = Object.fromEntries([
 ]);
 const craneRecords = new Set(Object.values(craneProgress));
 // Nguyên liệu và đan luyện đan dùng biểu tượng riêng trong Đan Phòng (Hàn tinh dùng chung biểu tượng của Chế tạo).
-const alchemyIcons = new Map([...['herb','core','tuyet-lien','bang-tam','tru-dam','nhap-mon','so-ky','trung-ky','hau-ky','ho-mach','truc-co'].map(id =>
-  [`alchemy-${id}`, new URL(`../../assets/ui/alchemy/${id}.png`, import.meta.url).href]),
-  ['alchemy-frost', new URL('../../assets/ui/alchemy/frost.png', import.meta.url).href]]);
+const alchemyIcons = new Map([...new Set([...Object.keys(alchemyMaterials),...pillRecipes.map(r=>r.id)])].map(id =>
+  [`alchemy-${id}`, new URL(`../../assets/ui/alchemy/${id}.png`, import.meta.url).href]));
 const visibleMs = 4000;
 const entryDelay = 150;
 

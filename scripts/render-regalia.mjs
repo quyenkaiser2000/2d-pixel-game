@@ -24,16 +24,22 @@ const sets=[
   ['bac-minh',4,'fin','0b1631 1b2968 1d49ab 1579ed 45c2ff d1fffb','091b38 0d55a4 01cbbb 36ffd4 c5fff5 ffffff',gilt],
   ['van-truc',2,'reed','112a29 275744 538446 8eca52 d1e77a fff4b4','102828 114c41 149349 26e274 88ffc4 effff7',gilt],
   ['tu-dien',3,'bolt','161637 2a2161 522eb2 8357f2 b690ff e5daff','0d1b44 293d98 168bd2 34ebff b0ffff ffffff',rose],
+  ['loi-tieu',4,'thunder','0b0f2e 1b2466 2f45b8 4f7cf0 93c6ff eaf8ff','4a2606 a5610c f0a81e ffdc4c fff4a6 fffff2',silver,'huyen'],
+  ['tang-kiem',4,'blade','101419 262d36 47525e 74828e abb8c1 ecf3f3','05211f 0b5750 14a28d 3ff0c8 a9ffe7 f5fffb',bronze,'huyen'],
+  ['hon-nguyen',4,'origin','2b2150 5a4b8c 9a8cc8 cfc6ec f1ecff ffffff','5c3a0c b57a18 f2bb3c ffe07a fff5bd ffffff',gilt,'huyen'],
   ['nhat-luan',4,'sun','4a121a 941c22 d8421f f88726 ffcd57 fff3ae','6b1b07 dd5c09 ffab01 ffe62f ffffb0 ffffff',gilt]
 ];
 
 const ink=0x0e0d20;
 const white=0xfffdf2;
 const sq=x=>x*x;
-function render([,tier,mode,cloth,stone,metal],slot) {
+// Ngọc của bộ Hỗn Nguyên lần lượt theo Kim, Mộc, Thủy, Hỏa, Thổ.
+const fiveStones=['4a3208 9c6c10 e8b82c ffdf66 fff3b0 fffff0','06301c 0d6a38 1fb65c 5ce08a b4ffcb f4fff6','0a2050 1450a8 2a8cec 62c4ff b8ecff f4fdff',
+  '48100c 9c2214 ec4a2c ff8258 ffc8a4 fff6ee','3a2410 74481c b87a34 e0a860 f7d9a4 fffaf0'].map(palette);
+function render([,tier,mode,cloth,stone,metal,rank],slot) {
   const c=palette(cloth),j=palette(stone),m=metal;
   const pixels=new Array(4096);
-  const ice=mode==='ice'||mode==='shard';
+  const ice=mode==='ice'||mode==='shard'||mode==='blade';
   const solar=mode==='sun';
   const body=solar?silver:c;
   let ox=0,oy=0,dir=1,tilt=0;
@@ -80,7 +86,8 @@ function render([,tier,mode,cloth,stone,metal],slot) {
     }
   }
   const shine=(p,x,w)=>(u,v)=>p[Math.max(0,Math.round(4.6-4.5*Math.abs(dir*(u-x)/w+.25)))];
-  function jewel(x,y,w,h,p=j){
+  let stones=0;
+  function jewel(x,y,w,h,p=mode==='origin'&&w<5?fiveStones[stones++%5]:j){
     for(let v=-h;v<=h;v++){
       const r=Math.round(w*Math.min(1,1.48*(1-Math.abs(v)/h)));
       for(let u=-r;u<=r;u++){
@@ -114,7 +121,10 @@ function render([,tier,mode,cloth,stone,metal],slot) {
     fin:[0,1,0,-7,3,-4,9,-8,6,-3,9,-3,6,0],
     reed:[0,1,0,-7,2,-3,7,-7,4,-2,9,-1,3,1],
     bolt:[-1,0,2,-6,3,-4,9,-9,6,-3,9,-4,3,1],
-    sun:[0,1,0,-8,3,-4,8,-9,7,-3,10,-3,5,1]
+    sun:[0,1,0,-8,3,-4,8,-9,7,-3,10,-3,5,1],
+    thunder:[-1,1,1,-6,0,-6,5,-11,4,-6,10,-10,6,-4,10,-5,3,1],
+    blade:[0,1,1,-6,3,-6,4,-12,6,-6,8,-5,6,-3,5,1],
+    origin:[0,1,-1,-5,2,-9,6,-9,8,-6,6,-4,5,-6,3,-5,3,-3,7,-1,4,1]
   };
   function plume(x,y) {
     const p=mode==='fur'?silver:tier>2?j:c;
@@ -364,8 +374,23 @@ function render([,tier,mode,cloth,stone,metal],slot) {
           line(j[1],0,36,6,29);
         });
         jewel(0,28,4,8);
-      }else if(mode==='bolt'){
+      }else if(mode==='bolt'||mode==='thunder'){
         poly(j[3],j[4],6,19,-7,30,0,30,-5,39,8,27,1,27);
+        if(mode==='thunder') line(white,4,21,-4,29,2,29,-2,36);
+      }else if(mode==='blade'){
+        // Thanh kiếm cắm ngược giữa ngọc bội.
+        poly(c[4],ink,0,40,-3,36,-3,24,3,24,3,36);
+        line(white,-1,25,-1,36);line(j[3],1,26,1,35);
+        poly(m[3],m[4],-7,22,7,22,7,24,-7,24);
+        line(m[2],0,17,0,21);
+      }else if(mode==='origin'){
+        oval(0,29,9,10,c[4]);
+        for(let i=0;i<5;i++){
+          const a=i*Math.PI*.4-Math.PI/2;
+          oval(Math.round(7*Math.cos(a)),Math.round(29+7*Math.sin(a)),2,2,fiveStones[i][3]);
+          dot(Math.round(7*Math.cos(a)),Math.round(28+7*Math.sin(a)),white);
+        }
+        oval(0,29,4,4,j[3]);oval(0,29,2,2,white);
       }else{
         jewel(0,29,6+tier%3,10);
         if(tier>=2)spark(-3,24);
@@ -374,6 +399,18 @@ function render([,tier,mode,cloth,stone,metal],slot) {
   }
 
   ({armor,bracers,boots,ring,pendant})[slot]();
+  // Đồ Huyền cấp có viền linh quang quanh món đồ và vài hạt sáng bay ở góc.
+  if(rank==='huyen'){
+    const filled=pixels.map(Boolean),at=(x,y)=>x>=0&&y>=0&&x<64&&y<64&&filled[y*64+x];
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      if(at(x,y))continue;
+      let near=3;
+      for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++)if(at(x+u,y+v))near=Math.min(near,Math.max(Math.abs(u),Math.abs(v)));
+      if(near===1)pixels[y*64+x]=ink;
+      else if(near===2)pixels[y*64+x]=(mode==='origin'?fiveStones[Math.floor((Math.atan2(y-32,x-32)/Math.PI+1)*2.5)%5]:j)[y<22?2:1];
+    }
+    for(const [x,y] of [[5,7],[58,11],[7,55],[57,57]])if(!at(x,y)){space(x,y,()=>spark(0,0,1));}
+  }
   const rgba=Buffer.alloc(64*64*4);
   for(let i=0;i<4096;i++){
     const color=pixels[i]??([1,-1,64,-64].some(d=>pixels[i+d])?ink:0);
@@ -382,9 +419,12 @@ function render([,tier,mode,cloth,stone,metal],slot) {
   return encodePng(64,64,rgba);
 }
 
+// Truyền thêm tên bộ để chỉ vẽ lại vài bộ: node scripts/render-regalia.mjs loi-tieu
+const only=process.argv.slice(2);
 for(const set of sets){
+  if(only.length&&!only.includes(set[0]))continue;
   for(const slot of ['armor','bracers','boots','ring','pendant']){
-    const path=new URL('../assets/ui/equipment/hoang-'+set[0]+'-'+slot+'.png',import.meta.url);
+    const path=new URL('../assets/ui/equipment/'+(set[6]??'hoang')+'-'+set[0]+'-'+slot+'.png',import.meta.url);
     writeFileSync(path,render(set,slot));
   }
 }

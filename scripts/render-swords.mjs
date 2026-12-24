@@ -77,6 +77,9 @@ function draw(visual) {
   return encodePng(64,64,rgba);
 }
 
+// Truyền thêm tên bộ để chỉ vẽ lại vài thanh: node scripts/render-swords.mjs loi-tieu
+const only=process.argv.slice(2);
 for (const [id,visual] of Object.entries(swordVisuals)) {
+  if(only.length && !only.some(name=>id.includes(name))) continue;
   writeFileSync(new URL(`../assets/ui/equipment/${id}.png`,import.meta.url),draw(visual));
 }

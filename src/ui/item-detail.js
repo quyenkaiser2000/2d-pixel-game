@@ -4,7 +4,8 @@ import {gradeMaterial} from './material-grade.js';
 import {materialGradeName} from '../characters/material-grades.js';
 import {renderGuide} from './material-guide.js';
 import {canonical,recipesFor,stock as quantity} from './material-catalog.js';
-import {lootExchanges,lootSources,wolfQuantity} from '../characters/loot-catalog.js';
+import {foundationDrops,lootExchanges,lootSources,wolfQuantity} from '../characters/loot-catalog.js';
+import {scrollManuals} from '../skills/sword-study.js';
 import {craneSites,craneFeather,craneFood} from '../characters/crane.js';
 import {groundBranches} from '../characters/mount-stable.js';
 import {harvestSites,tideExchange} from '../maps/harvest-sites.js';
@@ -12,12 +13,14 @@ import {fieldSupplies,fieldSupplyById,supplyEffectBase} from '../characters/fiel
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {studyPlans,relicIds} from '../characters/collections.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
+import {recarveCost} from '../characters/dao-co.js';
 import {alchemyMaterials,herbHarvestCooldown,herbCapacity,pillRecipes} from '../characters/alchemy.js';
 import {checkinReward,dailyMilestones,milestoneRewards} from '../quests/daily-quests.js';
 import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
 import {furBonus,forgeBoosters} from '../characters/equipment-crafting.js';
 import {maps} from '../maps/index.js';
+import {modeOdds} from '../maps/dungeons.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {materialIcon} from './loot-icons.js';
 
@@ -49,7 +52,7 @@ function kindOf(id) {
 }
 
 // Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
-const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
+const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','kiem-trung':'kiem-trung','hau-tho-thach-quan':'sa-mac','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
 // Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
 const sameItem=(giftId,id)=>giftId===id || id!=='frost' && id in alchemyMaterials && giftId==='alchemy:'+id;
 const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');
@@ -73,6 +76,9 @@ export function dropQuantity(sourceId,gift){
   const amounts=[0,1,2,3].map(rank=>wolfQuantity(gift.id,rank));
   return '×'+(amounts[0]===amounts[3]?amounts[0]:amounts.join('/')+' theo cấp sói');
 }
+// Tỷ lệ và số lượng trong bí cảnh ghi theo Thường / Khó / Cực hạn.
+export const oddsText=list=>list.map(odds=>percent.format(odds)).join('/')+'%';
+export const foundationQuantity=({counts})=>'×'+counts.join('/');
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
@@ -105,7 +111,8 @@ export function describeItem(id,player) {
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
-    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}% · ${dropQuantity(key,gift)}`);
+    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${oddsText(modeOdds(key,odds))} · ${dropQuantity(key,gift)}`);
+    for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`${oddsText(drop.odds)} · ${foundationQuantity(drop)} khi đã Trúc Cơ`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area ?? sourceMaps[key];
@@ -114,7 +121,7 @@ export function describeItem(id,player) {
   }
   for(const label of activitySources(id))record(label,{key:label.startsWith('Nhật')?'daily':label.startsWith('Điểm danh')?'checkin':'tower'});
   const brewed=fieldSupplyById.get(id);
-  if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}`);
+  if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}${brewed.chance?' · tỷ lệ gốc '+percent.format(brewed.chance*100)+'%':''}`);
   const smithed=smithSupplies.find(item=>item.id===id);
   if (smithed) sources.push(smithed.costs ? `Chế ở mục Vật tư rèn · ${costText(smithed.costs)}` : smithed.source);
   for (const exchange of lootExchanges) if (exchange.gift.id===id) {
@@ -135,13 +142,14 @@ export function describeItem(id,player) {
   if (relicIds.includes(id)) uses.push('Mang đủ bốn di vật tới Thủ các ở Tàng Vân Các để nhận 75 Linh Thạch.');
   if (id===enhancementMetalId) uses.push('Cường hóa trang bị. Mỗi cấp cần thêm Linh Thiết.');
   if (id===enhancementProtectionId) uses.push('Giữ cấp cường hóa khi cường hóa thất bại.');
+  for (const {name,count} of scrollManuals(id)) uses.push(`Tham Ngộ ${name} · cần ${count}, chỉ mất khi thành công`);
   if (id===refinementMaterialId) uses.push('Tinh luyện trang bị Thượng phẩm lên Cực phẩm.');
   const booster=forgeBoosters.find(item=>item.id===id);
   if (booster) uses.push(`Trợ chế: +${booster.bonus}% tỷ lệ thành công khi rèn đồ cùng phẩm.`);
   if(id==='tuyet-vi-mao') uses.push('Chế tạo trang bị · Dùng 1 mỗi lần để cộng '+furBonus+' điểm % thành công, tối đa 100%.');
   if(id==='bang-tam-ti') uses.push('Chế tạo trang bị · Khi thất bại, mất 1 sợi để giữ nguyên liệu công thức. Không giữ vật phẩm trợ chế.');
   const notes=[...uses];
-  if(id==='root-fragment')notes.push('Mở thêm linh căn trước Trúc Cơ · 3 mảnh');
+  if(id==='root-fragment')notes.push('Mở thêm linh căn ở Luyện Khí · 3 mảnh','Dung hợp hành mới vào Đạo Cơ khi đã Trúc Cơ · 4 đến 8 mảnh','Khắc lại Đạo Văn · '+recarveCost.fragments+' mảnh');
   if(id==='frost')notes.push('Hàn Tinh dùng để rèn. Đan Phòng dùng Hàn Tinh Dược.');
   if(id==='alchemy:frost')notes.push('Hàn Tinh Dược thuộc kho Đan Phòng. Hàn Tinh thường thuộc kho rèn.');
 

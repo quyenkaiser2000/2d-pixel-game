@@ -67,7 +67,7 @@ test('Ba lò loại trừ nhau, giới hạn tỷ lệ, chỉ đổi Hạ phẩm
     for(let i=0;i<5;i++) assert.ok(command(p,id,'upgrade',i));
     assert.equal(activeFurnace(p).id,id);
     assert.deepEqual(brewOdds(p,'nhap-mon'),intro);
-    assert.equal(odds().success,.97);
+    assert.equal(odds().success,.9);
     close(odds().burst,id==='ember' ? .345 : base.burst);
     close(odds().quality.thuong,base.quality.thuong+(id==='jade' ? .1 : 0));
     close(odds().quality.cuc,base.quality.cuc);

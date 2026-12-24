@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile,stat} from 'node:fs/promises';
 import {readAudioSettings} from '../src/engine/audio.js';
-import {chooseTrack,mapTracks} from '../src/engine/music.js';
+import {chooseTrack,mapTracks,trackOf} from '../src/engine/music.js';
 import {cues,playCombatCue} from '../src/effects/combat-sound.js';
 import {soundBank} from '../src/effects/sound-bank.js';
 import {createWorldSound} from '../src/effects/world-sound.js';
@@ -10,8 +10,8 @@ import {maps} from '../src/maps/index.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {artifacts} from '../src/characters/artifact-catalog.js';
 
-test('Mỗi bản đồ có nhạc riêng, mỗi tiếng khai báo đều có mẫu',async()=>{
-  assert.deepEqual([...maps.keys()].filter(id=>!mapTracks.includes(id==='tran-uyen-thu-trieu' ? 'tran-uyen' : id)),[]);
+test('Mỗi bản đồ có nhạc, mỗi tiếng khai báo đều có mẫu',async()=>{
+  assert.deepEqual([...maps.keys()].filter(id=>!mapTracks.includes(trackOf(id))),[]);
   for (const track of [...mapTracks,'chien-boss','giao-dau','thap']) assert.ok((await stat(new URL(`../assets/audio/nhac/${track}.mp3`,import.meta.url))).size>300_000,track);
   const samples={...soundBank.chieu,...soundBank.quai};
   for (const [name,cue] of Object.entries(cues)) for (const sample of cue.samples) assert.ok(samples[sample],name+' thiếu '+sample);

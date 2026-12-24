@@ -17,7 +17,7 @@ const grown = (center,point,slack) => {
   return {x:center.x+(point.x-center.x)*k,y:center.y+(point.y-center.y)*k};
 };
 
-export function combatThreats({hero,fight,dash,domainCasts,bladeCasts,heavenCasts,swordSweeps,artCasts,moonCasts,swordCasts}) {
+export function combatThreats({hero,fight,dash,domainCasts,bladeCasts,heavenCasts,swordSweeps,artCasts,moonCasts,swordCasts,dao}) {
   const list=[];
   const add=threat=>{ if (threat.end>0) list.push({...threat,start:Math.max(0,threat.start)}); };
   for (const c of domainCasts) add({kind:'domain',age:c.t,start:swordDomainTiming.firstPulse-c.t,end:swordDomainTiming.explosion-c.t+.02,
@@ -59,6 +59,7 @@ export function combatThreats({hero,fight,dash,domainCasts,bladeCasts,heavenCast
   }
   for (const c of swordCasts) if (c.t<flyingSwordTiming.explosion) add({kind:'flying',age:c.t,start:flyingSwordTiming.impact(0)-c.t,
     end:flyingSwordTiming.explosion-c.t,power:4.4,center:c,homing:true,inside:()=>true});
+  for (const threat of dao?.threats() ?? []) add(threat);
   if (dash.active && dash.swordLunge && dash.swordAim) {
     const axis=dash.swordAim, to={x:hero.x+axis.x*dash.swordTravel,y:hero.y+axis.y*dash.swordTravel};
     add({kind:'lunge',age:dash.age,start:phaPhongKiemEffect.windup-dash.age,end:phaPhongKiemEffect.duration-dash.age,power:1.15,center:hero,

@@ -33,14 +33,17 @@ test('Bài nhập môn mở đúng bí kíp, vẫn cần xác nhận học một
   assert.equal(p.skillBook.assign(2, lunge), true);
 });
 
-test('Có đủ đường luyện cho 22 võ kỹ, 15 tâm pháp và 8 kỹ năng Căn Cơ, kể cả nhân vật bỏ qua nhiệm vụ', () => {
+test('Có đủ đường luyện cho 27 võ kỹ, 15 tâm pháp và 8 kỹ năng Căn Cơ, kể cả nhân vật bỏ qua nhiệm vụ', () => {
   const player = createPlayer(foundationTier);
   const active = getSkillCatalog('kiem-tu');
-  assert.equal(active.filter(skill => skill.path !== 'can-co').length, 22);
+  assert.equal(active.filter(skill => skill.path !== 'can-co').length, 27);
   assert.equal(active.filter(skill => skill.path === 'can-co').length, 8);
   assert.equal(swordPassives.length, 15);
   assert.deepEqual(new Set(swordStudyOrder), new Set([...active,...swordPassives].map(s => s.id)));
-  for (const id of swordStudyOrder) {
+  // Năm võ kỹ Trúc Cơ cần Tàn Quyển và tu vi cao hơn, mọi bí kíp khác học đủ ngay ở Trúc Cơ tầng 1.
+  const foundation = new Set(active.filter(skill => skill.dao === null).map(skill => skill.id));
+  assert.equal(foundation.size, 5);
+  for (const id of swordStudyOrder.filter(id => !foundation.has(id))) {
     // Kiếm Vực là tuyệt học, chỉ nhận qua truyền thừa.
     if (id === 'kiem-vuc') {
       assert.equal(comprehend(player, id), false);
@@ -48,7 +51,11 @@ test('Có đủ đường luyện cho 22 võ kỹ, 15 tâm pháp và 8 kỹ năn
     } else if (id !== basic) assert.equal(comprehend(player, id), true, id);
     if (player.skillBook.hasLearned(id)) player.skillBook.sword.award(id, 60);
   }
-  assert.equal(player.skillBook.snapshot().learned.length, 30);
+  for (const id of foundation) assert.equal(comprehend(player, id), false, id);
+  player.tier = cultivationTiers.find(tier => tier.id === 'truc-co-9');
+  for (const id of ['tan-quyen-tang-kiem','tan-quyen-loi-tran','tan-quyen-tho-cuong']) player.equipment.materials[id] = 10;
+  for (const id of foundation) assert.equal(comprehend(player, id), true, id);
+  assert.equal(player.skillBook.snapshot().learned.length, 35);
   assert.equal(player.skillBook.sword.snapshot().learned.length, 15);
   assert.equal(learnSwordSkill(createPlayer(undefined, {character:{classId:'the-tu'}}), passive), false);
 });

@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import {openAccountStore} from '../scripts/account-store.mjs';
+import {restoreAlchemy} from '../src/characters/alchemy.js';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -86,7 +87,7 @@ test('Progress survives restarting the account service and belongs to the logged
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.cultivation.breakthroughPills, 2);
   assert.deepEqual(player.cultivation.initiation, {...progress.cultivation.initiation, rootProgress:{kim:.4},rootTiers:{kim:0},rootFragments:0,
-    alchemy:{materials:{herb:0,core:0,frost:0,'tuyet-lien':0,'bang-tam':0,'tru-dam':0},pills:{'nhap-mon':0,'so-ky':0,'trung-ky':0,'hau-ky':0,'ho-mach':0},graded:{},master:{xp:0,recipes:{}},lastHarvest:0}});
+    alchemy:{...restoreAlchemy(),graded:{},master:{xp:0,recipes:{}},lastHarvest:0}});
   assert.equal(player.currency.linhThach, 25);
   assert.equal(player.equipment.materials.frost, 3);
   assert.deepEqual(location, progress.location);

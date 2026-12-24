@@ -1,5 +1,5 @@
 // Keys use the server reward namespace. Only the medicine store has the alchemy: prefix.
-import {pillRecipes,furnaces,furnaceInfo} from '../characters/alchemy.js';
+import {alchemyMaterials,pillRecipes,furnaces,furnaceInfo} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {forgeRecipes} from '../characters/equipment.js';
@@ -10,8 +10,10 @@ import {recipe,restoreSpirit,slots} from '../characters/linh-thu.js';
 import {groundBranches,mountStableSlots} from '../characters/mount-stable.js';
 import {craneFeather} from '../characters/crane.js';
 import {refinementCosts} from '../characters/equipment-crafting.js';
+import {rootGradeQuote,rootGrades} from '../characters/root-grade.js';
+import {spiritRoots} from '../characters/spirit-roots.js';
 
-export const canonical=id=>['core','herb','tuyet-lien','tru-dam','bang-tam'].includes(id)?'alchemy:'+id:id;
+export const canonical=id=>id!=='frost' && Object.hasOwn(alchemyMaterials,id)?'alchemy:'+id:id;
 export const ingredient=(id,medicine=false)=>id==='stones'?'linh-thach':medicine?'alchemy:'+id:canonical(id);
 export function stock(player,key){
   const id=canonical(key);
@@ -27,7 +29,7 @@ export function recipesFor(player){
   function add(page,item,costs,action,min=0,extra={}) {
     rows.push({page,id:item.id,name:item.name,costs,action,min:Math.max(min,featureLevels[page]??0),...extra});
   }
-  for(const item of pillRecipes) add('alchemy',item,convert(item.costs,true),'Luyện',item.id==='truc-co'?featureLevels['foundation-pill']:0,
+  for(const item of pillRecipes) add('alchemy',item,convert(item.costs,true),'Luyện',item.realm??(item.id==='truc-co'?featureLevels['foundation-pill']:0),
     {hint:item.price&&!player?.cultivation?.initiation?.alchemy?.orders?.known?.includes(item.id)?'Cần học đan phương':''});
   for(const item of fieldSupplies) add('alchemy',item,convert(item.costs),'Luyện');
   for(const item of smithSupplies) if(item.costs) add('smith',item,item.costs,'Chế',featureLevels.enhancement);
@@ -48,6 +50,13 @@ export function recipesFor(player){
     const base=initial?{'linh-thiet':initial.iron,frost:initial.frost}:item.recipe;
     add(page,item,{...view?.costs??base,'linh-thach':view?.stones??initial?.stones??item.stones},'Mở',tier(item.tier),
       {hint:'Tầng '+((view?.level??0)+1)});
+  }
+  if(player?.tier&&player.spiritRoots)for(const root of spiritRoots){
+    const quote=rootGradeQuote(player,root.id);
+    if(!quote?.step||!quote.fused)continue;
+    const {cores,fragments,level}=quote.step;
+    add('spirit-roots',{name:'Linh căn '+root.name+' lên bậc '+rootGrades[quote.grade+1],id:root.id},
+      {['alchemy:'+quote.core]:cores,...(fragments&&{'root-fragment':fragments})},'Nâng',10+level);
   }
   const pets=mountStableSlots(player);
   pets.forEach((pet,index)=>{

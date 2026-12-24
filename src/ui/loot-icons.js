@@ -14,13 +14,16 @@ const regionalIcons=new Set([
   'sa-giap-hach', 'sa-thiet', 'tan', 'thanh-lien-tu', 'thanh-nhiet-dan',
   'tho-san-tuyet-lam', 'thuy-tuc-nang', 'ti-doc-dan', 'trieu-ngoc', 'truc-bi',
   'tu-linh-huong', 'tung-moc-tam', 'vay-con-to', 'vay-hoa-thach', 'vay-lam-ngoc',
-  'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
+  'vet-song-con', 'vo-hai-loa', 'loi-van-thiet', 'tang-kiem-thiet', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
   'tuyet-vi-mao', 'bang-tam-ti', 'han-tru-bi',
 ]);
 
 const extraIcons = new Set([
   "tan-trang-kiem-pho",
   "tan-quyen-kiem-vuc",
+  "tan-quyen-tang-kiem",
+  "tan-quyen-loi-tran",
+  "tan-quyen-tho-cuong",
   "hac-bi-kip-vu-ho",
   "tung-moc-chi-tuy",
   "dai-hoi-xuan-dan",
@@ -50,7 +53,7 @@ const extraIcons = new Set([
   "loc-bi-kip-van-bo"
 ]);
 // Nguyên liệu Đan Phòng mới (Rừng Tuyết mở rộng) có icon riêng trong assets/ui/alchemy.
-const alchemyIcons = new Set(['tuyet-lien','bang-tam','tru-dam']);
+const alchemyIcons = new Set(['tuyet-lien','bang-tam','tru-dam','loi-tuy','tinh-kim','tinh-moc','tinh-thuy','tinh-hoa','tinh-tho']);
 const dailyMaterials = new Map([
   ['alchemy:core', 'core'], ['alchemy:frost', 'frost'], ['alchemy:herb', 'herb'], ['herb', 'herb'],
   ...['linh-thach', 'linh-thiet', 'cuc-linh-tuy', 'thuc-an-linh-thu', 'phu-ho-ren', 'root-fragment'].map(id => [id, id])

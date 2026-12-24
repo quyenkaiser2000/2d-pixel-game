@@ -4,6 +4,7 @@ import {equipmentItems,equipmentMaterials,bagMaxSize,bagBaseSize} from '../src/c
 import {forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {studyPlans,learnedPlanKey} from '../src/characters/collections.js';
 import {spiritRoots} from '../src/characters/spirit-roots.js';
+import {daoBarId} from '../src/characters/dao-co.js';
 import {foundationTier,cultivationTiers,mortalTier} from '../src/characters/cultivation-tiers.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {masteryThresholds,swordPassives} from '../src/skills/sword-study.js';
@@ -36,7 +37,7 @@ export function grantTrial(saved,command) {
     p.tier=selected;
     c.progress=1;
     init.rootTiers={};
-    init.rootProgress=fill(p.spiritRoots.rootIds,1);
+    init.rootProgress={...fill(p.spiritRoots.rootIds,1),[daoBarId]:1};
   }
   if (apply('artifacts')) {
     const list=item?artifacts.filter(a=>a.id===item):artifacts;

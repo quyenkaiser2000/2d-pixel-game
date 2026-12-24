@@ -213,7 +213,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
       if (pending && !await pending) return;
       if (forgeRequest) await forgeRequest.catch(()=>{});
       if (!control || blocked) return;
-      if (['start','boost','advance','gather','select-root','select-primary-root','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','awaken-root','unlock-root','awaken-convergence'].includes(action) && !await save()) return;
+      if (['start','boost','advance','gather','select-root','select-primary-root','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','awaken-root','unlock-root','fuse-root','carve-pattern','raise-root','awaken-convergence'].includes(action) && !await save()) return;
       const sentAt=Date.now();
       try {
         const result=await boundRequest('play','POST',{action,...details});

@@ -67,6 +67,21 @@ const forms = new Map([
   ['kim-cuong-tran-kiem', pair(
     ['Địa Chấn', 'Giáng trúng hai mục tiêu nhận thêm 15 Kiếm Ý.', 'multiple', 15],
     ['Trấn Tâm', 'Giáng trúng đích hoàn 7 chân khí.', 'first', 7])],
+  ['kiem-quang-phan-hoa', pair(
+    ['Quần Ảnh', 'Trúng hai mục tiêu khác nhau nhận thêm 14 Kiếm Ý.', 'multiple', 14],
+    ['Tụ Quang', 'Chủ kiếm hoặc kiếm ảnh đầu tiên trúng đích hoàn 7 chân khí.', 'first', 7])],
+  ['ban-menh-phi-kiem', pair(
+    ['Kiếm Linh', 'Nhát đầu tiên trúng đích nhận thêm 14 Kiếm Ý.', 'first', 14],
+    ['Dưỡng Kiếm', 'Nhát đầu tiên trúng đích hoàn 8 chân khí.', 'first', 8])],
+  ['chu-thien-kiem-tran', pair(
+    ['Chu Thiên', 'Đánh trúng hai mục tiêu nhận thêm 16 Kiếm Ý.', 'multiple', 16],
+    ['Tuần Hoàn', 'Nhịp trúng đầu tiên hoàn 8 chân khí.', 'first', 8])],
+  ['kiem-cuong-bat-hoai', pair(
+    ['Cương Mãnh', 'Đỡ được đòn đầu tiên nhận thêm 14 Kiếm Ý.', 'first', 14],
+    ['Cương Nhu', 'Đỡ được đòn đầu tiên hoàn 8 chân khí.', 'first', 8])],
+  ['nhat-kiem-khai-thien', pair(
+    ['Phá Thiên', 'Chém trúng hai mục tiêu nhận thêm 20 Kiếm Ý.', 'multiple', 20],
+    ['Hồi Nguyên', 'Chém trúng đích hoàn 10 chân khí.', 'first', 10])],
   ['van-kiem-quy-tong', pair(
     ['Thiên Trụ', 'Thần kiếm mạnh hơn 20%, bốn đợt phi kiếm yếu đi 20%.'],
     ['Kiếm Vũ', 'Bốn đợt phi kiếm mạnh hơn 35%, thần kiếm yếu đi 20%.'])],

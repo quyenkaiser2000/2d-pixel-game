@@ -62,6 +62,27 @@ test('Dược Cốc cho hái Linh thảo trước khi mở ấn, kiểm tra vị
   assert.equal(herbs(),before+1);
 });
 
+test('Luyện đan mang theo người có thể hỏng: mất nguyên liệu, thu hồi một nửa, không ra đan',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('luyen-dan-da-ngoai',player=>{
+    Object.assign(player.equipment.materials,{'lien-tam-chau':2,'truc-bi':2,'trieu-ngoc':1});
+    player.cultivation.initiation.alchemy.materials.herb=6;
+  },{spiritRoots:{awakened:true,rootIds:['kim']},cultivation:{initiation:{element:'kim',learned:true}}});
+  let roll=.99;
+  t.mock.method(Math,'random',()=>roll);
+  const brew=id=>store.loot(who.hash,who.tab,{action:'brew',id,revision:who.read().revision});
+  const left=()=>{const {player}=restorePlayer(who.read().progress),{materials}=player.equipment;
+    return [player.cultivation.initiation.alchemy.materials.herb,materials['lien-tam-chau']??0,materials['dai-hoi-xuan-dan']??0];};
+  const failed=await brew('dai-hoi-xuan-dan');
+  assert.deepEqual([failed.status,failed.result.gifts,failed.result.brewed],[200,[],{success:false,count:0,refund:{herb:1}}]);
+  assert.deepEqual(left(),[4,1,0]);
+  // Bùa chỉ ghép vật liệu nên luôn thành.
+  assert.equal((await brew('hoi-tong-phu')).result.brewed.success,true);
+  roll=.6;
+  assert.deepEqual((await brew('dai-hoi-xuan-dan')).result.brewed,{success:true,count:1,refund:{}});
+  assert.deepEqual(left(),[1,0,1]);
+});
+
 test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất qua nuôi cấp và tiến hóa',async t=>{
   const {store,playerAccount}=await fixture(t);
   const who=await playerAccount('nguoi-nuoi-hac',({equipment})=>{
@@ -476,6 +497,7 @@ test('Hạ quái vùng trả về đồ vừa rơi để báo người chơi, h�
 
 test('Rương Hàn Băng Huyền Thú và dơi trả về đồ của từng người đã vào lượt để báo và tự nhận',async t=>{
   const {store,db,playerAccount}=await fixture(t);
+  t.mock.method(Math,'random',()=>0);
   const who=await playerAccount('vao_bi_canh'), outsider=await playerAccount('ngoai_bi_canh');
   const at=Date.UTC(2026,11,11,4,0,0);
   db.prepare('insert into dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)').run('run-1',null,'dong-bang-mach',at+3_600_000);
@@ -521,6 +543,7 @@ test('Đổi Vây Lam Ngọc bằng ấn săn tại quầy, chỉ nhận một l
 
 test('Côn Tổ ghi đóng góp, chỉ cấp Ấn Săn Côn theo lượt đủ điều kiện và không ghi trùng',async t=>{
   const {store,playerAccount}=await fixture(t);
+  t.mock.method(Math,'random',()=>0);
   const a=await playerAccount('san_con_dat'),b=await playerAccount('san_con_thieu');
   const state={lifeId:'con-1',hp:0},at=Date.now(),defeats=[{lifeId:state.lifeId,at}];
   const batches=[{lifeId:state.lifeId,entries:[{accountId:a.id,damage:160},{accountId:b.id,damage:159}]}];
@@ -622,8 +645,34 @@ test('Bí cảnh dùng chung ba rương, thưởng lần đầu từng độ kh�
   assert.equal(await clear(2,4,start+60000),65);
 });
 
+test('Boss bí cảnh rơi Tinh theo tỷ lệ của độ khó, chỉ khi đã Trúc Cơ',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  let roll=0;
+  t.mock.method(Math,'random',()=>roll);
+  const now=Date.UTC(2026,11,11,6);
+  const {id}=await playerAccount('tinh_ngu_hanh'), {id:low}=await playerAccount('luyen_khi',undefined,{tier:'luyen-khi-9'});
+  async function clear(dungeon,mode,who,day) {
+    const run=`${dungeon}-${mode}-${who}-${day}`, at=now+day*86400000;
+    db.prepare('insert into dungeon_runs(id,dungeon_id,expires_at) values (?,?,?)').run(run,dungeon,at+1000);
+    db.prepare('insert into dungeon_rules values(?,?,1,1)').run(run,mode);
+    db.prepare('insert into dungeon_run_members(run_id,account_id,entered_at) values(?,?,?)').run(run,who,at);
+    const [{gifts}]=await store.settleIceDungeon(run,[who],at);
+    return gifts.filter(g=>/alchemy:(tinh-|loi-tuy)/.test(g.id)).map(g=>[g.id.slice(8),g.count]);
+  }
+  for (const [day,[dungeon,gift,counts]] of [['van-moc','tinh-moc',[3,4,5]],['xich-diem','tinh-hoa',[3,4,5]],['dong-bang-mach','tinh-thuy',[3,4,5]],
+    ['kiem-trung','tinh-kim',[3,4,5]],['thien-loi','loi-tuy',[4,6,9]]].entries()) {
+    for (const mode of [0,1,2]) assert.deepEqual(await clear(dungeon,mode,id,day),[[gift,counts[mode]]],dungeon);
+  }
+  assert.deepEqual(await clear('van-moc',0,low,0),[]);
+  // Cùng một lần quay 60: Thường (50%) trượt, Khó (65%) và Cực hạn (80%) trúng.
+  roll=.6;
+  assert.deepEqual([await clear('kiem-trung',0,id,10),await clear('kiem-trung',1,id,11),await clear('kiem-trung',2,id,12)],
+    [[],[['tinh-kim',4]],[['tinh-kim',5]]]);
+});
+
 test('Ba bí cảnh mới dùng chung hạn mức với Băng Mạch và chỉ nhận một lần mỗi lượt',async t=>{
   const {store,db,playerAccount}=await fixture(t);
+  t.mock.method(Math,'random',()=>0);
   const {id}=await playerAccount('ba_bi_canh');
   const now=Date.UTC(2026,11,11,6);
   for(const [dungeon,item,amount] of [['van-moc','lien-tam-chau',35],['xich-diem','dung-hoa-tam',40],
@@ -668,6 +717,7 @@ test('Rời sớm mất một lượt, không nhận rương và không trừ ha
 
 test('Thú Triều · mỗi mốc 2 lượt mỗi ngày, chống nhận trùng và mở lại qua ngày',async t=>{
   const {store,playerAccount}=await fixture(t);
+  t.mock.method(Math,'random',()=>.99);
   const {id}=await playerAccount('tide-participant');
   const now=Date.parse('2026-03-02T22:00:00+07:00');
   for(const source of ['tide-wave-1','tide-wave-2','tran-uyen-thu-trieu','tide-top']){

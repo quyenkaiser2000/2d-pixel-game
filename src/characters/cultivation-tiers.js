@@ -32,14 +32,31 @@ export const qiRefiningMaxLevel = 9;
 export const mortalTier = tier('pham-nhan', 'pham-nhan', 0, 'Phàm Nhân', [100, 60, 100, 10, 3], 100);
 // Viên Mãn không phải một tầng để tu: nhân vật ở đây khi mọi Linh căn đều tầng 9 và đầy Tu vi.
 export const perfectedTier = tier('luyen-khi-vien-man', 'luyen-khi', 10, 'Luyện Khí Viên Mãn', [1240, 360, 145, 124, 28], 200000);
-export const foundationTier = tier('truc-co-1', 'truc-co', 1, 'Trúc Cơ tầng 1', [2250, 540, 160, 235, 40], null);
+
+// Trúc Cơ: mọi hành đã nhập vào một Đạo Cơ nên chỉ còn một tầng chung. Mốc 1, 4, 7 là đầu mỗi kỳ, bậc 10 là Đại Viên Mãn, 11 là Giả Đan.
+const foundationStats = [
+  [2250, 540, 160, 235, 40], [2410, 570, 164, 251, 41], [2580, 600, 168, 269, 43],
+  [3040, 675, 172, 317, 46], [3250, 710, 176, 340, 47], [3480, 750, 180, 363, 49],
+  [4110, 850, 184, 429, 52], [4390, 890, 188, 459, 54], [4700, 940, 192, 491, 56],
+  [5170, 1010, 196, 540, 58], [5950, 1120, 200, 621, 62]
+];
+const foundationQi = [400000, 500000, 600000, 800000, 1000000, 1200000, 1500000, 1800000, 2200000, 3000000, null];
+export const foundationMaxLevel = foundationStats.length;
+export const foundationTiers = Object.freeze(foundationStats.map((stats, index) => {
+  const level = index + 1;
+  const [id, label] = level === 11 ? ['gia-dan', 'Giả Đan'] : level === 10 ? ['truc-co-vien-man', 'Trúc Cơ Đại Viên Mãn']
+    : [`truc-co-${level}`, `Trúc Cơ tầng ${level}`];
+  return tier(id, 'truc-co', level, label, stats, foundationQi[index]);
+}));
+export const foundationTier = foundationTiers[0];
+export const falseCoreTier = foundationTiers.at(-1);
 
 export const qiRefiningTiers = Object.freeze(qiRefiningPhases.flatMap(({label, firstLevel, stats}) => stats.map((values, index) => {
   const level = firstLevel + index;
   return tier(`luyen-khi-${level}`, 'luyen-khi', level, `Luyện Khí ${label} · tầng ${level}`, values, qiRefiningRequirements[level - 1]);
 })));
 
-export const cultivationTiers = Object.freeze([...qiRefiningTiers, perfectedTier, foundationTier]);
+export const cultivationTiers = Object.freeze([...qiRefiningTiers, perfectedTier, ...foundationTiers]);
 
 // Bản lưu cũ có Luyện Khí tầng 10; nay tầng 9 là tầng cuối.
 export const legacyTierIds = Object.freeze({'luyen-khi-10':'luyen-khi-9'});

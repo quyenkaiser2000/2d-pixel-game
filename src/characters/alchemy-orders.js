@@ -10,7 +10,7 @@ export const formulas=[
   {id:'ngung-than',name:'Ngưng Thần Đan',price:20,costs:{herb:4,core:1,'bang-tam':1},chance:.72,xp:8,effect:'study',
     description:'Mẻ kế tiếp +20–50% kinh nghiệm nghề, kể cả khi thất bại.'},
   {id:'thanh-tam',name:'Thanh Tâm Đan',price:30,costs:{herb:5,frost:2,'tru-dam':1},chance:.65,xp:12,effect:'focus',
-    description:'Mẻ kế tiếp +4–10 điểm % luyện thành, tối đa 97%.'}
+    description:'Mẻ kế tiếp +4–10 điểm % luyện thành, không vượt mức tối đa của loại đan.'}
 ];
 
 const count=n=>Number.isSafeInteger(n)&&n>0?n:0;

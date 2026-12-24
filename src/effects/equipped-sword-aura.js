@@ -135,7 +135,22 @@ function signature(ctx,visual,length,time,reduced,level) {
       polygon(ctx,i%2?enamel:light,[[5,-.9],[i%2?6.4:8,0],[5,.9]]);
     }
     ctx.restore();
-  } else if(motif==='storm') {
+  } else if(motif==='origin') {
+    // Năm đốm linh quang của năm hành nối nhau xoay quanh thân kiếm.
+    ['#ffd75e','#5ce08a','#4fb8ff','#ff6a4a','#d99a4e'].forEach((color,i)=>{
+      const angle=phase*.9+turn*i/5;
+      glint(ctx,length*(.3+.14*i),6.2*Math.sin(angle),1.5+.5*Math.cos(angle),color);
+    });
+  } else if(motif==='tomb') {
+    // Tàn ảnh của những thanh kiếm đã chôn bay song song thân kiếm.
+    for(let i=0;i<(reduced?1:2);i++) {
+      const age=reduced ? .5 : cycle(time*.5+i/2), side=i?-1:1;
+      const u=length*(.3+.5*age), v=side*(6.5+Math.sin(phase+i));
+      ctx.globalAlpha=alpha*Math.sin(age*Math.PI);
+      polygon(ctx,light,[[u-5,v-.9],[u+4,v-.7],[u+7,v],[u+4,v+.7],[u-5,v+.9]]);
+      polygon(ctx,'#eafffa',[[u-6.2,v-2],[u-5,v-2],[u-5,v+2],[u-6.2,v+2]]);
+    }
+  } else if(motif==='storm'||motif==='thunder') {
     const offset=1.1*Math.sin(phase*3);
     ctx.beginPath();
     ctx.moveTo(length*.22,0);

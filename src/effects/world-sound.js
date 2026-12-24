@@ -4,6 +4,7 @@ import {huntSpecies} from '../maps/regional-hunts.js';
 // Boss: tiếng gầm và tiếng chiêu theo loài.
 const bosses={
   'van-moc':{roar:'roar-tree',blow:'boss-poison'}, 'xich-diem':{roar:'roar-ape',blow:'boss-fire'}, 'thien-loi':{roar:'roar-dragon',blow:'boss-thunder'},
+  'kiem-trung':{roar:'roar-beast',blow:'boss-slam',rate:.7}, 'hau-tho-thach-quan':{roar:'roar-tree',blow:'boss-slam',rate:.72},
   'ice-boss':{roar:'roar-beast',blow:'boss-ice'}, 'kun-boss':{roar:'roar-whale',blow:'boss-water'}, wolf:{roar:'roar-beast',blow:'boss-swipe',rate:1.22}
 };
 const plainKinds=new Set(['bite','swipe','swim','pounce']);

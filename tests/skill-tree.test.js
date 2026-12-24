@@ -61,12 +61,13 @@ test('Đường nối chỉ trỏ tới nút cùng cây và chiêu tiền đề 
   }
 });
 
-test('Thể Tu, Phù Tu khóa; chiêu chưa khai mở cần Trúc Cơ', () => {
+test('Thể Tu, Phù Tu khóa; năm võ kỹ Trúc Cơ chơi được và chỉ thử từ Trúc Cơ', () => {
   assert.deepEqual(cultivationPaths.filter(path => !path.open).map(path => path.id), ['the-tu', 'phu-tu']);
   assert.deepEqual(skillTreeFor('the-tu'), []);
-  for (const node of skillTreeNodes('kiem-tu').filter(node => node.status === 'sealed')) {
-    assert.equal(node.realm, 'Trúc Cơ', node.id);
-    assert.ok(node.gate > 10, node.id);
+  const nodes = new Map(skillTreeNodes('kiem-tu').map(node => [node.id, node]));
+  for (const id of ['kiem-quang-phan-hoa', 'ban-menh-phi-kiem', 'chu-thien-kiem-tran', 'kiem-cuong-bat-hoai', 'nhat-kiem-khai-thien']) {
+    assert.equal(nodes.get(id).status, 'live', id);
+    assert.ok(nodes.get(id).gate > 10, id);
   }
 });
 

@@ -25,7 +25,7 @@ export const cultivationPaths = Object.freeze([
   Object.freeze({id:'phu-tu', name:'Phù Tu', open:false, note:'Chưa khai mở.'})
 ]);
 
-// status: live = chơi được, designed = đã thiết kế đủ (sword-designs.js), planned = mới có tên, sealed = cảnh giới chưa khai mở.
+// status: live = chơi được, designed = đã thiết kế đủ (sword-designs.js), planned = mới có tên.
 // requires: nút đi trước (vẽ đường nối). order: thứ tự phẩm để kiểm đường nối không đi ngược.
 function place(id, name, status, requires, profile, extra = {}) {
   return Object.freeze({id, name, status, requires:Object.freeze(requires), profile, rank:profile.rank,
@@ -41,8 +41,6 @@ const plannedRank = level => level <= 2 ? ['hoang', 1] : level <= 4 ? ['hoang', 
   : level <= 8 ? ['huyen', 1] : level === 9 ? ['huyen', 2] : ['huyen', 3];
 const planned = (id, name, level, requires = [], rank = plannedRank(level)) =>
   place(id, name, 'planned', requires, manualProfile(rank[0], rank[1], level, level + 2, level + 4));
-// Chiêu của cảnh giới chưa mở: Địa giai, ngưỡng Trúc Cơ.
-const sealed = (id, name) => place(id, name, 'sealed', [], manualProfile('dia', 1, 11, 15, 20), {realm:'Trúc Cơ'});
 const designed = id => {
   const item = swordDesigns.find(entry => entry.id === id);
   return place(item.id, item.name, 'designed', [], item.profile, {design:item});
@@ -65,7 +63,7 @@ export const swordTree = Object.freeze([
     planned('luu-van-tam-diep', 'Lưu Vân Tam Điệp', 4, ['tang-phong-bo']),
     planned('nhat-tuyen-doan-giang', 'Nhất Tuyến Đoạn Giang', 9, ['nhat-kiem-cach-the'], ['huyen', 3]),
     planned('phan-quang-hoa-anh', 'Phân Quang Hóa Ảnh', 10, ['nhat-tuyen-doan-giang'], ['dia', 1]),
-    sealed('kiem-quang-phan-hoa', 'Kiếm Quang Phân Hóa'),
+    node('kiem-quang-phan-hoa', 'Kiếm Quang Phân Hóa'),
     ...daoNodes('anh'),
     ...designsFor('kiem-thuat')
   ]),
@@ -77,7 +75,7 @@ export const swordTree = Object.freeze([
     planned('truy-hon-kiem', 'Truy Hồn Kiếm', 6, ['linh-kiem-ho-than'], ['huyen', 2]),
     node('van-kiem-quy-tong', 'Vạn Kiếm Quy Tông', ['ngu-kiem-phi-hong']),
     planned('kiem-ha-bon-luu', 'Kiếm Hà Bôn Lưu', 9, ['truy-hon-kiem'], ['huyen', 3]),
-    sealed('ban-menh-phi-kiem', 'Bản Mệnh Phi Kiếm'),
+    node('ban-menh-phi-kiem', 'Bản Mệnh Phi Kiếm'),
     ...daoNodes('khi'),
     ...designsFor('ngu-kiem')
   ]),
@@ -88,7 +86,7 @@ export const swordTree = Object.freeze([
     node('kiem-dan-tinh-ha', 'Kiếm Dẫn Tinh Hà', ['luong-nghi-hoi-kiem']),
     planned('tu-tuong-kiem-tran', 'Tứ Tượng Kiếm Trận', 8, ['kiem-vuc'], ['huyen', 3]),
     planned('bat-quai-me-tung-tran', 'Bát Quái Mê Tung Trận', 10, ['tu-tuong-kiem-tran'], ['dia', 1]),
-    sealed('chu-thien-kiem-tran', 'Chu Thiên Kiếm Trận'),
+    node('chu-thien-kiem-tran', 'Chu Thiên Kiếm Trận'),
     ...designsFor('kiem-tran')
   ]),
   branch('ho-kiem', 'Hộ Kiếm', 'Phòng thủ, phản đòn', [
@@ -97,7 +95,7 @@ export const swordTree = Object.freeze([
     planned('hoanh-kiem-doan-luu', 'Hoành Kiếm Đoạn Lưu', 5, ['phan-phong-thuc'], ['huyen', 1]),
     planned('kiem-tam-bat-dong', 'Kiếm Tâm Bất Động', 7, ['hoanh-kiem-doan-luu'], ['huyen', 2]),
     planned('kiem-cuong-phan-chan', 'Kiếm Cương Phản Chấn', 10, ['kiem-tam-bat-dong']),
-    sealed('kiem-cuong-bat-hoai', 'Kiếm Cương Bất Hoại'),
+    node('kiem-cuong-bat-hoai', 'Kiếm Cương Bất Hoại'),
     ...daoNodes('cuong'),
     ...designsFor('ho-kiem')
   ]),
@@ -106,7 +104,7 @@ export const swordTree = Object.freeze([
     node('thien-kiem-tram', 'Thiên Kiếm Trảm', ['ngu-kiem-phi-hong']),
     node('thien-kiem-liet-dia', 'Thiên Kiếm Liệt Địa', ['thien-kiem-tram']),
     planned('kiem-pha-thuong-khung', 'Kiếm Phá Thương Khung', 12, ['thien-kiem-liet-dia'], ['dia', 2]),
-    sealed('nhat-kiem-khai-thien', 'Nhất Kiếm Khai Thiên'),
+    node('nhat-kiem-khai-thien', 'Nhất Kiếm Khai Thiên'),
     ...designsFor('trong-kiem')
   ]),
   branch('ky-ngo', 'Kỳ Ngộ', 'Chiêu từ thủ lĩnh và khám phá', [
@@ -115,7 +113,7 @@ export const swordTree = Object.freeze([
     planned('hoa-lien-kiem', 'Hỏa Liên Kiếm', 7),
     ...designsFor('ky-ngo')
   ]),
-  branch('tam-phap', 'Tâm Pháp', 'Thụ động, 3 ô', [
+  branch('tam-phap', 'Tâm Pháp', 'Thụ động, 3 ô, Trúc Cơ mở ô thứ 4', [
     ...swordPassives.map(({id, name}) => node(id, name)),
     planned('phong-nhan', 'Phong Nhận', 3),
     planned('hau-phat-che-nhan', 'Hậu Phát Chế Nhân', 4),
@@ -125,7 +123,6 @@ export const swordTree = Object.freeze([
     planned('quy-nhat-kiem-y', 'Quy Nhất Kiếm Ý', 7),
     planned('kiem-tam-thong-minh', 'Kiếm Tâm Thông Minh', 8),
     planned('vo-nga-kiem-y', 'Vô Ngã Kiếm Ý', 10),
-    sealed('o-tam-phap-4', 'Ô tâm pháp thứ 4'),
     ...designsFor('tam-phap')
   ])
 ]);

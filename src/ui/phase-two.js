@@ -1,5 +1,5 @@
 import {getSpiritRoot} from '../characters/spirit-roots.js';
-import {poolCultivationPerSecond} from '../characters/intro-cultivation.js';
+import {daoBarId, inFoundation} from '../characters/dao-co.js';
 
 const storageKey='luyen-kiem:controls-v2';
 const read=()=>{try{return JSON.parse(localStorage.getItem(storageKey))??{};}catch{return {};}};
@@ -84,29 +84,37 @@ export function bindHuntSettings(camps,onChange) {
       const list=huntChoices();
       if (!list.length) return;
       const distance=([x,y])=>Math.hypot(hero.x-x,hero.y-y);
-      const [x,y]=list.filter(c=>select.value==='nearest'||select.value===c.id)
+      // Boss ngoài đồng chỉ săn khi người chơi tự chọn.
+      const [x,y]=list.filter(c=>select.value==='nearest' ? !c.field : select.value===c.id)
         .flatMap(c=>c.points).sort((a,b)=>distance(a)-distance(b))[0]??[hero.x,hero.y];
       return {x,y,radius:Number(find('hunt-range').value),priority:find('hunt-priority').value,heal:Number(find('hunt-heal').value)};
     }
   };
 }
 
-export function showRetreatReport(player,elapsed,left,openDialog) {
+// Thanh đã nhận: từng Linh căn ở Luyện Khí, tu vi của tầng hoặc hành đang dung hợp ở Trúc Cơ.
+export function retreatBar(player,element) {
+  if (element===daoBarId) return player.tier.label;
+  const name=getSpiritRoot(element)?.name;
+  if (!name) return '';
+  return inFoundation(player) ? 'Dung hợp hành '+name : 'Linh căn '+name;
+}
+
+export function showRetreatReport(player,{ms,element,from,to},left,openDialog) {
   const dialog=document.createElement('dialog');
   dialog.id='retreat-report';
   dialog.className='hud-dialog';
   const duration=ms=>Math.floor(ms/60000)+' phút '+Math.floor(ms/1000)%60+' giây';
   const percent=n=>(100*n).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%';
-  const {progress,initiation}=player.cultivation;
-  const gain=Math.min(progress,elapsed/1000*poolCultivationPerSecond);
-  const root=getSpiritRoot(initiation.element)?.name??'';
+  const full=!(to<1);
+  const fusing=inFoundation(player) && element!==daoBarId;
   dialog.innerHTML=`<form method="dialog">
     <small>LINH TRÌ · NHẬP ĐỊNH</small><h2>Tu luyện offline</h2>
-    <p>Linh căn ${root} · ${duration(elapsed)}</p>
-    <strong>+${percent(gain)} tu vi</strong>
-    <progress value="${progress}" max="1"></progress>
-    <p>${percent(progress-gain)} → ${percent(progress)}</p>
-    <p>${progress===1?'Đã đầy tu vi. Mở Tu Vi để kiểm tra điều kiện tiến tầng.<br>':''}Thời gian còn lại hôm nay ${duration(left)}</p>
+    <p>${retreatBar(player,element)} · ${duration(ms)}</p>
+    <strong>+${percent(to-from)} ${fusing?'dung hợp':'tu vi'}</strong>
+    <progress value="${to}" max="1"></progress>
+    <p>${percent(from)} → ${percent(to)}</p>
+    <p>${full?(fusing?'Dung hợp đã xong. Hành này đã nhập vào Đạo Cơ.':'Đã đầy tu vi. Mở Tu Vi để kiểm tra điều kiện tiến tầng.')+'<br>':''}Thời gian còn lại hôm nay ${duration(left)}</p>
     <button class="appearance-equip" autofocus>Tiếp tục</button></form>`;
   document.body.append(dialog);
   dialog.onclose=()=>dialog.remove();

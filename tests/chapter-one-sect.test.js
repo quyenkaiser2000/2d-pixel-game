@@ -255,7 +255,7 @@ test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhi�
   assert.equal(player.tier.realmId,'truc-co');
   assert.equal(player.cultivation.breakthroughCount,1);
   assert.equal(player.cultivation.breakthroughPills,0);
-  assert.equal(canCultivateTier(player),false);
+  assert.equal(canCultivateTier(player),true);
 });
 
 test('Tốc độ Linh Trì đồng nhất theo phần trăm ở Luyện Khí', () => {

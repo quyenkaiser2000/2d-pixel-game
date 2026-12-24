@@ -37,14 +37,17 @@ import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
-import {leavePool, settleRetreat, remaining} from './characters/offline-retreat.js';
-import {featureLevels, milestones, realmLevel} from './characters/realm.js';
+import {claimRetreat, leavePool, remaining} from './characters/offline-retreat.js';
+import {featureLevels, maxRealmLevel, milestoneLevels, milestones, realmLevel} from './characters/realm.js';
+import {carvePattern, daoBarId, daoGrade, fusionOf, fusionShare, heartTrial, inFoundation, pendingPatterns} from './characters/dao-co.js';
+import {settleFusion, startFusion} from './characters/dao-fusion.js';
+import {raiseRootGrade} from './characters/root-grade.js';
 import {choosePills,showRiteResult} from './ui/advance.js';
 import { advancePreview,advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
-import {failureTime,foundationGather,prepareRite,releaseTime} from './effects/breakthrough.js';
+import {failureTime,gatherTime,prepareRite,releaseTime} from './effects/breakthrough.js';
 import { heardHit, loadBank, playCombatCue, setEar, unlockCombatAudio } from './effects/combat-sound.js';
 import {createWorldSound} from './effects/world-sound.js';
 import {music} from './engine/music.js';
@@ -206,9 +209,10 @@ function projectOnlinePractice() {
   if (!player || !onlinePractice?.view.active) return;
   const {view,at}=onlinePractice;
   const elapsed=Math.max(0,(performance.now()-at)/1000);
-  const {progress,stoneTime}=cultivationTick(view.progress,view.stoneTime,elapsed,view.inPool,view.rootCount);
+  const {progress,stoneTime}=cultivationTick(view.progress,view.stoneTime,elapsed,view.inPool,view.barSeconds);
   player.cultivation.progress=progress;
   player.cultivation.initiation.rootProgress[view.element]=progress;
+  growFusion();
   player.cultivation.initiation.stoneTime=stoneTime;
   if (player.cultivation.progress===1 && !checkingFull) {
     checkingFull=true;
@@ -216,9 +220,21 @@ function projectOnlinePractice() {
   }
 }
 
-let lastRetreat=0;
+// Hành đang dung hợp mạnh dần theo thanh của nó: cứ thêm một phần trăm thì tính lại chỉ số.
+let shownFusion;
+function growFusion() {
+  const fusing=fusionOf(player)?.id;
+  const shown=fusing && fusing+fusionShare(player,fusing);
+  if (shown===shownFusion) return;
+  shownFusion=shown;
+  if (liveHero?.player!==player) return;
+  refreshPlayerStats(liveHero);
+  refreshHeroHud();
+}
+
+let lastRetreat;
 function applyOnlinePractice(view) {
-  if (view?.offlineMs) lastRetreat=view.offlineMs;
+  if (view?.offline?.ms) lastRetreat=view.offline;
   if (!view) return;
   const wasPracticing = onlinePractice?.view.active;
   onlinePractice={view,at:performance.now()};
@@ -236,11 +252,16 @@ function applyOnlinePractice(view) {
   });
   cultivation.breakthroughPills=view.pills;
   cultivation.initiation.rootFailures=view.rootFailures??{};
+  if (view.daoCo) cultivation.initiation.daoCo=view.daoCo;
+  else delete cultivation.initiation.daoCo;
+  if (view.rootGrades) cultivation.initiation.rootGrades=view.rootGrades;
+  else delete cultivation.initiation.rootGrades;
   if (view.foundationFailures > 0) cultivation.initiation.foundationFailures=view.foundationFailures;
   else delete cultivation.initiation.foundationFailures;
   // Tầng từng Linh căn quyết định chỉ số, nên tính lại khi máy chủ báo đổi tầng hay cảnh giới.
   const tier=cultivationTiers.find(candidate=>candidate.id===view.tierId) ?? (view.tierId===mortalTier.id ? mortalTier : undefined);
-  const layers=JSON.stringify(view.rootTiers ?? {});
+  const fusing=view.daoCo?.fusion?.id;
+  const layers=JSON.stringify([view.rootTiers ?? {},view.daoCo,view.rootGrades,view.spiritRoots?.rootIds,fusing && Math.floor((view.roots[fusing] ?? 0)*100)]);
   if ((tier && tier!==player.tier) || layers!==onlineRootLayers) {
     if (tier) player.tier=tier;
     if (liveHero?.player===player) {
@@ -251,6 +272,7 @@ function applyOnlinePractice(view) {
   onlineRootLayers=layers;
   if (view.balance!==undefined) player.currency.linhThach=view.balance;
   if (view.reason) showStatus(view.reason);
+  if (view.fused) announceFusion(view.fused);
   if (wasPracticing && !view.active && view.progress === 1 && liveHero?.cultivationIntent) {
     liveHero.cultivationIntent = false;
     game?.stopMeditation();
@@ -274,9 +296,16 @@ function isCultivating() {
     game?.meditationReady() && canCultivateTier(liveHero.player));
 }
 
+function announceFusion(id) {
+  const name=getSpiritRoot(id).name;
+  showStatus(`Hành ${name} đã nhập trọn vào Đạo Cơ · Đạo Cơ ${daoGrade(player)}.`);
+  hud.onChapterProgress();
+}
+
 function canAdvanceHere() {
-  // Lên Luyện Khí tầng 1 và đột phá Trúc Cơ đều phải ở trong Linh Trì.
-  return canPracticeAdvance(liveHero.player) && (practiceAdvancePlan(liveHero.player)?.kind === 'root' || atCultivationSeat());
+  // Lên Luyện Khí tầng 1, đột phá Trúc Cơ và ngưng Giả Đan phải ở trong Linh Trì.
+  const plan = practiceAdvancePlan(liveHero.player);
+  return canPracticeAdvance(liveHero.player) && (plan.kind === 'root' || (plan.kind === 'layer' && !plan.falseCore) || atCultivationSeat());
 }
 
 const seat = bindQuietSeat(quietSeatDialog, openDialog, {
@@ -311,6 +340,21 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     if (liveHero.meditating) game.stopMeditation();
     if (game.toggleMeditation()) liveHero.cultivationIntent = true;
   },
+  // Tâm Ma: trận với bóng của chính mình trước cửa ải Trúc Cơ, vào từ bảng Tu Vi khi ở Linh Trì.
+  async faceHeart() {
+    const trial=heartTrial(player);
+    if (!trial || !tower || tower.active || pendingMap || !liveHero?.hp) return;
+    if (activeMap!==retreatMapId) {
+      showStatus('Hãy đến Linh Trì để đối diện Tâm Ma.');
+      return;
+    }
+    quietSeatDialog.close();
+    autoCombat.interrupt();
+    game.cancelRun();
+    game.stopMeditation();
+    const result=await tower.startTrial(trial.level,true);
+    if (!result.ok) hud.showStatus(result.message);
+  },
   async boost(count) {
     if (!isCultivating() || !atCultivationSeat() || accounts.forging()) return;
     if (onlineAccount) await accounts.play('boost',{count});
@@ -320,7 +364,8 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     if (advancingCultivation || !liveHero || !canAdvanceHere()) return;
     const hero = liveHero;
     const plan = practiceAdvancePlan(hero.player);
-    const breakthrough = plan.kind === 'foundation';
+    const layer = plan.kind === 'layer';
+    const breakthrough = plan.kind === 'foundation' || Boolean(plan.falseCore);
     const choice=plan.kind==='first'?undefined:await choosePills(hero.player,plan,protect);
     if (plan.kind!=='first' && (!choice || liveHero!==hero || !quietSeatDialog.open || !canAdvanceHere())) return;
     protect=!!choice?.guardQuality;
@@ -328,7 +373,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     if (!preview) return;
     const rootName = getSpiritRoot(plan.element)?.name;
     const beforeStats={...hero.player.stats};
-    const promotion = breakthrough ? 'Đột phá Trúc Cơ' : plan.kind === 'root' ? `Linh căn ${rootName} lên tầng ${plan.next.level}` : 'Tiến tầng';
+    const promotion = plan.falseCore ? 'Ngưng Giả Đan' : breakthrough ? 'Đột phá Trúc Cơ' : layer ? `Lên ${plan.next.label}` : plan.kind === 'root' ? `Linh căn ${rootName} lên tầng ${plan.next.level}` : 'Tiến tầng';
     advancingCultivation = true;
     quietSeatDialog.close();
     game.cancelRun?.();
@@ -338,13 +383,13 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     prepareRite(stage);
     hero.cultivationRite = {phase:'gather', start:performance.now(), stage};
     if (!reducedEffects.matches) {
-      if ([4,7,11].includes(stage) && activeMap===retreatMapId) riteNotice.dataset.rite='gather';
+      if (milestoneLevels.includes(stage) && stage!==10 && activeMap===retreatMapId) riteNotice.dataset.rite='gather';
       playCombatCue(breakthrough?'rite-storm':'rite-gather');
     }
     const wait = ms => new Promise(resolve => setTimeout(resolve, reducedEffects.matches ? Math.min(ms, 100) : ms));
     let advanced = false, failed = false, reason;
     try {
-      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect,choice}) : null, wait(breakthrough ? foundationGather : 950)]);
+      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect,choice}) : null, wait(gatherTime(stage))]);
       if (liveHero !== hero) return;
       if (onlineAccount) {
         reason = result?.reason;
@@ -355,13 +400,14 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
           player.tier = tier;
           refreshPlayerStats(hero);
           preview=result.preview??preview;
-          failed = result.outcome === 'breakthrough-failed' || result.outcome==='root-failed';
+          failed = failedOutcomes.has(result.outcome);
           advanced = !failed;
         }
       } else {
         const outcome = advanceFromPractice(hero, atCultivationSeat(), {protect,choice});
         advanced = outcome === 'advanced' || outcome === 'breakthrough';
-        failed = outcome === 'breakthrough-failed' || outcome==='root-failed';
+        failed = failedOutcomes.has(outcome);
+        if (outcome==='layer-failed') reason=`${promotion} thất bại · Tu vi còn ${formatCultivationPercent(player.cultivation.initiation.rootProgress[daoBarId])} · Lần sau +5% tỷ lệ thành công.`;
         if (outcome==='root-failed') reason='Tiến tầng thất bại · Còn 90% tu vi · Lần sau +5% tỷ lệ thành công.';
         if (outcome==='breakthrough-failed') reason = protect && plan.protection?.owned > 0
           ? 'Đột phá Trúc Cơ thất bại. Hộ Mạch Đan đã giữ nguyên Tu vi.'
@@ -381,7 +427,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
           if (!breakthrough && riteNotice.dataset.rite) riteNotice.dataset.rite='minor';
           playCombatCue(breakthrough?'rite-bell':'bao-thanh-lien');
         }
-        setText(riteNotice, breakthrough ? 'Đột Phá · Trúc Cơ' : stage===4 ? 'Luyện Khí · Trung kỳ' : stage===7 ? 'Luyện Khí · Hậu kỳ' : `${promotion} thành công`);
+        setText(riteNotice, plan.falseCore ? 'Ngưng Kết · Giả Đan' : breakthrough ? 'Đột Phá · Trúc Cơ' : layer ? plan.next.label : stage===4 ? 'Luyện Khí · Trung kỳ' : stage===7 ? 'Luyện Khí · Hậu kỳ' : `${promotion} thành công`);
         hud.onChapterProgress();
         await wait(releaseTime(stage));
       } else if (failed) {
@@ -389,7 +435,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
         game.stopMeditation();
         hero.cultivationRite={phase:'failure',stage,start:performance.now()};
         riteNotice.dataset.rite='failure';
-        setText(riteNotice,breakthrough?'Trúc Cơ · Đột phá thất bại':'Tiến tầng thất bại · Tu vi còn 90%');
+        setText(riteNotice,plan.falseCore?'Giả Đan · Ngưng kết thất bại':breakthrough?'Trúc Cơ · Đột phá thất bại':'Tiến tầng thất bại · Tu vi còn 90%');
         if (!reducedEffects.matches) playCombatCue('rite-storm');
         await wait(failureTime);
       }
@@ -405,13 +451,14 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
           : reason ?? 'Chưa thể tiến tầng. Kiểm tra điều kiện tu luyện và kết nối rồi thử lại.';
         setText(document.querySelector('#cultivation-result'), message);
         if ((advanced || failed) && quietSeatDialog.open && plan.kind!=='first') {
-          showRiteResult(plan,preview,advanced,player.cultivation.progress,beforeStats,player.stats);
+          showRiteResult(plan,preview,advanced,layer ? player.cultivation.initiation.rootProgress[daoBarId] : player.cultivation.progress,beforeStats,player.stats);
         }
       }
     }
   }
 });
 let advancingCultivation = false;
+const failedOutcomes = new Set(['breakthrough-failed','root-failed','layer-failed']);
 const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
 const characterCreationDialog = document.querySelector('#character-creation-dialog');
@@ -683,8 +730,9 @@ function syncCraftRewards(result) {
   rewards.scan(player, items.map(item => item.id));
 }
 
-function applyForgeSave({equipment, currency, result}) {
+function applyForgeSave({equipment, currency, medicine, result}) {
   player.equipment = equipment;
+  if (medicine) Object.assign(player.cultivation.initiation.alchemy.materials, medicine);
   player.currency = currency;
   syncCraftRewards(result);
   refreshForgedEquipment();
@@ -734,6 +782,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
     itemWorkspace.open('exchange',exchange.counter==='tide'?'tide':exchange.cost.id==='bang-mach-tinh-hach'?'ice':'other',exchange.id);
   },
   online:()=>Boolean(onlineAccount),
+  openCultivation() {
+    featureDialog.close();
+    openCultivationSheet();
+  },
   choosingRoot:()=>Boolean(firstRootRite),
   async chooseFirstRoot(element) {
     const start = firstRootRite;
@@ -755,6 +807,45 @@ const showFeature = bindFeatureDialog(featureDialog, {
     if (!awakenConvergence(player)) return false;
     savePlayerData('spirit-roots',player,player.spiritRoots);
     return true;
+  },
+  // Dung hợp hành mới vào Đạo Cơ khi đã Trúc Cơ.
+  async fuseRoot(element) {
+    if (!liveHero || pendingMap || liveHero.hp <= 0) return false;
+    if (isCultivating()) {
+      showStatus('Dừng vận công rồi mới dung hợp được.');
+      return false;
+    }
+    if (onlineAccount) {
+      if (!(await accounts.play('fuse-root',{element}))?.changed) return false;
+    } else {
+      if (!startFusion(player,element)) return false;
+      savePlayerData('spirit-roots',player,player.spiritRoots);
+      refreshPlayerStats(liveHero);
+      refreshHeroHud();
+      persistProgress();
+    }
+    hud.onChapterProgress();
+    return true;
+  },
+  async carvePattern(pattern,index) {
+    if (!liveHero || pendingMap || liveHero.hp <= 0) return false;
+    if (onlineAccount) return Boolean((await accounts.play('carve-pattern',{pattern,index}))?.changed);
+    if (!carvePattern(player,pattern,index)) return false;
+    refreshPlayerStats(liveHero);
+    refreshHeroHud();
+    persistProgress();
+    return true;
+  },
+  // Nâng bậc một Linh căn từ Trúc Cơ. Trả về 'raised', 'failed' hoặc false.
+  async raiseRoot(element) {
+    if (!liveHero || pendingMap || liveHero.hp <= 0) return false;
+    if (onlineAccount) return (await accounts.play('raise-root',{element}))?.raised ?? false;
+    const outcome=raiseRootGrade(player,element);
+    if (!outcome) return false;
+    refreshPlayerStats(liveHero);
+    refreshHeroHud();
+    persistProgress();
+    return outcome;
   },
   async unlockRoot(element) {
     if (!liveHero || pendingMap || isCultivating() || liveHero.hp <= 0) return false;
@@ -1072,13 +1163,22 @@ let liveHero;
 let liveCombatPower;
 let saveProgressNow = () => {};
 
+// Nút Đạo Cơ chỉ có từ Trúc Cơ, kèm số đường Đạo Văn chưa khắc.
+const daoCoButton = document.querySelector('#dao-co-button'), daoCoPending = daoCoButton.querySelector('[data-dao-pending]');
+function showDaoCoShortcut() {
+  daoCoButton.hidden = !inFoundation(player);
+  const pending = daoCoButton.hidden ? 0 : pendingPatterns(player);
+  daoCoPending.hidden = !pending;
+  setText(daoCoPending, pending);
+}
+
 function showHero(hero, combatPower, noticeOptions) {
   const {name, cultivationPath, tier, stats, cultivation} = hero.player;
   if (liveHero && liveHero !== hero && liveHero.player === hero.player) {
     hero.qi = Math.min(liveHero.qi, stats.maxQi);
   }
   if (liveHero===hero && hero.previousRealm!==undefined && realmLevel(hero.player.tier)>hero.previousRealm &&
-      [4,7,10,11].includes(realmLevel(hero.player.tier))) {
+      milestoneLevels.includes(realmLevel(hero.player.tier))) {
     showStatus(milestones[realmLevel(hero.player.tier)]);
   }
   hero.previousRealm=realmLevel(hero.player.tier);
@@ -1108,6 +1208,7 @@ function showHero(hero, combatPower, noticeOptions) {
   }
   showSkillHotbar(hero);
   showCultivation(cultivation);
+  showDaoCoShortcut();
   if (quietSeatDialog.open) {
     seat.render();
     const level=realmLevel(player.tier);
@@ -1115,10 +1216,10 @@ function showHero(hero, combatPower, noticeOptions) {
     const seconds=Math.ceil(left/1000);
     const clock=Math.floor(seconds/60)+' phút '+seconds%60+' giây';
     setText(document.querySelector('#realm-now'),milestones[level]);
-    setText(document.querySelector('#realm-next'),level===11 ? 'Đã đạt giới hạn phiên bản' :
+    setText(document.querySelector('#realm-next'),level===maxRealmLevel ? 'Đã đạt giới hạn phiên bản' :
       (level<9 ? 'LK'+(level+1)+' · ' : level===9 ? 'Viên Mãn · ' : '')+milestones[level+1]);
-    setText(document.querySelector('#realm-offline'),level>0 && level<10 ?
-      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat/1000)+' giây. ' : '')+
+    setText(document.querySelector('#realm-offline'),level>0 && canCultivateTier(player) ?
+      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat.ms/1000)+' giây. ' : '')+
       'Offline còn '+clock+' · 60 phút/ngày, đặt lại 0h Việt Nam. Thoát khi đang vận công ở Linh Trì để tu ở tốc độ cơ bản. Dừng khi đầy, không dùng đá.' : '');
   }
   showPowerNotice(combatPower, noticeOptions);
@@ -1344,6 +1445,7 @@ const hud = {
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng Tu Vi để tiến tầng' :
       allCultivationRootsFull(player) ? 'Tất cả Linh căn đã đầy Tu vi · Kiểm tra điều kiện tiến tầng' :
+        player.tier.realmId==='truc-co' ? 'Tu vi đã đầy · Mở bảng Tu Vi để xem điều kiện tiến tầng' :
         'Linh căn đang luyện đã đầy · Mở Tu Vi để chọn căn khác');
     persistProgress();
     // Viên Mãn comes from the final tick, without an advance button.
@@ -1827,7 +1929,8 @@ function openCultivationSheet() {
 document.querySelector('#open-cultivation-hud').addEventListener('click', openCultivationSheet);
 
 const advanceMessages = {
-  'max-tier': 'Đã đến mốc Trúc Cơ tầng 1 của bản thử.',
+  'max-tier': 'Đã tới Giả Đan, cảnh giới cao nhất hiện tại.',
+  'layer-failed': 'Tiến tầng thất bại. Tu vi còn 90%, lần sau +5% tỷ lệ thành công.',
   'need-progress': 'Cần đạt 100% tu vi để tiến cảnh.',
   'need-stability': 'Cần hoàn thành bài ổn định căn cơ.',
   'need-story': 'Cần hoàn thành mốc chính tuyến trước khi đột phá.',
@@ -1881,7 +1984,12 @@ progressionDebugDialog = bindProgressionDebug({
     if (!tier || !applyPlayerTier(liveHero, tier)) return false;
     player.cultivation.progress = 0;
     const level = tier === mortalTier ? 0 : Math.min(9, tier.level);
-    player.cultivation.initiation.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, tier === perfectedTier ? 1 : 0]));
+    player.cultivation.initiation.rootProgress = {...Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, tier === perfectedTier ? 1 : 0])),...(tier.realmId === 'truc-co' && {[daoBarId]:0})};
+    if (tier.realmId === 'truc-co') player.cultivation.initiation.element = daoBarId;
+    else {
+      delete player.cultivation.initiation.daoCo;
+      if (!player.spiritRoots.rootIds.includes(player.cultivation.initiation.element)) player.cultivation.initiation.element = player.spiritRoots.primaryId;
+    }
     player.cultivation.initiation.rootTiers = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, level]));
     if (tier === perfectedTier) player.cultivation.progress = 1;
     refreshPlayerStats(liveHero);
@@ -1891,7 +1999,13 @@ progressionDebugDialog = bindProgressionDebug({
   },
   setProgress(progress) {
     player.cultivation.progress = Math.min(1, Math.max(0, progress));
-    player.cultivation.initiation.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id,player.cultivation.progress]));
+    if (player.tier.realmId === 'truc-co') {
+      // Chỉ đặt thanh đang chọn: Đạo Cơ hoặc hành đang dung hợp.
+      player.cultivation.initiation.rootProgress[player.cultivation.initiation.element] = player.cultivation.progress;
+      const fused = settleFusion(player);
+      if (fused) announceFusion(fused);
+      refreshPlayerStats(liveHero);
+    } else player.cultivation.initiation.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id,player.cultivation.progress]));
     if (player.tier.realmId === 'luyen-khi') {
       player.tier = qiRefiningRealm(player);
       refreshPlayerStats(liveHero);
@@ -1912,7 +2026,8 @@ progressionDebugDialog = bindProgressionDebug({
         const level = player.tier.realmId === 'truc-co' ? 9 : Math.min(9, player.tier.level);
         const full = player.tier === perfectedTier ? 1 : 0;
         player.cultivation.progress = full;
-        player.cultivation.initiation.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, full]));
+        player.cultivation.initiation.rootProgress = {...Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, full])),...(player.tier.realmId === 'truc-co' && {[daoBarId]:0})};
+        if (player.tier.realmId === 'truc-co') player.cultivation.initiation.element = daoBarId;
         player.cultivation.initiation.rootTiers = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, level]));
         refreshPlayerStats(liveHero);
       }
@@ -2920,6 +3035,12 @@ function tick(now, simulationOnly = false) {
       syncCraneCapture();
       syncMountSupportButton();
       if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
+        const fused=settleFusion(player);
+        growFusion();
+        if (fused) {
+          announceFusion(fused);
+          saveGuestJourney();
+        }
         if (player.cultivation.progress === 1) {
           game.stopMeditation();
           liveHero.cultivationIntent = false;
@@ -3400,7 +3521,7 @@ async function guideToItemPoint(point, hunt) {
   if (point.map!==activeMap && !await travelToMap(point.map)) return;
   if (!game) return;
   if (hunt) {
-    const radius=huntLeash+26;
+    const radius=(hunt.aggro??huntLeash)+26;
     const candidates=hunt.points.flatMap(([x,y])=>Array.from({length:12},(_,index)=>({
       x:Math.round(x+radius*Math.cos(index*Math.PI/6)),y:Math.round(y+radius*Math.sin(index*Math.PI/6))
     }))).filter(({x,y})=>game.world.canWalk(x,y) &&
@@ -3450,7 +3571,7 @@ function showItemInteraction() {
 async function goToMaterial({page,id,shop,...options}){
   if(!liveHero||pendingMap||!liveHero.hp||playBlocked||tower?.active)return;
   const destination=page==='smith'?'enhancement':page==='refine'?'craft':page;
-  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','tower','market','site','hunt','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
+  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','spirit-roots','tower','market','site','hunt','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
   closeItemDetail();
   for(const dialog of [featureDialog,quietSeatDialog,alchemistDialog,itemDialog])if(dialog.open)dialog.close();
   itemWorkspace.close();
@@ -3526,7 +3647,7 @@ const activityLoot={
   rewards:filter=>itemWorkspace.open('rewards',filter),
   exchange:filter=>itemWorkspace.open('exchange',filter)
 };
-bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...activityLoot,sources:['ice-bat','ice-boss','van-moc','xich-diem','thien-loi'],filter:'ice'});
+bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...activityLoot,sources:['ice-bat','ice-boss','van-moc','xich-diem','thien-loi','kiem-trung'],filter:'ice'});
 bindLootPanel(document.querySelector('[data-loot-kun]'),{...activityLoot,sources:['kun-boss'],filter:'boss'});
 // Quái vùng tự trả đồ vào túi. Gói không nhận được vẫn còn trong Thưởng chờ nhận.
 const huntClaims=[];
@@ -3931,10 +4052,11 @@ accounts.init().then(async ({account, offline}) => {
         refreshQuestTracker();
       }
     }));
-    const elapsed=settleRetreat(player,Date.now());
-    if (elapsed!==undefined) {
+    const retreat=claimRetreat(player,Date.now());
+    if (retreat) {
+      settleFusion(player);
       savePlayerData('journey',player,{...guest,...snapshotPlayer(player)});
-      lastRetreat=elapsed;
+      if (retreat.ms) lastRetreat=retreat;
     }
   } else if (account) {
     onlineAccount = account;

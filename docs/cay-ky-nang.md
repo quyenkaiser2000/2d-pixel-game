@@ -4,10 +4,11 @@
 
 ## 1. Tình trạng triển khai
 
-- Kiếm Tu có **22 võ kỹ**, **15 tâm pháp**, 5 bậc thông thạo (0/15/60/150/300 điểm), 2 Biến thức mỗi võ kỹ ở 60 điểm và 3 Tuyệt kỹ dùng 100 Kiếm Ý.
-- Mỗi bộ có 8 ô võ kỹ (ô 1 cố định Kiếm Khí), 3 ô tâm pháp và một lựa chọn Kiếm Đạo. Người chơi lưu được 3 bộ độc lập.
+- Kiếm Tu có **27 võ kỹ** (5 võ kỹ Trúc Cơ), **15 tâm pháp**, 5 bậc thông thạo (0/15/60/150/300 điểm), 2 Biến thức mỗi võ kỹ ở 60 điểm và 3 Tuyệt kỹ dùng 100 Kiếm Ý.
+- Mỗi bộ có 8 ô võ kỹ (ô 1 cố định Kiếm Khí), 3 ô tâm pháp (4 ô từ Trúc Cơ) và một lựa chọn Kiếm Đạo. Người chơi lưu được 3 bộ độc lập.
 - [Kiếm Khí, Kiếm Ảnh và Kiếm Cương](../src/skills/sword-dao.js) có các mốc Luyện Khí tầng 4, tầng 7, thử luyện ở Viên Mãn và võ kỹ cuối ở Trúc Cơ tầng 1.
 - **Cây kỹ năng** cho xem đường học và lọc theo Kiếm Đạo. **Kiếm phổ** hiển thị bí kíp, thông thạo và Biến thức. **Bộ chiêu** cho chọn Kiếm Đạo, xếp võ kỹ và tâm pháp.
+- Năm võ kỹ Trúc Cơ học từ Tàn Quyển hoặc Tâm Ma, không thuộc Kiếm Đạo nào. Xem [bảng võ kỹ Trúc Cơ](../README.md#trúc-cơ-và-đạo-cơ).
 
 ## 2. Cấu trúc cây
 

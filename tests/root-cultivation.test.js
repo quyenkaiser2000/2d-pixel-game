@@ -90,7 +90,7 @@ test('Thiên phú trong giao tranh lấy tầng thật của từng căn', () =>
   assert.equal('rootLayers' in JSON.parse(JSON.stringify(snapshotPlayer(player))).spiritRoots, false);
 });
 
-test('Trúc Cơ cần mọi căn tầng 9 đầy Tu vi và một Trúc Cơ Đan, tỷ lệ giảm theo số căn', () => {
+test('Trúc Cơ cần mọi căn tầng 9 đầy Tu vi và một Trúc Cơ Đan, tỷ lệ như nhau với mọi số căn', () => {
   const lagging = cultivator({kim:[9, 1], moc:[8, 1]}, {foundationPills:1}).player;
   assert.equal(lagging.tier.id, 'luyen-khi-9');
   assert.equal(practiceAdvancePlan(lagging).kind, 'foundation');
@@ -102,8 +102,8 @@ test('Trúc Cơ cần mọi căn tầng 9 đầy Tu vi và một Trúc Cơ Đan,
   assert.equal(canPracticeAdvance(ready), true);
   const odds = ['kim', 'moc', 'thuy', 'hoa', 'tho'].map((_, index, ids) =>
     foundationChance(cultivator(allFull(ids.slice(0, index + 1))).player).total);
-  assert.deepEqual(odds, [.85, .70, .55, .42, .30]);
-  assert.equal(foundationChance(cultivator(allFull(['kim', 'moc', 'thuy', 'hoa', 'tho']), {convergence:true}).player).total, .4);
+  assert.deepEqual(odds, [.70, .70, .70, .70, .70]);
+  assert.ok(Math.abs(foundationChance(cultivator(allFull(['kim', 'moc', 'thuy', 'hoa', 'tho']), {convergence:true}).player).total - .8) < 1e-9);
 });
 
 test('Đột phá thất bại tụt Tu vi, Hộ Mạch Đan giữ nguyên, lần sau dễ hơn', () => {
@@ -129,7 +129,7 @@ test('Đột phá thất bại tụt Tu vi, Hộ Mạch Đan giữ nguyên, lầ
   assert.equal(foundationChance(player).persistence, .15);
 });
 
-test('Lên Trúc Cơ gộp Linh căn thành Đạo Cơ: chỉ số theo căn, không tu riêng, không mở thêm căn', () => {
+test('Lên Trúc Cơ gộp Linh căn thành Đạo Cơ: chỉ số theo căn, không tu riêng, giữ Mảnh dư', () => {
   const hero = cultivator(allFull(['kim', 'tho']), {foundationPills:1, extra:{rootFragments:4, foundationFailures:2}});
   const {player} = hero;
   const before = calculateCombatPower(player.stats);
@@ -138,11 +138,13 @@ test('Lên Trúc Cơ gộp Linh căn thành Đạo Cơ: chỉ số theo căn, kh
   assert.equal(player.cultivation.breakthroughCount, 1);
   assert.equal(player.cultivation.breakthroughPills, 0);
   assert.equal(player.cultivation.initiation.foundationFailures, undefined);
-  assert.equal(player.cultivation.initiation.rootFragments, 0);
-  assert.equal(player.currency.linhThach, 4);
+  assert.equal(player.cultivation.initiation.rootFragments, 4);
+  assert.equal(player.currency.linhThach, 0);
+  assert.deepEqual(player.cultivation.initiation.rootProgress, {'dao-co':0});
+  assert.equal(player.cultivation.initiation.element, 'dao-co');
   assert.ok(calculateCombatPower(player.stats) > before * 1.6);
   assert.equal(selectCultivationElement(player, 'tho'), false);
-  assert.equal(practiceAdvancePlan(player), undefined);
+  assert.equal(practiceAdvancePlan(player).kind, 'layer');
   player.cultivation.initiation.rootFragments = 3;
   assert.equal(unlockSpiritRoot(player, 'moc'), false);
 

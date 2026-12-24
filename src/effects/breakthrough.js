@@ -1,8 +1,14 @@
+import {milestoneLevels} from '../characters/realm.js';
+
 // The gameplay clock owns the rite. Rendering never decides its outcome.
 export const failureTime=1650;
 export const foundationGather=2100;
 export const foundationRelease=3500;
-export const releaseTime=stage=>stage===11?foundationRelease:stage===10?2600:stage===7?1850:stage===4?1550:950;
+// Mốc lớn của Trúc Cơ dùng cảnh Long Vân vàng, các tầng ở giữa dùng cảnh sen nở.
+const look=stage=>stage<11?stage:milestoneLevels.includes(stage)?11:10;
+export const gatherTime=stage=>look(stage)===11?foundationGather:950;
+export const releaseTime=level=>releaseByLook(look(level));
+const releaseByLook=stage=>stage===11?foundationRelease:stage===10?2600:stage===7?1850:stage===4?1550:950;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const tau=2*Math.PI;
@@ -12,8 +18,9 @@ const paths={
   dragon:'effects/ban-long-vuc-dragon-front',
   ...Object.fromEntries(['bud','half','lotus','stream','mote','shock'].map(n=>[n,'ui/ngu-hanh/'+n]))
 };
-export function prepareRite(stage) {
+export function prepareRite(level) {
   if (typeof Image==='undefined') return;
+  const stage=look(level);
   const names=stage===11?['dragon','shock']:stage===10?['bud','half','lotus']:stage===7?['ice']:['leaf'];
   for (const name of [...names,'stream','mote']) {
     if (art[name]) continue;
@@ -25,7 +32,7 @@ export function prepareRite(stage) {
 
 export function riteFrame(rite,now,reduced) {
   if (!rite) return;
-  const {stage}=rite;
+  const stage=look(rite.stage);
   const gather=rite.phase==='gather', failed=rite.phase==='failure';
   const age=Math.max(0,now-rite.start/1000);
   const duration=(failed?failureTime:gather?(stage===11?foundationGather:950):releaseTime(stage))/1000;

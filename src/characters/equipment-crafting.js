@@ -12,6 +12,7 @@ import {
 const gradeWeights = [65, 30, 5];
 export const maxBatchSize = 99;
 const salePrices = {ha:5, trung:10, thuong:20, cuc:40};
+const rankSaleFactor = {hoang:1, huyen:2};
 export const refinementCosts = Object.freeze({frost:3, [refinementMaterialId]:1});
 const hoangForgeRules = [
   {gradeId:'ha', baseChance:90, id:'tung-moc-chi-tuy', label:'Tùng Mộc Chi Tủy', bonus:10},
@@ -26,6 +27,21 @@ const forgeRules = new Map(hoangForgeRules.map(({baseChance, ...details}) => {
 }));
 
 export const forgeBoosters = Object.freeze(Array.from(forgeRules.values(), ({booster}) => booster));
+// Đồ Huyền cấp rèn khó như bộ Hoàng cấp cao nhất và dùng chung vật phẩm trợ rèn.
+forgeRules.set('huyen-cuc', forgeRules.get('hoang-cuc'));
+
+// Tinh của năm hành nằm ở kho Đan Phòng, công thức rèn ghi mã `alchemy:` như phần thưởng.
+const medicine = 'alchemy:';
+function pocketOf(player, id) {
+  return id.startsWith(medicine)
+    ? [player.cultivation?.initiation?.alchemy?.materials ?? {}, id.slice(medicine.length)]
+    : [player.equipment.materials, id];
+}
+
+export function materialStock(player, id) {
+  const [pocket, key] = pocketOf(player, id);
+  return pocket[key] ?? 0;
+}
 
 export function addCraftMaterials(equipment, materials) {
   for (const [id, amount] of Object.entries(materials)) {
@@ -75,7 +91,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   const usingBooster = useBooster && canUseBooster;
   const boosterBonus = usingBooster ? Math.min(booster.bonus, 100 - baseChance) : 0;
   const recipe = refining ? refinementCosts : blueprint.recipe;
-  const protectedId = refining ? refinementMaterialId : blueprint.rareMaterial;
+  const protectedIds = refining ? [refinementMaterialId] : blueprint.rareMaterials;
   const furCount = materials['tuyet-vi-mao'] ?? 0;
   const silkCount = materials['bang-tam-ti'] ?? 0;
   const canUseFur = !refining && furCount > 0 && baseChance + boosterBonus < 100;
@@ -86,16 +102,16 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   const failureCosts = {};
   const protectedCosts = {};
   for (const [id, amount] of Object.entries(recipe)) {
-    if (usingSilk || id === protectedId) protectedCosts[id] = amount;
+    if (usingSilk || protectedIds.includes(id)) protectedCosts[id] = amount;
     else failureCosts[id] = Math.ceil(amount / 2);
   }
   const tierReady=canUseEquipment(player.tier,blueprint) && (!refining || realmAllows(player,'refine'));
-  const canCraft = tierReady && !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
+  const canCraft = tierReady && !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => materialStock(player, id) >= amount);
   if (usingSilk) failureCosts['bang-tam-ti'] = 1;
   // Số lần tối đa theo nguyên liệu (tính như lần nào cũng thành công, tức mức tiêu hao nhiều nhất) và ô trống trong túi.
   const maxBatch = !canCraft ? 0 : Math.min(maxBatchSize, refining ? 1 : bagFreeSlots(player.equipment),
     usingBooster ? boosterCount : Infinity, usingFur ? furCount : Infinity,
-    ...Object.entries(recipe).map(([id, amount]) => Math.floor((materials[id] ?? 0) / amount)));
+    ...Object.entries(recipe).map(([id, amount]) => Math.floor(materialStock(player, id) / amount)));
   return {
     chance, maxBatch, baseChance,
     furCount, silkCount, canUseFur, canUseSilk, usingFur, usingSilk,
@@ -127,7 +143,10 @@ export function craftEquipment(player, recipeId, {
   const consumed = {...(item ? recipe : failureCosts)};
   if (preview.usingFur) consumed['tuyet-vi-mao'] = 1;
   if (usingBooster) consumed[booster.id] = 1;
-  for (const [id, amount] of Object.entries(consumed)) equipment.materials[id] -= amount;
+  for (const [id, amount] of Object.entries(consumed)) {
+    const [pocket, key] = pocketOf(player, id);
+    pocket[key] -= amount;
+  }
 
   if (item) {
     let instance;
@@ -187,7 +206,8 @@ export function craftEquipmentBatch(player, recipeId, {count = 1, ...options} = 
 }
 
 export function forgeSalePrice(item) {
-  return getForgeRecipe(item.blueprintId)?.dropOnly ? Math.floor(salePrices[item.gradeId]*.6) : salePrices[item.gradeId];
+  const price = salePrices[item.gradeId] * rankSaleFactor[item.rankId];
+  return getForgeRecipe(item.blueprintId)?.dropOnly ? Math.floor(price*.6) : price;
 }
 
 export function sellForgedItem(player, itemId) {

@@ -9,7 +9,7 @@ function isSkillSlot(slot) {
   return Number.isInteger(slot) && slot >= 1 && slot <= skillSlotCount;
 }
 
-export function createSkillBook(catalog, saved) {
+export function createSkillBook(catalog, saved, {passiveLimit} = {}) {
   const skills = new Map(catalog.map(skill => [skill.id, skill]));
   const learned = new Set(catalog.filter(skill => skill.startsLearned).map(skill => skill.id));
   const fixedSkills = new Map(catalog
@@ -55,7 +55,8 @@ export function createSkillBook(catalog, saved) {
     getSlots:() => slots.slice(),
     setSlots:layout => { slots = normalizeSlots(layout); },
     normalizeSlots,
-    isLearned:hasLearned
+    isLearned:hasLearned,
+    passiveLimit
   });
 
   function canLearn(skill, tier) {

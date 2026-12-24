@@ -22,7 +22,7 @@ const profiles={
 export function swordAimProfile(action) {
   if (Object.hasOwn(profiles,action)) return profiles[action];
   const dao=daoAim(action);
-  if (dao && dao.type!=='self') return {kind:dao.type,range:dao.range,lane:dao.lane};
+  if (dao && dao.type!=='self') return {kind:dao.type,range:dao.range,lane:dao.lane,radius:dao.radius};
 }
 
 const finite = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);

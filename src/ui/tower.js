@@ -522,17 +522,17 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     return section;
   }
 
-  function trialScreen({won,reason,ms,grade,retry}) {
+  function trialScreen({won,reason,ms,grade,retry,heart}) {
     const body=node('section','tt-summary');
     if(!won) body.toggleAttribute('data-defeat',true);
-    body.append(node('div','tt-kicker','Truyền thừa · Kiếm Vực'),
-      node('h2','',won?'Lĩnh ngộ Kiếm Vực · '+grade:'Truyền thừa chưa thành'));
+    body.append(node('div','tt-kicker',heart?'Tâm cảnh · Tâm Ma':'Truyền thừa · Kiếm Vực'),
+      node('h2','',heart?(won?'Đã vượt qua Tâm Ma':'Tâm Ma chưa tan'):won?'Lĩnh ngộ Kiếm Vực · '+grade:'Truyền thừa chưa thành'));
     if(Number.isFinite(ms)) body.append(node('time','',towerTime(ms)));
-    body.append(node('p','',won?'Kiếm Ảnh tan vào thân. Mở bộ chiêu để gán Kiếm Vực vào ô.':reason??''));
-    if(won && grade==='Thượng') body.append(node('p','tt-note','Mở danh hiệu Truyền Nhân Kiếm Vực trong mục Thành tựu.'));
-    if(!won) body.append(node('p','tt-muted','Bí tịch vẫn còn, có thể vào lại ngay.'));
+    body.append(node('p','',heart && won?'Tâm cảnh đã vững, cửa ải kế tiếp đã mở. Đột phá hỏng cũng không phải đấu lại.':won?'Kiếm Ảnh tan vào thân. Mở bộ chiêu để gán Kiếm Vực vào ô.':reason??''));
+    if(won && !heart && grade==='Thượng') body.append(node('p','tt-note','Mở danh hiệu Truyền Nhân Kiếm Vực trong mục Thành tựu.'));
+    if(!won) body.append(node('p','tt-muted',heart?'Không mất gì, có thể đấu lại ngay.':'Bí tịch vẫn còn, có thể vào lại ngay.'));
     const controls=node('div','tt-tools');
-    controls.append(button('Rời truyền thừa',leave));
+    controls.append(button(heart?'Về Linh Trì':'Rời truyền thừa',leave));
     if(!won) controls.append(button('Khiêu chiến lại',retry,'tt-primary'));
     body.append(controls);
     return body;
@@ -574,7 +574,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     stopPreview?.();
     stopPreview=undefined;
     dialog.toggleAttribute('data-result',Boolean(outcome));
-    heading.textContent=outcome?.trial?'Truyền Thừa':'Thông Thiên Tháp';
+    heading.textContent=outcome?.heart?'Tâm Ma':outcome?.trial?'Truyền Thừa':'Thông Thiên Tháp';
     nav.hidden=balance.hidden=Boolean(outcome);
     balance.replaceChildren(icon('points'),node('span','',number.format(tower.points)+' điểm'));
     balance.title='Điểm Thông Thiên';

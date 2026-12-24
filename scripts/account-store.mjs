@@ -7,7 +7,7 @@ import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
-import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
+import {applyPlayAction, newRootActions, ownsPlay, progressActions, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
 import {domainTitle,titleEarned,tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
@@ -211,6 +211,8 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
     if (initiation.rootProgress) rows.push(['tu-luyen', 'roots:' + JSON.stringify(initiation.rootProgress)]);
     if (initiation.rootFailures) rows.push(['tu-luyen', 'rootFailures:' + JSON.stringify(initiation.rootFailures)]);
     if (initiation.foundationFailures) rows.push(['tu-luyen', 'foundationFailures:' + initiation.foundationFailures]);
+    if (initiation.daoCo) rows.push(['tu-luyen', 'daoCo:' + JSON.stringify(initiation.daoCo)]);
+    if (initiation.rootGrades) rows.push(['tu-luyen', 'rootGrades:' + JSON.stringify(initiation.rootGrades)]);
     if (initiation.rootTiers) rows.push(['tu-luyen', 'rootTiers:' + JSON.stringify(initiation.rootTiers)]);
     if (initiation.alchemy) rows.push(['tu-luyen', 'alchemy:' + JSON.stringify(initiation.alchemy)]);
     if (initiation.stoneTime > 0) rows.push(['tu-luyen', `stoneTime:${initiation.stoneTime}`]);
@@ -271,7 +273,7 @@ export function readQuests(rows) {
       if (field === 'learned' || field === 'practiced') initiation[field] = true;
       if (field === 'element') initiation.element = value;
       if (field === 'stoneTime' || field === 'rootFragments' || field === 'foundationFailures') initiation[field] = Number(value);
-      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers' || field === 'rootFailures') {
+      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers' || field === 'rootFailures' || field === 'daoCo' || field === 'rootGrades') {
         try { initiation[field === 'roots' ? 'rootProgress' : field] = JSON.parse(objective.slice(field.length + 1)); }
         catch {}
       }
@@ -555,9 +557,9 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const saved=readAccount(account);
           const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && ['boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
+          const revision=saved.revision+(result.progress && progressActions.has(action)?1:0);
           if (result.progress) writeProgress(account.id,revision,result.progress,{
-            allowRoots:result.view.changed && (action === 'awaken-root' || action === 'unlock-root'),
+            allowRoots:result.view.changed && newRootActions.has(action),
             awaken:action==='awaken-convergence' && result.view.changed,
             selectedRoot:action === 'select-primary-root' && result.view.changed ? result.progress.spiritRoots.primaryId : undefined
           });

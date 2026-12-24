@@ -8,6 +8,8 @@ import { bindForgePanel } from './forge-panel.js';
 import { formatNumber, setText } from './hud.js';
 import { bindSkillsPanel } from './skills-panel.js';
 import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
+import { bindDaoCoPanel } from './dao-co-panel.js';
+import { inFoundation } from '../characters/dao-co.js';
 import { bindAppearancePanel } from './appearance-panel.js';
 import { bindChapterJournal } from './chapter-journal.js';
 import {bindSmithSupplies} from './smith-supplies-panel.js';
@@ -19,7 +21,7 @@ const pageNames = {
   artifacts: 'Pháp Bảo',
   flightGear: 'Pháp Khí',
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', alchemy: 'Đan Phòng', enhancement: 'Rèn đồ',
-  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
+  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', 'dao-co': 'Đạo Cơ', appearance: 'Ngoại trang',
   quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Linh thú'
 };
 
@@ -55,7 +57,21 @@ export function bindFeatureDialog(dialog, actions) {
       const changed = await actions.unlockRoot(element);
       if (changed && dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
       return changed;
-    }
+    },
+    raiseRoot:actions.raiseRoot,
+    openDaoCo(element) { showFeature('dao-co', viewedHero, viewedCombatPower, element); }
+  });
+  const daoCo = bindDaoCoPanel(dialog.querySelector('[data-hud-panel="dao-co"]'), {
+    carve:actions.carvePattern,
+    fuse:actions.fuseRoot,
+    practice:actions.openCultivation,
+    recipe(id) { showFeature('alchemy', viewedHero, viewedCombatPower, {id}); }
+  });
+  // Từ Trúc Cơ, Đạo Cơ và Linh căn đổi qua lại ngay trên đầu bảng.
+  const rootPages = dialog.querySelector('[data-root-pages]');
+  for (const button of rootPages.children) button.addEventListener('click', () => {
+    showFeature(button.dataset.rootPage, viewedHero, viewedCombatPower);
+    dialog.scrollTop = 0;
   });
   const renderCharacter = bindCharacterSheet(dialog.querySelector('[data-hud-panel="character"]'));
   let refreshSheet;
@@ -111,6 +127,8 @@ export function bindFeatureDialog(dialog, actions) {
     dialog.classList.toggle('ink-profile', page === 'character');
     setText(title, pageNames[page]);
     icon.dataset.hudPage = page;
+    rootPages.hidden = !inFoundation(player) || !['spirit-roots', 'dao-co'].includes(page);
+    for (const button of rootPages.children) button.setAttribute('aria-pressed', String(button.dataset.rootPage === page));
     dialog.dataset.appearance = String(page === 'appearance' || page === 'achievements' || page === 'mounts');
     for (const view of views) {
       view.hidden = view.dataset.hudPanel !== page;
@@ -159,13 +177,20 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'achievements') void showAchievements(hero);
     if (page === 'quests') showChapterJournal(player);
     if (page === 'mounts') showMounts(hero,highlight);
+    if (page === 'dao-co') {
+      daoCo.show(player, highlight);
+      refreshSheet = setInterval(() => {
+        if (dialog.open) daoCo.tick();
+        else clearInterval(refreshSheet);
+      }, 1000);
+    }
     if (page === 'spirit-roots') {
       const choosingRoot = actions.choosingRoot();
       const {profile, testing} = choosingRoot ? {profile:player.spiritRoots, testing:false} : actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, canSelectPrimary:actions.canSelectPrimaryRoot(player),
         trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root',
-        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, player:testing ? undefined : player,
-        unlockable:profile.awakened && player.tier.level > 0 && player.tier.realmId !== 'truc-co' && featureUnlocked(player, 'root-unlock')});
+        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, player:testing ? undefined : player, focus:highlight?.id,
+        unlockable:profile.awakened && player.tier.level > 0 && (player.tier.realmId === 'truc-co' || featureUnlocked(player, 'root-unlock'))});
     }
   }
 }

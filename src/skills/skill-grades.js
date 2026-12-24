@@ -52,5 +52,5 @@ export function pointsLabel(points) {
   if (points <= 0) return 'Phàm Nhân';
   const info = [...realmLadder].reverse().find(item => points > item.base) ?? realmLadder[0];
   const level = points - info.base;
-  return level >= 10 ? `${info.name} Viên Mãn` : `${info.name} tầng ${level}`;
+  return level >= 10 ? `${info.name} ${info.id === 'truc-co' ? 'Đại ' : ''}Viên Mãn` : `${info.name} tầng ${level}`;
 }

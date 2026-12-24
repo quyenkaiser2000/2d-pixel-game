@@ -482,7 +482,8 @@ async function mountDuel(t, support, map='lien-vu', deer) {
   const stats = {maxHp:1000, maxQi:60, maxStamina:100, attack:140, defense:0};
   const crane = {id:'hac', tier:4, deployed:true, attributes:{guard:10, life:0},
     skills:['vu-ho','thanh-phong','dan-phong'], support};
-  const y = map==='sa-mac' ? 700 : 970;
+  // Ở Sa Mạc đứng phía nam, ngoài tầm Hậu Thổ Thạch Quân.
+  const y = map==='sa-mac' ? 900 : 970;
   const profiles = {
     attacker:{accountId:1, name:'attacker', stats, learnedSkills:['kiem-vuc'], location:{map,x:1000,y}},
     victim:{accountId:2, name:'victim', stats, crane:deer?undefined:crane, deer, location:{map,x:1040,y}}

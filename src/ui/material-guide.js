@@ -5,6 +5,7 @@ import {previewEnhancement} from '../characters/equipment-enhancement.js';
 import {marketItem} from '../characters/market.js';
 import {materialIcon} from './loot-icons.js';
 import {realmLevel,realmAllows} from '../characters/realm.js';
+import {foundationTiers} from '../characters/cultivation-tiers.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {dungeons,dailyChests} from '../maps/dungeons.js';
 
@@ -62,7 +63,7 @@ function currentPlan(plan,player){
     const view=previewEnhancement(player,plan.id,plan);
     return view?{...plan,name:view.item.name+' +'+view.nextLevel,costs:{...view.costs,'linh-thach':view.stoneCost}}:null;
   }
-  if(['mounts','flightGear','artifacts','furnace'].includes(plan.page)){
+  if(['mounts','flightGear','artifacts','furnace','spirit-roots'].includes(plan.page)){
     const row=recipesFor(player).find(r=>r.page===plan.page&&r.id===plan.id);
     if(!row)return null;
     return {...plan,costs:row.costs,name:row.name+(row.hint?' · '+row.hint:'')};
@@ -142,7 +143,7 @@ export function sourcePicture(row,key,site){
   let url;
   const camp=huntSpecies.get(key);
   if(camp){
-    const sheet=camp.tint||key.startsWith('truc-nha-')?camp.art:key;
+    const sheet=camp.tint||camp.field||key.startsWith('truc-nha-')?camp.art:key;
     if(['han-nha-thu','tuyet-dinh-trung','suong-bi-tru'].includes(sheet)){
       // Six columns of 64 × 48 frames. Center the first frame in a square.
       return frame('npcs/snow-camps/'+sheet+'.png','600% 300%','0 -6.25%',camp.tint);
@@ -158,6 +159,7 @@ export function sourcePicture(row,key,site){
   else if(row?.page==='alchemy'&&pillRecipes.some(p=>p.id===row.id))url='ui/alchemy/'+row.id+'.png';
   else if(row?.page==='furnace')return frame('ui/alchemy/'+row.id+'.webp','800% 100%');
   else if(row?.page==='craft')url='ui/equipment/'+row.visualId+'.png';
+  else if(row?.page==='spirit-roots')url='ui/linh-can/'+row.id+'.png';
   else if(row?.page==='mounts')url='ui/mount-shortcut.png';
   else if(row?.page==='refine'||row?.page==='enhancement')url='ui/forge-shortcut.png';
   else if(['artifacts','flightGear'].includes(row?.page))url='ui/artifacts/'+row.id+'.png';
@@ -182,7 +184,7 @@ export function renderGuide(body,info,player){
     copy.append(sub);row.append(copy);
     if(action){
       const locked=level<minimum;
-      const b=button(locked?(minimum===11?'Trúc Cơ 1':'LK '+minimum):text,()=>api.go(action));
+      const b=button(locked?(minimum>10?foundationTiers[minimum-11].label.replace('tầng ',''):'LK '+minimum):text,()=>api.go(action));
       b.disabled=locked;row.append(b);
     }
     host.append(row);return sub;

@@ -1,4 +1,5 @@
 import { perfectedTier, qiRefiningTier } from './cultivation-tiers.js';
+import { fusionOf } from './dao-co.js';
 
 function root(id, name, role, talent) {
   return Object.freeze({id, name, role, talent:Object.freeze(talent)});
@@ -56,7 +57,7 @@ export function createSpiritRootProfile(saved) {
 
 export function awakenConvergence(player) {
   const profile=player.spiritRoots;
-  if (!profile?.awakened || profile.rootIds.length!==spiritRoots.length || profile.convergenceAwakened) return false;
+  if (!profile?.awakened || profile.rootIds.length!==spiritRoots.length || profile.convergenceAwakened || fusionOf(player)) return false;
   player.setSpiritRootProfile({...profile,convergenceAwakened:true});
   return true;
 }
@@ -93,7 +94,7 @@ export function awakenSpiritRoots(profile, roll = Math.random) {
 export const spiritRootUnlockCost = 3;
 
 export function unlockSpiritRoot(player, id) {
-  // Sau Trúc Cơ, Linh căn đã hợp thành Đạo Cơ nên không mở thêm.
+  // Sau Trúc Cơ, hành mới phải dung hợp vào Đạo Cơ (dao-fusion.js) và tốn hơn.
   if (!getSpiritRoot(id) || player.tier.realmId === 'pham-nhan' || player.tier.realmId === 'truc-co' || !player.spiritRoots.awakened ||
       player.spiritRoots.rootIds.includes(id)) return false;
   const practice = player.cultivation.initiation;

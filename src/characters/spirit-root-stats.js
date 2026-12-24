@@ -1,4 +1,6 @@
-import { foundationTier, mortalTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
+import { applyPatterns, fusionShare, inFoundation as foundation } from './dao-co.js';
+import { mortalTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
+import { rootGradeOf } from './root-grade.js';
 
 export const rootStatKeys = Object.freeze(['maxHp', 'maxQi', 'maxStamina', 'attack', 'defense']);
 
@@ -19,27 +21,28 @@ export const rootStatWeights = Object.freeze({
 export const realmStatShare = .8;
 export const rootStatShare = .2;
 export const convergenceFoundationBonus = .1;
+// Mỗi bậc Linh căn cộng thêm 5% phần riêng của chính hành đó, bậc Thiên là +20%.
+export const rootGradeStatBonus = .05;
 
 const statsOf = tier => tier.stats;
 
 export function rootLayer(player, id) {
   if (player.tier === mortalTier) return 0;
-  if (player.tier.realmId === 'truc-co') return qiRefiningMaxLevel;
+  // Hành đang dung hợp vào Đạo Cơ mạnh dần theo thanh dung hợp, chưa có tầng riêng.
+  if (foundation(player)) return qiRefiningMaxLevel * fusionShare(player, id);
   const stored = player.cultivation?.initiation?.rootTiers?.[id];
   return Number.isInteger(stored) ? Math.max(1, Math.min(qiRefiningMaxLevel, stored)) : Math.max(1, Math.min(qiRefiningMaxLevel, player.tier.level));
 }
 
-const foundation = player => player.tier.realmId === 'truc-co';
-
 function layerTable(player, layer) {
-  if (foundation(player)) return statsOf(foundationTier);
+  if (foundation(player)) return statsOf(player.tier);
   return layer > 0 ? statsOf(qiRefiningTier(layer)) : statsOf(mortalTier);
 }
 
 // Phần tăng thêm so với Phàm Nhân của một bảng chỉ số.
 const gain = (table, key) => Math.max(0, table[key] - statsOf(mortalTier)[key]);
 
-// Phần Cảnh giới: theo tầng cao nhất mà nhân vật đã đạt (hoặc Trúc Cơ).
+// Phần Cảnh giới: theo tầng cao nhất mà nhân vật đã đạt, ở Trúc Cơ là tầng Đạo Cơ.
 export function realmStatContribution(player) {
   const ids = player.spiritRoots?.awakened ? player.spiritRoots.rootIds : [];
   const layer = ids.length ? Math.max(...ids.map(id => rootLayer(player, id))) : 0;
@@ -53,8 +56,8 @@ export function rootStatContributions(player) {
   const profile = player.spiritRoots;
   if (!profile?.awakened) return [];
   const converged = foundation(player) && profile.convergenceAwakened === true;
-  const share = rootStatShare * (converged ? 1 + convergenceFoundationBonus : 1);
   return profile.rootIds.map(id => {
+    const share = rootStatShare * (converged ? 1 + convergenceFoundationBonus : 1) * (foundation(player) ? fusionShare(player, id) * (1 + rootGradeStatBonus * rootGradeOf(player, id)) : 1);
     const layer = rootLayer(player, id);
     const table = layerTable(player, layer);
     const stats = Object.fromEntries(rootStatKeys.map(key =>
@@ -71,5 +74,5 @@ export function cultivationBaseStats(player) {
   for (const {stats:extra} of [realmStatContribution(player), ...rootStatContributions(player)]) {
     for (const key of rootStatKeys) stats[key] += extra[key];
   }
-  return stats;
+  return foundation(player) ? applyPatterns(stats, player.cultivation?.initiation?.daoCo?.patterns) : stats;
 }

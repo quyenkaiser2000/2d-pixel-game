@@ -2,7 +2,8 @@ const sources={
   'dong-bang-mach':()=>import('./dong-bang-mach/terrain.js'),
   'thien-loi':()=>import('./thien-loi/terrain.js'),
   'xich-diem':()=>import('./xich-diem/terrain.js'),
-  'van-moc':()=>import('./van-moc/terrain.js')
+  'van-moc':()=>import('./van-moc/terrain.js'),
+  'kiem-trung':()=>import('./kiem-trung/terrain.js')
 };
 function surface(w,h){
   const canvas=new OffscreenCanvas(w,h);

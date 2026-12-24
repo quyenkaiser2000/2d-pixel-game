@@ -1,4 +1,5 @@
-import {practiceCultivation,poolCultivationPerSecond} from './intro-cultivation.js';
+import {barSeconds,practiceCultivation} from './intro-cultivation.js';
+import {canCultivateTier} from '../quests/chapter-one.js';
 import {featureLevels,realmLevel} from './realm.js';
 
 const dayMs=86400000, offset=7*3600000;
@@ -11,10 +12,17 @@ export function remaining(player,now) {
 
 // Only a pool practice session confirmed before leaving can be resumed.
 export function leavePool(player,at) {
-  if (realmLevel(player.tier)<1 || !player.tier.cultivationQi || player.cultivation.progress>=1) return false;
+  if (realmLevel(player.tier)<1 || !canCultivateTier(player) || player.cultivation.progress>=1) return false;
   const realm=player.journeys.realm ??= {kept:Object.keys(featureLevels)};
   realm.retreat={day:dayOf(at),used:quota-remaining(player,at),since:at,element:player.cultivation.initiation.element};
   return true;
+}
+
+// Như settleRetreat, kèm thanh nào đã nhận và nhận từ đâu tới đâu, để bảng báo ghi đúng số của máy chủ.
+export function claimRetreat(player,now) {
+  const {element}=player.cultivation.initiation, from=player.cultivation.progress;
+  const ms=settleRetreat(player,now);
+  return ms===undefined ? undefined : {ms,element,from,to:player.cultivation.progress};
 }
 
 export function settleRetreat(player,now) {
@@ -25,11 +33,11 @@ export function settleRetreat(player,now) {
   const {initiation}=player.cultivation;
   if (element!==initiation.element || since>=now) return 0;
   let gained=0;
-  // One bar takes at most 1000 s, so a partial day and one fresh day suffice.
+  // Mỗi ngày vắng mặt có 60 phút riêng. Thanh Trúc Cơ dài hơn một ngày hạn mức nên có thể gom nhiều ngày, dừng khi đầy một thanh.
   for (let at=since;at<now && player.cultivation.progress<1;) {
     const day=dayOf(at), end=Math.min(now,(day+1)*dayMs-offset);
     const available=remaining(player,at);
-    const ms=Math.min(end-at,available,Math.ceil((1-player.cultivation.progress)*1000/poolCultivationPerSecond));
+    const ms=Math.min(end-at,available,Math.ceil((1-player.cultivation.progress)*1000*barSeconds(player)));
     if (ms>0) {
       const stones=initiation.stoneTime;
       initiation.stoneTime=0;

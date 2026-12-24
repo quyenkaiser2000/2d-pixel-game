@@ -4,7 +4,7 @@ import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardTideScrolls,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
-import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
+import {applyPlayAction, newRootActions, ownsPlay, progressActions, protectCultivation} from './play-session.mjs';
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
 import {readTower,settleTower} from './tower-store.mjs';
 import {socialQuery} from './social.mjs';
@@ -168,9 +168,9 @@ export function openPostgresAccountStore(db) {
         const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
         const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt,details});
         if (result.status!==200 || !result.view) return result;
-        const revision=saved.revision+(result.progress && ['boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
+        const revision=saved.revision+(result.progress && progressActions.has(action)?1:0);
         if (result.progress) await writeProgress(q,account.id,revision,result.progress,{
-          allowRoots:result.view.changed && (action === 'awaken-root' || action === 'unlock-root'),
+          allowRoots:result.view.changed && newRootActions.has(action),
           awaken:action==='awaken-convergence' && result.view.changed,
           selectedRoot:action === 'select-primary-root' && result.view.changed ? result.progress.spiritRoots.primaryId : undefined
         });

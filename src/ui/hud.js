@@ -23,8 +23,10 @@ export function bindCharacterPortrait(panel) {
 
 export const formatNumber = new Intl.NumberFormat('vi-VN').format;
 
+// Đồ rèn cộng chỉ số tới phần trăm đơn vị, thanh trên màn hình chỉ cần số nguyên.
 export function formatMeterValue(value, max) {
-  return `${formatNumber(value)} / ${formatNumber(max)}`;
+  const whole = Math.round(max);
+  return `${formatNumber(value >= max ? whole : Math.min(Math.round(value), whole))} / ${formatNumber(whole)}`;
 }
 
 export function displayedStamina(value, max) {
@@ -35,7 +37,7 @@ export function bindMeter(meter, valueLabel, display=value=>value) {
   return (value, max) => {
     if (meter.max !== max) meter.max = max;
     if (meter.value !== value || !meter.hasAttribute('value')) meter.value = value;
-    setText(valueLabel, formatMeterValue(display(value), max));
+    setText(valueLabel, formatMeterValue(value >= max ? max : display(value), max));
   };
 }
 
@@ -78,7 +80,7 @@ export function bindTargetHud(panel, lockButton, notice) {
   const rank = panel.querySelector('#hud-target-rank');
   const health = panel.querySelector('#target-health');
   const healthBar = health.parentElement;
-  const showHealth = bindMeter(health, panel.querySelector('#target-health-value'));
+  const showHealth = bindMeter(health, panel.querySelector('#target-health-value'),Math.ceil);
   const lockIndicator = panel.querySelector('#hud-lock-state');
   const focus = panel.querySelector('#hud-target-focus');
   const focusName = panel.querySelector('#hud-target-focus-name');

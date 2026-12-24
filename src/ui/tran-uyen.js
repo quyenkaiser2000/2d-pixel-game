@@ -1,7 +1,8 @@
 import {roster} from '../maps/tran-uyen/enemies.js';
 import {rallyPoints} from '../maps/tran-uyen/layout.js';
+import {vietnamTime} from '../maps/bac-minh/boss-schedule.js';
 import {bindOutcome,clock} from './tide-outcome.js';
-const phase={ready:'Đang mở',gather:'Tập kết',running:'Giao chiến',won:'Đã giữ vững',lost:'Thất thủ'};
+const phase={closed:'Chưa mở',ready:'Đang mở',gather:'Tập kết',running:'Giao chiến',won:'Đã giữ vững',lost:'Thất thủ'};
 const details={
   'huyet-nga':'Né ngang khi Ma Khuyển lao tới để tránh bị hút máu.',
   'nhiep-hon':'Rời vòng Quỷ Hỏa trước khi lửa bùng lên.',
@@ -55,7 +56,7 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
   const outcome=bindOutcome({openDialog,enter,join:()=>button.click()});
   function update(){
     const here=inside(),state=(here?presence.tide():presence.worldBossInfo()?.tide);
-    const {count=0,status='ready',wave=0}=state??{};
+    const {count=0,status='closed',wave=0,opensAt}=state??{};
     const offset=here?state?.offset:presence.worldBossInfo()?.offset;
     const remaining=Math.max(0,(state?.deadline??0)-Date.now()-(offset??0));
     outcome(state,here,remaining);
@@ -63,8 +64,8 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
     button.toggleAttribute('data-live',status==='running'||status==='gather');
     if(dialog.open){
       find('.ty-state').textContent=phase[status]+(status==='running'?' · Đợt '+wave+'/10':'')+' · '+count+' người'+(remaining?' · '+clock(remaining):'');
-      const reason=here?'':issue()||(ended?'Mở lại sau '+clock(remaining) :'');
-      find('.ty-note').textContent=reason||'Luyện Khí 5 trở lên · Có thể tiếp viện giữa trận';
+      const reason=here?'':issue()||(opensAt?'Trận kế tiếp lúc '+vietnamTime(opensAt)+' (giờ Việt Nam)':'');
+      find('.ty-note').textContent=reason||(status==='ready'?'Đã qua giờ tập kết · Vào là khai chiến ngay':'Luyện Khí 5 trở lên · Có thể tiếp viện giữa trận');
       join.disabled=busy||!!reason;
       join.textContent=busy?'Đang chuyển…':here?'Rời chiến trường':status==='running'?'Tiếp viện':'Tham chiến';
     }

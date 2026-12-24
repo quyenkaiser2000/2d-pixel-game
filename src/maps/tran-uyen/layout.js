@@ -5,7 +5,7 @@ import {sealPlaza,sealGate,sealSolidAt,sealPlazaEdge} from '../tong-mon/island-l
 import {sacredPlantings} from '../tong-mon/forest-layout.js';
 import {createSceneryCollision} from '../tong-mon/scenery-collision.js';
 import {buildBridge,fitBridgeToBanks,bridgeDistance,onBridgeRail,slideAlongBridge} from '../tong-mon/bridges.js';
-import {field} from '../tong-mon/terrain-field.js';
+import {fieldRow} from '../tong-mon/terrain-field.js';
 import {sealPathRows} from '../tong-mon/tran-uyen-ground.js';
 
 // Construction coordinates match the sect's seal machinery. The two banks
@@ -124,32 +124,58 @@ export const snags=lanes.flatMap(({x,side})=>banks[side+1].map(([dx,y],i)=>{
 }));
 const shelves=[[0,1370,504,473],[0,992,722,284],[0,444,471,392],[1080,448,493,410],[715,843,576,264]];
 const basin=[[0,-810,504,495],[1080,-798,479,469],[0,-505,355,382],[1110,-510,339,380]];
-function margin(x,y){
-  const u=Math.abs(x-axis);
-  let d=-1000;
-  for(const [a,b,w,h] of y>0?shelves:basin){
-    const dx=(u-a)/w,dy=(y-b)/h;
-    d=Math.max(d,(1-Math.sqrt(dx*dx+dy*dy))*Math.min(w,h));
+// Row loops live in their own functions so the engine compiles them after the
+// first rows instead of staying in the slower code of one very long call.
+function raiseShelf(line,across,down,reach){
+  for(let i=0;i<line.length;i++){
+    const d=(1-Math.sqrt(across[i]+down))*reach;
+    if(d>line[i])line[i]=d;
   }
-  return d+(field(x/81,y/48,31)-.5)*39+(field(x/21,y/14,66)-.5)*13+(field(x/6,y/5,22)-.5)*5;
+}
+function erode(target,line,broad,rough,fine){
+  for(let i=0;i<line.length;i++)
+    target[i]=Math.round((line[i]+(broad[i]-.5)*39+(rough[i]-.5)*13+(fine[i]-.5)*5)*8);
 }
 
-export function createIsland(){
-  const cols=mapWidth/scale,rows=mapHeight/scale;
-  const grid=new Int16Array(cols*rows);
-  for(let i=0;i<grid.length;i++)grid[i]=Math.round(margin(west+i%cols,north+Math.floor(i/cols))*8);
-  function marginAt(x,y){
-    const u=Math.round(x-west),v=Math.round(y-north);
-    return u>=0&&u<cols&&v>=0&&v<rows?grid[v*cols+u]/8:-300;
+// Signed distance to the shore for every ground unit, in eighths. Everything that
+// depends only on the column is worked out once: this covers twelve million units.
+function shoreline(cols,rows){
+  const grid=new Int16Array(cols*rows),line=new Float64Array(cols),x0=west,y0=north,middle=axis;
+  const columns=list=>list.map(([cx,cy,w,h])=>({cy,h,reach:Math.min(w,h),
+    across:Float64Array.from({length:cols},(_,i)=>((Math.abs(x0+i-middle)-cx)/w)**2)}));
+  const south=columns(shelves),far=columns(basin);
+  const noise=[[81,48,31,39],[21,14,66,13],[6,5,22,5]].map(([sx,sy,seed,height])=>
+    ({row:fieldRow(x0,cols,sx,seed),sy,height,out:new Float64Array(cols)}));
+  const [broad,rough,fine]=noise.map(({out})=>out);
+  for(let row=0;row<rows;row++){
+    const y=y0+row;
+    line.fill(-1000);
+    for(const {cy,h,reach,across} of y>0?south:far)raiseShelf(line,across,((y-cy)/h)**2,reach);
+    for(const {row:sample,sy,out} of noise)sample(y/sy,out);
+    erode(grid.subarray(row*cols,(row+1)*cols),line,broad,rough,fine);
   }
-  const crossings=lanes.map(l=>fitBridgeToBanks(l.bridge,marginAt));
-  const bridgeAt=(x,y)=>crossings.find(b=>x>b.bounds.left&&x<b.bounds.right&&y>b.bounds.top&&y<b.bounds.bottom);
-  const land={rifts:carveRifts(axis,marginAt),cloudBottom:north+rows,biomeAt:()=>5,crossings,marginAt,nearBridge:bridgeAt,cloudTop:north,cloudRight:west+cols,abyss:true};
-  const grove=[...portals,...standards,...planting,{...maple,type:'tree'}];
-  const {trees,rocks}=fringes(land,axis,[...roads,...trails,...lanes.map(l=>l.upper)],
-    [...grove,...snags,...ruins,...towers,...pyres]);
-  land.trees=trees;
-  land.rocks=rocks;
+  return grid;
+}
+
+// One bit per ground unit: dry land outside every rift.
+function packGround(grid,beds,cols){
+  const bits=new Uint8Array(Math.ceil(grid.length/8));
+  for(let k=0;k<grid.length;k++)if(grid[k]>=48)bits[k>>3]|=1<<(k&7);
+  for(const {x0,y0,w,h,depth} of beds)for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    if(depth[j*w+i]<=0)continue;
+    const u=x0+i-west,v=y0+j-north,k=v*cols+u;
+    if(u>=0&&u<cols&&v>=0&&k<grid.length)bits[k>>3]&=~(1<<(k&7));
+  }
+  return bits;
+}
+
+const grove=[...portals,...standards,...planting,{...maple,type:'tree'}];
+const crossingAt=crossings=>(x,y)=>
+  crossings.find(b=>x>b.bounds.left&&x<b.bounds.right&&y>b.bounds.top&&y<b.bounds.bottom);
+
+// Where feet may land. `openGround` answers for dry land outside every rift.
+function createWalk({openGround,crossings,trees,rocks}){
+  const bridgeAt=crossingAt(crossings);
   const solid=createSceneryCollision([...grove,...trees,...rocks.map(p=>({...p,type:'rock'}))]);
   function canWalk(x,y){
     if(!(x>=0&&y>=0&&x<mapWidth&&y<mapHeight))return false;
@@ -159,7 +185,7 @@ export function createIsland(){
       if(onBridgeRail(bridge,hit))return false;
       if(hit.side<bridge.width/2-8)return true;
     }
-    if(marginAt(u,v)<6||land.rifts.at(Math.round(u),Math.round(v))>0||sealSolidAt(u,v)||solid(u,v))return false;
+    if(!openGround(u,v)||sealSolidAt(u,v)||solid(u,v))return false;
     if(v<-600)for(const portal of portals){
       const dx=Math.abs(u-portal.x),dy=v-portal.y;
       if(dx>50&&dx<187&&Math.abs(dy+Math.max(0,dx-147)-82)<14)return false;
@@ -180,11 +206,44 @@ export function createIsland(){
     if(towers.some(t=>Math.abs(u-t.x)<55&&v>t.y-50&&v<t.y+3))return false;
     return !runeLocations.some(([a,b])=>((u-a)/14)**2+((v-b)/8)**2<1);
   }
+  return canWalk;
+}
+
+export function createIsland(){
+  const cols=mapWidth/scale,rows=mapHeight/scale;
+  const grid=shoreline(cols,rows);
+  function marginAt(x,y){
+    const u=Math.round(x-west),v=Math.round(y-north);
+    return u>=0&&u<cols&&v>=0&&v<rows?grid[v*cols+u]/8:-300;
+  }
+  const crossings=lanes.map(l=>fitBridgeToBanks(l.bridge,marginAt)),bridgeAt=crossingAt(crossings);
+  const land={rifts:carveRifts(axis,marginAt),cloudBottom:north+rows,biomeAt:()=>5,crossings,marginAt,nearBridge:bridgeAt,cloudTop:north,cloudRight:west+cols,abyss:true};
+  const {trees,rocks}=fringes(land,axis,[...roads,...trails,...lanes.map(l=>l.upper)],
+    [...grove,...snags,...ruins,...towers,...pyres]);
+  land.trees=trees;
+  land.rocks=rocks;
+  const openGround=(u,v)=>marginAt(u,v)>=6&&land.rifts.at(Math.round(u),Math.round(v))<=0;
+  const canWalk=createWalk({openGround,crossings,trees,rocks});
   function slideAlong(x,y,dx,dy){
     const [u,v]=local(x,y),bridge=bridgeAt(u,v);
     if(!bridge||bridgeDistance(bridge,u,v).side>bridge.width/2)return;
     const next=slideAlongBridge(bridge,u,v,dx/scale,dy/scale);
     if(next)return world(...next);
   }
-  return {land,canWalk,slideAlong};
+  // What the server keeps instead of the island: see scripts/tran-uyen-ground.mjs.
+  const survey=()=>({bits:packGround(grid,land.rifts.beds,cols),
+    rails:crossings.map(({rails,start,end})=>({rails,start,end})),
+    trees:trees.map(({x,y,type,size,footprint})=>({x,y,type,size,footprint})),
+    rocks:rocks.map(({x,y,w,size,footprint})=>({x,y,w,size,footprint}))});
+  return {land,canWalk,slideAlong,survey};
+}
+
+// The same answers as createIsland().canWalk, from a stored survey.
+export function walkSurvey({bits,rails,trees,rocks}){
+  const cols=mapWidth/scale,rows=mapHeight/scale;
+  const openGround=(u,v)=>{
+    const i=Math.round(u-west),j=Math.round(v-north),k=j*cols+i;
+    return i>=0&&i<cols&&j>=0&&j<rows&&(bits[k>>3]>>(k&7)&1)===1;
+  };
+  return createWalk({openGround,trees,rocks,crossings:lanes.map((l,i)=>({...l.bridge,...rails[i]}))});
 }

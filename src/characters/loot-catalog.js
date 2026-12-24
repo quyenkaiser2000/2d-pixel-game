@@ -1,6 +1,8 @@
 import {huntLookById} from './hunt-cosmetics.js';
 const material=(id,name,area)=>Object.freeze({id,name,area});
 export const kunFinMarks='an-san-con';
+// Lượt thưởng Trấn Uyên mỗi người mỗi ngày: mỗi khung giờ một lượt (tideWindows).
+export const tideTurns=2;
 export const wolfFactor=rank=>[1,2,3,5][rank]??1;
 export const wolfStones=Object.freeze([5,7,10,13]);
 export function wolfQuantity(id,rank){
@@ -125,13 +127,13 @@ export const lootSources=Object.freeze({
   // Mốc Nhật Vụ quên nhận ở ngày cũ, máy chủ chuyển vào Thưởng chờ nhận.
   'daily-quest':{name:'Nhật Vụ Tông Môn'},
   ...Object.fromEntries(Array.from({length:10},(_,i)=>['tide-wave-'+(i+1),{
-    name:'Trấn uyên · Đợt '+(i+1),limit:1,guaranteed:[reward('linh-thach','Linh Thạch',2)]
+    name:'Trấn uyên · Đợt '+(i+1),limit:tideTurns,guaranteed:[reward('linh-thach','Linh Thạch',2)]
   }])),
-  'tide-top':{name:'Trấn uyên · Top 10',limit:1,guaranteed:[reward('trieu-ngoc','Triều Ngọc',2)]},
+  'tide-top':{name:'Trấn uyên · Top 10',limit:tideTurns,guaranteed:[reward('trieu-ngoc','Triều Ngọc',2)]},
   // Ai trúng do drawScrolls quyết định theo hạng. limit là số trận mỗi ngày được tính.
-  'tide-scroll':{name:'Ma Uyên · Tàn quyển',limit:3,guaranteed:[]},
+  'tide-scroll':{name:'Ma Uyên · Tàn quyển',limit:tideTurns,guaranteed:[]},
   'tran-uyen-thu-trieu':{
-    name:'Trấn uyên',limit:1,
+    name:'Trấn uyên',limit:tideTurns,
     guaranteed:[reward('linh-thach','Linh Thạch',30),reward('trieu-ngoc','Triều Ngọc',3)]
   },
   'kun-boss':{

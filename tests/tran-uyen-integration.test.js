@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createInvasion} from '../scripts/tran-uyen.mjs';
-import {tideId,resetMs,battleMs,gatheringMs} from '../src/maps/tran-uyen/event.js';
+import {createInvasion as openInvasion} from '../scripts/tran-uyen.mjs';
+import {tideId,resetMs,battleMs,gatheringMs,tideSchedule,tideWindows} from '../src/maps/tran-uyen/event.js';
+import {lootSources,tideTurns} from '../src/characters/loot-catalog.js';
+import {scrollRules} from '../src/skills/tuyet-hoc.js';
 import {spawn} from '../src/maps/tran-uyen/layout.js';
 
+// Một khung giờ mở từ mốc 0, dài hơn mọi trận trong các test dưới đây.
+const oneSlot=()=>({open:true,windowStart:0,closesAt:1e9,nextStart:1e9});
+const createInvasion=options=>openInvasion({schedule:oneSlot,...options});
 const player=accountId=>({map:tideId,accountId,health:{hp:300},stats:{attack:100},state:{x:spawn[0],y:spawn[1]}});
 
 test('Thú Triều tập kết chung, tiếp viện, hết giờ và mở lại',()=>{
@@ -25,7 +30,13 @@ test('Thú Triều tập kết chung, tiếp viện, hết giờ và mở lại'
   assert.equal(match.snapshot(b,end,true).result.elapsed,battleMs);
   assert.ok(match.expired(end+resetMs));
   match.tick(.05,end+resetMs,[]);
-  assert.equal(match.summary(end+resetMs).status,'ready');
+  const closed=match.summary(end+resetMs);
+  assert.equal(closed.status,'closed');
+  assert.equal(closed.opensAt,1e9);
+  // Khung giờ này đã đánh xong: có người chờ cũng không mở thêm trận.
+  match.tick(.05,end+resetMs+100,[a]);
+  assert.equal(match.summary(end+resetMs+100).status,'closed');
+  assert.match(match.refusal(end+resetMs+100),/^Trấn Uyên chưa mở/);
 });
 
 test('Thú Triều tính sát thương PvE qua 10 đợt, chỉ thưởng người góp sức một lần',async()=>{
@@ -110,26 +121,94 @@ test('Đồng hạng theo đòn hạ, hỗ trợ vẫn có thưởng đợt, kh�
   assert.equal(board.top[1].rank,index%2?2:1);
 });
 
-test('Người đầu mở đúng 5 phút chung, rời đi không đặt lại giờ, hết hạn trống thì hủy',()=>{
-  const news=[],a=player(1),b=player(2);
-  const match=createInvasion({hurt:()=>0,reward:assert.fail,announce:m=>news.push(m)});
-  match.tick(.05,10,[]);
-  assert.equal(match.summary(10).status,'ready');
-  match.tick(.05,100,[a]);
-  const first=match.summary(100);
-  assert.equal(first.remaining,300000);
-  match.tick(.05,300,[]);
-  match.tick(.05,180100,[b]);
-  assert.equal(match.snapshot(b,180100).remaining,120000);
-  assert.equal(match.summary(180100).event,first.event);
-  assert.equal(news.length,1);
-  match.tick(.05,300099,[b]);
-  assert.equal(match.summary(300099).status,'gather');
-  match.tick(.05,300100,[]);
-  assert.equal(match.summary(300100).status,'ready');
-  match.tick(.05,300200,[b]);
-  assert.notEqual(match.summary(300200).event,first.event);
-  assert.equal(match.summary(300200).remaining,300000);
+const vietnam=time=>Date.parse('2026-12-24T'+time+'+07:00');
+
+test('Trấn Uyên mở 12:00 và 19:30 giờ Việt Nam, mỗi khung giờ một lượt thưởng',()=>{
+  const starts=['12:00:00','19:30:00'].map(vietnam);
+  assert.equal(tideSchedule(starts[0]-1).open,false);
+  assert.equal(tideSchedule(starts[0]-1).nextStart,starts[0]);
+  for(const start of starts){
+    assert.equal(tideSchedule(start).windowStart,start);
+    assert.equal(tideSchedule(start).closesAt,start+gatheringMs+battleMs);
+  }
+  assert.equal(tideSchedule(starts[0]+gatheringMs+battleMs).nextStart,starts[1]);
+  assert.equal(tideSchedule(starts[1]+gatheringMs+battleMs).nextStart,starts[0]+24*3600_000);
+  assert.equal(tideTurns,tideWindows.length);
+  assert.equal(scrollRules.daily,tideTurns);
+  for(const id of [tideId,'tide-top','tide-scroll','tide-wave-1','tide-wave-10'])assert.equal(lootSources[id].limit,tideTurns);
+});
+
+test('Đúng giờ là tập kết dù chưa có ai, đủ 5 phút thì khai chiến',()=>{
+  const news=[],a=player(1),start=vietnam('19:30:00');
+  const match=openInvasion({hurt:()=>0,reward:assert.fail,announce:m=>news.push(m)});
+  match.tick(.05,start-60_000,[]);
+  const before=match.summary(start-60_000);
+  assert.deepEqual([before.status,before.remaining,before.event],['closed',60_000,undefined]);
+  assert.equal(match.refusal(start-60_000),'Trấn Uyên chưa mở. Trận kế tiếp lúc 19:30.');
+  assert.ok(match.expired(start-60_000));
+  // Vào đúng lúc mở cửa, trước nhịp máy chủ kế tiếp, vẫn không bị từ chối hay mời ra.
+  assert.equal(match.refusal(start),undefined);
+  assert.equal(match.expired(start),false);
+  match.tick(.05,start+50,[]);
+  const first=match.summary(start+50);
+  assert.equal(first.status,'gather');
+  assert.equal(first.deadline,start+gatheringMs);
+  assert.deepEqual(news,['Ma Uyên dị động! Thú Triều sẽ bắt đầu sau 5 phút. Mở Thú Triều để tập kết tại Trấn Uyên.']);
+  // Vào rồi ra trong lúc tập kết không đặt lại giờ.
+  match.tick(.05,start+60_000,[a]);
+  match.tick(.05,start+90_000,[]);
+  assert.equal(match.summary(start+90_000).deadline,first.deadline);
+  match.tick(.05,start+gatheringMs-1,[a]);
+  assert.equal(match.summary(start+gatheringMs-1).status,'gather');
+  match.tick(.05,start+gatheringMs,[a]);
+  assert.equal(match.summary(start+gatheringMs).status,'running');
+  assert.equal(match.summary(start+gatheringMs).event,first.event);
+});
+
+test('Đến muộn vào là khai chiến ngay, không ai đến thì đóng khi hết khung giờ',()=>{
+  const start=vietnam('12:00:00'),late=start+15*60_000,closes=start+gatheringMs+battleMs;
+  const play=visitors=>{
+    const match=openInvasion({hurt:()=>0,reward:assert.fail});
+    match.tick(.05,start,[]);
+    match.tick(.05,start+gatheringMs,[]);
+    assert.equal(match.summary(start+gatheringMs).status,'ready');
+    assert.equal(match.summary(start+gatheringMs).deadline,closes);
+    match.tick(.05,late,visitors);
+    return match;
+  };
+  const joined=play([player(1)]);
+  assert.equal(joined.summary(late).status,'running');
+  assert.equal(joined.summary(late).deadline,late+battleMs);
+  // Trận bắt đầu muộn vẫn đánh đủ 20 phút, và vẫn nhận tiếp viện sau khi khung giờ khép.
+  joined.tick(.05,closes+1000,[player(1)]);
+  assert.equal(joined.summary(closes+1000).status,'running');
+  assert.equal(joined.refusal(closes+1000),undefined);
+  const empty=play([]);
+  empty.tick(.05,closes,[]);
+  assert.equal(empty.summary(closes).status,'closed');
+  assert.equal(empty.refusal(closes),'Trấn Uyên chưa mở. Trận kế tiếp lúc 19:30.');
+});
+
+test('Bỏ trống giữa trận thì vào lại được trong khung giờ, cùng mã trận để không nhận thưởng hai lần',()=>{
+  const start=vietnam('12:00:00'),news=[],a=player(1);
+  const match=openInvasion({hurt:()=>0,reward:assert.fail,announce:m=>news.push(m)});
+  match.tick(.05,start,[a]);
+  const battle=start+gatheringMs,{event}=match.summary(start);
+  match.tick(.05,battle,[a]);
+  match.tick(.05,battle+1000,[]);
+  match.tick(.05,battle+1000+resetMs,[]);
+  assert.equal(match.summary(battle+1000+resetMs).status,'ready');
+  assert.match(news.at(-1),/Có thể vào lại trước 12:25\.$/);
+  match.tick(.05,battle+90_000,[a]);
+  assert.equal(match.summary(battle+90_000).status,'running');
+  assert.equal(match.summary(battle+90_000).event,event);
+  // Máy chủ khởi động lại giữa khung giờ cũng ra đúng mã trận đó.
+  const restarted=openInvasion({hurt:()=>0,reward:assert.fail});
+  restarted.tick(.05,battle+120_000,[a]);
+  assert.equal(restarted.summary(battle+120_000).event,event);
+  const evening=openInvasion({hurt:()=>0,reward:assert.fail});
+  evening.tick(.05,vietnam('19:30:00'),[a]);
+  assert.notEqual(evening.summary(vietnam('19:30:00')).event,event);
 });
 
 test('Quái vượt tuyến và phá tế đàn trước khi hết giờ',()=>{

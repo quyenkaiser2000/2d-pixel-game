@@ -1,5 +1,6 @@
 import {createInvasion} from './tran-uyen.mjs';
-import {tideId,battlefield,rallySpawn,tideRespawnMs,tideProtectionMs} from '../src/maps/tran-uyen/event.js';
+import {loadGround} from './tran-uyen-ground.mjs';
+import {tideId,battlefield,rallySpawn,tideRespawnMs,tideProtectionMs,tideSchedule as tideHours} from '../src/maps/tran-uyen/event.js';
 import {roster as tideRoster} from '../src/maps/tran-uyen/enemies.js';
 import {createPetBattle} from '../src/characters/pet-battle.js';
 import {createSocial} from './social.mjs';
@@ -185,7 +186,7 @@ function stampSample(player, ts, now) {
 import {createTowerRooms} from './tower-room.mjs';
 import {splitPresenceLook} from '../src/net/presence-look.js';
 
-export function attachPresence(server, identify, persistence, {movementLimit = true, bossSchedule = worldBossSchedule,
+export function attachPresence(server, identify, persistence, {movementLimit = true, bossSchedule = worldBossSchedule, tideSchedule = tideHours,
   localDungeonPreview = false, strictTravel=Boolean(persistence?.saveLocation)} = {}) {
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   // Nén gói tin (WS_DEFLATE=1): gói nhỏ đi khoảng 6 lần nhưng tốn CPU máy chủ. Mặc định tắt.
@@ -711,8 +712,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             }
             if (input.m==='tieu-vu' && !player.retreatReady && from) return deny('Hãy hoàn thành bài Nhập Môn Đan trước.');
           } else if (input.t==='s' && (input.m===tideId || player.map===tideId || dungeons.has(input.m) || dungeons.has(player.map) || input.m===seaMapId || player.map===seaMapId)) return;
-          if(input.m===tideId&&['won','lost'].includes(invasion.summary(now).status)){
-            if(travelRequest)reportTravel(undefined,'Trận đã kết thúc. Vui lòng đợi mở lại.');
+          const tideClosed=input.m===tideId ? invasion.refusal(now) : undefined;
+          if(tideClosed){
+            if(travelRequest)reportTravel(undefined,tideClosed);
             return;
           }
           if(input.m===tideId&&(player.accountId==null||player.realmAccess?.dungeon===false)){
@@ -1221,7 +1223,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       return true;
     }
   };
+  loadGround();
   const invasion=createInvasion({
+    schedule:tideSchedule,
     announce:message=>social.news(message),
     multiplier:huntOptions.playerMultiplier,
     hurt(player,amount,key,kind,type,now){

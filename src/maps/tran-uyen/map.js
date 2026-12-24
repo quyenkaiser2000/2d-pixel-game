@@ -144,7 +144,7 @@ export function createMap(ctx,art){
         if(mob.x<b.x-600||mob.x>b.x+b.width+600||mob.y<b.y-600||mob.y>b.y+b.height+600)continue;
         if(mob.zones?.length)drawThreat(g,mob,reduced);
         if(mob.basic)layers.push({y:Math.max(mob.y,mob.basic.y)+1,draw:()=>drawBasic(g,mob,reduced)});
-        layers.push({y:mob.y,draw:()=>enemyArt(g,mob,time,reduced,labels.some(label=>label.mob===mob))});
+        layers.push({y:mob.y,draw:()=>enemyArt(g,mob,time,reduced,labels.some(label=>label.mob===mob),hero)});
       }
       layers.push({y:hero.y,draw(){actor.drawAfterimages();actor.drawHero();}});
     }

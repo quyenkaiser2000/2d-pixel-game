@@ -40,14 +40,3 @@ export function bindSoundSettings(panel,quick) {
   onAudioChange(show);
   show(audioSettings());
 }
-
-// Ô chiêu, nút nhảy, lướt đã có tiếng riêng của động tác.
-const silentZones='.hud-skill-bar,.hud-skill,.hud-utility,.hud-artifact-skill,#mobile-joystick,[data-sound=off]';
-/** Tiếng gõ nhẹ khi bấm nút, mở và đóng bảng. */
-export function bindInterfaceSounds(root=document) {
-  root.addEventListener('click',event=>{
-    const button=event.target.closest?.('button,[role=button],summary,input[type=radio],input[type=checkbox]');
-    if (!button || button.disabled || button.getAttribute('aria-haspopup')==='dialog' || button.closest(silentZones)) return;
-    playCombatCue(button.classList.contains('hud-dialog-close') ? 'close' : 'tap');
-  },true);
-}

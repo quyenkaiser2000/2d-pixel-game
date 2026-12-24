@@ -48,7 +48,7 @@ import {failureTime,foundationGather,prepareRite,releaseTime} from './effects/br
 import { heardHit, loadBank, playCombatCue, setEar, unlockCombatAudio } from './effects/combat-sound.js';
 import {createWorldSound} from './effects/world-sound.js';
 import {music} from './engine/music.js';
-import {bindInterfaceSounds,bindSoundSettings} from './ui/sound-settings.js';
+import {bindSoundSettings} from './ui/sound-settings.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
 import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
@@ -1468,7 +1468,6 @@ function resizeMap() {
 window.addEventListener('keydown', unlockCombatAudio);
 window.addEventListener('pointerdown', unlockCombatAudio);
 bindSoundSettings(document.querySelector('#sound-panel'),document.querySelector('#sound-toggle'));
-bindInterfaceSounds();
 const worldSound=createWorldSound({play:playCombatCue,heard:heardHit,music});
 presence.onWorld(()=>{
   setEar(liveHero);
@@ -1477,7 +1476,6 @@ presence.onWorld(()=>{
 });
 setInterval(()=>{
   setEar(liveHero);
-  worldSound.walk(liveHero,activeMap);
   music.refresh();
 },66);
 let flyingCrane;
@@ -1729,7 +1727,6 @@ function openDialog(dialog) {
   input.clear();
   game?.blur();
   dialog.showModal();
-  playCombatCue('open');
 }
 
 // Vào nơi có quái hoặc được PK thì tải sẵn tiếng boss và nhạc trận, lúc đánh khỏi chờ.

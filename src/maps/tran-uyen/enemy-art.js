@@ -1,4 +1,6 @@
 import {drawStunMark} from '../../effects/stun-mark.js';
+import {drawImpactDust} from '../../effects/impact-art.js';
+import {createHuntReactions,drawHuntHit,huntFlash,huntRecoil} from '../hunt-reactions.js';
 import {walkFrame} from './locomotion.js';
 import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
@@ -26,7 +28,7 @@ const feet={
   'ma-quan':[297,603,922,1233]
 };
 export function createEnemyArt(art){
-  const cache=new Map();
+  const cache=new Map(),hits=createHuntReactions();
   // Cache one raster per pose. Wait for wheel zoom to settle before
   // rebuilding; the 75 units in a wave share the same few frames.
   let density,pending,changed;
@@ -66,7 +68,7 @@ export function createEnemyArt(art){
     const frame={image,left:(sx-cx)*scale,top:(sy-cy)*scale,w:w*scale,h:h*scale};
     cache.set(key,frame);return frame;
   }
-  return function draw(g,m,time,reduced,label=true){
+  return function draw(g,m,time,reduced,label=true,hero){
     const {kind,x,y,hp,maxHp,state}=m,spec=roster[kind];
     const t=reduced?0:time+m.id*.31,size=spec.size;
     const {row,col,flip,travel}=animationFrame(m);
@@ -74,6 +76,11 @@ export function createEnemyArt(art){
     const frame=sprite(kind,row,col,ratio,time,travel);
     const hover=kind==='nhiep-hon'||spec.boss;
     const offset=bodyMotion(m,t,reduced);
+    // Trận đông người: chỉ tính hướng theo mình khi mình đứng gần, còn lại lấy ngược hướng quái đang nhìn.
+    const now=performance.now(),near=hero&&Math.hypot(hero.x-x,hero.y-y)<240?hero:undefined,last=near?.lastImpact;
+    const struck=hits.read({id:m.unit??m.id,x,y,hp,maxHp,dx:Math.cos(m.angle),dy:Math.sin(m.angle)},near,now,
+      {boss:spec.boss,elite:spec.elite,critical:Boolean(last?.critical&&now-last.at<130)});
+    const hitAge=struck?now-struck.at:-1,recoil=struck?huntRecoil(struck,hitAge,reduced):undefined;
     g.save();g.translate(x,y);
     if(state==='dead'){
       const fade=Math.max(0,m.timer/.35);
@@ -93,22 +100,25 @@ export function createEnemyArt(art){
     }
     const contact=hover?0.8:1-Math.max(0,-offset.y)*.015;
     ellipse(g,'#0c081c8c',0,1,size*.35*contact,size*.076*contact);
+    if(struck?.heavy&&!spec.boss&&!reduced)drawImpactDust(g,0,3,hitAge,1);
     if(!reduced)drawMotionAccents(g,m,size,spec.color,offset);
     wash(g,0,-6,size*.57,size*.19,spec.color+(state==='cast'?'80':'37'));
     g.save();
     // Align the two edges to device pixels even on fractional camera zoom.
-    const dx=Math.round(transform.e+(x+offset.x)*ratio);
-    const dy=Math.round(transform.f+(y+offset.y)*ratio);
+    const dx=Math.round(transform.e+(x+offset.x+(recoil?.x??0))*ratio);
+    const dy=Math.round(transform.f+(y+offset.y+(recoil?.y??0)-(recoil?.lift??0))*ratio);
     g.setTransform(flip?-1:1,0,0,1,dx,dy);
     g.imageSmoothingEnabled=false;
     const left=Math.round(frame.left*ratio),top=Math.round(frame.top*ratio);
     const w=Math.round(frame.w*ratio),h=Math.round(frame.h*ratio);
     g.drawImage(frame.image,left,top,w,h);
-    if(m.flash>0){
-      g.globalCompositeOperation='lighter';g.globalAlpha*=.38;
+    const bright=Math.max(m.flash>0?.38:0,struck?huntFlash(struck,hitAge):0);
+    if(bright>.04){
+      g.globalCompositeOperation='lighter';g.globalAlpha*=bright;
       g.drawImage(frame.image,left,top,w,h);
     }
     g.restore();
+    if(struck&&!reduced)drawHuntHit(g,struck,hitAge,-struck.axis.x*size*.12,-size*.42-struck.axis.y*size*.1,spec.boss?1.5:1);
     if(hp>0&&m.stun>0)drawStunMark(g,0,-size-(hover?20:6),time*1000,size*.4);
     if(hp>0){
       const w=spec.boss?170:spec.elite?130:64,top=-size-(spec.boss?43:hover?32:18);

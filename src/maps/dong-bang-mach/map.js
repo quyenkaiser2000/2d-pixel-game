@@ -73,7 +73,7 @@ export function createMap(ctx,atlases,player){
     const camera=createIceCamera();
     const breath=createColdBreath(),fissures=createIceFissures(drips.pools);
     const boss=createIceBossRenderer({idle:atlases.iceBossIdle,motion:atlases.iceBossMotion,fall:atlases.iceBossFall},effects.reducedEffects,atlases.crystals,hero);
-    const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects);
+    const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects,hero);
     let entryAge=-1;
     return (dt,time)=>{
       const view=canvasViewport(ctx);

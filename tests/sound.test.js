@@ -72,6 +72,10 @@ test('Nghe trận: quái mất máu, vận đòn, chết; boss gầm và đổi 
   assert.equal(calls.boss,1);
 });
 
+test('Bấm nút, mở bảng và đi lại không phát tiếng',()=>{
+  for (const name of ['tap','open','close','step','step-snow']) assert.equal(cues[name],undefined,name);
+});
+
 test('Tổng dung lượng âm thanh tải lúc vào game dưới 3 MB',async()=>{
   const size=async path=>(await stat(new URL('../assets/audio/'+path,import.meta.url))).size;
   assert.ok(await size('chieu.mp3')+await size('nhac/tong-mon.mp3')<3_100_000);

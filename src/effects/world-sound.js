@@ -16,7 +16,7 @@ const landed={attack:'windup',bite:'bite-windup'};
 
 /** play(tên,{x,y,gain,rate}); music: boss(), duel(). heard(): vừa có tiếng va chạm chưa. */
 export function createWorldSound({play,heard,music,now=()=>performance.now()}) {
-  let seen=new Map(), heroHp, lastMap, roaredAt=-Infinity, walked=0, foot;
+  let seen=new Map(), heroHp, lastMap, roaredAt=-Infinity;
 
   function blow(mob,id,species) {
     const theme=bosses[species?.trial] ?? bosses[id], skill=mob.attack?.index!==undefined ? species?.attacks[mob.attack.index] : undefined;
@@ -79,21 +79,5 @@ export function createWorldSound({play,heard,music,now=()=>performance.now()}) {
     if (lost>max*.012 && hero.hp>0 && !heard()) play('hurt',{gain:.65+Math.min(.5,lost/max*2.5),rate:lost/max>.15 ? .86 : 1});
     heroHp=hero.hp;
   }
-
-  const soft=new Set(['rung-tuyet','dong-bang-mach','sa-mac']);
-  /** Gọi đều đặn: bước chân theo quãng đường thật. */
-  function walk(hero,map) {
-    if (!hero) return;
-    const previous=foot;
-    foot={x:hero.x,y:hero.y};
-    if (!previous || hero.mounted || hero.jumpProgress!==undefined || hero.meditating || hero.hp<=0) { walked=0; return; }
-    const moved=Math.hypot(foot.x-previous.x,foot.y-previous.y);
-    if (moved>60) return;
-    if (moved<.4) { walked=Math.min(walked,20); return; }
-    walked+=moved;
-    if (walked<34) return;
-    walked%=34;
-    play(soft.has(map) ? 'step-snow' : 'step');
-  }
-  return {observe,walk};
+  return {observe};
 }

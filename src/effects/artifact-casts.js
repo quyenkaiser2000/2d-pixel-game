@@ -18,7 +18,7 @@ export function createArtifactEffects(hero,canSee) {
       active.splice(oldest,1);
     }
     active.push({...event,start:performance.now(),mine,name:skill.name});
-    if (mine) playCombatCue('bao-'+id);
+    playCombatCue('bao-'+id,mine ? undefined : {x,y,gain:.75});
   }
   // layer 'ground' gọi trước khi vẽ người, 'air' gọi sau.
   function draw(ctx,project,now,reduced,actor,layer) {

@@ -1,4 +1,5 @@
 import {directionFromVector,directions} from '../characters/directions.js';
+import {playCombatCue} from '../effects/combat-sound.js';
 import {traceWalk} from '../engine/walk-collision.js';
 import {syncDao} from './dao-modifiers.js';
 import {daoLevel} from './sword-dao.js';
@@ -154,7 +155,10 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
       authoritative={...event,until:event.until+offset,marks};
       rewards(event,{x,y,id:targetId});
     } else if (!local && (isDaoSkill(event.action) ||
-        ['dao-hit','dao-step','dao-rain','dao-crit','dao-reflect'].includes(event.action))) emit(event);
+        ['dao-hit','dao-step','dao-rain','dao-crit','dao-reflect'].includes(event.action))) {
+      if (isDaoSkill(event.action)) playCombatCue(event.action,{...(event.origin ?? event),gain:.85});
+      emit(event);
+    }
   }
   function status() {
     const time=performance.now(), opts=options();

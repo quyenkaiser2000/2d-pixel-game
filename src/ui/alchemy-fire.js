@@ -1,3 +1,5 @@
+import {playCombatCue} from '../effects/combat-sound.js';
+
 // Pixel coordinates, anchored to the furnace mouth. Time is in seconds.
 const tau=Math.PI*2;
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -196,6 +198,7 @@ export function startBrew(hearth,items,pill,pot,skip) {
     frame=requestAnimationFrame(draw);
   }
   hearth.dataset.brewing='';
+  playCombatCue('brew');
   if (!skip.checked && !motion.matches) hearth.scrollIntoView({block:'nearest',behavior:'instant'});
   dialog?.addEventListener('close',stop,{once:true});
   skip.addEventListener('change',stop,{once:true});

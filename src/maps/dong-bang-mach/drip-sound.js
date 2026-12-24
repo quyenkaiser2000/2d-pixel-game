@@ -1,3 +1,4 @@
+import {audioBus} from '../../engine/audio.js';
 import {clamp} from '../../engine/pixels.js';
 import {impactAge} from './lake-drips.js';
 
@@ -88,7 +89,7 @@ export function createDripSound(pools){
     voice.connect(filter);
     if(pan){pan.pan.value=mix.pan;filter.connect(pan).connect(level);}
     else filter.connect(level);
-    level.connect(ctx.destination);
+    level.connect(audioBus('effects') ?? ctx.destination);
     const sound={voice,filter,level,pan,pool};
     active.add(sound);
     voice.onended=()=>{level.disconnect();active.delete(sound);};

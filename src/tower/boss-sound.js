@@ -1,3 +1,7 @@
+import {activeAudio,audioBus} from '../engine/audio.js';
+import {music} from '../engine/music.js';
+import {loadBank,playCombatCue,unlockCombatAudio} from '../effects/combat-sound.js';
+
 // Tuned bamboo knocks and breathy fifths. Pitch and interval distinguish
 // attacks; all notes run on the audio clock rather than the frame rate.
 const calls={
@@ -9,20 +13,16 @@ const calls={
   frost:[988,1320],bond:[523,784],seed:[370,494],bloom:[262,523],
   haven:[659,1318],thicket:[494,185]
 };
-const melody=[293.66,0,440,493.88,587.33,0,493.88,440,329.63,0,293.66,0,220,0,0,0,
-  246.94,0,293.66,329.63,440,0,587.33,659.26,493.88,0,440,0,293.66,0,0,0];
+// Tiếng thật đi kèm nốt báo chiêu: loài nào ra đòn nào thì nghe đúng đòn đó.
+const strikes={quake:'boss-slam',ram:'boss-slam',tremor:'boss-slam',leap:'boss-slam',rock:'boss-slam',root:'boss-slam',claw:'boss-swipe',bite:'boss-swipe',
+  rake:'boss-swipe',rush:'boss-swipe',spit:'boss-poison',venom:'boss-poison',frost:'boss-ice',gust:'boss-water',veil:'boss-water',bloom:'boss-fire'};
 
 export function createTowerAudio() {
-  let audio,beat=0,nextBeat=0,lastEvent=0,previousTime=0;
+  let lastEvent=0,previousTime=0,audio;
   function start() {
-    const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;
-    if(!Audio) return;
-    try {
-      audio??=new Audio();
-      if(audio.state==='suspended') void audio.resume().catch(()=>{});
-    } catch {
-      // Some browsers deny sound in embedded or background views.
-    }
+    unlockCombatAudio();
+    loadBank('quai');
+    music.setTower(true);
   }
   function note(frequency,end,life,volume,at,shape='sine') {
     const source=audio.createOscillator(),level=audio.createGain();
@@ -32,13 +32,14 @@ export function createTowerAudio() {
     level.gain.setValueAtTime(.0001,at);
     level.gain.exponentialRampToValueAtTime(volume,at+.017);
     level.gain.exponentialRampToValueAtTime(.0001,at+life);
-    source.connect(level).connect(audio.destination);
+    source.connect(level).connect(audioBus('effects'));
     source.start(at);
     source.stop(at+life);
   }
   let introduced=false;
   function opening() {
-    if(introduced || audio?.state!=='running' || document.hidden) return;
+    audio=activeAudio();
+    if(introduced || !audio) return;
     introduced=true;
     const now=audio.currentTime;
     note(110,49,2.8,.1,now,'triangle');
@@ -49,27 +50,19 @@ export function createTowerAudio() {
     note(125,36,.95,.14,now+3.24,'triangle');
   }
   function update(snapshot) {
-    if(audio?.state!=='running' || document.hidden) return;
+    audio=activeAudio();
+    if(!audio) return;
     const now=audio.currentTime;
     if(snapshot.elapsed<previousTime) lastEvent=0;
     previousTime=snapshot.elapsed;
-    if(nextBeat<now) nextBeat=now;
-    while(nextBeat<now+.16) {
-      const pitch=melody[beat];
-      if(pitch) {
-        note(pitch*1.007,pitch,.95,.021,nextBeat);
-        note(pitch*2,pitch*2,.32,.006,nextBeat+.04);
-      }
-      if(beat%8===0) note(beat%16===0?146.83:110,110,3,.024,nextBeat);
-      nextBeat+=.41;
-      beat=(beat+1)%melody.length;
-    }
     for(const event of snapshot.events) {
       if(event.id<=lastEvent) continue;
       lastEvent=event.id;
       const call=calls[event.skill];
       if(!call) continue;
       const [a,b]=call;
+      if(event.type==='impact') playCombatCue(strikes[event.skill] ?? 'boss-swipe',{gain:.8});
+      else if(event.skill==='pack' || event.skill==='howl') playCombatCue('roar-beast',{gain:.8});
       if(event.type==='phase' && event.skill==='bloom') {
         note(84,490,.96,.074,now,'triangle');
         note(155,34,1.05,.15,now+.89,'triangle');
@@ -104,9 +97,9 @@ export function createTowerAudio() {
     }
   }
   function dispose() {
-    if(audio) void audio.close().catch(()=>{});
+    music.setTower(false);
     audio=undefined;
-    beat=nextBeat=lastEvent=previousTime=0;
+    lastEvent=previousTime=0;
   }
   return {start,opening,update,dispose};
 }

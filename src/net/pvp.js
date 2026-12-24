@@ -29,7 +29,8 @@ import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
 import {drawNameplate,nameplateBounds} from '../characters/nameplate.js';
-import {playCombatCue} from '../effects/combat-sound.js';
+import {heardHit,playCombatCue} from '../effects/combat-sound.js';
+import {music} from '../engine/music.js';
 import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import {arenaMap} from './arena-motion.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
@@ -258,7 +259,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       playCombatCue(perfect?'sword-perfect':'sword-dodge');
       return;
     }
-    if (event.worldBossResult?.result==='block') hero.combatTip={text:'Đỡ đòn',at:performance.now()};
+    if (event.worldBossResult?.result==='block') {
+      hero.combatTip={text:'Đỡ đòn',at:performance.now()};
+      playCombatCue('sword-guard');
+    }
     if (event.cleanseSlow) {
       combat?.clearSlow();
       return;
@@ -300,7 +304,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const other = others.actor(event.a), from = {x:event.fx, y:event.fy};
     const ownGuard = me?.id ? event.a === me.id : !other;
     if (ownGuard || other) combat.guardBroken(ownGuard ? hero : other, from);
-    if (ownGuard || event.by === me?.id) playCombatCue('sword-guard');
     if (ownGuard) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
     else if (event.by === me?.id) hud.showStatus('Đối thủ đã đỡ chiêu');
   });
@@ -344,6 +347,24 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     return list;
   }
 
+  /* Tiếng một cú PK: to nặng theo phần máu mất. Mình trúng thì thêm tiếng dội vào người, hạ gục có tiếng riêng.
+     Người ngoài đánh nhau gần đó vẫn nghe nhỏ, theo khoảng cách. */
+  function soundOfHit(event,ownHit,mine,at,{heavy,pulse,swept}) {
+    const share=event.mh>0 ? event.dmg/event.mh : 0, near=ownHit || mine, place=near ? undefined : at;
+    if (near) music.duel();
+    if (event.ko) {
+      playCombatCue(ownHit ? 'knocked-out' : 'knock-out',place && {...place,gain:.6});
+      if (near) return;
+    }
+    if (pulse && !(ownHit && share>.03)) return;
+    // Chiêu lớn đã nổ ngay lúc trúng, tin xác nhận tới sau không kêu thêm một nhát nhỏ.
+    if (!swept && !pulse && !(mine && heardHit(.3))) {
+      const kind=event.critical ? 'sword-critical' : heavy || share>.14 ? 'sword-heavy' : 'sword-hit';
+      playCombatCue(kind,{...place,gain:(near ? 1 : .55)*(.85+Math.min(.45,share*1.8)),rate:share>.22 ? .88 : 1});
+    }
+    if (ownHit) playCombatCue('hurt',{gain:.7+Math.min(.55,share*2.4),rate:heavy ? .85 : 1});
+  }
+
   const offHit = presence.onHit(event => {
     if (!others) return;
     const me = presence.me();
@@ -358,7 +379,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const heavy = Boolean(art && event.b==='x' || swept || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
     const pulse = (art || event.b === 'chay' || event.s === 'fs' || event.s === 'kv') && !heavy;
-    if ((ownHit || event.a === me?.id) && !pulse && !swept) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
+    soundOfHit(event,ownHit,event.a === me?.id,at,{heavy,pulse,swept});
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
     const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;

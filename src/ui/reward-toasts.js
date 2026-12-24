@@ -1,3 +1,4 @@
+import {playCombatCue} from '../effects/combat-sound.js';
 import {gradeMaterial} from './material-grade.js';
 import {alchemyMaterials, pillRecipes} from '../characters/alchemy.js';
 import {equipmentMaterials, getEquipmentItem} from '../characters/equipment.js';
@@ -85,7 +86,16 @@ export function bindRewardToasts(region, shell) {
     if (queue.length) nextEntry = setTimeout(showNext, entryDelay);
   }
 
+  // Một đợt nhận đồ chỉ kêu một tiếng, lấy theo món quý nhất.
+  function chime(rewards) {
+    const got=rewards.filter(({label,amount})=>label && amount>0);
+    if (!got.length) return;
+    const rare=got.some(({item})=>item && ['dia','thien'].includes(item.rankId));
+    playCombatCue(rare ? 'loot-rare' : got.every(({id})=>id==='linh-thach') ? 'stones' : got.length>2 ? 'reward' : 'loot');
+  }
+
   function show(rewards) {
+    chime(rewards);
     for (const reward of rewards) {
       if (reward.label && Number.isFinite(reward.amount) && reward.amount > 0) queue.push(reward);
     }

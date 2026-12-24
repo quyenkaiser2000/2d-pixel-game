@@ -1,4 +1,4 @@
-import {activeAudio} from '../../effects/combat-sound.js';
+import {activeAudio,audioBus} from '../../engine/audio.js';
 import {iceStageAt} from './layout.js';
 import {createDripSound} from './drip-sound.js';
 
@@ -38,7 +38,7 @@ export function createCaveSound(pools){
     }
     const now=ctx.currentTime;
     if(!loop){
-      bus=ctx.createGain();bus.connect(ctx.destination);
+      bus=ctx.createGain();bus.connect(audioBus('effects'));
       loop=ctx.createBufferSource();
       // Long crossfade in a copy of the ambience so the impact cue stays intact.
       const n=Math.round(buffer.sampleRate*.9);

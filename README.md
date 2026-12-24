@@ -108,6 +108,10 @@ Mô phỏng từ LK1 đến Trúc Cơ 1 tại Linh Trì, giữ nguyên số căn
 
 Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `python tests/browser_phase21.py` để kiểm tra giao diện bằng Playwright với Chromium.
 
+## Âm thanh
+
+Mỗi bản đồ có nhạc nền riêng. Đánh boss và giao đấu với người chơi thì đổi sang nhạc trận, hết trận nhạc bản đồ phát tiếp chỗ đang dở. Vào **Cài đặt → Âm thanh** để chỉnh âm lượng chung, nhạc nền và tiếng chiêu, hoặc bấm nút loa cạnh bản đồ nhỏ để tắt nhanh. Lựa chọn lưu trên thiết bị. [Nguồn nhạc và cách sửa](assets/audio/NGUON.md)
+
 ## Vào bí cảnh tổ đội
 
 Trưởng đội bấm **Mở bí cảnh**. Cả đội, gồm cả trưởng đội, có 10 giây để bấm **Sẵn sàng**. Khi người cuối cùng xác nhận, cả đội tự chuyển bản đồ. Nếu có người bấm **Từ chối** hoặc hết giờ mà chưa đủ người, lượt mở bị hủy. Trưởng đội có thể mở lại. **Vào một mình** và **Vào phòng đội** khi phòng đã mở vẫn vào thẳng.

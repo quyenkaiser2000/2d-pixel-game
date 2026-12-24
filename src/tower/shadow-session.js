@@ -98,6 +98,15 @@ export function createShadowSession(player,options) {
     }
   }
 
+  // Pháp bảo của cả hai bên.
+  function treasures(layer,reduced,fade) {
+    if (finalFrame) return;
+    for (const {artifactCast:cast,x,y} of fade ? [hero] : [hero,shadow.hero]) {
+      const age=cast ? duel.elapsed()-cast.at : 9;
+      if (age>=0 && age<1.6) drawArtifactSkill(ctx,{...cast,x,y,age},reduced,layer);
+    }
+  }
+
   function draw(time,fade=0) {
     const reduced=reducedEffects.matches, state=duel.state(), foe=shadow.hero;
     const intro=duel.introLeft();
@@ -112,6 +121,7 @@ export function createShadowSession(player,options) {
       shadow.combat.drawSwordGround(ctx,project);
       combat.drawSwordGround(ctx,project);
       if (!fade) dangerRing(time);
+      treasures('ground',reduced,fade);
       ctx.beginPath();
       ctx.ellipse(foe.x,foe.y,19,9,0,0,Math.PI*2);
       ctx.strokeStyle='#ffd57c';
@@ -130,11 +140,7 @@ export function createShadowSession(player,options) {
       if (foe.y>hero.y) shade();
       shadow.combat.drawSpiritEffects(ctx,project,'front');
       combat.drawSpiritEffects(ctx,project,'front');
-      // Pháp bảo của cả hai bên.
-      for (const {artifactCast:cast,x,y} of [hero,foe]) {
-        const age=cast ? duel.elapsed()-cast.at : 9;
-        if (!finalFrame && !(fade && x===foe.x) && age>=0 && age<1.6) drawArtifactSkill(ctx,{...cast,x,y,age},reduced);
-      }
+      treasures('air',reduced,fade);
       effects.drawCombatMotes();
       effects.drawPowder();
       shadow.effects.drawCombatMotes?.();

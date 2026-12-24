@@ -1,35 +1,15 @@
 import {activeArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
+import {createTreasureArt,ease,span} from './treasure-art.js';
 
 /* Huyền Kim Chung. Hình vẽ tay trong assets/effects/phap-bao: thân chuông, hoa văn khắc dần, chuông ánh sáng, vỡ, sóng âm.
    Lúc bấm: chuông úp xuống, khắc hoa văn, sóng âm lan ra. Sau đó chuông ánh sáng ở lại quanh người đúng bằng thời gian còn khiên. */
 export const bellId='huyen-chung';
-const sheets={than:[192,224,8],van:[192,224,8],khien:[192,224,8],vo:[288,256,12],am:[640,410,4]};
-// Tâm miệng chuông trong từng ô, đặt trùng chỗ chân nhân vật.
-const anchors={than:[96,186],van:[96,186],khien:[96,186],vo:[144,200],am:[320,205]};
+// Neo ở tâm đáy chuông, đặt trùng chỗ chân nhân vật.
+const art=createTreasureArt('chung',{than:[192,224,8,96,186],van:[192,224,8,96,186],khien:[192,224,8,96,186],
+  vo:[288,256,12,144,200],am:[640,410,4,320,205]});
+export const loadBellArt=art.load;
 const size=.78, land=.28, shieldAt=.62, shieldSeconds=5;
-const images=new Map();
-const span=(t,start,end)=>Math.min(1,Math.max(0,(t-start)/(end-start)));
-const ease=t=>t*t*(3-2*t);
-
-function sheet(name) {
-  if (typeof Image==='undefined') return;
-  if (!images.has(name)) {
-    const image=new Image();
-    image.src=new URL(`../../assets/effects/phap-bao/chung-${name}.webp`,import.meta.url).href;
-    images.set(name,image);
-  }
-  return images.get(name);
-}
-export function loadBellArt() { for (const name in sheets) sheet(name); }
-
-function cell(g,name,frame,opacity,scale=size,lift=0) {
-  const image=sheet(name), [w,h,columns]=sheets[name], [ax,ay]=anchors[name];
-  if (!(opacity>0) || !image?.complete || !image.naturalWidth) return;
-  const alpha=g.globalAlpha;
-  g.globalAlpha=alpha*Math.min(1,opacity);
-  g.drawImage(image,frame%columns*w,Math.floor(frame/columns)*h,w,h,-ax*scale,-ay*scale-lift,w*scale,h*scale);
-  g.globalAlpha=alpha;
-}
+const cell=(g,name,frame,opacity,scale=size,lift=0)=>art.cell(g,name,frame,opacity,scale,{lift});
 const bellScale=level=>.80+.04*Math.max(1,Math.min(maxArtifactLevel,level));
 
 /* Nhìn từ trên xuống nên chuông úp kín tới vành dưới, người ở bên trong: cả chuông vẽ sau khi vẽ người, úp xong thì thân

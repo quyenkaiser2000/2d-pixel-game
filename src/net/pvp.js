@@ -438,6 +438,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         return renderEnemies(presence.tide(),lockedId,performance.now());
       },drawDashGhosts(depthLayers) {
       combat.drawSwordGround(ctx,project);
+      artifactEffects.draw(ctx,project,performance.now(),effects.reducedEffects.matches,id=>others.actor(id),'ground');
       const hunts=presence.map()===tideId?[]:presence.hunts().filter(visible),now=performance.now();
       // Party members can stand at different heights on opposite banks.
       // Sort their feet with the scenery and leave labels above all bodies.
@@ -496,7 +497,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       drawLabels(drawAt);
     }};
     function drawLabels(drawAt){
-      artifactEffects.draw(ctx,project,drawAt,effects.reducedEffects.matches,id=>others.actor(id));
+      artifactEffects.draw(ctx,project,drawAt,effects.reducedEffects.matches,id=>others.actor(id),'air');
       const now = performance.now() / 1000;
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();

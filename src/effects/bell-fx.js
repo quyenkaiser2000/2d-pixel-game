@@ -9,9 +9,10 @@ export const bellId='huyen-chung';
 const art=createTreasureArt('chung',{than:[192,224,8,96,186],van:[192,224,8,96,186],khien:[192,224,8,96,186],
   vo:[288,256,12,144,200],am:[512,368,2,256,184]});
 export const loadBellArt=art.load;
-const size=.78, land=.28, shieldAt=.62, shieldSeconds=5;
+const size=.78, land=.28, shieldAt=.62;
+export const shieldSeconds=5;
 const cell=(g,name,frame,opacity,scale=size,lift=0)=>art.cell(g,name,frame,opacity,scale,{lift});
-const bellScale=level=>.80+.04*Math.max(1,Math.min(maxArtifactLevel,level));
+export const wardScale=level=>.80+.04*Math.max(1,Math.min(maxArtifactLevel,level));
 
 // Bốn khung giữ cùng tâm sóng, chỉ thay đổi ánh sao. Vành sóng nở liên tục từ miệng chuông.
 function drawResonance(g,elapsed,preview) {
@@ -88,7 +89,7 @@ export function drawBellWard(g,hero,x,y,now,reduced,front) {
   const ward=trackBellWard(hero,now), held=now-ward.since, gone=now-ward.end;
   const active=ward.amount>0;
   if (!active && !(gone<.8) || ice && !front) return;
-  const scale=bellScale(treasure.level), beat=reduced ? 0 : Math.floor(now*9)%8;
+  const scale=wardScale(treasure.level), beat=reduced ? 0 : Math.floor(now*9)%8;
   g.save();
   g.translate(x,y);
   g.scale(scale,scale);

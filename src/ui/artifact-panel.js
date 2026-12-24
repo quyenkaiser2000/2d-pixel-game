@@ -1,6 +1,8 @@
 import {inspect,pinButton} from './material-guide.js';
 import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
 import {drawArtifactSkill,loadArtifactArt} from '../effects/artifact-skill-fx.js';
+import {mirrorId as iceId} from '../effects/ice-mirror-fx.js';
+import {icePreviewSeconds,prepareIcePreview} from './ice-mirror-preview.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {drawLotusFlight,lotusStyles} from '../effects/lotus-flight.js';
 import {drawWindSword,windStyles} from '../effects/wind-sword.js';
@@ -123,7 +125,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
   if (flight) find('[data-bao-back]').hidden=true;
   const list=find('.bao-list'), notice=find('.bao-notice'), stage=find('.bao-stage');
   const canvas=find('.bao-sample'), play=find('.bao-play');
-  let previewFrame, movingUntil=0;
+  let previewFrame, pendingPreview, movingUntil=0;
   function flightPreview(id,look) {
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const icons=buttons.map((button,i)=>{
@@ -148,26 +150,41 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
   }
   function stopPreview() {
     cancelAnimationFrame(previewFrame);
+    pendingPreview=undefined;
     movingUntil=0;
-    stage.classList.remove('is-previewing');
+    stage.classList.remove('is-previewing','is-ice-preview');
   }
-  play.addEventListener('click',()=>{
+  play.addEventListener('click',async ()=>{
     if (flight) { movingUntil=performance.now()+1800; return; }
     stopPreview();
     const id=selected, level=previewArtifact(player,id).level||1;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ctx=canvas.getContext('2d');
+    let paintIce;
+    if (id===iceId) {
+      const pending=pendingPreview=prepareIcePreview(player,level);
+      try { paintIce=await pending; }
+      catch {
+        if (pending===pendingPreview) notice.textContent='Không tải được hình ảnh Băng Tâm Kính. Hãy thử lại.';
+        return;
+      }
+      if (pending!==pendingPreview || !stage.getClientRects().length) return;
+      stage.classList.add('is-ice-preview');
+    }
     const start=performance.now();
     stage.classList.add('is-previewing');
     playCombatCue('bao-'+id);
     loadArtifactArt(id);
     function animate(now) {
       const age=(now-start)/1000;
-      if (age>=1.6 || !stage.getClientRects().length) return stopPreview();
+      if (age>=(paintIce ? icePreviewSeconds : 1.6) || !stage.getClientRects().length) return stopPreview();
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      ctx.setTransform(2,0,0,2,0,0);
-      drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age,alone:true},reduced);
-      ctx.resetTransform();
+      if (paintIce) paintIce(ctx,age,reduced);
+      else {
+        ctx.setTransform(2,0,0,2,0,0);
+        drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age,alone:true},reduced);
+        ctx.resetTransform();
+      }
       previewFrame=requestAnimationFrame(animate);
     }
     previewFrame=requestAnimationFrame(animate);

@@ -81,7 +81,7 @@ test('Lôi Long · sáu dáng bay và các khung thi triển theo thời gian c�
 for(const mode of [0,1,2])test('Lôi Long · đánh thường và hồi chiêu độc lập ở mức '+mode,()=>{
   const room=createTrialRoom(plan,{preview:true,mode},1,()=>true,()=>1,()=>{});
   const [boss]=room.nearby(home),hero=player(1,80);
-  assert.equal(boss.snapshot(0).attackPower,[500,650,850][mode]);
+  assert.equal(boss.snapshot(0).attackPower,[600,780,1020][mode]);
   assert.equal(boss.snapshot(0).defense,[60,72,90][mode]);
   const last=new Map(),repeated=new Set();
   let phase,needBasic=false,count=0;

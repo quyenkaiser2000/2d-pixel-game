@@ -19,7 +19,7 @@ export const trials=[
     moves:['Liệt Hỏa Quyền','Địa Chấn','Nham Thạch Bạo'],hint:'Ma Viên có giáp dày. Rời vùng nham thạch sau cú đập.',
     gifts:[['dung-hoa-tam','Dung Hỏa Tâm'],['hoa-tinh','Hỏa Tinh']]},
   {id:'thien-loi',name:'Thiên Lôi Cổ Điện',level:11,minutes:20,boss:'Cửu Thiên Lôi Long',color:'#c8b4ff',
-    bossArea:'Cửu Thiên Lôi Đài',counts:[60,10,2],hp:80000,attack:500,defense:60,packStats:{hp:12300,attack:68,defense:16,multiplier:5},theme:'storm',
+    bossArea:'Cửu Thiên Lôi Đài',counts:[60,10,2],hp:80000,attack:600,defense:60,packStats:{hp:12300,attack:68,defense:16,multiplier:5},theme:'storm',
     types:['vu-lan-ngu','nguyet-anh-chu','hai-giap-trung','sa-giap-hat'],names:['Lôi Ngư','Tử Điện Chu','Vân Giáp Trùng','Lôi Hạt','Lôi Vệ','Thiên Lôi Sứ'],
     moves:['Lôi Long Đột Kích','Lôi Ngục','Thiên Lôi'],rageMoves:['Lục Mạch Lôi Đình','Thiên Kiếp Hoàn'],
     hint:'Tản ra khi bị đánh dấu. Còn nửa máu, rồng nổi giận. Né giữa các tia sét và áp sát khi vành sét xuất hiện.',

@@ -5,7 +5,7 @@ import { retreatMapId } from '../maps/tieu-vu/layout.js';
 import { armorDefenseLesson, channelRootLesson, forgeLessons, initiationLessons, initiationLessonIds, mapYardLesson, trainingForgeRecipe } from './initiation-lessons.js';
 import { grantSpiritStones } from '../characters/currency.js';
 import { alchemyMaterials, brewOdds, pillCount } from '../characters/alchemy.js';
-import { cultivationRootProgress, practiceAdvancePlan } from '../characters/intro-cultivation.js';
+import { canPracticeBar, cultivationRootProgress, practiceAdvancePlan } from '../characters/intro-cultivation.js';
 import { getSpiritRoot } from '../characters/spirit-roots.js';
 
 export const chapterOneKey = 'chuong-1';
@@ -314,7 +314,7 @@ export function canFinishCultivationTraining(player) {
 }
 
 export function canCultivateTier(player) {
-  return Boolean(player.spiritRoots.awakened && player.cultivation.initiation.learned && player.tier.cultivationQi);
+  return Boolean(player.spiritRoots.awakened && player.cultivation.initiation.learned && canPracticeBar(player));
 }
 
 export function recordInitiationLesson(player, event, choiceId) {

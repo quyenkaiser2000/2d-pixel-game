@@ -25,6 +25,8 @@ band(25,90,1,'nguyet-hoa-linh-lo vay-con-to');
 band(150,600,2,'tan-quyen-kiem-vuc');
 band(2,6,12,'alchemy:herb');
 band(4,14,6,'alchemy:core alchemy:frost');
+band(12,48,3,'alchemy:loi-tuy');
+band(18,70,2,'alchemy:tinh-kim alchemy:tinh-moc alchemy:tinh-thuy alchemy:tinh-hoa alchemy:tinh-tho');
 band(4,16,8,'hoi-xuan-tan hoi-khi-tan duong-tuc-tan chi-huyet-tan on-mach-dan thanh-nhiet-dan ti-doc-dan');
 band(6,22,5,'don-hanh-phu hoi-tong-phu linh-hoa-dang khinh-hanh-phu tu-linh-huong dan-yeu-huong');
 band(10,35,4,'dai-hoi-xuan-dan hai-linh-khi-dan lam-trieu-tan');
@@ -40,7 +42,9 @@ function pricePill(id,daily,...prices) {
     const base={
       surplus:'Dùng khi tiến tầng Luyện Khí.',
       foundation:'Dùng khi đột phá Trúc Cơ.',
-      guard:'Giữ tu vi nếu đột phá Trúc Cơ thất bại.'
+      guard:'Giữ tu vi nếu đột phá Trúc Cơ hoặc ngưng Giả Đan thất bại.',
+      layer:'Dùng khi tiến tầng Trúc Cơ.',
+      fusion:'Dùng khi dung hợp hành mới vào Đạo Cơ.'
     }[recipe.effect];
     const description=[base,effectText(recipe.effect,quality)].filter(Boolean).join(' · ');
     pillCatalog.set(key,{id:key,family,pill:id,quality,grade:label,name:recipe.name,kind:'Đan dược',
@@ -52,6 +56,11 @@ pricePill('trung-ky',4,[10,40],[22,53],[36,72],[55,98]);
 pricePill('hau-ky',2,[18,65],[36,82],[58,108],[85,145]);
 pricePill('ho-mach',2,[18,65],[38,88],[62,115],[95,160]);
 pricePill('truc-co',1,[35,100],[65,135],[100,180],[150,240]);
+pricePill('ngung-nguyen-so',3,[40,110],[60,140],[85,180],[120,240]);
+pricePill('ngung-nguyen-trung',3,[60,160],[90,200],[125,255],[170,330]);
+pricePill('ngung-nguyen-hau',2,[90,230],[130,290],[180,360],[240,450]);
+pricePill('ket-nguyen',1,[150,380],[210,470],[290,580],[380,720]);
+for (const id of ['canh-kim','at-moc','quy-thuy','binh-hoa','mau-tho']) pricePill(id,4,[36,110],[55,140],[78,175],[105,220]);
 pricePill('tu-khi',5,[6,16],[10,22],[16,30],[23,40]);
 pricePill('ngung-than',3,[10,26],[18,36],[26,48],[38,68]);
 pricePill('thanh-tam',2,[16,38],[26,52],[40,70],[58,98]);

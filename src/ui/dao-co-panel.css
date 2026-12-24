@@ -1,0 +1,54 @@
+.dao-co {
+  grid-area: dao;
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid var(--roots-rim);
+  background: linear-gradient(160deg, #2b3340, #1a2432 70%);
+}
+
+.dao-co[hidden] { display: none }
+.dao-co > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px }
+.dao-co > header p, .dao-co > p { color: var(--roots-muted); font-size: .85rem; line-height: 1.4 }
+
+.dao-lines { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none }
+
+.dao-lines :is(button, span) {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 2px 6px;
+  border: 1px solid #6d7a83;
+  background: #1b2836;
+  color: #e9e2d0;
+  font: 650 .82rem/1 var(--ui-font);
+}
+
+.dao-lines span { border-style: dashed; color: var(--roots-muted) }
+.dao-lines [data-dao-line="cong"] { border-color: #d9815f; color: #ffc3a3 }
+.dao-lines [data-dao-line="thu"] { border-color: #c5a46f; color: #f7dca9 }
+.dao-lines [data-dao-line="linh"] { border-color: #6fb3d9; color: #b9e5ff }
+.dao-lines [aria-pressed="true"] { background: #44505c; box-shadow: inset 0 0 0 1px currentColor }
+
+.dao-patterns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+
+.dao-patterns article {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid #566472;
+  background: #182432;
+}
+
+.dao-patterns h4 { display: flex; justify-content: space-between; gap: 8px }
+.dao-patterns h4 span { color: var(--roots-muted); font-size: .82rem; font-weight: 500; font-variant-numeric: tabular-nums }
+.dao-patterns :is(p, li) { font-size: .82rem; line-height: 1.4 }
+.dao-patterns ul { margin: 0; padding: 0; list-style: none; color: #8f9daa }
+.dao-patterns li[data-reached="true"] { color: #a7e9c4 }
+.dao-patterns button { margin-top: 3px }
+
+@media (max-width: 720px) {
+  .dao-patterns { grid-template-columns: 1fr }
+}

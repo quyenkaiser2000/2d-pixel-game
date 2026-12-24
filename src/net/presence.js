@@ -5,6 +5,7 @@ import {mergePresenceLook} from './presence-look.js';
 import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
 import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
 import {isMounted} from '../characters/mounts.js';
+import {realmLevelOf} from '../characters/realm.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
 import {swordCastPose} from '../skills/sword-poses.js';
@@ -786,7 +787,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.craneEscort=state.he;
       hero.craneRibbon=state.hw;
       hero.realm = state.r;
-      hero.realmLevel=state.r?.startsWith('Trúc Cơ') ? 11 : state.r?.includes('Viên Mãn') ? 10 : Number(state.r?.match(/tầng (\d+)$/)?.[1]??0);
+      hero.realmLevel=realmLevelOf(state.r);
       hero.power = state.cp;
       const fightAge = state.f ? Math.max(0, state.f[2] + late) : 0;
       const previousAttack = combat.fight.index;

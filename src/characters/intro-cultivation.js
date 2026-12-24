@@ -1,6 +1,7 @@
 import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { advanceCultivation } from './cultivation.js';
-import { cultivationTiers, foundationTier, mortalTier, perfectedTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
+import { cultivationTiers, falseCoreTier, foundationTier, foundationTiers, mortalTier, perfectedTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
+import { daoBarId, daoCoOf, fusionOf, fusionStages, heartCleared, heartGate, inFoundation, layerHours, restoreDaoCo } from './dao-co.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import { pillGrades, bestPillQuality, foundationPillId, pillCount, pillEffects, pillEffectValue, protectionPillId, requiredPill, restoreAlchemy, takePills } from './alchemy.js';
 import { refreshPlayerStats } from './player.js';
@@ -8,13 +9,15 @@ import { refreshPlayerStats } from './player.js';
 export const starterStones = 3;
 export const stoneDuration = 60;
 export const stoneMultiplier = 1.5;
+// Một thanh Luyện Khí đầy sau 1000 giây trong Linh Trì. Thanh Trúc Cơ dài hơn, tính bằng giờ (dao-co.js).
+export const qiRefiningBarSeconds = 1000;
 export const poolCultivationPerSecond = .001;
 export const fieldCultivationPerSecond = .00001;
 export const formatCultivationPercent = progress => `${progress === 1 ? 100 : Math.min(99, Math.floor(progress * 100 + 1e-10))}%`;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 
-// Tỷ lệ đột phá Trúc Cơ theo số Linh căn đã thức tỉnh.
-export const foundationChances = Object.freeze([.85, .70, .55, .42, .30]);
+// Tỷ lệ đột phá Trúc Cơ như nhau với mọi số Linh căn, để không ai bị thiệt vì mở nhiều hành.
+export const foundationBaseChance = .70;
 // Mỗi lần thất bại cộng dồn thêm tỷ lệ cho lần sau, mất khi thành công.
 export const foundationFailureBonus = .05;
 export const foundationFailureBonusCap = .15;
@@ -22,8 +25,9 @@ export const foundationFailureBonusCap = .15;
 export const convergenceFoundationChance = .10;
 // Thất bại không có Hộ Mạch Đan: mọi Linh căn còn lại chừng này Tu vi tầng 9.
 export const foundationFailureProgress = .5;
-// Mảnh Linh Căn dư khi lên Trúc Cơ đổi ra Linh thạch.
-export const fragmentStonesOnFoundation = 1;
+// Tiến tầng Trúc Cơ thất bại: Đạo Cơ còn chừng này Tu vi. Ngưng Giả Đan hỏng mất nhiều hơn.
+export const layerFailureProgress = .9;
+export const falseCoreFailureProgress = .8;
 
 export function cultivationRootCount(player) {
   return player.tier === mortalTier ? 1 : Math.max(1, player.spiritRoots.rootIds.length);
@@ -34,8 +38,15 @@ export function cultivationTimeMultiplier() {
   return 1;
 }
 
-export function cultivationRate(inPool) {
-  return inPool ? poolCultivationPerSecond : fieldCultivationPerSecond;
+// Số giây trong Linh Trì để đầy thanh đang tu.
+export function barSeconds(player) {
+  if (!inFoundation(player)) return qiRefiningBarSeconds;
+  const fusion = fusionOf(player);
+  return 3600 * (fusion && player.cultivation.initiation.element === fusion.id ? fusionStages[fusion.stage].hours : layerHours);
+}
+
+export function cultivationRate(inPool, seconds = qiRefiningBarSeconds) {
+  return (inPool ? poolCultivationPerSecond : fieldCultivationPerSecond) * (qiRefiningBarSeconds / seconds);
 }
 
 export const cultivationRank = tier => cultivationTiers.indexOf(tier) + 1;
@@ -94,14 +105,19 @@ function restoreRootLevel(stored, tier) {
 
 export function restoreIntroCultivation(saved, roots, legacyProgress = 0, tier = mortalTier, legacyTierId) {
   const learned = roots.awakened && saved?.learned === true;
-  const element = roots.rootIds.includes(saved?.element) ? saved.element : roots.rootIds[0];
+  const daoCo = roots.awakened ? restoreDaoCo(saved?.daoCo, roots, tier) : undefined;
+  // Ở Trúc Cơ chỉ còn hai thanh: Đạo Cơ chung và hành đang dung hợp.
+  const fusing = daoCo?.fusion?.id;
+  const element = daoCo ? saved?.element && saved.element === fusing ? fusing : daoBarId
+    : roots.rootIds.includes(saved?.element) ? saved.element : roots.rootIds[0];
   // Bản lưu cũ đi chung một cảnh giới: căn chưa lưu tầng thì theo cảnh giới đã lưu.
   const legacyRank = legacyTierId === 'luyen-khi-10' ? 10 : legacyTierId === perfectedTier.id ? 11 : undefined;
   const rootTiers = Object.fromEntries(roots.rootIds.map(id => {
     const stored = saved?.rootTiers?.[id];
     return [id, restoreRootLevel(Number.isInteger(stored) ? stored : legacyRank ?? tier.level, tier)];
   }));
-  const rootProgress = Object.fromEntries(roots.rootIds.map(id => {
+  const rootProgress = daoCo ? {[daoBarId]:fraction(saved?.rootProgress?.[daoBarId]), ...(fusing && {[fusing]:fraction(saved?.rootProgress?.[fusing])})}
+    : Object.fromEntries(roots.rootIds.map(id => {
     const stored = saved?.rootTiers?.[id];
     const legacyFull = tier.realmId === 'luyen-khi' && ((Number.isInteger(stored) ? stored : legacyRank ?? 0) > qiRefiningMaxLevel);
     return [id, legacyFull ? 1 : fraction(saved?.rootProgress ? saved.rootProgress[id] : id === element ? legacyProgress : 0)];
@@ -114,7 +130,7 @@ export function restoreIntroCultivation(saved, roots, legacyProgress = 0, tier =
   return {
     learned, practiced: learned && saved?.practiced === true, element,
     rootFragments: Number.isSafeInteger(saved?.rootFragments) && saved.rootFragments > 0 ? saved.rootFragments : 0,
-    rootTiers, rootProgress, ...(Object.keys(rootFailures).length?{rootFailures}:{}),
+    rootTiers, rootProgress, ...(daoCo && {daoCo}), ...(Object.keys(rootFailures).length?{rootFailures}:{}),
     stoneTime: learned && Number.isFinite(saved?.stoneTime) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, saved.stoneTime)) : 0,
     ...(Number.isSafeInteger(failures) && failures > 0 ? {foundationFailures:Math.min(failures, 1000)} : {}),
     alchemy: restoreAlchemy(saved?.alchemy)
@@ -131,11 +147,24 @@ export function learnIntroCultivation(player) {
 
 // Sau Trúc Cơ, Linh căn không còn tách ra để tu riêng.
 export function separateRootCultivation(player) {
-  return player.tier.realmId !== 'truc-co';
+  return !inFoundation(player);
+}
+
+// Các thanh có thể chọn để vận công.
+export function cultivationBars(player) {
+  if (!inFoundation(player)) return player.spiritRoots.rootIds;
+  const fusing = fusionOf(player)?.id;
+  // Giả Đan là bậc cuối nên Đạo Cơ không còn thanh để tu, chỉ còn dung hợp.
+  return [...(player.tier === falseCoreTier && fusing ? [] : [daoBarId]), ...(fusing ? [fusing] : [])];
+}
+
+// Còn thanh nào vận công được không. Giả Đan chỉ tu được khi đang dung hợp một hành.
+export function canPracticeBar(player) {
+  return Boolean(player.tier.cultivationQi) || (Boolean(fusionOf(player)) && player.cultivation.initiation.element === fusionOf(player).id);
 }
 
 export function selectCultivationElement(player, element) {
-  if (!player.cultivation.initiation.learned || !player.spiritRoots.rootIds.includes(element) || !separateRootCultivation(player)) return false;
+  if (!player.cultivation.initiation.learned || !cultivationBars(player).includes(element)) return false;
   player.cultivation.initiation.element = element;
   player.cultivation.progress = cultivationRootProgress(player, element);
   return true;
@@ -150,8 +179,8 @@ export function startCultivationStone(player, count = 1) {
   return true;
 }
 
-export function cultivationTick(progress, stoneTime, dt, inPool) {
-  const rate = cultivationRate(inPool);
+export function cultivationTick(progress, stoneTime, dt, inPool, seconds) {
+  const rate = cultivationRate(inPool, seconds);
   const boosted = inPool ? Math.min(dt, stoneTime, (1 - progress) / (rate * stoneMultiplier)) : 0;
   const next = progress + (dt + boosted * (stoneMultiplier - 1)) * rate;
   return {progress:next >= 1 - 1e-12 ? 1 : next, stoneTime:Math.max(0, stoneTime - boosted)};
@@ -160,9 +189,9 @@ export function cultivationTick(progress, stoneTime, dt, inPool) {
 export function practiceCultivation(player, dt, inPool = false) {
   const {cultivation} = player;
   const practice = cultivation.initiation;
-  if (!canCultivateTier(player) || !player.spiritRoots.rootIds.includes(practice.element) ||
+  if (!canCultivateTier(player) || !cultivationBars(player).includes(practice.element) ||
       cultivation.progress >= 1 || !(dt > 0)) return false;
-  const next = cultivationTick(cultivation.progress, practice.stoneTime, dt, inPool);
+  const next = cultivationTick(cultivation.progress, practice.stoneTime, dt, inPool, barSeconds(player));
   cultivation.progress = next.progress;
   (practice.rootProgress ??= {})[practice.element] = next.progress;
   practice.stoneTime = next.stoneTime;
@@ -176,7 +205,7 @@ export function practiceCultivation(player, dt, inPool = false) {
 // pill: hiệu ứng kèm của viên Trúc Cơ Đan tốt nhất đang có; guard: của Hộ Mạch Đan nếu mang theo.
 export function foundationChance(player, {protect = false,quality,guardQuality} = {}) {
   const count = Math.max(1, player.spiritRoots.rootIds.length);
-  const base = foundationChances[Math.min(foundationChances.length, count) - 1];
+  const base = foundationBaseChance;
   const failures = player.cultivation.initiation.foundationFailures ?? 0;
   const persistence = Math.min(foundationFailureBonusCap, failures * foundationFailureBonus);
   const convergence = player.spiritRoots.convergenceAwakened === true ? convergenceFoundationChance : 0;
@@ -186,7 +215,15 @@ export function foundationChance(player, {protect = false,quality,guardQuality} 
 }
 
 export function practiceAdvancePlan(player) {
-  if (player.tier === foundationTier || player.tier.realmId === 'truc-co') return;
+  if (inFoundation(player)) {
+    const next = foundationTiers[player.tier.level];
+    if (!next) return;
+    const falseCore = next === falseCoreTier;
+    return {kind:'layer', pill:requiredPill(player.tier), cost:falseCore ? 1 : (next.level - 1) % 3 + 1, next, element:daoBarId, catchUp:false,
+      // Lên tầng 4, 7 và Giả Đan phải thắng Tâm Ma trước.
+      ...(heartGate(next) && {heart:next.level, heartCleared:heartCleared(player, next.level)}),
+      ...(falseCore && {falseCore, protection:{id:protectionPillId, owned:pillCount(player, protectionPillId)}})};
+  }
   const {rootIds} = player.spiritRoots;
   const chosen = player.cultivation.initiation.element;
   const element = rootIds.includes(chosen) ? chosen : rootIds[0];
@@ -205,6 +242,8 @@ export function practiceAdvancePlan(player) {
 }
 
 const baseByTarget=[0,100,100,95,80,90,85,70,80,75];
+// Tỷ lệ lên từng bậc Trúc Cơ, vị trí là bậc đích: 4, 7, 11 là các cửa ải lớn.
+const layerBaseByTarget=[0,0,95,90,75,85,80,65,75,70,60,50];
 
 export function defaultGrades(player,plan) {
   const stock=pillGrades(player,plan.pill.id),grades=[];
@@ -216,6 +255,19 @@ export function defaultGrades(player,plan) {
 }
 
 // One calculation for the preview and the authoritative roll. Reject stale choices before spending.
+// Tỷ lệ lên tầng với những viên đan cho trước. grades trống thì tính như viên Hạ phẩm.
+export function advanceOdds(player,plan,grades=[],guardQuality) {
+  const layer=plan.kind==='layer';
+  const base=(layer?layerBaseByTarget:baseByTarget)[plan.next.level]/100;
+  const failures=(layer?player.cultivation.initiation.daoCo?.failures:player.cultivation.initiation.rootFailures?.[plan.element])??0;
+  const persistence=failures*.05;
+  // Trung bình các viên bỏ vào, không phụ thuộc số Linh căn.
+  const pill=pillEffectValue('advance',grades);
+  const guard=guardQuality ? pillEffects.guard[guardQuality] : 0;
+  const total=Math.min(1,Number((base+persistence+pill+guard).toFixed(12)));
+  return {base,failures,persistence,pill,...(guardQuality && {guard,guardQuality}),total,grades,surplus:pillEffectValue('surplus',grades)};
+}
+
 export function advancePreview(player,plan,choice,protect=false) {
   if (!plan) return;
   if (choice!==undefined && (!choice || choice.element!==plan.element || choice.target!==plan.next.id ||
@@ -232,18 +284,15 @@ export function advancePreview(player,plan,choice,protect=false) {
     if (choice!==undefined && protect && (typeof guardQuality!=='string' || !(pillGrades(player,protectionPillId)[guardQuality]>0))) return;
     return {...foundationChance(player,{protect,quality:grades[0],guardQuality}),grades,guardQuality};
   }
-  const base=baseByTarget[plan.next.level]/100;
-  const failures=player.cultivation.initiation.rootFailures?.[plan.element]??0;
-  const persistence=failures*.05;
-  const pill=pillEffectValue('advance',grades);
-  // Average across the required pills once, regardless of the number of roots.
-  const total=Math.min(1,Number((base+persistence+pill).toFixed(12)));
-  return {base,failures,persistence,pill,total,grades,surplus:pillEffectValue('surplus',grades)};
+  const guardQuality=plan.falseCore && protect ? (choice===undefined?bestPillQuality(player,protectionPillId):choice.guardQuality) : undefined;
+  if (guardQuality!==undefined && !(pillGrades(player,protectionPillId)[guardQuality]>0)) return;
+  return advanceOdds(player,plan,grades,guardQuality);
 }
 
 export function canPracticeAdvance(player) {
   const plan = practiceAdvancePlan(player);
   if (!plan || !canCultivateTier(player) || !canFinishCultivationTraining(player)) return false;
+  if (plan.heart && !plan.heartCleared) return false;
   const ready = plan.kind === 'first' ? true
     : plan.kind === 'foundation' ? allCultivationRootsFull(player)
     : cultivationRootProgress(player, plan.element) === 1;
@@ -254,19 +303,21 @@ function finishFoundation(player) {
   const practice = player.cultivation.initiation;
   delete practice.foundationFailures;
   delete practice.rootFailures;
-  if (practice.rootFragments > 0 && grantSpiritStones(player, practice.rootFragments * fragmentStonesOnFoundation)) practice.rootFragments = 0;
   practice.rootTiers = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, qiRefiningMaxLevel]));
-  practice.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, 0]));
+  // Mọi Linh căn nhập vào một thanh Đạo Cơ. Mảnh Linh Căn dư giữ lại để dung hợp hành mới và khắc lại Đạo Văn.
+  practice.rootProgress = {[daoBarId]:0};
+  practice.element = daoBarId;
+  practice.daoCo = {patterns:[]};
   practice.stoneTime = 0;
   player.cultivation.progress = 0;
 }
 
-// Kết quả: advanced, root-failed, breakthrough, breakthrough-failed hoặc false nếu thiếu điều kiện.
+// Kết quả: advanced, root-failed, layer-failed, breakthrough, breakthrough-failed hoặc false nếu thiếu điều kiện.
 // protect: dùng Hộ Mạch Đan để giữ Tu vi nếu đột phá thất bại. roll trả về số trong [0, 1).
 export function advanceFromPractice(hero, inPool, {protect = false, roll = Math.random, choice} = {}) {
   const {player} = hero;
-  if (!canPracticeAdvance(player) || (player.tier === mortalTier && !inPool)) return false;
   const plan = practiceAdvancePlan(player);
+  if (!canPracticeAdvance(player) || ((player.tier === mortalTier || plan.falseCore) && !inPool)) return false;
   const {cultivation} = player;
   const practice = cultivation.initiation;
   const pills = practice.alchemy.pills;
@@ -298,6 +349,29 @@ export function advanceFromPractice(hero, inPool, {protect = false, roll = Math.
     (practice.rootProgress ??= {})[plan.element] = surplus;
     cultivation.progress = surplus;
     syncCultivationRealm(player);
+    refreshPlayerStats(hero);
+    return 'advanced';
+  }
+
+  if (plan.kind === 'layer') {
+    const state = daoCoOf(player);
+    takePills(player, plan.pill.id, plan.cost, preview.grades);
+    pills[plan.pill.id] -= plan.cost;
+    const setBar = value => {
+      practice.rootProgress[daoBarId] = value;
+      if (practice.element === daoBarId) cultivation.progress = value;
+    };
+    if (preview.total < 1 && roll() >= preview.total) {
+      state.failures = preview.failures + 1;
+      if (preview.guardQuality) {
+        takePills(player, protectionPillId, 1, [preview.guardQuality]);
+        pills[protectionPillId]--;
+      } else setBar(plan.falseCore ? falseCoreFailureProgress : layerFailureProgress);
+      return 'layer-failed';
+    }
+    delete state.failures;
+    player.tier = plan.next;
+    setBar(plan.falseCore ? 0 : preview.surplus);
     refreshPlayerStats(hero);
     return 'advanced';
   }

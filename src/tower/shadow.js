@@ -8,6 +8,7 @@ import {createShadowMind} from './shadow-mind.js';
 
 /* Trận truyền thừa: người khiêu chiến đấu với bóng của chính mình.
    Bóng là một người chơi thứ hai đầy đủ: cùng chỉ số, trang bị, pháp bảo, linh thú và bộ chiêu, thêm Kiếm Vực của bậc đang thử.
+   Trận Tâm Ma (heart) dùng cùng khung: bóng chỉ có đúng bộ chiêu của người chơi, rank là độ khôn.
    Bộ não chỉ gửi lệnh như bàn phím, nên bóng cũng tốn chân khí, chờ hồi chiêu và bị choáng như người. */
 export const trialSpawns = Object.freeze({hero:[640,320],shadow:[320,320]});
 export const trialIntro = 2.2;
@@ -18,7 +19,7 @@ const domainSkill = getSkillCatalog('kiem-tu').find(skill=>skill.id==='kiem-vuc'
 
 export function shadowOf(player,rank) {
   const {player:copy} = restorePlayer(JSON.parse(JSON.stringify(snapshotPlayer(player))),undefined,{character:playerCharacter(player)});
-  (copy.journeys ??= {})[tuyetHocJourney] = {'kiem-vuc':rank};
+  if (rank) (copy.journeys ??= {})[tuyetHocJourney] = {'kiem-vuc':rank};
   copy.name = player.name;
   copy.appearance = player.appearance;
   copy.skin = player.skin;
@@ -94,8 +95,8 @@ function sharedNotes() {
 
 /* Bản diễn trên trình duyệt khi chơi online. Máy chủ quyết định mọi thứ;
    ở đây người chơi được dự đoán như trong tháp, còn bóng lặp lại đúng những lệnh máy chủ vừa phát. */
-export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,atlases,hud,reducedEffects}={}) {
-  const twin = shadowOf(player,rank);
+export function createShadowMirror(player,{rank=1,heart=false,now=Date.now(),send,input,ctx,atlases,hud,reducedEffects}={}) {
+  const twin = shadowOf(player,heart ? 0 : rank);
   const still = label => {
     const battle = side(label,sharedNotes());
     return battle;
@@ -104,7 +105,7 @@ export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,
   const duel = createTowerDuel(player,{floor:1,now,send,input,ctx,atlases,hud,reducedEffects,
     mirror:{battle:heroSide,spawn:trialSpawns.hero,direction:-1,intro:trialIntro}});
   const shadow = createTowerDuel(twin,{floor:1,now,send(){},ctx,atlases,reducedEffects,
-    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:[domainSkill],replay:true}});
+    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:heart ? [] : [domainSkill],replay:true}});
   heroSide.face(shadow,twin);
   shadowSide.face(duel,player);
   // Bị làm chậm thì trình duyệt cũng phải đi chậm, nếu không sẽ chạy vượt máy chủ.
@@ -160,19 +161,19 @@ export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,
       target.left -= dt;
     }
   }
-  return {...duel,advance,accept,shadow,twin,grade:domainGrade(rank)};
+  return {...duel,advance,accept,shadow,twin,grade:domainGrade(rank),heart};
 }
 
-export function createShadowTrial(player,{rank=1,now=Date.now(),accountId='guest',input,ctx,atlases,hud,reducedEffects,random=Math.random}={}) {
+export function createShadowTrial(player,{rank=1,heart=false,now=Date.now(),accountId='guest',input,ctx,atlases,hud,reducedEffects,random=Math.random}={}) {
   const shared = sharedNotes();
   const heroSide = side('hero',shared), shadowSide = side('shadow',shared);
-  const twin = shadowOf(player,rank);
+  const twin = shadowOf(player,heart ? 0 : rank);
   const casts = [];
   let serial = 0;
   const duel = createTowerDuel(player,{floor:1,now,accountId,input,ctx,atlases,hud,reducedEffects,
     mirror:{battle:heroSide,spawn:trialSpawns.hero,direction:-1,intro:trialIntro}});
   const shadow = createTowerDuel(twin,{floor:1,now,accountId:'bong:'+accountId,ctx,atlases,reducedEffects,
-    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:[domainSkill],
+    mirror:{battle:shadowSide,spawn:trialSpawns.shadow,direction:1,intro:trialIntro,bonus:heart ? [] : [domainSkill],
       onCast(act,aim) { record(act,aim?.center); }}});
   // Lệnh của bóng, để trình duyệt của người chơi diễn lại đúng động tác.
   function record(act,center) {
@@ -203,5 +204,5 @@ export function createShadowTrial(player,{rank=1,now=Date.now(),accountId='guest
     const {x,y,direction,hp,qi,stamina,ng,ngBurst,artifactCast,artifactStatus} = shadow.snapshot().hero;
     return {...heroSnapshot(),guard:duel.guarding(),shadow:{x,y,direction,hp,qi,stamina,ng,ngBurst,artifactCast,artifactStatus,move:mind.move(),guard:shadow.guarding(),status:{...shadowSide.status},casts:casts.slice()}};
   }
-  return {...duel,advance,snapshot,shadow,twin,mind,grade:domainGrade(rank)};
+  return {...duel,advance,snapshot,shadow,twin,mind,grade:domainGrade(rank),heart};
 }

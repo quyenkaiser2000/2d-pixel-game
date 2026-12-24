@@ -66,7 +66,7 @@ const cookieName = 'luyen_kiem_session';
 const sessionDuration = 14 * 24 * 60 * 60;
 const hash = token => createHash('sha256').update(token).digest('hex');
 const binding = digest => digest ? hash('play:'+digest) : undefined;
-const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence','release']);
+const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','fuse-root','carve-pattern','awaken-convergence','release']);
 const playingElsewhere = 'Nhân vật đang hoạt động ở tab khác.';
 const jsonLimit = 32 * 1024;
 
@@ -214,21 +214,22 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         return;
       }
       if (req.method==='POST' && path==='/api/play') {
-        const {action, count, recipe, element, furnace, study, order, choice, protect}=await readJson(req);
+        const {action, count, recipe, element, furnace, study, order, choice, protect, pattern, index}=await readJson(req);
         if (!tab || !playActions.has(action)) throw new RequestError(400,'Yêu cầu điều khiển không hợp lệ.');
         if (action==='boost' && count!==undefined && (!Number.isSafeInteger(count) || count<1)) throw new RequestError(400,'Số Linh thạch không hợp lệ.');
         const live=accountApi.livePosition?.({hash:digest});
-        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live,furnace,study,order,choice,protect:protect===true});
+        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live,furnace,study,order,choice,protect:protect===true,pattern,index});
         playError(result.status);
         const {previous,view,revision,account}=result;
         if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {
           accountApi.onPlayRevoked?.(previous.hash,previous.tab,4002);
         }
-        if (['advance','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action) && (view.changed || view.outcome) && accountApi.onProgressSaved) {
+        if ((['advance','select-primary-root','awaken-root','unlock-root','fuse-root','carve-pattern','awaken-convergence'].includes(action) && (view.changed || view.outcome) || view.fused) && accountApi.onProgressSaved) {
           const current=await store.publicAccount(account);
-          if (view.outcome==='breakthrough' && view.tier==='truc-co-1') {
+          const news=action==='advance' && view.changed && {'truc-co-1':'đột phá Trúc Cơ tầng 1','truc-co-vien-man':'tu tới Trúc Cơ Đại Viên Mãn','gia-dan':'ngưng thành Giả Đan'}[view.tier];
+          if (news) {
             const name=current.character?.legacy?account.username:current.character?.name;
-            accountApi.onNews?.((name??'Một đạo hữu')+' vừa đột phá Trúc Cơ tầng 1!');
+            accountApi.onNews?.((name??'Một đạo hữu')+' vừa '+news+'!');
           }
           accountApi.onProgressSaved(account.username,{...publicProfile(current.progress), preserveCurrentHp:action!=='advance'});
         }

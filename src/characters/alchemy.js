@@ -1,7 +1,7 @@
 import {formulas,restoreOrders,recordOrder} from './alchemy-orders.js';
 import {arts,schools,artLimit,studyProfile,restoreStudy,studyEffects,finalGrades} from './alchemy-arts.js';
-import {realmAllows} from './realm.js';
-import {mortalTier, perfectedTier, foundationTier, cultivationTiers} from './cultivation-tiers.js';
+import {realmAllows, realmLevel} from './realm.js';
+import {mortalTier, perfectedTier, falseCoreTier, cultivationTiers} from './cultivation-tiers.js';
 
 export const foundationPillId = 'truc-co';
 // Giữ nguyên Tu vi nếu đột phá Trúc Cơ thất bại.
@@ -10,7 +10,9 @@ export const protectionPillId = 'ho-mach';
 // Kho Đan Phòng. Thêm loại mới chỉ cần thêm khóa ở đây: bản lưu cũ thiếu khóa được tính là 0.
 export const alchemyMaterials = {
   herb: 'Linh thảo', core: 'Yêu đan Tuyết Lang', frost: 'Hàn Tinh Dược',
-  'tuyet-lien': 'Tuyết Liên Tử', 'bang-tam': 'Băng Tàm Dịch', 'tru-dam': 'Trư Vương Đởm'
+  'tuyet-lien': 'Tuyết Liên Tử', 'bang-tam': 'Băng Tàm Dịch', 'tru-dam': 'Trư Vương Đởm',
+  'loi-tuy': 'Lôi Tủy', 'tinh-kim': 'Canh Kim Tinh', 'tinh-moc': 'Ất Mộc Tinh', 'tinh-thuy': 'Quý Thủy Tinh',
+  'tinh-hoa': 'Bính Hỏa Tinh', 'tinh-tho': 'Mậu Thổ Tinh'
 };
 export const alchemyMaterialSources = {
   herb: 'Linh Dược Các · Tông Môn, Dược Cốc · Động Băng Mạch',
@@ -18,8 +20,15 @@ export const alchemyMaterialSources = {
   frost: 'Băng Tàm, Tuyết Đinh Tinh Anh · Động Băng Mạch',
   'tuyet-lien': 'Bạch Vĩ Thử · Hang Thử Sương, Rừng Tuyết',
   'bang-tam': 'Băng Tàm · Bãi Kén Băng, Rừng Tuyết',
-  'tru-dam': 'Hàn Sơn Trư Vương · Hang Trư Vương, Rừng Tuyết'
+  'tru-dam': 'Hàn Sơn Trư Vương · Hang Trư Vương, Rừng Tuyết',
+  'loi-tuy': 'Cửu Thiên Lôi Long · Thiên Lôi Cổ Điện',
+  'tinh-kim': 'Vạn Kiếm Khôi · Kiếm Trủng, khi đã Trúc Cơ',
+  'tinh-moc': 'Vạn Niên Thụ Yêu · Vạn Mộc Bí Cảnh, khi đã Trúc Cơ',
+  'tinh-thuy': 'Hàn Băng Huyền Thú · Động Băng Mạch, khi đã Trúc Cơ',
+  'tinh-hoa': 'Xích Diễm Ma Viên · Xích Diễm Địa Cung, khi đã Trúc Cơ',
+  'tinh-tho': 'Hậu Thổ Thạch Quân · Xích Phong Sa Mạc, khi đã Trúc Cơ'
 };
+export const elementCores = Object.freeze({kim:'tinh-kim', moc:'tinh-moc', thuy:'tinh-thuy', hoa:'tinh-hoa', tho:'tinh-tho'});
 
 // chance: tỷ lệ thành công gốc của Đan Đồng chưa luyện lần nào. xp: kinh nghiệm Luyện Đan Sư khi luyện thành.
 // effect: hiệu ứng kèm theo phẩm chất viên đan (Hạ phẩm không có hiệu ứng kèm).
@@ -30,6 +39,17 @@ export const pillRecipes = [
   {id:'hau-ky', name:'Luyện Khí Đan · Hậu kỳ', costs:{herb:6, core:3, frost:2, 'bang-tam':2, 'tru-dam':1}, chance:.58, xp:15, effect:'surplus'},
   {id:'ho-mach', name:'Hộ Mạch Đan', costs:{herb:5, core:2, frost:3, 'tuyet-lien':2}, chance:.6, xp:14, effect:'guard'},
   {id:'truc-co', name:'Trúc Cơ Đan', costs:{herb:8, core:4, frost:3, 'tuyet-lien':2, 'tru-dam':2}, chance:.5, xp:24, effect:'foundation'},
+  // Tiến tầng Trúc Cơ. realm: chỉ luyện được khi đã Trúc Cơ.
+  {id:'ngung-nguyen-so', name:'Ngưng Nguyên Đan · Sơ kỳ', costs:{herb:8, core:4, 'loi-tuy':1}, chance:.6, xp:26, effect:'layer', realm:11},
+  {id:'ngung-nguyen-trung', name:'Ngưng Nguyên Đan · Trung kỳ', costs:{herb:10, frost:4, 'tru-dam':2, 'loi-tuy':2}, chance:.55, xp:32, effect:'layer', realm:11},
+  {id:'ngung-nguyen-hau', name:'Ngưng Nguyên Đan · Hậu kỳ', costs:{herb:12, 'bang-tam':5, 'tru-dam':3, 'loi-tuy':3}, chance:.5, xp:40, effect:'layer', realm:11},
+  {id:'ket-nguyen', name:'Kết Nguyên Đan', costs:{herb:15, core:8, 'tuyet-lien':5, 'loi-tuy':5}, chance:.45, xp:60, effect:'layer', realm:11},
+  // Mỗi hành một loại đan riêng để dung hợp vào Đạo Cơ.
+  {id:'canh-kim', name:'Canh Kim Đan', costs:{herb:6, core:3, 'tinh-kim':1}, chance:.6, xp:28, effect:'fusion', element:'kim', realm:11},
+  {id:'at-moc', name:'Ất Mộc Đan', costs:{herb:9, 'tuyet-lien':2, 'tinh-moc':1}, chance:.6, xp:28, effect:'fusion', element:'moc', realm:11},
+  {id:'quy-thuy', name:'Quý Thủy Đan', costs:{herb:6, frost:3, 'tinh-thuy':1}, chance:.6, xp:28, effect:'fusion', element:'thuy', realm:11},
+  {id:'binh-hoa', name:'Bính Hỏa Đan', costs:{herb:6, 'tru-dam':1, 'tinh-hoa':1}, chance:.6, xp:28, effect:'fusion', element:'hoa', realm:11},
+  {id:'mau-tho', name:'Mậu Thổ Đan', costs:{herb:6, 'bang-tam':2, 'tinh-tho':1}, chance:.6, xp:28, effect:'fusion', element:'tho', realm:11},
   ...formulas
 ];
 const recipe = id => pillRecipes.find(item => item.id === id);
@@ -46,6 +66,8 @@ export const pillEffects = Object.freeze({
   // Mỗi hiệu ứng tính một lần theo trung bình phẩm chất của các viên đã dùng.
   advance: {ha:0,trung:.05,thuong:.10,cuc:.20},
   surplus: {ha:0, trung:.04, thuong:.08, cuc:.15},
+  // Đan ngũ hành phẩm cao cho thanh dung hợp bắt đầu với sẵn một phần.
+  fusion: {ha:0, trung:.04, thuong:.08, cuc:.15},
   // Cộng vào tỷ lệ đột phá Trúc Cơ.
   foundation: {ha:0, trung:.03, thuong:.06, cuc:.1},
   // Hộ Mạch Đan đem theo khi đột phá cộng thêm tỷ lệ.
@@ -55,6 +77,8 @@ export const pillEffects = Object.freeze({
   guard: {ha:0, trung:.01, thuong:.02, cuc:.04}
 });
 export function effectText(kind, quality) {
+  // Đan tiến tầng Trúc Cơ dùng cùng mức với đan Luyện Khí.
+  if (kind === 'layer') kind = 'surplus';
   const value = pillEffects[kind]?.[quality];
   if (!value) return '';
   if (kind==='pool') return `Linh Trì ×1,5 trong ${value} giây`;
@@ -62,6 +86,7 @@ export function effectText(kind, quality) {
   if (kind==='focus') return `Mẻ kế tiếp +${value} điểm % luyện thành`;
   const percent = `${Math.round(value * 100)}%`;
   if (kind === 'surplus') return `Dư lực: tầng mới có sẵn ${percent} Tu vi · +${pillEffects.advance[quality]*100}% tiến tầng`;
+  if (kind === 'fusion') return `Thanh dung hợp có sẵn ${percent}`;
   if (kind === 'foundation') return `Tỷ lệ đột phá Trúc Cơ +${percent}`;
   return `Mang theo khi đột phá: tỷ lệ +${percent}`;
 }
@@ -275,9 +300,10 @@ export function brewOdds(player, id) {
 
 // Đan cần để rời cảnh giới này. Với Luyện Khí, tier là tầng hiện tại của Linh căn đang tiến tầng.
 export function requiredPill(tier) {
-  if (tier === foundationTier) return;
+  if (tier === falseCoreTier) return;
   if (tier === mortalTier) return recipe('nhap-mon');
   if (tier === perfectedTier) return recipe(foundationPillId);
+  if (tier.realmId === 'truc-co') return recipe(tier.level <= 3 ? 'ngung-nguyen-so' : tier.level <= 6 ? 'ngung-nguyen-trung' : tier.level <= 9 ? 'ngung-nguyen-hau' : 'ket-nguyen');
   const next = cultivationTiers[cultivationTiers.indexOf(tier) + 1];
   const targetLevel = next?.level ?? tier.level;
   return recipe(targetLevel <= 3 ? 'so-ky' : targetLevel <= 6 ? 'trung-ky' : 'hau-ky');
@@ -358,6 +384,7 @@ export function canBrewPill(player, id) {
   if (id === foundationPillId && !realmAllows(player, 'foundation-pill')) return false;
   const item = recipe(id);
   const {initiation} = player.cultivation;
+  if (item?.realm > realmLevel(player.tier)) return false;
   if (!item || !initiation.learned || (item.price && !initiation.alchemy.orders?.known.includes(id))) return false;
   const {materials, lastHarvest} = alchemyOf(player);
   if (player.tier === mortalTier && id === 'nhap-mon' && !lastHarvest) return false;

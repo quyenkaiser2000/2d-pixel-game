@@ -1,5 +1,5 @@
 // Keys use the server reward namespace. Only the medicine store has the alchemy: prefix.
-import {pillRecipes,furnaces,furnaceInfo} from '../characters/alchemy.js';
+import {alchemyMaterials,pillRecipes,furnaces,furnaceInfo} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {forgeRecipes} from '../characters/equipment.js';
@@ -11,7 +11,7 @@ import {groundBranches,mountStableSlots} from '../characters/mount-stable.js';
 import {craneFeather} from '../characters/crane.js';
 import {refinementCosts} from '../characters/equipment-crafting.js';
 
-export const canonical=id=>['core','herb','tuyet-lien','tru-dam','bang-tam'].includes(id)?'alchemy:'+id:id;
+export const canonical=id=>id!=='frost' && Object.hasOwn(alchemyMaterials,id)?'alchemy:'+id:id;
 export const ingredient=(id,medicine=false)=>id==='stones'?'linh-thach':medicine?'alchemy:'+id:canonical(id);
 export function stock(player,key){
   const id=canonical(key);
@@ -27,7 +27,7 @@ export function recipesFor(player){
   function add(page,item,costs,action,min=0,extra={}) {
     rows.push({page,id:item.id,name:item.name,costs,action,min:Math.max(min,featureLevels[page]??0),...extra});
   }
-  for(const item of pillRecipes) add('alchemy',item,convert(item.costs,true),'Luyện',item.id==='truc-co'?featureLevels['foundation-pill']:0,
+  for(const item of pillRecipes) add('alchemy',item,convert(item.costs,true),'Luyện',item.realm??(item.id==='truc-co'?featureLevels['foundation-pill']:0),
     {hint:item.price&&!player?.cultivation?.initiation?.alchemy?.orders?.known?.includes(item.id)?'Cần học đan phương':''});
   for(const item of fieldSupplies) add('alchemy',item,convert(item.costs),'Luyện');
   for(const item of smithSupplies) if(item.costs) add('smith',item,item.costs,'Chế',featureLevels.enhancement);

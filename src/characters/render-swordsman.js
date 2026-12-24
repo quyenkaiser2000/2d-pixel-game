@@ -7,7 +7,7 @@ import {drawPetReadout} from '../effects/pet-readout.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
-import {realmLevel} from './realm.js';
+import {maxRealmLevel, milestoneLevels, realmLevel} from './realm.js';
 import {kunReady} from './kun-art.js';
 import {kunMountIds} from './kun.js';
 import {createMountFollower} from './mount-follower.js';
@@ -369,7 +369,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
-    if (lastStage!==undefined && stage>lastStage && [4,7,10,11].includes(stage) &&
+    if (lastStage!==undefined && stage>lastStage && milestoneLevels.includes(stage) &&
         !hero.realmLevel && !hero.cultivationRite && !reducedEffects.matches) {
       prepareRite(stage);
       ascension={stage,start:now*1000,phase:'release'};
@@ -411,7 +411,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (flying && onMirror) drawMirror(ctx,flightDirection,t,look,hero.stride);
     else if (flying && onLotus) drawLotusFlight(ctx,flightDirection,t,look,hero.stride);
     else if (flying) drawWindSword(ctx,flightDirection,t,look,hero.stride);
-    if (!rite && stage===11 && !hero.ko && hero.hp>0) {
+    if (!rite && stage>=11 && !hero.ko && hero.hp>0) {
       ctx.save();
       ctx.globalAlpha*=.45;
       ctx.strokeStyle='#ffcc78';
@@ -650,13 +650,18 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
 function drawRealmAura(ctx,stage,t) {
   ctx.save();
-  const color=stage===11?'#ffe592':stage===10?'#efb8ff':stage>=7?'#82ceff':'#63efd6';
+  const color=stage>=17?'#ffd45e':stage>=11?'#ffe592':stage===10?'#efb8ff':stage>=7?'#82ceff':'#63efd6';
   ctx.fillStyle=ctx.strokeStyle=color;
   ctx.lineWidth=1;
   if (stage>=7) {
     ctx.globalAlpha=.56;
     ctx.beginPath();
     ctx.ellipse(0,0,14,5,0,0,Math.PI*2);
+    // Trúc Cơ Trung kỳ và Hậu kỳ thêm một vòng Đạo Cơ mỗi kỳ.
+    for (let ring=14;ring<=Math.min(17,stage);ring+=3) {
+      ctx.moveTo(ring+3,0);
+      ctx.ellipse(0,0,ring+3,5+(ring-11)*.4,0,0,Math.PI*2);
+    }
     ctx.stroke();
   }
   const n=stage>=10?9:stage>=7?5:3;
@@ -666,6 +671,15 @@ function drawRealmAura(ctx,stage,t) {
     const radius=stage>=10?20-14*phase:12;
     ctx.globalAlpha=.75*Math.sin(Math.PI*phase);
     ctx.fillRect(Math.round(Math.cos(a)*radius),Math.round(Math.sin(a)*5-phase*25),2,2);
+  }
+  if (stage===maxRealmLevel) {
+    // Giả Đan: một viên đan ảnh chưa thành hình xoay quanh đan điền.
+    const x=Math.round(Math.cos(t*1.1)*15), y=Math.round(-20+Math.sin(t*1.1)*5);
+    ctx.globalAlpha=.3;
+    ctx.fillRect(x-3,y-3,7,7);
+    ctx.globalAlpha=.85;
+    ctx.fillRect(x-1,y-2,3,5);
+    ctx.fillRect(x-2,y-1,5,3);
   }
   ctx.restore();
 }

@@ -55,6 +55,16 @@ export function bindFeatureDialog(dialog, actions) {
       const changed = await actions.unlockRoot(element);
       if (changed && dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
       return changed;
+    },
+    async fuseRoot(element) {
+      const changed = await actions.fuseRoot(element);
+      if (dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
+      return changed;
+    },
+    async carvePattern(pattern, index) {
+      const changed = await actions.carvePattern(pattern, index);
+      if (dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
+      return changed;
     }
   });
   const renderCharacter = bindCharacterSheet(dialog.querySelector('[data-hud-panel="character"]'));
@@ -165,7 +175,7 @@ export function bindFeatureDialog(dialog, actions) {
       showSpiritRoots(profile, {testing, canSelectPrimary:actions.canSelectPrimaryRoot(player),
         trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root',
         choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, player:testing ? undefined : player,
-        unlockable:profile.awakened && player.tier.level > 0 && player.tier.realmId !== 'truc-co' && featureUnlocked(player, 'root-unlock')});
+        unlockable:profile.awakened && player.tier.level > 0 && (player.tier.realmId === 'truc-co' || featureUnlocked(player, 'root-unlock'))});
     }
   }
 }

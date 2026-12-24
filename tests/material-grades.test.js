@@ -12,14 +12,14 @@ import {awardWolf} from '../scripts/wolf-reward.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {grantGifts} from '../scripts/loot-store.mjs';
 
-test('78 nguyên liệu có hình, phẩm chất xuyên suốt kho, thông báo và Phường Thị',()=>{
+test('84 nguyên liệu có hình, phẩm chất xuyên suốt kho, thông báo và Phường Thị',()=>{
   const keys=new Set([...equipmentMaterials,...forgeBoosters].map(r=>r.id).filter(materialGrade));
   for(const id of Object.keys(alchemyMaterials)){
     keys.add('alchemy:'+id);
     assert.equal(materialGrade('alchemy-'+id),materialGrade('alchemy:'+id));
   }
   keys.add('root-fragment');
-  assert.equal(keys.size,78);
+  assert.equal(keys.size,84);
   for(const key of keys){
     assert.ok(materialGradeName(key),key);
     const image=materialIconUrl(key);

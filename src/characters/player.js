@@ -1,4 +1,5 @@
 import {realmLevel} from './realm.js';
+import {daoModifiers, inFoundation} from './dao-co.js';
 import {restoreAlchemy} from './alchemy.js';
 import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
@@ -30,11 +31,14 @@ export function createPlayer(tier = mortalTier, {
   let layeredRoots, layeredSource, layeredKey;
   function layered() {
     if (!spiritRoots.awakened) return spiritRoots;
-    const layers = spiritRoots.rootIds.map(id => [id, Math.max(1, rootLayer(player, id))]);
-    const key = player.tier.id+layers.join();
+    const foundation = inFoundation(player);
+    const layers = spiritRoots.rootIds.map(id => [id, foundation ? rootLayer(player, id) : Math.max(1, rootLayer(player, id))]);
+    const patterns = foundation ? player.cultivation.initiation.daoCo?.patterns ?? [] : [];
+    const key = player.tier.id+layers.join()+patterns.join();
     if (layeredSource !== spiritRoots || layeredKey !== key) {
       // rootLayers không liệt kê được: không lọt vào bản lưu, JSON hay phép so sánh hồ sơ Linh căn.
-      layeredRoots = Object.freeze(Object.defineProperties({...spiritRoots}, {rootLayers:{value:Object.freeze(Object.fromEntries(layers))},realmLevel:{value:realmLevel(player.tier)}}));
+      layeredRoots = Object.freeze(Object.defineProperties({...spiritRoots}, {rootLayers:{value:Object.freeze(Object.fromEntries(layers))},realmLevel:{value:realmLevel(player.tier)},
+        ...(patterns.length && {daoModifiers:{value:daoModifiers(patterns)}})}));
       layeredSource = spiritRoots;
       layeredKey = key;
     }

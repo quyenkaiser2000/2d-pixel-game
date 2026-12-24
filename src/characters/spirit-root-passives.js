@@ -23,11 +23,13 @@ export function spiritRootModifiers(profile) {
   const weight = id => spiritRootWeight(profile, id);
   const values = spiritRootPassiveValues;
   const wood = weight('moc');
+  // Linh Văn khắc trên Đạo Cơ.
+  const recovery = profile?.daoModifiers?.recovery ?? 0;
   return {
     defensePierce:values.defensePierce * weight('kim'),
-    healingBonus:values.healingBonus * wood,
+    healingBonus:values.healingBonus * wood + recovery,
     combatHealingRate:values.combatHealingRate * wood,
-    qiRecoveryBonus:values.qiRecoveryBonus * weight('thuy') + (profile?.realmLevel>=4 ? .2 : profile?.realmLevel>=2 ? .05 : 0),
+    qiRecoveryBonus:values.qiRecoveryBonus * weight('thuy') + (profile?.realmLevel>=4 ? .2 : profile?.realmLevel>=2 ? .05 : 0) + recovery,
     openingBonus:values.openingBonus * weight('hoa'),
     damageReduction:values.damageReduction * weight('tho')
   };

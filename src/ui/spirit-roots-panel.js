@@ -6,6 +6,10 @@ import { setText } from './hud.js';
 import { calculateCombatPower } from '../skills/combat-stats.js';
 import { rootStatContributions, rootStatKeys } from '../characters/spirit-root-stats.js';
 import { spiritRootTalentFullLayer } from '../characters/spirit-root-passives.js';
+import { fusionOf, fusionShare, fusionStages, inFoundation } from '../characters/dao-co.js';
+import { fusionQuote } from '../characters/dao-fusion.js';
+import { foundationComparison } from '../characters/dao-preview.js';
+import { bindDaoCoPanel } from './dao-co-panel.js';
 
 const statNames = {maxHp:'Máu', maxQi:'Chân khí', maxStamina:'Thể lực', attack:'Tấn công', defense:'Phòng ngự'};
 
@@ -27,7 +31,7 @@ export function rootContributionText(entry, foundation = false) {
 }
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 
-export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTrainingRoot, selectPrimaryRoot, awakenFiveElements}) {
+export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, fuseRoot, carvePattern, selectTrainingRoot, selectPrimaryRoot, awakenFiveElements}) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -79,14 +83,17 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
         </div>
         <p class="spirit-root-preview" data-primary-root-hint hidden></p>
         <p class="spirit-root-preview" data-spirit-root-requirement hidden></p>
+        <p class="spirit-root-preview" data-spirit-root-advice hidden></p>
         <div class="cultivation-footer spirit-root-actions">
           <button type="button" data-select-primary-root hidden>Chọn làm chủ căn</button>
           <button type="button" data-select-training-root hidden></button>
         </div>
       </div>
     </div>
+    <section data-dao-co hidden></section>
   `;
 
+  const showDaoCo = bindDaoCoPanel(section.querySelector('[data-dao-co]'), carvePattern);
   const find = attribute => section.querySelector(`[${attribute}]`);
   const count = find('data-spirit-roots-count');
   const test = find('data-spirit-roots-testing');
@@ -107,6 +114,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
   const primary = find('data-select-primary-root');
   const primaryHint = find('data-primary-root-hint');
   const requirement = find('data-spirit-root-requirement');
+  const advice = find('data-spirit-root-advice');
   const choose = find('data-select-training-root');
   const buttons = Array.from(options.querySelectorAll('button'));
   let ownedIds = new Set();
@@ -116,7 +124,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
   let choosing = false, madeChoice = false, fragments = 0, canUnlock = false, busy = false;
   let previousProfile;
   let selectedId;
-  let contributions = new Map(), foundation = false;
+  let contributions = new Map(), foundation = false, viewed;
 
   function rootRank(id) {
     if (!ownedIds.has(id)) return 'locked';
@@ -139,11 +147,13 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     setText(role, root.role);
     const rank = rootRank(id);
     info.dataset.rootRank = rank;
-    setText(ownership, rankLabel[rank]);
+    const fusing = foundation && fusionOf(viewed)?.id === id;
+    setText(ownership, fusing ? `Dung hợp ${formatRootPercent(fusionShare(viewed, id))}` : rankLabel[rank]);
     const showUnlock = !owned && canUnlock && !choosing && !training && !trialActive;
+    const quote = showUnlock && foundation ? fusionQuote(viewed, id) : undefined;
     choose.hidden = !choosing && !training && !showUnlock;
-    choose.disabled = busy || trialActive || (choosing ? !madeChoice : training ? !owned : fragments < spiritRootUnlockCost);
-    setText(choose, choosing ? `Xác nhận chọn ${root.name}` : training ? `Dẫn khí hệ ${root.name}` : `Mở Linh căn ${root.name}`);
+    choose.disabled = busy || trialActive || (choosing ? !madeChoice : training ? !owned : quote ? !quote.ready : fragments < spiritRootUnlockCost);
+    setText(choose, choosing ? `Xác nhận chọn ${root.name}` : training ? `Dẫn khí hệ ${root.name}` : quote ? `Dung hợp ${root.name} vào Đạo Cơ` : `Mở Linh căn ${root.name}`);
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
     const layer = previousProfile?.rootLayers?.[id];
@@ -162,7 +172,10 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     setText(primaryHint, 'Đến cạnh Đá Thử Linh ở Tông Môn để đổi chủ căn.');
     requirement.hidden = !showUnlock;
     gradeMaterial(requirement,'root-fragment');
-    setText(requirement, showUnlock ? `Mảnh Linh Căn · ${fragments}/${spiritRootUnlockCost} · Săn thủ lĩnh vùng, vượt bí cảnh hoặc điểm danh.` : '');
+    if (quote) setText(requirement, quote.busy
+      ? `Đang dung hợp hành ${getSpiritRoot(fusionOf(viewed).id).name}. Xong hành này mới mở được hành tiếp theo.`
+      : `Mảnh Linh Căn ${quote.fragments}/${quote.cost.fragments} · ${quote.pill.name} ${quote.pills}/${quote.cost.pills} · Vận công ${quote.cost.hours} giờ trong Linh Trì.`);
+    else setText(requirement, showUnlock ? `Mảnh Linh Căn · ${fragments}/${spiritRootUnlockCost} · Săn thủ lĩnh vùng, vượt bí cảnh hoặc điểm danh.` : '');
   }
 
   section.closest('dialog')?.addEventListener('close', () => { choosing = madeChoice = false; });
@@ -181,6 +194,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     try {
       if (choosing) await chooseFirst(selectedId);
       else if (training) selectTrainingRoot(selectedId);
+      else if (foundation) await fuseRoot(selectedId);
       else await unlockRoot(selectedId);
     } finally {
       busy = false;
@@ -203,12 +217,29 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     }
   });
 
+  // Nói rõ vì sao nên mở đủ Ngũ hành và mở lúc nào thì rẻ nhất.
+  function showAdvice(player, profile) {
+    advice.hidden = !player || !profile?.awakened || profile.rootIds.length > 4;
+    if (advice.hidden) return;
+    if (foundation) {
+      const {label} = fusionStages[fusionQuote(player, profile.rootIds[0]).stage];
+      setText(advice, `Hành dung hợp ở Trúc Cơ mạnh ngang hành mở từ Luyện Khí, chỉ tốn công hơn và đắt dần theo kỳ. Hiện tính giá ${label}.`);
+      return;
+    }
+    const {now, full} = foundationComparison(player);
+    setText(advice, `Luyện Khí là lúc mở Ngũ hành dễ nhất. Khi lên Trúc Cơ, đủ năm hành đạt ${full.power} lực chiến, ${now.count} hành đạt ${now.power}. Nên tu chủ căn tới tầng 9 trước rồi mở các căn còn lại.`);
+  }
+
   return function showSpiritRoots(profile, {
     testing = false, trainingLesson = false, canSelectPrimary = false,
     choosingRoot = false, rootFragments = 0, unlockable = false, player
   } = {}) {
     contributions = rootContributionView(player);
-    foundation = player?.tier?.realmId === 'truc-co';
+    foundation = inFoundation(player);
+    viewed = player;
+    showAdvice(player, profile);
+    if (player) showDaoCo(player);
+    else section.querySelector('[data-dao-co]').hidden = true;
     training = trainingLesson;
     if (choosingRoot && !choosing) madeChoice = false;
     choosing = choosingRoot;

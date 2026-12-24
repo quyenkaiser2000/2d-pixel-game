@@ -50,7 +50,7 @@ const extraIcons = new Set([
   "loc-bi-kip-van-bo"
 ]);
 // Nguyên liệu Đan Phòng mới (Rừng Tuyết mở rộng) có icon riêng trong assets/ui/alchemy.
-const alchemyIcons = new Set(['tuyet-lien','bang-tam','tru-dam']);
+const alchemyIcons = new Set(['tuyet-lien','bang-tam','tru-dam','loi-tuy','tinh-kim','tinh-moc','tinh-thuy','tinh-hoa','tinh-tho']);
 const dailyMaterials = new Map([
   ['alchemy:core', 'core'], ['alchemy:frost', 'frost'], ['alchemy:herb', 'herb'], ['herb', 'herb'],
   ...['linh-thach', 'linh-thiet', 'cuc-linh-tuy', 'thuc-an-linh-thu', 'phu-ho-ren', 'root-fragment'].map(id => [id, id])

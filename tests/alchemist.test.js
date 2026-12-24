@@ -18,7 +18,8 @@ const sequence = (...values) => { let index = 0; return () => values[index++ % v
 test('Bản lưu cũ giữ nguyên nguyên liệu và đan, viên cũ tính là Hạ phẩm', () => {
   const old = {materials:{herb:7, core:3, frost:2}, pills:{'so-ky':4, 'ho-mach':1}, lastHarvest:99, introBrewed:true};
   const alchemy = restoreAlchemy(old);
-  assert.deepEqual(alchemy.materials, {herb:7, core:3, frost:2, 'tuyet-lien':0, 'bang-tam':0, 'tru-dam':0});
+  assert.deepEqual(alchemy.materials, {herb:7, core:3, frost:2, 'tuyet-lien':0, 'bang-tam':0, 'tru-dam':0, 'loi-tuy':0,
+    'tinh-kim':0, 'tinh-moc':0, 'tinh-thuy':0, 'tinh-hoa':0, 'tinh-tho':0});
   assert.equal(alchemy.pills['so-ky'], 4);
   assert.equal(alchemy.introBrewed, true);
   assert.deepEqual(alchemy.master, {xp:0, recipes:{}});

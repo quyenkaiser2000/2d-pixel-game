@@ -1,0 +1,128 @@
+// Vẽ lại icon đan và Tinh của Trúc Cơ: node scripts/render-dao-icons.mjs
+// Lưới 36×36, phóng 3 lần như các viên đan sẵn có trong assets/ui/alchemy.
+import {writeFileSync} from 'node:fs';
+import {encodePng} from './pixel-png.mjs';
+
+const size=36, zoom=3;
+const palette=s=>s.split(' ').map(c=>parseInt(c,16));
+const ink=0x0b0d22, white=0xffffff, gold=0xffd873, amber=0xff9a34;
+// Tối đến sáng.
+const hues={
+  kim:palette('4a3a1c 8a6a26 c79a35 f0cb5c ffeeaa'),
+  moc:palette('0d3b2a 17694a 2ba268 62d889 c6ffce'),
+  thuy:palette('0c2a5e 16529c 2587d4 58c4f5 c4f3ff'),
+  hoa:palette('55121f 97222a d8432e ff8145 ffd394'),
+  tho:palette('3c2519 6c4527 a06c38 d3a058 f7deA0'),
+  jade:palette('0a3a44 116570 1e9ea0 54dbc9 c9fff0'),
+  azure:palette('132c6b 2450a8 3b80e0 72b8ff d3edff'),
+  violet:palette('2a1560 53289e 8648d8 b985ff ebd7ff'),
+  sun:palette('5e2508 a84e12 e98d22 ffc64e fff3b4'),
+  storm:palette('1c1850 3a3796 5a6fe0 8bc0ff eafaff')
+};
+let cells;
+const dot=(x,y,c)=>{ x=Math.round(x); y=Math.round(y); if (x>=0 && y>=0 && x<size && y<size) cells[x+y*size]=c; };
+function line(c,...p) {
+  for (let i=2;i<p.length;i+=2) {
+    const dx=p[i]-p[i-2], dy=p[i+1]-p[i-1], n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));
+    for (let t=0;t<=n;t++) dot(p[i-2]+dx*t/n,p[i-1]+dy*t/n,c);
+  }
+}
+function poly(c,...p) {
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+    let inside=false;
+    for (let i=0,j=p.length-2;i<p.length;j=i,i+=2) {
+      if ((p[i+1]>y)!==(p[j+1]>y) && x<(p[j]-p[i])*(y-p[i+1])/(p[j+1]-p[i+1])+p[i]) inside=!inside;
+    }
+    if (inside) dot(x,y,typeof c==='function'?c(x,y):c);
+  }
+}
+// Khối vẽ xong được viền mực một điểm ảnh để nổi trên mọi nền.
+function outline() {
+  const copy=cells.slice();
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+    if (copy[x+y*size]!==undefined) continue;
+    if ([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>x+a>=0 && x+a<size && y+b>=0 && y+b<size && copy[x+a+(y+b)*size]!==undefined)) dot(x,y,ink);
+  }
+}
+function sparkle(x,y) { dot(x,y,white); for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) dot(x+a,y+b,white); }
+
+function sphere(p) {
+  const cx=17.5, cy=17.5, r=14.5;
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+    const dx=(x-cx)/r, dy=(y-cy)/r, d=dx*dx+dy*dy;
+    if (d>1) continue;
+    const light=.5-dx*.34-dy*.5+(1-d)*.25+((x+y)%2?.03:-.03);
+    dot(x,y,d>.86 && light<.45?p[0]:p[Math.max(0,Math.min(4,Math.floor(light*4.4)))]);
+  }
+  for (const [x,y] of [[10,8],[11,7],[12,7],[9,9],[10,9]]) dot(x,y,white);
+}
+function rim(c=gold) {
+  // Đường vân vàng ôm đáy viên đan.
+  for (let a=.18;a<=.82;a+=.02) dot(17.5+Math.cos(Math.PI*a)*12,17.5+Math.sin(Math.PI*a)*11,a<.3 || a>.7?amber:c);
+}
+const glyphs={
+  kim(c) { poly(c,17,7,20,11,20,21,15,21,15,11); line(c,12,22,23,22); line(c,17,23,17,27); line(c,18,23,18,27); },
+  moc(c) { poly(c,18,7,24,14,22,21,18,25,13,21,11,14); line(0x17694a,18,11,18,27); line(0x17694a,18,17,21,14); line(0x17694a,18,20,14,17); },
+  thuy(c) { poly(c,18,6,24,17,24,21,21,25,15,25,12,21,12,17); line(0x2587d4,15,19,16,22,18,23); },
+  hoa(c) { poly(c,18,6,21,12,24,16,24,21,21,25,15,25,12,21,13,15,16,17,16,11); poly(0xd8432e,18,18,20,22,18,25,16,22); },
+  tho(c) { poly(c,17,8,27,25,8,25); poly(0xa06c38,13,18,17,25,8,25); line(0xa06c38,17,9,20,17,18,20,22,25); }
+};
+const pills={
+  // Đan tiến tầng: mỗi kỳ thêm một vòng Đạo Cơ quanh lõi.
+  'ngung-nguyen-so':['jade',1],'ngung-nguyen-trung':['azure',2],'ngung-nguyen-hau':['violet',3],'ket-nguyen':['sun',0],
+  'canh-kim':['kim','kim'],'at-moc':['moc','moc'],'quy-thuy':['thuy','thuy'],'binh-hoa':['hoa','hoa'],'mau-tho':['tho','tho']
+};
+const shards={'tinh-kim':'kim','tinh-moc':'moc','tinh-thuy':'thuy','tinh-hoa':'hoa','tinh-tho':'tho'};
+
+function crystal(p) {
+  // Ba tinh thể mọc từ một gốc, mặt trái sáng, mặt phải tối.
+  const spire=(x,y,w,h,lean)=>{
+    const tip=x+lean;
+    poly(p[3],tip,y-h,x-w,y-h*.62,x-w,y,x,y+3,x,y-h*.5);
+    poly(p[1],tip,y-h,x+w,y-h*.62,x+w,y,x,y+3,x,y-h*.5);
+    poly(p[2],tip,y-h,x+w,y-h*.62,x,y-h*.5);
+    line(p[4],tip,y-h,x-w,y-h*.62,x-w,y-2);
+    line(p[4],tip,y-h,x,y-h*.5);
+  };
+  spire(10,28,4,15,-3);
+  spire(26,28,4,18,3);
+  spire(18,29,6,26,0);
+  line(p[0],7,31,28,31);
+  line(p[1],9,32,26,32);
+}
+function marrow() {
+  // Lôi Tủy: tủy sấm đông trong khúc xương rồng.
+  const p=hues.storm, bone=palette('4b4664 8a86a6 cfcfe4 f8f7ff');
+  poly((x,y)=>x+y>38?bone[1]:x+y<30?bone[3]:bone[2],9,30,5,26,8,22,12,22,22,12,22,8,26,5,30,9,27,13,24,14,14,24,13,28);
+  poly(p[2],12,25,10,23,23,10,25,12);
+  line(p[3],12,23,24,11);
+  line(p[4],11,24,15,18,17,20,21,13,22,15,26,8);
+  line(white,15,18,17,20);
+}
+for (const [id,[hue,mark]] of Object.entries(pills)) write(id,()=>{
+  sphere(hues[hue]);
+  if (typeof mark==='string') { glyphs[mark](0xfff6c8); rim(); }
+  else if (mark) {
+    for (let k=1;k<=mark;k++) for (let a=0;a<Math.PI*2;a+=.05) dot(17.5+Math.cos(a)*(3+k*3),18+Math.sin(a)*(1.2+k*1.5),k===mark?gold:0xfff6c8);
+    poly(white,17,14,20,18,18,22,15,18);
+  } else {
+    // Kết Nguyên Đan: lõi đan nhỏ tỏa tám tia.
+    for (let i=0;i<8;i++) { const a=i*Math.PI/4; line(i%2?gold:0xfff6c8,17.5+Math.cos(a)*6,17.5+Math.sin(a)*6,17.5+Math.cos(a)*(i%2?9:11),17.5+Math.sin(a)*(i%2?9:11)); }
+    for (let y=-4;y<=4;y++) for (let x=-4;x<=4;x++) if (x*x+y*y<=17) dot(17.5+x,17.5+y,x+y<-2?white:x+y>3?gold:0xfff3b4);
+  }
+});
+for (const [id,hue] of Object.entries(shards)) write(id,()=>{ crystal(hues[hue]); });
+write('loi-tuy',marrow);
+
+function write(id,draw) {
+  cells=new Array(size*size);
+  draw();
+  outline();
+  if (!pills[id]) { sparkle(id==='loi-tuy'?29:27,id==='loi-tuy'?22:6); dot(6,12,white); }
+  const side=size*zoom, rgba=Buffer.alloc(side*side*4);
+  for (let y=0;y<side;y++) for (let x=0;x<side;x++) {
+    const c=cells[Math.floor(x/zoom)+Math.floor(y/zoom)*size];
+    if (c!==undefined) rgba.set([c>>16,c>>8&255,c&255,255],(x+y*side)*4);
+  }
+  writeFileSync(new URL(`../assets/ui/alchemy/${id}.png`,import.meta.url),encodePng(side,side,rgba));
+}

@@ -12,6 +12,7 @@ import {fieldSupplies,fieldSupplyById,supplyEffectBase} from '../characters/fiel
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {studyPlans,relicIds} from '../characters/collections.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
+import {recarveCost} from '../characters/dao-co.js';
 import {alchemyMaterials,herbHarvestCooldown,herbCapacity,pillRecipes} from '../characters/alchemy.js';
 import {checkinReward,dailyMilestones,milestoneRewards} from '../quests/daily-quests.js';
 import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
@@ -141,7 +142,7 @@ export function describeItem(id,player) {
   if(id==='tuyet-vi-mao') uses.push('Chế tạo trang bị · Dùng 1 mỗi lần để cộng '+furBonus+' điểm % thành công, tối đa 100%.');
   if(id==='bang-tam-ti') uses.push('Chế tạo trang bị · Khi thất bại, mất 1 sợi để giữ nguyên liệu công thức. Không giữ vật phẩm trợ chế.');
   const notes=[...uses];
-  if(id==='root-fragment')notes.push('Mở thêm linh căn trước Trúc Cơ · 3 mảnh');
+  if(id==='root-fragment')notes.push('Mở thêm linh căn ở Luyện Khí · 3 mảnh','Dung hợp hành mới vào Đạo Cơ khi đã Trúc Cơ · 4 đến 8 mảnh','Khắc lại Đạo Văn · '+recarveCost.fragments+' mảnh');
   if(id==='frost')notes.push('Hàn Tinh dùng để rèn. Đan Phòng dùng Hàn Tinh Dược.');
   if(id==='alchemy:frost')notes.push('Hàn Tinh Dược thuộc kho Đan Phòng. Hàn Tinh thường thuộc kho rèn.');
 

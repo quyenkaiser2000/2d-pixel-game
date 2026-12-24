@@ -1,6 +1,7 @@
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {applyTower,restoreTower,setTowerChampion,towerProfile,weekKey} from '../src/tower/progress.js';
 import {domainTrial,openDomainTrial,tuyetHocJourney,winDomainTrial} from '../src/skills/tuyet-hoc.js';
+import {daoCoOf,heartTrial,winHeartTrial} from '../src/characters/dao-co.js';
 import {recordDaily} from './daily-store.mjs';
 
 export const sqliteTowerSchema=`
@@ -49,6 +50,14 @@ export function* settleTower(accountId,saved,command,now) {
     player.name=profile.legacy?saved.username:profile.name;
     player.appearance=profile.appearance;
     player.skin=profile.skin;
+  }
+  // Tâm Ma trước cửa ải Trúc Cơ. rank của lệnh là bậc sắp lên, rank trả về là độ khôn của bóng.
+  if(type==='heart' || type==='heart-win') {
+    const trial=heartTrial(player);
+    if(!trial || trial.level!==command.rank) return {ok:false,message:'Hiện không có Tâm Ma cần vượt qua.',progress:saved.progress,revision:saved.revision};
+    if(type==='heart') return {ok:true,rank:trial.rank,progress:saved.progress,revision:saved.revision};
+    winHeartTrial(player,trial.level);
+    return {ok:true,rank:trial.rank,daoCo:daoCoOf(player),progress:snapshotPlayer(player,location),revision:saved.revision+1};
   }
   // Truyền thừa Kiếm Vực dùng chung khóa nhân vật và phòng đấu với tháp, không đụng tới bảng xếp hạng.
   if(type==='trial-open' || type==='trial' || type==='trial-win') {

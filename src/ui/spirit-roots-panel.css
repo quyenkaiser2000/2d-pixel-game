@@ -33,7 +33,7 @@
 .spirit-roots-panel {
   display: grid;
   grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr);
-  grid-template-areas: "stage library";
+  grid-template-areas: "stage library" "dao dao";
   gap: 10px;
 }
 
@@ -293,7 +293,7 @@
 .spirit-root-preview { color: var(--roots-muted); font-size: .77rem; line-height: 1.42 }
 .spirit-root-actions:has(> button:not([hidden])) { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 }
 .spirit-root-actions:not(:has(> button:not([hidden]))) { display: none }
-.spirit-root-actions button {
+.spirit-root-actions button, .dao-patterns button {
   min-height: 32px;
   padding: 4px 9px;
   border: 1px solid #b49b6d;
@@ -302,13 +302,14 @@
   font: inherit;
   font-size: .79rem;
 }
-.spirit-root-actions button:disabled { opacity: .6 }
-.spirit-root-actions button:not(:disabled):is(:hover, :focus-visible) { border-color: var(--element); color: #fff4d9 }
+.spirit-root-actions button:disabled, .dao-patterns button:disabled { opacity: .6 }
+.spirit-root-actions button:not(:disabled):is(:hover, :focus-visible),
+.dao-patterns button:not(:disabled):is(:hover, :focus-visible) { border-color: var(--element); color: #fff4d9 }
 
 @media (max-width: 760px) {
   .spirit-roots-panel {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "library" "stage";
+    grid-template-areas: "library" "dao" "stage";
     gap: 8px;
   }
   .spirit-root-option { min-height: 65px }

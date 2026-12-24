@@ -1,3 +1,4 @@
+import {milestoneLevels} from '../../characters/realm.js';
 import {riteFrame} from '../../effects/breakthrough.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
@@ -103,11 +104,11 @@ export function createMap(ctx) {
       const normalZoom=viewZoom({scene:poolZoom,mount:mountZoomTarget(hero),user:manualZoom(),
         fit:Math.max(view.width/mapWidth,view.height/mapHeight),dt,reduced:effects.reducedEffects.matches});
       const rite=riteFrame(hero.cultivationRite,performance.now()/1000,effects.reducedEffects.matches);
-      const focus=rite && !rite.reduced && [4,7,10,11].includes(rite.stage) ? rite.power : 0;
-      const zoom=normalZoom+focus*(Math.min(view.height/(rite?.stage===11?288:225),view.width/232)-normalZoom);
+      const focus=rite && !rite.reduced && milestoneLevels.includes(rite.stage) ? rite.power : 0;
+      const zoom=normalZoom+focus*(Math.min(view.height/(rite?.stage>=11?288:225),view.width/232)-normalZoom);
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
-      const {cx,cy}=centeredView(focus?{x:hero.x,y:hero.y-(rite?.stage===11?34:15)*focus}:hero,width,height,mapWidth,mapHeight,density);
+      const {cx,cy}=centeredView(focus?{x:hero.x,y:hero.y-(rite?.stage>=11?34:15)*focus}:hero,width,height,mapWidth,mapHeight,density);
       const reduced=effects.reducedEffects.matches,animationTime=reduced?0:time;
 
       ctx.save();

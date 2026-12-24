@@ -31,6 +31,8 @@ import { swordGuardEffect } from '../skills/sword-guard.js';
 import {drawNameplate,nameplateBounds} from '../characters/nameplate.js';
 import {heardHit,playCombatCue} from '../effects/combat-sound.js';
 import {music} from '../engine/music.js';
+import {kickCamera} from '../effects/camera-kick.js';
+import {graphics} from '../engine/graphics.js';
 import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import {arenaMap} from './arena-motion.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
@@ -280,8 +282,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         combat?.stopMeditation(false);
         const source=bossRules()?.focus ?? presence.worldBoss();
         const direction=recoilActor(hero,source,performance.now(),true);
-        if (direction) swordKick(effects,'hurt',direction,1.5);
-        effects.burst(hero.x,hero.y,25,direction || hero.direction,12,false);
+        if (direction) swordKick(effects,'hurt',direction,1.9);
+        effects.burst(hero.x,hero.y,25,direction || hero.direction,12,false,true,'hurt');
         hud.showStatus(`${bossRules()?.name ?? "Boss"} đánh trúng −${damage} Máu`);
       } else if (result==='block') hud.showStatus(`Đã đỡ đòn của ${bossRules()?.name ?? "Boss"}`);
       else if (result==='dodge') {
@@ -380,10 +382,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
     const pulse = (art || event.b === 'chay' || event.s === 'fs' || event.s === 'kv') && !heavy;
     soundOfHit(event,ownHit,event.a === me?.id,at,{heavy,pulse,swept});
+    // Đòn thường mà mất nhiều máu, hay chí mạng, thì nhìn cũng phải nặng.
+    const share = event.mh>0 ? event.dmg/event.mh : 0, weighty = heavy || !pulse && (Boolean(event.critical) || share>.14);
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
     const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;
-    if (event.a===me?.id) recordImpact(hero,performance.now(),event.dmg);
+    if (event.a===me?.id) {
+      recordImpact(hero,performance.now(),event.dmg,event.critical,weighty);
+      if (technique) hero.strikeHold=performance.now()+(weighty ? 75 : 40);
+    }
     if (actor) {
       const now = performance.now();
       const existingDown = actor.pvpReaction?.down && actor.pvpReaction.until > now;
@@ -392,18 +399,24 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         const down = event.down || 0;
         actor.pvpReaction = {
           type:'hit', axis:directions[direction] ?? directions[2], at:now, flashAt:now,
-          until: now + (down ? down + knockdownRecoveryMs : heavy ? 215 : pulse ? 112 : 165),
-          down, heavy, pulse
+          until: now + (down ? down + knockdownRecoveryMs : weighty ? 265 : pulse ? 112 : 185),
+          down, heavy:weighty, pulse
         };
       }
     }
-    if (at) effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? (pulse ? 4 : 10), false, heavy);
+    if (at) {
+      const dx=attacker ? at.x-attacker.x : 0, dy=attacker ? at.y-attacker.y : 0, length=Math.hypot(dx,dy);
+      effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? (pulse ? 4 : 10), false, weighty,
+        ownHit ? 'hurt' : event.critical ? 'critical' : undefined, length>6 ? {x:dx/length,y:dy/length} : undefined);
+    }
     if (!pulse && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
       const {impact} = effects;
       if (swordFighter(hero)) {
         const kind=technique?.id ?? (event.s==='fs' ? 'flying-blast' : event.s==='kv' ? 'domain-blast'
           : event.s==='tk' ? 'heaven-blade' : event.s ?? 'hurt');
-        swordKick(effects,kind,direction,ownHit ? 1 : .85);
+        swordKick(effects,kind,direction,(ownHit ? 1.15 : .9)*(event.ko ? 1.7 : .9+Math.min(.7,share*2.2)));
+        // Điện thoại Android rung tay theo cú nặng, cùng công tắc với Rung màn hình.
+        if (ownHit && graphics.shake && (weighty || event.ko)) globalThis.navigator?.vibrate?.(event.ko ? [45,40,90] : 28);
       } else {
         Object.assign(impact, {age:0, life:.16, direction, sword:false, force:Math.max(technique?.hit.shake ?? (heavy ? 3 : 1), impact.force * .5)});
       }
@@ -826,6 +839,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (me?.impact && me.impact.at!==hero.lastServerHit) {
       hero.lastServerHit=me.impact.at;
       hero.lastImpact={...me.impact,at:performance.now()};
+      // Chí mạng lên quái: máy chủ báo về mới biết, rung thêm một nhịp cho đáng.
+      if (me.impact.critical) kickCamera(directions[hero.direction],3.4,.22,{rough:.4,reduced:effects.reducedEffects.matches});
     }
     if (presence.hasPlaySession()) hero.artifactStatus=me?.artifactStatus;
     hero.lootSpeedBoost=me?.lootSpeed===true;

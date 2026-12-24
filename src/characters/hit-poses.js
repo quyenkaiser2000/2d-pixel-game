@@ -41,9 +41,18 @@ function reactionFrame(hit, age, remaining) {
 export function swordHitDisplacement(hit,age,remaining) {
   const rise=hit.down ? 70 : hit.pulse ? 24 : 42;
   const recover=hit.down ? 150 : hit.pulse ? 80 : 120;
-  const peak=hit.down ? 14 : hit.pulse ? 3 : hit.heavy ? 10 : 6;
-  const u=clamp(age/rise,0,1), v=clamp(remaining/recover,0,1);
-  return peak*(1-(1-u)**3)*v*v*(3-2*v);
+  const peak=hit.down ? 19 : hit.pulse ? 3 : hit.heavy ? 16 : 9;
+  // Khựng một nhịp ngay lúc lưỡi kiếm chạm vào, rồi mới bật lùi.
+  const hold=hit.pulse ? 0 : hit.heavy || hit.down ? 48 : 20;
+  if (age<hold) return peak*.16*Math.min(1,age/8);
+  const u=clamp((age-hold)/rise,0,1), v=clamp(remaining/recover,0,1);
+  return peak*(.16+.84*(1-(1-u)**3))*v*v*(3-2*v);
+}
+
+// Rung ngang trong nhịp khựng, đổi bên mỗi khung hình 60 Hz.
+export function swordHitShake(hit,age) {
+  const hold=hit.pulse ? 0 : hit.heavy || hit.down ? 48 : 20;
+  return age>=0 && age<hold ? (hit.heavy || hit.down ? 2 : 1)*(Math.floor(age/16)%2 ? -1 : 1) : 0;
 }
 
 export function createHitPoseRenderer(ctx, atlas, hero, drawBlade, atlases={}) {
@@ -74,7 +83,8 @@ export function createHitPoseRenderer(ctx, atlas, hero, drawBlade, atlases={}) {
     const sword=!hero.bodyStance && !hero.talismanStance;
     const move=sword ? (reduced ? 0 : swordHitDisplacement(hit,age,remaining)) : distance*(reduced ? .6 : 1);
     ctx.save();
-    ctx.translate(Math.round(hit.axis.x*move),Math.round(hit.axis.y*move));
+    const shake=sword && !reduced ? swordHitShake(hit,age) : 0;
+    ctx.translate(Math.round(hit.axis.x*move-hit.axis.y*shake),Math.round(hit.axis.y*move+hit.axis.x*shake));
     const flip=custom ? facingLeft(hero.direction) : (hit.axis.x || hit.axis.y)<0;
     if (flip) ctx.scale(-1,1);
     ctx.imageSmoothingEnabled=false;

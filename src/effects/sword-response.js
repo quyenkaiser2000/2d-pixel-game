@@ -1,6 +1,7 @@
 import {graphics} from '../engine/graphics.js';
 import {directions,directionFromVector} from '../characters/directions.js';
 import {playCombatCue} from './combat-sound.js';
+import {kickCamera} from './camera-kick.js';
 
 // World pixels and seconds. Each beat has one outgoing impulse and a small
 // return along the same axis. Rapid pulses do not restart a larger impulse.
@@ -20,6 +21,8 @@ export function swordKick(effects,kind,direction,scale=1) {
   if (!graphics.shake || !impact || reducedEffects?.matches || !Object.hasOwn(kicks,kind)) return;
   const [volume,life]=kicks[kind];
   const force=Math.min(2.8,volume*scale);
+  // Chém gió không rung. Đòn càng nặng càng thêm rung ngang cho dằn tay.
+  if (kind!=='wind') kickCamera(directions[direction],volume*scale*(volume>2 ? 1.75 : 1.5),life*1.45,{rough:volume>1.6 ? .42 : .16});
   if (impact.age<impact.life && (impact.force*(1-impact.age/impact.life)**2>force ||
       (impact.age<.07 && impact.force>=force))) return;
   Object.assign(impact,{age:0,life,direction:directions[direction]?direction:2,force,sword:true});

@@ -1,6 +1,7 @@
 import {detailLine,pixel} from '../engine/pixels.js';
 import {directions} from '../characters/directions.js';
 import {spareEffect} from './pool.js';
+import {drawImpact,drawImpactDust,dustLife,impactLife,impactReady} from './impact-art.js';
 
 const accents={
   critical:{life:.17,edge:'#ff803b',light:'#ffdf73'},
@@ -47,6 +48,7 @@ function drawAccent(ctx,hit,reduced) {
 }
 
 export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
+  impactReady(); // tải sẵn hình, cú đầu tiên đã có vết chém
   const motes=Array.from({length:96},()=>({age:1,life:0}));
   const contacts=Array.from({length:12},()=>({age:1,life:0}));
 
@@ -59,7 +61,8 @@ export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
     Object.assign(hit,{kind,axis,age:0,life:style.life});
   }
 
-  function burst(x, y, height, direction, count, ice, heavy=false) {
+  /** look: 'critical', 'hurt'... chọn bộ hình va chạm. aim: hướng lẻ thật của lực, không có thì lấy tám hướng. */
+  function burst(x, y, height, direction, count, ice, heavy=false, look, aim) {
     const axis=directions[direction];
     if (!axis || count<=0) return;
     y-=surfaceHeightAt?.(x,y) ?? 0;
@@ -69,6 +72,13 @@ export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
       const hit=spareEffect(contacts);
       hit.x=x; hit.y=y-height; hit.axis=axis; hit.heavy=heavy; hit.kind=undefined;
       hit.age=0; hit.life=heavy ? .12:.08;
+      hit.look=undefined;
+      if (!reducedEffects?.matches && impactReady()) {
+        hit.look=look==='hurt' ? heavy ? 'hurt-heavy' : 'hurt' : look ?? (heavy ? 'heavy' : 'light');
+        hit.aim=aim ?? axis;
+        hit.ground=heavy ? height : 0;
+        hit.life=Math.max(impactLife(hit.look),heavy ? dustLife : 0)/1000;
+      }
     }
     if (reducedEffects?.matches) count=Math.min(count,2);
     let emitted = 0;
@@ -93,6 +103,12 @@ export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
       if (hit.age>=hit.life) continue;
       const fade=1-hit.age/hit.life;
       const {x,y,axis,heavy}=hit;
+      if (!hit.kind && hit.look) {
+        ctx.globalAlpha=alpha;
+        if (hit.ground) drawImpactDust(ctx,x,y+hit.ground,hit.age*1000,.8);
+        drawImpact(ctx,hit.look,hit.aim,x,y,hit.age*1000);
+        continue;
+      }
       ctx.globalAlpha=alpha*fade;
       if (hit.kind) {
         drawAccent(ctx,hit,reducedEffects?.matches);

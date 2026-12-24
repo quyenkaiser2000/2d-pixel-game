@@ -427,7 +427,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
     const acting = activeMove || casting;
     const showHitPose = hit && (hit.down ? age < hit.down || !acting :
-      !acting || (hit.heavy || !sword) && age < 105);
+      !acting || age < (hit.heavy || !sword ? 125 : hit.pulse ? 0 : 58));
     drawBreakthrough(ctx,rite,atlases.swordArtAtlas,false);
     drawArtifactOrbit(ctx,hero,now,reducedEffects.matches,crowded());
     drawBellWard(ctx,hero,0,floor,now,reducedEffects.matches,false);
@@ -435,7 +435,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (rite?.lift) ctx.translate(0,-rite.lift);
     // Keep input and ground position live while the posed sprite reacts to contact.
     if (sword && hit && !showHitPose && !hit.down && !reducedEffects.matches && age<90) {
-      const push=(hit.pulse?1.5:2.5)*Math.sin(Math.PI*age/90);
+      const push=(hit.pulse?1.5:4.5)*Math.sin(Math.PI*age/90);
       ctx.translate(Math.round(hit.axis.x*push),Math.round(hit.axis.y*push));
     }
     ctx.scale(spriteScale,spriteScale);
@@ -603,7 +603,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else drawSwordAirPose(ctx,'jump',t,directions[hero.direction],()=>drawJumpPose(hero.direction,t,0,weapon,auraTime));
     } else if (fight.index>=0) {
       const technique=techniques[fight.index];
-      const pose=swordStrikePose(technique,fight.age,fight.freeze);
+      const pose=swordStrikePose(technique,fight.age,fight.freeze || (hero.strikeHold>now*1000 ? .01 : 0));
       if (hero.stride && pose.recovery>.72) {
         drawStep(hero.moveDirection || fight.stepOut || fight.direction,hero.stride,1-pose.recovery);
         return;

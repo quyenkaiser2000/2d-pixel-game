@@ -1,4 +1,4 @@
-import {clamp,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
+import {clamp,ellipse,polygon} from '../../engine/pixels.js';
 import {arc,diamond,outline,TAU,wash} from '../tong-mon/inlay-art.js';
 import {jewel,mirrored,etch,scroll} from '../tong-mon/seal-stone-art.js';
 import {carve,course,ink,line,bronze,schist,marble,plinth,jade,gold,pearl,prism,shape,star,tint} from './halls-stone.js';
@@ -6,6 +6,8 @@ import {iceGates,iceCrystal,projectY,bridgeInfo,bridgeOffset,bridgeStation} from
 import {smallSprite} from '../tong-mon/static-sprite.js';
 import {graphics} from '../../engine/graphics.js';
 import {loop,spur,halfGauge,railHeight} from './mine-track.js';
+import {drawCrystalVeil,drawVeilPost} from './crystal-veil.js';
+import {paving} from './ice-paving.js';
 import {bays} from './ground-bridge.js';
 
 export function seal(tone,r,ry) {
@@ -84,112 +86,20 @@ export function obeliskAt(g,t,tone,charge=1,scale=1) {
   g.restore();
 }
 
-const mineSigil=seal('#ffc2ff',119,60);
-const colors={mine:'#daabff',bats:jade};
-export function crystal(g,{time,reduced,progress}) {
-  const t=reduced?0:time;
-  const active=progress?.crystal;
-  const color=active?jade:colors.mine;
-  const y=-92+Math.sin(t*2)*6;
-  wash(g,0,0,143,68,'#3a104d77');
-  mineSigil(g,0,0);
-  ellipse(g,'#121d3d87',4,0,36,17);
-  wash(g,0,0,80,29,color+'ab');
-  polygon(g,tint(g,0,y,0,0,color+'05',color+'b0'),[[-18,y],[18,y],[5,0],[-5,0]]);
-  wash(g,0,y,93,103,color+'8a');
-  const orbit=front=>{
-    for(let i=0;i<4;i++){
-      const a=t*.8+i*TAU/4;
-      if((Math.sin(a)>0)!==front) continue;
-      const x=56*Math.cos(a),v=y+Math.sin(a)*22+Math.sin(3*a+1)*4;
-      arc(g,0,y,56,22,a-.82,a,color+'7a',1.2);
-      prism(g,x,v,5,10,t,!active);
+export function makeMineGate(prop) {
+  const {x,y}=iceGates.mine;
+  let opening;
+  const posts=[-1,1].map(s=>prop(x+s*220,y,114,184,(g,env)=>drawVeilPost(g,env,s)));
+  const door=prop(x,y,464,164,(g,env)=>{
+    if(!env.progress?.crystal){opening=undefined;drawCrystalVeil(g,env,0);return;}
+    if(env.reduced||!Number.isFinite(env.mineOpening))return;
+    // The altar is a full screen away. After the lock breaks, the remaining
+    // wisps retreat from the banks once they are actually in the viewport.
+    if(opening===undefined&&projectY(x,y)>env.bounds.top+84){
+      opening=env.time-Math.min(.56,env.mineOpening);
     }
-  };
-  orbit(false);prism(g,0,y,28,62,t*.77,!active);orbit(true);
-  if(!reduced)for(let i=0;i<17;i++){
-    const u=(t*.25+i*.511)%1;
-    diamond(g,Math.sin(i+t)*61,-12-u*143,2*Math.sin(u*Math.PI),3*Math.sin(u*Math.PI),pearl);
-  }
-}
-
-function lock(g,progress,t,stage) {
-  const n=stage==='mine'?1:3;
-  const count=stage==='mine'?+!!progress?.crystal:progress?.bats??0;
-  for(let i=0;i<n;i++){
-    const u=(i-(n-1)/2)*43;
-    const y=-72+4*Math.sin(t+i);
-    ellipse(g,ink,u,y,19,19);
-    arc(g,u,y,18,18,0,TAU,gold,2);
-    star(g,u,y,13,i<count?jade:pearl);
-    jewel(g,u,y,4,6,i<count?jade:colors.mine);
-    wash(g,u,y,24,26,i<count?'#50eeff9c':'#c076d663');
-  }
-}
-
-// Project the north-south screen strip explicitly. Scaling a horizontal door
-// by 90 degrees would turn its vertical pillars flat against the ground.
-function veil(g,stage,env,age) {
-  const {progress,reduced,time}=env;
-  const t=reduced?0:time;
-  const tone=colors[stage],vertical=stage==='bats';
-  const gate=iceGates[stage];
-  const base=projectY(gate.x,gate.y);
-  function at(s,h){
-    return vertical?[0,projectY(gate.x,gate.y+s)-base-h]:[s,-h];
-  }
-  const f=clamp(age/1.15,0,1);
-  if(f<1){
-    const rand=randomFrom(718);
-    for(const side of [-1,1]) {
-      const inner=f*214,outer=216;
-      const A=at(inner*side,0),B=at(outer*side,0);
-      line(g,[A,B],tone+'4a',6);line(g,[A,B],tone,2);
-      for(let i=0;i<29;i++){
-        const u=(i+.5)*7.3;
-        const r=rand(),phase=r*9+t*1.6,lean=rand(),k=rand();
-        if(u<inner)continue;
-        const [x,y]=at(u*side,0);
-        const h=(vertical?33:61)+Math.sin(phase)*4+r*43+31*Math.cos(i*.125);
-        const w=vertical?16+k*8:6+10*k;
-        const tip=[x+(lean-.5)*33,y-h];
-        const edge=[x-w*.77,y-h*(.68+lean*.14)];
-        const other=[x+w*.72,y-h*(.63+r*.15)];
-        polygon(g,tint(g,x,y,x,y-h,'#142544f0',tone+'86','#ebfffec5'),[[x-w,y+1],edge,tip,other,[x+w,y+2]]);
-        polygon(g,'#292e655c',[tip,[x,y-h*.56],[x-4,y+2],[x+w,y+2],other]);
-        line(g,[edge,tip,other],tone+'a8');
-        line(g,[[x-w*.6,y-3],edge,tip],pearl+'5e');
-      }
-    }
-    if(!age)lock(g,progress,t,stage);
-  }
-  if(!reduced&&age>0&&age<1.65){
-    const rand=randomFrom(370);
-    for(let i=0;i<140;i++){
-      const s=rand()*414-207,r=rand(),p=(age-Math.abs(s)/204*.85)/.75;
-      if(p<=0||p>=1)continue;
-      const [x,y]=at(s,5+68*r+155*p*(1.3-p));
-      diamond(g,x+(r-.5)*128*p,y,3*(1-p),8*(1-p),i%3?tone:pearl);
-    }
-  }
-}
-
-export function makeGate(stage,prop) {
-  const {x,y}=iceGates[stage];
-  const horizontal=stage==='mine';
-  const span=horizontal?221:projectY(x,y+220)-projectY(x,y);
-  const opened=progress=>horizontal?!!progress?.crystal:progress?.bats>=3;
-  let opening,blocked;
-  const posts=[-1,1].map(s=>prop(x+(horizontal?s*220:0),y+(horizontal?0:s*220),114,177,(g,{time,reduced,progress})=>{
-    obeliskAt(g,reduced?0:time+s,opened(progress)?jade:colors[stage]);
-  }));
-  const door=prop(x,y,horizontal?464:165,160+(!horizontal?2*span:0),(g,env)=>{
-    const clear=opened(env.progress);
-    if(clear&&blocked)opening=env.time;
-    blocked=!clear;
-    if(clear&&env.reduced){opening=undefined;return;}
-    const age=clear?env.time-(opening??-Infinity):0;
-    if(age<1.65)veil(g,stage,env,age);
+    const elapsed=opening===undefined?Math.min(.56,env.mineOpening):env.time-opening;
+    if(elapsed<1.65)drawCrystalVeil(g,env,elapsed);
   });
   return [door,...posts];
 }
@@ -227,6 +137,29 @@ const channels=[loop,spur].map(track=>track.filter((_,i)=>i%3===0||i===track.len
   d:p.d,fade:track===spur?clamp((p.d-80)/96,0,1):1,
   edges:[p.at(-halfGauge,railHeight),p.at(halfGauge,railHeight)]
 })));
+// Trace the actual flagstones as the released energy travels across the
+// rail track and up the incline. Each chevron follows its local tangent.
+const way=paving.filter(p=>p.x>=iceCrystal.x+242&&p.planY>=iceGates.mine.y&&p.planY<iceCrystal.y+160);
+const trail=way.flatMap((p,i)=>{
+  if(i%3||!way[i+1])return [];
+  const angle=Math.atan2((way[i+1].y-p.y)/.64,way[i+1].x-p.x);
+  return [{x:p.x,y:p.y,angle,i}];
+});
+function lightPath(g,env,age){
+  const {time,reduced,bounds:b}=env;
+  for(const {x,y,angle,i} of trail){
+    if(x+32<b.left||x-32>b.right||y+24<b.top||y-24>b.bottom)continue;
+    const lit=clamp((age-i*.047)*4,0,1);
+    if(!lit)continue;
+    const wave=reduced ? .48 : (.5+.5*Math.cos(time*3.4-i*.49))**2;
+    g.save();g.translate(x,y);g.scale(1,.64);g.rotate(angle);
+    g.globalAlpha*=lit*(.36+wave*.62);
+    if(graphics.light)wash(g,0,0,34,35,'#5cefffbd');
+    const arrow=[[-10,-11],[7,0],[-10,11]];
+    line(g,arrow,ink,3.4);line(g,arrow,jade,1.9);
+    diamond(g,-4,0,4,3,pearl);g.restore();
+  }
+}
 export function createMineCharge() {
   let activated,armed;
   return (g,env)=>{
@@ -235,8 +168,12 @@ export function createMineCharge() {
     if(armed&&progress?.crystal)activated=time;
     armed=!progress?.crystal;
     const centerY=projectY(iceCrystal.x,iceCrystal.y);
-    if(armed||reduced||b.top>centerY+580||b.bottom<centerY-580)return;
-    const age=time-activated;
+    if(reduced||armed)activated=undefined;
+    const age=activated===undefined?Infinity:Math.max(0,time-activated);
+    env.mineOpening=age;
+    if(armed)return;
+    if(b.top<centerY+162&&b.bottom>projectY(iceGates.mine.x,iceGates.mine.y)-30)lightPath(g,env,age);
+    if(reduced||b.top>centerY+580||b.bottom<centerY-580)return;
     if(age>0&&age<1.58){
       const p=age/1.58;
       g.save();g.translate(iceCrystal.x,projectY(iceCrystal.x,iceCrystal.y));

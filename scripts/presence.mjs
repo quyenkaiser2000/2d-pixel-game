@@ -231,9 +231,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const retiredDungeonRewards=new Map();
   function createIceEncounter(preview=false,mode=0,size=1,tell=()=>{}) {
     const damageByRoom=new Map();
-    const ice=createIcePassage();
-    const encounter={ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:huntOptions.hitPlayer,
-      multiplier:huntOptions.playerMultiplier,onCleared() { ice.openMine(); tell('Phong ấn ở mỏ đã mở · Lên hang dơi!'); }})};
+    const ice=createIcePassage({requiresClear:!preview});
+    const encounter={ice,packs:createIcePacks({mode,size,cleared:preview,canWalk:ice.canWalk,hitPlayer:huntOptions.hitPlayer,
+      multiplier:huntOptions.playerMultiplier,onCleared() { ice.enableRitual(); tell('Đã dọn sạch quái · Đứng lên bệ Tinh Trụ để truyền lực!'); }})};
     encounter.boss=createIceBoss({mode,size,
       onHitPlayer(player,damage,now,_kind,attackId) {
         if (player.safeUntil>now) return 'protected';
@@ -778,8 +778,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             }
             room=openDungeonRoom(run,input.m);
             // A just-saved checkpoint can precede the persistence write on reconnect.
-            const saved=room.ice ? room.positions.get(player.accountId)??run.position : run.position;
-            room.ice?.restore(saved);
+            const saved=room.ice ? room.ice.restore(room.positions.get(player.accountId)??run.position) : run.position;
             const valid=saved && room.canWalk(saved.x,saved.y);
             if (strict(player)) {
               const [x,y]=mapLandings.get(input.m);
@@ -2674,7 +2673,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         });
       }
       if (!roomPlayers.has(room)) roomPlayers.set(room,[]);
-      if (!player.caveMotion || !player.state) continue;
+      if (!player.caveMotion || !player.state) {
+        // A member who has entered but is still loading also needs a pad.
+        if (room.ice) roomPlayers.get(room).push(player);
+        continue;
+      }
       roomPlayers.get(room).push(player);
       player.caveMotion.advance(now);
       Object.assign(player.state,player.caveMotion.snapshot());
@@ -2685,7 +2688,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     const tickIce=(encounter,members)=>{
       const arena=sharedPveMaps.get(iceVeinMapId).arena;
-      const living=members.filter(player=>!player.health.deadUntil);
+      const living=members.filter(player=>player.caveMotion && player.state && !player.health.deadUntil);
       if(encounter.trial)return encounter.trial.tick(tickMs/1000,now,living);
       for (const player of living) encounter.ice.advance(player.state);
       encounter.boss.tick(tickMs/1000,now,living.filter(({state})=>arena(state.x,state.y)));
@@ -2705,6 +2708,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         continue;
       }
       const members=roomPlayers.get(room)??[];
+      // An empty room must also cancel any in-progress channel.
+      room.ice?.channel(members,now);
       if (members.length) tickIce(room,members);
       void persistDungeonLoot(room,now);
     }

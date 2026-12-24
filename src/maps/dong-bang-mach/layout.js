@@ -7,8 +7,15 @@ export const spawn=[2670,9144];
 export const temple={x:2670,y:8969},shrineSite={x:889,y:7597};
 export const campFire={x:1200,y:4090},tentSites=[{x:1060,y:3930},{x:1745,y:3920}];
 export const springs=[{x:2200,y:1954},{x:3140,y:2143}];
-export const iceGates={mine:{x:4330,y:5784},bats:{x:3010,y:4664}};
-export const iceCrystal={x:3610,y:6534},iceCheckpoint={x:1410,y:4114};
+export const iceGates={mine:{x:4330,y:5784},bats:{x:3010,y:4664,dx:300,dy:220}};
+// The approach is from the east. The north socket sits farther east than
+// the south one. Continue the cut into the banks only as far as the posts.
+const gate=iceGates.bats;
+export const batGatePosts=[-1,1].map(side=>({x:gate.x-side*gate.dx,y:gate.y+side*gate.dy,side}));
+export const batGateX=y=>gate.x-gate.dx*Math.max(-1,Math.min(1,(y-gate.y)/gate.dy));
+const batMargin=Math.ceil(8*Math.hypot(1,gate.dx/gate.dy));
+export const batGateStop=y=>batGateX(y)+batMargin;
+export const iceCrystal={x:3610,y:6454},iceCheckpoint={x:1410,y:4114};
 export const bridgeInfo={ax:1740,ay:3514,bx:2740,by:2214,halfWidth:150};
 const room=(x,y,rx,ry,name)=>({x,y,rx,ry,name});
 export const rooms={
@@ -133,7 +140,7 @@ export function iceStageAt(x,y){
   if(y>8504)return 1;
   if(y>7244||x<2050&&y>7024)return 2;
   if(y>=iceGates.mine.y)return 3;
-  if(y>4884||x>=iceGates.bats.x&&y>4284)return 4;
+  if(y>=4984||x>=batGateX(y)&&y>4284)return 4;
   if(y>ay)return 5;
   return y>by?6:7;
 }
@@ -159,6 +166,7 @@ const base=(x,y,rx,ry,sprite='foot')=>({x,y,rx,ry,sprite});
 export const fixtures=[[3520,6874],[3660,6154]].map(([x,y])=>base(x,y,52,21,'cart'));
 export const obstacles=[
   ...fixtures,
+  base(iceCrystal.x,iceCrystal.y,66,32),
   ...pillars.map(p=>base(p.x,p.y,33,19,'pillar')),
   ...[-1,1].map(s=>base(temple.x+195*s,temple.y,39,21)),
   ...[-1,1].map(s=>base(temple.x+s*159,temple.y+115,18,13)),
@@ -166,8 +174,11 @@ export const obstacles=[
   base(shrineSite.x,shrineSite.y,136,55),
   ...[-1,1].map(s=>base(shrineSite.x+158*s,shrineSite.y+77,16,12)),
   base(campFire.x,campFire.y,34,17),...tentSites.map(p=>base(p.x,p.y,97,52)),
-  ...[-1,1].flatMap(s=>[base(iceGates.mine.x+s*220,iceGates.mine.y,33,16),
-    base(iceGates.bats.x,iceGates.bats.y+s*220,33,16)]),
+  ...[-1,1].map(s=>base(iceGates.mine.x+s*220,iceGates.mine.y,33,16)),
+  ...batGatePosts.map(p=>base(p.x,p.y,33,16)),
+  // Close the gap from the northern plinth to the snowbank with visible rock.
+  base(gate.x+gate.dx+8,gate.y-gate.dy-41,37,23,'boulder'),
+  base(gate.x+gate.dx-2,gate.y-gate.dy-86,33,23,'boulder'),
   ...springs.map(p=>base(p.x,p.y,50,24)),
   ...[-1,1].map(s=>base(rooms.vault.x+s*300,rooms.vault.y,38,23)),
   base(rooms.vault.x,rooms.vault.y-80,132,38),
@@ -209,7 +220,7 @@ export function canWalk(x,y){
 }
 export function canCrossIce(x,y,progress){
   if(!progress?.crystal&&y<=iceGates.mine.y+8)return false;
-  if(!(progress?.bats>=3)&&y<4984&&(x<iceGates.bats.x+8||y<=4284))return false;
+  if(!(progress?.bats>=3)&&y<4984&&(y<=4284||x<batGateStop(y)))return false;
   return canWalk(x,y);
 }
 
@@ -234,6 +245,9 @@ export function scenery(){
     const chance=random(),mine=y<7234&&y>4614;
     const sprite=chance<.24?'boulder':mine?'ore':chance<.68&&y>3634?'pine':'crystals';
     const scale=.65+random()*.95;
+    // Reserve the full projection of the upright glass. In particular a pine
+    // behind it must not be sorted over the middle of the pane by its roots.
+    if(Math.abs(x-gate.x)<gate.dx+40 && Math.abs(y-gate.y+(x-gate.x)*gate.dy/gate.dx)<155)continue;
     const p=base(x,y,(sprite==='pine'?16:sprite==='boulder'?33:23)*scale,13*scale,sprite);
     p.scale=scale;grove.push(p);obstacles.push(p);register(p);
   }

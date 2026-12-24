@@ -87,7 +87,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       const zone = idleTitle();
       if (zone !== displayedZone) {
         displayedZone = zone;
-        hud.showStatus(zone);
+        (hud.showZone ?? hud.showStatus)(zone);
       }
     }
     pvp.update(now, dt);
@@ -105,7 +105,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     paintDelta = 0;
     world.fog?.reveal(hero.x,hero.y,performance.now()<hero.lootLightUntil);
     displayedZone = idleTitle();
-    hud.showStatus(displayedZone);
+    (hud.showZone ?? hud.showStatus)(displayedZone);
     combat.updateHUD();
     activities?.update(0);
     draw(0, 0);

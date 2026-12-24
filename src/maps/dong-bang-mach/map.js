@@ -2,6 +2,7 @@ import {createIceCamera} from './ice-camera.js';
 import {canvasViewport,clamp} from '../../engine/pixels.js';
 import {canCrossIce,iceVeinMapId,isBossRoom,landmarks,beds,mapHeight,mapWidth,rooms,spawn,zoneAt,
   project,projectY,groundPointAt,elevation,iceStageAt} from './layout.js';
+import {ritualLabel} from './crystal-court.js';
 import {drawBeds,mineProps} from './branch-details.js';
 import {createTerrain} from './terrain.js';
 import {createGroves} from './groves.js';
@@ -39,12 +40,14 @@ const closed={crystal:false,bats:0,camp:false};
 const current=()=>presence.me()?.iceProgress??closed;
 const stepText=[
   'Theo mạch sáng lên Dược Cốc','Dọn quái Dược Cốc, lên Mỏ Hàn Tinh',
-  'Hạ hết quái để mở phong ấn','Hạ Hàn Dực Băng Bức',
+  'Tìm bệ truyền lực ở Tinh Trụ','Hạ Hàn Dực Băng Bức',
   'Lên cầu phía bắc','Qua cầu đến Hồ Lõi','Hạ Hàn Băng Huyền Thú'
 ];
 function direction(hero,p){
   const n=iceStageAt(hero.x,hero.y);
-  const label=n===3&&p.crystal?'Phong ấn đã mở · Lên hang dơi':
+  const label=n===3?(p.crystal?'Kết giới đã mở · Lên Hang Dơi':
+    !p.ritual?'Hạ hết quái để kích hoạt Tinh Trụ':p.ritual?.charge?'Đang truyền linh lực · Giữ vị trí':
+    p.ritual?.mask?ritualLabel(p.ritual):stepText[2]):
     n===4?p.bats>=3?'Đủ ba ấn · Đi về phía tây':stepText[3]+' · '+p.bats+'/3':
     n===5?(p.camp?'Đã lưu mốc · Qua cầu phía bắc':'Tìm lửa trại phía tây'):
     n===7&&portalAge()>=0?'Qua cổng giữa hồ':stepText[n-1];
@@ -163,7 +166,7 @@ export function createMap(ctx,atlases,player){
     canWalk:(x,y)=>canCrossIce(x,y,current()),
     objects:landmarks,trainingPosts:[],fog,createRenderer,
     get minimapMarkers(){return iceMarkers(markerState());},
-    overviewRevision(){const p=markerState();return [p.crystal,p.bats,p.camp,p.cleared].join('|');},
+    overviewRevision(){const p=markerState();return [p.crystal,p.bats,p.camp,p.cleared,p.ritual?.required,p.ritual?.mask].join('|');},
     createOverview:()=>overview??=createIceOverview(),
     drawOverviewOverlay(g,x,y,scale,whole){drawIceOverlay(g,x,y,scale,whole,markerState());},
     dispose(){terrain.dispose();sound.dispose();},

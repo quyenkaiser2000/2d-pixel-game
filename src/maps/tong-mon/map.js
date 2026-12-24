@@ -70,7 +70,7 @@ import {drawArchiveLantern} from './tang-van-lantern.js';
 import {drawMoonLantern,moonLanternHeight} from './moon-lantern-art.js';
 import {drawAstrolabe,drawAstrolabeLight} from './astrolabe-art.js';
 import {createLand,danElder,guides,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
-  signs,sites,spawn,stairAt,stairTreadAt,trainingLocations,tangShift} from './layout.js';
+  signs,sites,spawn,stairAt,stairTreadAt,trainingLocations,tangShift,zoneAt} from './layout.js';
 import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
 import {createSectAmbience} from './ambience.js';
 import {drawCourtPonds} from './court-ponds.js';
@@ -808,7 +808,7 @@ export function createMap(ctx,atlases) {
 
   return {
     startTransit:transit.start,
-    title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts,canWalk,slideAlong,terrainNoise,
+    title:'Tông Môn',mapWidth,mapHeight,spawn,zoneAt,objects,trainingPosts,canWalk,slideAlong,terrainNoise,
     awakeningInProgress:()=>journey?.awakeningAge() !== undefined,
     touchSpiritStone:(x,y)=>journey?.touchStone(x,y),
     chapterDestination:id=>journey?.chapterDestination?.(id),

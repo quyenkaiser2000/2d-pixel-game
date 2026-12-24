@@ -7,9 +7,7 @@ import {showItemImage} from './equipment-panel.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 import {socialScene} from './social-scene.js';
 
-function bindPartyRoster() {
-  const state=document.querySelector('#party-state');
-  const count=document.querySelector('#party-count');
+function bindPartyRoster(state,count) {
   const template=document.querySelector('#party-row');
   const numbers=new Intl.NumberFormat('vi-VN');
   let previous;
@@ -19,7 +17,7 @@ function bindPartyRoster() {
       c=>[c.id,c.name,c.appearance,c.skin,c.online,c.hp,c.max])]);
     if (signature===previous) return;
     previous=signature;
-    count.textContent=team ? team.members.length+'/3' : '';
+    if(count)count.textContent=team ? team.members.length+'/3' : '';
     state.parentElement.classList.toggle('has-party',!!team);
     if (!team) {
       state.textContent=message;
@@ -40,7 +38,7 @@ function bindPartyRoster() {
       const known=c.online && c.max>0 && Number.isFinite(c.hp);
       const max=Math.ceil(c.max);
       const hp=known ? Math.min(max,Math.max(0,Math.ceil(c.hp))) : 0;
-      const percent=known ? Math.ceil(100*hp/max) : 0;
+      const percent=known ? Math.min(hp===max?100:99,Math.ceil(100*hp/max)) : 0;
       row.dataset.health=!known?'off':percent<=25?'low':'ok';
       row.querySelector('em').textContent=known ? percent+'%' : '';
       row.querySelector('i').style.width=percent+'%';
@@ -221,31 +219,46 @@ export function bindSocial({presence,showStatus,openLobby,player,getHero,openDia
   function inviteButton(c) {
     return button('Mời đội',()=>field('invite',{target:c.id,fromDungeon}),'s-primary');
   }
-  const renderRoster = bindPartyRoster();
   const partyOpen = document.querySelector('#party-open');
   const partyState = document.querySelector('#party-state');
   const partyTab = document.querySelector('#party-tab');
   const partyQuick = document.querySelector('#party-quick');
   const journey = document.querySelector('#journey');
-  partyQuick.onclick = partyOpen.onclick = () => {
+  const renderRoster = bindPartyRoster(partyState,document.querySelector('#party-count'));
+  const trial = document.querySelector('#trial-progress');
+  const trialTab = document.querySelector('#trial-party-tab');
+  const trialCount = document.querySelector('#trial-party-count');
+  const trialOpen = document.querySelector('#trial-party-open');
+  const renderTrialRoster = bindPartyRoster(document.querySelector('#trial-party-state'));
+  partyQuick.onclick = partyOpen.onclick = trialOpen.onclick = () => {
     show(null,'party');
   };
   function refreshPartySummary() {
     const connected = Boolean(presence.me()?.id);
-    partyQuick.hidden = !connected || !journey.hidden || !enabled() || fighting();
+    const inTrial=!trial.hidden;
+    partyQuick.hidden = inTrial || !connected || !journey.hidden || !enabled() || fighting();
     partyTab.toggleAttribute('data-invite', connected && invites.length > 0);
-    if (partyState.parentElement.hidden) return;
-    const message = !connected ? 'Đăng nhập để lập đội cùng đạo hữu.'
+    if(inTrial){
+      const count=connected && team ? team.members.length+'/3' : '';
+      if(trialCount.textContent!==count)trialCount.textContent=count;
+      trialTab.toggleAttribute('data-invite',connected && invites.length>0);
+      if(trialTab.getAttribute('aria-pressed')!=='true')return;
+    }else if (partyState.parentElement.hidden) return;
+    const message = !connected ? (inTrial?'Đang kết nối lại…':'Đăng nhập để lập đội cùng đạo hữu.')
       : invites.length ? invites[0].name + ' mời bạn vào đội.'
       : team ? ''
+      : inTrial ? 'Bạn đang đi bí cảnh một mình.'
       : canParty ? 'Chưa có đội · Tối đa 3 người' : 'Mở từ Luyện Khí tầng 5.';
-    renderRoster(message ? null : team, self, message);
-    partyOpen.hidden = !connected;
-    partyOpen.disabled = fighting() || !enabled();
+    const render=inTrial?renderTrialRoster:renderRoster;
+    const open=inTrial?trialOpen:partyOpen;
+    render(message ? null : team, self, message);
+    open.hidden = !connected;
+    open.disabled = fighting() || !enabled();
     const label = fighting() ? 'Đang chiến đấu' : invites.length ? 'Xem lời mời' : team ? 'Quản lý đội' : 'Mở tổ đội';
-    if (partyOpen.textContent !== label) partyOpen.textContent = label;
+    if (open.textContent !== label) open.textContent = label;
   }
   partyTab.addEventListener('click', refreshPartySummary);
+  trialTab.addEventListener('click', refreshPartySummary);
   function partyPanel() {
     const header=el('div','s-row s-party-title');
     header.append(el('strong','',team?'Đồng hành · '+team.members.length+'/3':'Tổ đội săn yêu'));

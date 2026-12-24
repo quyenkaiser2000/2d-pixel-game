@@ -165,8 +165,6 @@
   .hud-location strong { font-size: clamp(12px, 1.65cqw, 17px); overflow-wrap: anywhere }
   .hud-location .hud-region-icon { width: 15px; height: 15px }
   #combat-status { margin: 1px 0 0; font-size: clamp(9px, 1.14cqw, 12px); white-space: normal }
-  .hud-location.is-quiet { opacity: 1 }
-  .hud-location.is-quiet #combat-status { display: none }
   .hud-target, .hud-target[data-rank="boss"] {
     width: min(100%, clamp(160px, 32cqw, 300px));
     padding: 4px 8px;

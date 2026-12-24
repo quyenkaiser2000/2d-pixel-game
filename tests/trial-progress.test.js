@@ -60,6 +60,8 @@ for(const plan of trials)test(plan.name+' · one unlock per run, including when 
   assert.equal(notice.hidden,true);
   update(id,{...open,cleared:true});
   assert.equal(get('[data-find]').hidden,true);
+  assert.equal(get('ul').hidden,false);
+  assert.ok(rows.filter(r=>!r.hidden).every(r=>r.classList.complete));
   assert.equal(get('.trial-goal span').textContent,'Đã vượt bí cảnh');
   update('tong-mon',open);
   assert.equal(panel.hidden,true);
@@ -83,6 +85,48 @@ test('No false unlock on entry, preview, reconnect or a change of dungeon',()=>{
   update('thien-loi',{...data,id:'thien-loi'});
   assert.equal(notice.hidden,true);
   assert.equal(get('p strong').textContent,'Cửu Thiên Lôi Long');
+});
+
+test('Đổi tab vẫn theo dõi đồng hồ, mục tiêu và lần mở ấn, đổi bí cảnh trở về tiến trình',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {get,update,notice,panel}=setup();
+  const id='xich-diem';
+  const data={id,counts:[4,1,0],mode:0,remaining:604000,revives:5,open:false,cleared:false};
+  update(id,data);
+  const party=get('#trial-party'),goals=get('#trial-goals');
+  assert.ok(party.hidden&&!goals.hidden);
+  get('#trial-party-tab').onclick();
+  update(id,{...data,counts:[5,1,0],remaining:603000,revives:4});
+  assert.ok(goals.hidden&&!party.hidden);
+  assert.equal(get('#trial-party-tab')['aria-pressed'],'true');
+  assert.equal(get('time').textContent,'10:03');
+  assert.equal(get('.trial-meta span').textContent,'4 hồi sinh');
+  assert.equal(get('.trial-goal b').textContent,'6/60');
+  get('button').onclick();
+  get('button').onclick();
+  assert.ok(goals.hidden&&!party.hidden);
+  update(id,{...data,counts:[50,8,2],open:true});
+  assert.equal(notice.hidden,false);
+  assert.equal(get('.trial-goal span').textContent,'Kết giới đã mở');
+  get('#trial-goals-tab').onclick();
+  assert.ok(party.hidden&&!goals.hidden);
+  assert.equal(get('[data-find] span').textContent,'Tìm thủ lĩnh');
+  get('#trial-party-tab').onclick();
+  update('thien-loi',{...data,id:'thien-loi'});
+  assert.ok(party.hidden&&!goals.hidden);
+  assert.equal(get('#trial-goals-tab')['aria-pressed'],'true');
+  update('tong-mon',undefined);
+  assert.ok(panel.hidden&&notice.hidden);
+});
+
+test('Tinh Trụ hiển thị số người trên bệ sau khi dọn quái',()=>{
+  const {get,update}=setup();
+  const data={id:'dong-bang-mach',counts:[24,4,1,0],mode:0,remaining:60000,ritual:{required:2,mask:1}};
+  update(data.id,data);
+  assert.equal(get('.trial-goal b').textContent,'1/2');
+  assert.equal(get('[data-find] span').textContent,'Tìm bệ truyền lực');
+  update(data.id,{...data,ritual:{required:2,mask:3}});
+  assert.equal(get('[data-find]').hidden,true);
 });
 
 test('Vạn Mộc · both gates drain between snapshots and entrance lamps remain lit',()=>{

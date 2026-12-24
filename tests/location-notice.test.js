@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bindLocationNotice} from '../src/ui/location-notice.js';
+
+test('Đổi vùng chỉ báo một lần, không bật lại tên map sau giao chiến',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const classes={},title={closest:()=>({classList:{toggle:(k,v)=>classes[k]=v}})};
+  const sword={hidden:true},status={};
+  const notice=bindLocationNotice(title,status,sword);
+  notice.arrive('Rừng Tuyết','Hồ đóng băng');
+  assert.equal(status.hidden,false);
+  t.mock.timers.tick(2000);
+  notice.showZone('Hồ đóng băng');
+  t.mock.timers.tick(600);
+  assert.equal(classes['is-quiet'],true);
+  notice.showStatus('Đã né');
+  assert.ok(classes['message-only'] && !classes['is-quiet']);
+  notice.showZone('Hồ đóng băng');
+  assert.equal(classes['is-quiet'],true);
+  notice.showZone('Thác đóng băng');
+  assert.ok(!classes['message-only'] && !classes['is-quiet']);
+  t.mock.timers.tick(2100);
+  notice.arrive('Tông Môn');
+  t.mock.timers.tick(600);
+  assert.ok(status.hidden && !classes['is-quiet']);
+  sword.hidden=false;
+  t.mock.timers.tick(2500);
+  assert.ok(classes['message-only'] && !classes['is-quiet']);
+  sword.hidden=true;
+  notice.refresh();
+  assert.equal(classes['is-quiet'],true);
+});

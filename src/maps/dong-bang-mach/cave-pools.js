@@ -2,7 +2,7 @@ import {ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {arc,outline,path,TAU,wash} from '../tong-mon/inlay-art.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
 import {fieldNode} from '../tong-mon/terrain-field.js';
-import {bankField,beds,canWalk,campFire,gardenBridges,gardenStreamAt,iceCrystal,iceGates,
+import {bankField,batGateX,beds,canWalk,campFire,gardenBridges,gardenStreamAt,iceCrystal,iceGates,
   iceStageAt,mineRail,obstacles,projectY,road,rooms,shrineSite,temple,unprojectY} from './layout.js';
 
 // Water collects in pockets alongside the causeway. Never wet the floating
@@ -12,8 +12,9 @@ function dry(x,y,r){
   const {lake,vault}=rooms;
   return bankField(x,y)<r+25||!canWalk(x,y)||gardenStreamAt(x,y,72+r)||
     ((x-lake.x)/(lake.rx+r+28))**2+((y-lake.y)/(lake.ry+r*.6+23))**2<1||
-    near(vault,397,152)||near(iceCrystal,168,104)||near(campFire,139,76)||
-    near(iceGates.mine,277,89)||near(iceGates.bats,82,268)||near(shrineSite,185,110)||
+    near(vault,397,152)||near(iceCrystal,242,169)||near(campFire,139,76)||
+    near(iceGates.mine,277,89)||near(iceGates.bats,94,55)||near(shrineSite,185,110)||
+    (Math.abs(y-iceGates.bats.y)<iceGates.bats.dy+28+r*.63&&Math.abs(x-batGateX(y))<38+1.4*r)||
     near(temple,264,95)||near({x:temple.x,y:temple.y+174},131,88)||
     gardenBridges.some(p=>near(p,p.w/2+24,p.h/2+16))||beds.some(p=>near(p,p.w/2+8,p.h/2+8))||
     mineRail.some(([u,v])=>Math.abs(x-u)<66+r&&Math.abs(y-v)<52+r*.6);

@@ -307,7 +307,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   }
 
   function updateLocation() {
-    hud.showStatus(world.snowLocation(hero.x,hero.y));
+    (hud.showZone ?? hud.showStatus)(world.snowLocation(hero.x,hero.y));
   }
 
   function start() {

@@ -12,7 +12,17 @@ export function bindTrialProgress(panel,guide){
   const notice=panel.ownerDocument.getElementById('trial-notice');
   const list=get('ul'),boss=get('p'),rows=[...list.querySelectorAll('li')];
   const clock=get('time'),goal=get('.trial-goal span'),total=get('.trial-goal b');
+  const goalsTab=get('#trial-goals-tab'),partyTab=get('#trial-party-tab');
+  const goals=get('#trial-goals'),party=get('#trial-party');
   let previous,wasUnlimited,timeout;
+  function selectParty(active){
+    goals.hidden=active;
+    party.hidden=!active;
+    goalsTab.setAttribute('aria-pressed',String(!active));
+    partyTab.setAttribute('aria-pressed',String(active));
+  }
+  goalsTab.onclick=()=>selectParty(false);
+  partyTab.onclick=()=>selectParty(true);
   toggle.onclick=()=>{
     body.hidden=!body.hidden;
     toggle.setAttribute('aria-expanded',String(!body.hidden));
@@ -43,6 +53,8 @@ export function bindTrialProgress(panel,guide){
       if(!notice.hidden)dismiss();
     }else if(!before.open)announce(plan);
     if(!before){
+      selectParty(false);
+      goals.scrollTop=party.scrollTop=0;
       panel.hidden=false;
       panel.style.setProperty('--trial-light',plan.color);
       get('strong').textContent=plan.name;
@@ -51,28 +63,40 @@ export function bindTrialProgress(panel,guide){
       rows.forEach((row,i)=>{row.hidden=plan.counts[i]===undefined;});
     }
     const seconds=secondsLeft(data);
-    if(!before || secondsLeft(before)!==seconds)
-      clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    if(!before || secondsLeft(before)!==seconds){
+      clock.hidden=seconds===null;
+      if(!clock.hidden)clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    }
     if(!before || before.mode!==data.mode)get('em').textContent=difficultyModes[data.mode].name;
     if(!before || before.revives!==data.revives || wasUnlimited!==unlimited)
-      get('.trial-meta span').textContent=(unlimited?'∞':data.revives)+' hồi sinh';
+      get('.trial-meta span').textContent=(unlimited?'∞':data.revives??'—')+' hồi sinh';
     wasUnlimited=unlimited;
     previous=data;
     // Monster positions change on every snapshot. Redraw only changed goals.
     if(before && data.open===before.open && data.cleared===before.cleared &&
-        data.crystal===before.crystal && data.counts.every((n,i)=>n===before.counts[i]))return;
+        data.ritual?.mask===before.ritual?.mask && data.ritual?.required===before.ritual?.required && data.crystal===before.crystal && data.counts.every((n,i)=>n===before.counts[i]))return;
 
     const unlocked=data.open || data.cleared;
     goal.textContent=data.cleared?'Đã vượt bí cảnh':data.open?(ice?'Đường tới Hồ Lõi đã mở':'Kết giới đã mở'):ice?iceStep(data):'Phá phong ấn';
-    list.hidden=unlocked;
+    list.hidden=!!data.open && !data.cleared;
     total.hidden=unlocked;
     boss.hidden=!data.open || data.cleared;
     find.hidden=data.cleared;
-    if(unlocked){
+    if(list.hidden){
       get('[data-find] span').textContent='Tìm thủ lĩnh';
       return;
     }
     // Động Băng Mạch có hai chặng: quái mở phong ấn mỏ, rồi ba con dơi mở đường tới Hồ Lõi.
+    if(data.ritual){
+      const {mask,required}=data.ritual;
+      const ready=mask.toString(2).split('1').length-1;
+      goal.textContent=ready===required?'Đang truyền linh lực':'Kích hoạt Tinh Trụ';
+      total.textContent=ready+'/'+required;
+      get('[data-find] span').textContent='Tìm bệ truyền lực';
+      find.hidden=ready===required;
+      list.hidden=true;
+      return;
+    }
     const range=ice?(data.crystal?[3,4]:[0,3]):[0,plan.counts.length];
     const done=sum(data.counts.slice(...range)),required=sum(plan.counts.slice(...range));
     total.textContent=done+'/'+required;

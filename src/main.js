@@ -79,6 +79,7 @@ import {towerKeeper,towerSiteAt} from './tower/site.js';
 import { defaultMap, maps } from './maps/index.js';
 import {geography} from './maps/trials.js';
 import {bindTrialProgress} from './ui/trial-progress.js';
+import {bindLocationNotice} from './ui/location-notice.js';
 import {cultivationPoints} from './skills/skill-grades.js';
 import { dungeons } from './maps/dungeons.js';
 import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
@@ -633,9 +634,9 @@ function flushSwordPractice() {
   if (!notices.length) return;
   setText(swordNotice, notices.join(' · '));
   swordNotice.hidden = false;
-  wakeLocation();
+  locationNotice.refresh();
   clearTimeout(noticeTimeout);
-  noticeTimeout = setTimeout(() => { swordNotice.hidden = true; }, 3000);
+  noticeTimeout = setTimeout(() => { swordNotice.hidden = true; locationNotice.refresh(); }, 3000);
 }
 
 presence.onSwordIntent(value => {
@@ -1043,23 +1044,11 @@ presence.onRespawn(({m:map,x,y}) => {
   showStatus(fromDungeon?'Đã về Tông Môn · Mở Bí Cảnh để kiểm tra lượt hồi sinh của đội.':'Đã được truyền tống về Tông Môn');
 });
 
-const locationBox = mapName.closest('.hud-location');
-let quietTimer;
-function wakeLocation() {
-  locationBox?.classList.remove('is-quiet');
-  clearTimeout(quietTimer);
-  quietTimer = setTimeout(() => {
-    if (status.hidden) locationBox?.classList.add('is-quiet');
-  }, 4000);
-}
-
-function showStatus(message) {
-  if (status.textContent !== message) status.textContent = message;
-  const hidden = message === mapName.textContent;
-  if (status.hidden !== hidden) {
-    status.hidden = hidden;
-    wakeLocation();
-  }
+const locationNotice=bindLocationNotice(mapName,status,swordNotice);
+function showStatus(message) { locationNotice.showStatus(message); }
+function announceMap(name){
+  const areaAt=game.world.zoneAt ?? game.world.snowLocation;
+  locationNotice.arrive(name,liveHero && areaAt?.(liveHero.x,liveHero.y));
 }
 
 function bindHeroMeter(id, display) {
@@ -1383,6 +1372,7 @@ const hud = {
     persistProgress();
   },
   showStatus,
+  showZone:locationNotice.showZone,
   showHero,
   showTarget,
   dashButton: document.querySelector('#dash'),
@@ -2692,11 +2682,9 @@ async function showMap(id, route) {
     presence.setMap(id,{preview:dungeonAdmission===id && localDungeonEntry});
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes && (!map.renderResolution || map.renderResolution.pixelated)));
-    mapName.textContent = map.name;
+    announceMap(map.name);
     syncDungeonLeave();
-    wakeLocation();
     setText(minimapTitle, map.name);
-    showStatus(status.textContent);
     playerPanel.hidden = false;
     mapHud.hidden = false;
     shortcuts.hidden = false;
@@ -2708,6 +2696,12 @@ async function showMap(id, route) {
     autoAllowedHere=!(safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id));
     syncAutoButton();
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
+    // Keep pinned materials in the scrollable goals pane while in a dungeon.
+    const materials=document.getElementById('material-track');
+    if(materials){
+      if(dungeons.has(id))document.getElementById('trial-goals').append(materials);
+      else if(materials.parentElement!==hud.journey.parentElement)hud.journey.after(materials);
+    }
     if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
     for (const button of switcher.children) {
@@ -3589,7 +3583,7 @@ const updateTrial=bindTrialProgress(document.querySelector('#trial-progress'),as
   stopAutoForManualMove();
   const layout=geography(activeMap);
   const bank=layout.waterAt?.(x,y)?layout.shorePoint(x,y):null;
-  if(!await game.goTo(bank?.x??x,bank?.y??y,{nearest:true,arrivalRadius:bank?6:32}))showStatus('Đã ở gần mục tiêu hoặc chưa thể di chuyển.');
+  if(!await game.goTo(bank?.x??x,bank?.y??y,{nearest:true,arrivalRadius:data.ritual?8:bank?6:32}))showStatus('Đã ở gần mục tiêu hoặc chưa thể di chuyển.');
 });
 const dungeonPanel=bindDungeons(dungeonDialog,{
   points:()=>cultivationPoints(player?.tier),
@@ -3876,7 +3870,7 @@ function initTower(){
       autoAllowedHere=auto;
       syncAutoButton();
       shell.setAttribute('data-tower-battle','');
-      mapName.textContent=title;
+      locationNotice.arrive(title);
       resetFrameSampling();
     },
     leave(){
@@ -3889,8 +3883,8 @@ function initTower(){
       syncAutoButton();
       towerReturn=undefined;
       shell.removeAttribute('data-tower-battle');
-      mapName.textContent=maps.get(activeMap).name;
       game.start();
+      announceMap(maps.get(activeMap).name);
       resetFrameSampling();
     }
   });

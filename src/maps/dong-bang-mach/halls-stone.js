@@ -43,21 +43,46 @@ export function plinth(g,r) {
   g.restore();
 }
 
-// Six rotating facets meet on one axis. Hidden faces are culled at the limb.
+// The two pyramids turn edge-on at different angles in the elevated camera.
 export function prism(g,x,y,r,h,angle,amethyst=false) {
-  const f=i=>[x+Math.cos(angle+i*TAU/6)*r,y+Math.sin(angle+i*TAU/6)*r*.48];
+  const ring=Array.from({length:6},(_,i)=>{
+    const t=angle+i*TAU/6;
+    return [x+Math.cos(t)*r,y+Math.sin(t)*r*.48];
+  });
   const top=[x,y-h],toe=[x,y+h];
   const palette=amethyst?['#392776','#7654ce','#eca6ff','#f9ebff']:['#0f537e','#1faed5','#8ffffc','#efffff'];
+  const upper=[],lower=[];
+  const alpha=g.globalAlpha;
   for(let i=0;i<6;i++) {
-    const a=f(i),b=f(i+1);
-    if(a[0]<b[0])continue;
-    const l=.5+(a[0]+b[0]-2*x)/(r*4);
-    shape(g,[top,a,b],tint(g,a[0],y,x,y-h,palette[l>.49?1:2],palette[0],palette[2]),.55);
-    shape(g,[toe,a,b],tint(g,x,y,x,y+h,palette[l<.5?1:0],palette[2]),.55);
-    line(g,[a,top,b],palette[2],1);
-    line(g,[a,b],palette[3],.8);
-    line(g,[b,toe],palette[2],.75);
+    const a=ring[i],b=ring[(i+1)%6];
+    const span=(a[0]-b[0])*h;
+    const tilt=(a[0]-x)*(b[1]-y)-(b[0]-x)*(a[1]-y);
+    upper[i]=span+tilt>0;
+    lower[i]=span-tilt>0;
+    // Continuous directional light instead of swapping colours at the axis.
+    const light=.5-.5*Math.cos(angle+(i+.5)*TAU/6);
+    if(upper[i]){
+      polygon(g,tint(g,a[0],y,x,y-h,palette[1],palette[0],palette[2]),[top,a,b]);
+      g.globalAlpha=alpha*light*light*.68;
+      polygon(g,palette[2],[top,a,b]);
+      g.globalAlpha=alpha;
+    }
+    if(lower[i]){
+      polygon(g,tint(g,x,y,x,y+h,palette[0],palette[2]),[toe,a,b]);
+      g.globalAlpha=alpha*light*.56;
+      polygon(g,palette[1],[toe,a,b]);
+      g.globalAlpha=alpha;
+    }
   }
+  // Stroke coincident ribs together, without doubling the rim brightness.
+  g.save();g.beginPath();
+  for(let i=0;i<6;i++){
+    const prev=(i+5)%6,a=ring[i];
+    if(upper[i]||upper[prev]){g.moveTo(...top);g.lineTo(...a);}
+    if(lower[i]||lower[prev]){g.moveTo(...toe);g.lineTo(...a);}
+    if(upper[i]||lower[i]){g.moveTo(...a);g.lineTo(...ring[(i+1)%6]);}
+  }
+  g.lineCap='round';g.strokeStyle=palette[2];g.lineWidth=.85;g.stroke();g.restore();
   wash(g,x,y,r*1.4,h,palette[2]+'94');
   diamond(g,x,y,r*.19,h*.65,palette[3]);
 }

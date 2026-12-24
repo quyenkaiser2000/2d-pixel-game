@@ -143,20 +143,24 @@
 .dungeons-list button img{height:38px;width:44px;object-fit:contain;image-rendering:pixelated}
 .dungeons-list button small{display:block;color:#a9cec5}
 #trial-progress {
-  position:absolute; left:var(--inset); top:30%; z-index:8; width:16.1em;
+  position:relative; display:flex; flex-direction:column; min-height:0;
+  width:min(var(--sidebar-width,18em),22em); max-width:100%;
   color:#fff1d2; font:600 clamp(12px,1vw,14px)/1.35 var(--ui-font);
   text-shadow:0 1px 2px #0009;
   border:1px solid #cea765; border-radius:3px 12px;
   background:linear-gradient(110deg,#233d3cec,#0a1b24f7 75%);
   box-shadow:0 3px 10px #0009,inset 0 0 0 2px #0b1b21,inset 0 0 0 3px #ad935743;
-  padding:3px; pointer-events:auto;
+  padding:3px; pointer-events:auto; touch-action:pan-y;
 }
-#trial-progress button {
+#trial-progress:not([hidden]) ~ #party-quick { display:none }
+#trial-progress > button, #trial-progress [data-find], #trial-party-open {
   display:flex; align-items:center; gap:.48em; width:100%; padding:.4em .6em;
   background:linear-gradient(100deg,#335750,#173438);
   color:#ffe2a1; text-shadow:inherit; border:0; border-bottom:1px solid #9c895a;
   border-top-right-radius:9px;
 }
+#trial-progress > button { flex:none; text-align:left }
+#trial-progress > button strong { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 #trial-progress button:hover { filter:brightness(1.18) }
 #trial-progress svg { width:1.4em; height:1.4em; flex:none }
 #trial-progress [aria-expanded] span {
@@ -165,16 +169,40 @@
 }
 #trial-progress [aria-expanded=false] span { rotate:45deg; translate:0 -18% }
 #trial-progress .trial-meta, #trial-progress .trial-goal {
-  display:flex; align-items:center; justify-content:space-between;
+  display:flex; flex:none; align-items:center; justify-content:space-between;
   padding:.46em .8em; white-space:nowrap;
 }
 #trial-progress .trial-meta { font-size:.89em; color:#d3e4de; border-bottom:1px solid #b7995a50 }
-#trial-progress em { font-style:normal }
+#trial-progress .trial-meta em { font-style:normal }
 #trial-progress b,#trial-progress time { font-variant-numeric:tabular-nums }
 #trial-progress time { color:#ffe2a1; padding:0 .5em; border-inline:1px solid #a5b6a554 }
 #trial-progress .trial-goal { color:var(--trial-light); font-weight:700 }
 #trial-progress .trial-goal b { color:#ffe1a5 }
-#trial-progress section { padding:0 .8em .58em }
+#trial-details { display:flex; flex-direction:column; min-height:0 }
+.trial-tabs {
+  display:flex; flex:none; margin:0 .45em; gap:3px; border-block:1px solid #b7995a55;
+  background:#081f27a6; padding:2px;
+}
+.trial-tabs button {
+  flex:1; padding:.35em 0; min-height:28px; white-space:nowrap; position:relative;
+  border:0; border-radius:3px; background:none; font-weight:700; color:#acd1c7; text-shadow:inherit;
+}
+.trial-tabs button[aria-pressed=true] {
+  color:#ffe3a3; background:linear-gradient(#33695e,#1a4743); box-shadow:inset 0 -2px #d9b373;
+}
+#trial-party-count { color:#b9eadc; font-size:.85em; font-variant-numeric:tabular-nums }
+#trial-goals,#trial-party {
+  min-height:0; padding:.56em .76em .64em; overflow-y:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:#bfa064 #0b242a;
+}
+#trial-party-state { container-type:inline-size; color:#c8e4da; overflow-wrap:anywhere }
+#trial-goals #material-track { margin-top:.6em; width:100%; font-size:inherit; padding:.35em; box-shadow:none }
+#trial-party .party-row:first-child { border:0; padding-top:0 }
+#trial-party-open {
+  justify-content:center; margin-top:.45em; padding:.35em; font-size:.95em;
+  background:linear-gradient(#28695e,#13443f); border:1px solid #91ad89; border-radius:3px 6px;
+}
+#trial-party-open:disabled { opacity:.7; cursor:default }
 #trial-progress ul { list-style:none; margin:0; padding:0 }
 #trial-progress li {
   display:flex; gap:.6em; align-items:center; position:relative;
@@ -235,17 +263,83 @@
 @media (prefers-reduced-motion:reduce) {
   #trial-notice,#trial-notice::before,#trial-notice::after { animation:none }
 }
-@media(max-height:540px), (max-width:640px) {
+/* Let the profile and pet determine the top edge. Reserve the space at the
+   bottom for the chat preview on desktop and the thumb pad on phones. */
+@media(orientation:landscape) {
+  .hud-sidebar:has(#trial-progress:not([hidden])) .pet-hud>div:not([hidden]) {
+    top:0; flex-direction:row; width:max-content;
+  }
+}
+@media(min-width:861px) and (min-height:541px) and (max-height:660px) and (orientation:landscape) {
+  .game-shell:has(#trial-progress:not([hidden])) { --chat-preview-height:76px }
+}
+@media(max-width:860px) and (min-height:541px) and (orientation:landscape) {
+  .hud-sidebar:has(#trial-progress:not([hidden])) {
+    display:flex; flex-direction:column; align-items:start; max-height:calc(100dvh - var(--chat-preview-bottom,92px) - 86px - var(--inset));
+  }
+  .hud-sidebar:has(#trial-progress:not([hidden])) > #player-panel { flex:none }
+  .game-shell:has(#trial-progress:not([hidden])) .social-hud { max-height:76px; overflow:hidden }
+}
+@media(max-height:660px), (max-width:860px) {
   #trial-progress { font-size:11px }
-  #trial-progress button { padding:.3em .55em }
+  #trial-progress > button { padding:.3em .55em }
   #trial-progress .trial-goal,#trial-progress .trial-meta { padding:.26em .7em }
   #trial-progress li { margin-bottom:.23em; padding-bottom:.26em }
   #trial-progress [data-find] { margin-top:.46em }
+  #trial-goals,#trial-party { padding:.4em .6em }
+}
+@media(max-height:540px), (max-width:640px) {
   #trial-notice { font-size:11px; width:min(35em,92%); top:19% }
 }
 @media(max-height:540px) and (orientation:landscape) {
-  #trial-progress { top:4%; left:auto; right:19% }
+  .hud-sidebar:has(#trial-progress:not([hidden])) {
+    display:flex; flex-direction:column; align-items:start;
+    max-height:calc(100% - var(--mobile-top,var(--inset)) - var(--mobile-bottom,12px) - var(--mobile-pad-size,76px) - 6px);
+  }
+  .hud-sidebar:has(#trial-progress:not([hidden])) > #player-panel { flex:none }
+  #trial-progress { width:var(--mobile-sidebar-width,18em) }
   #trial-notice { top:auto; bottom:28%; width:50% }
+}
+@media(max-height:540px), (max-width:690px) {
+  .hud-sidebar:has(#trial-progress:not([hidden])) .pet-hud>div button { min-height:24px; padding:2px 5px }
+}
+@media(pointer:coarse) and (orientation:portrait) {
+  .hud-sidebar:has(#trial-progress:not([hidden])) .pet-hud>div:not([hidden]) {
+    left:0; top:calc(100% + 3px); width:100%;
+  }
+  #trial-progress { grid-area:3/2; width:100%; max-height:clamp(132px,25dvh,270px) }
+  .hud-overlay:has(#trial-progress:not([hidden])) #encounter { grid-area:2/2; width:100% }
+  .hud-overlay:has(#trial-progress:not([hidden])) .hud-center:has(#encounter:not([hidden])) .hud-location { display:none }
+}
+@media(max-height:540px) and (orientation:landscape),
+      (max-height:660px) and (max-width:1100px) and (orientation:landscape),
+      (pointer:coarse) and (orientation:portrait) and (max-width:520px) {
+  /* Share the tab row with the collapse control to leave room for HP. */
+  #trial-progress > button[aria-expanded=true] {
+    position:absolute; top:3px; right:3px; width:26px; height:24px; padding:0; justify-content:center;
+  }
+  #trial-progress > button[aria-expanded=true] :is(svg,strong) { position:absolute; clip-path:inset(50%); width:1px; height:1px }
+  #trial-progress > button[aria-expanded=true] span { margin:0 }
+  #trial-details { display:contents }
+  #trial-details .trial-tabs { order:-1; margin:0 27px 0 0; padding:0; border-top:0 }
+  .trial-tabs button { min-height:23px; padding:0 }
+  #trial-progress .trial-meta,#trial-progress .trial-goal { padding:1px 5px }
+  #trial-goals,#trial-party { padding:2px 5px }
+  #trial-party .party-row { padding-block:1px }
+  #trial-party .party-face { width:1.55em }
+  #trial-party .party-info > div:first-child { margin:0 }
+  #trial-party .party-life { height:5px }
+  #trial-party .party-life span { visibility:hidden }
+  #trial-party .party-row[data-health=off] .party-life { height:auto }
+  #trial-party .party-row[data-health=off] .party-life span { visibility:visible }
+}
+@container(max-width:175px) {
+  #trial-party .party-face { display:none }
+}
+@media(max-width:350px) and (orientation:portrait) {
+  #trial-party-count { display:none }
+  #trial-progress .trial-meta { padding-inline:2px }
+  #trial-progress time { padding-inline:.28em }
 }
 @media(max-height:520px){
  .dungeons-list{gap:4px;margin-bottom:4px}

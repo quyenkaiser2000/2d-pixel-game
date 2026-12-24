@@ -4,7 +4,10 @@ import {entranceFloor,threshold} from './frost-court.js';
 import {sentinel} from './frost-wardens.js';
 import {fire,fireGround} from './halls-camp.js';
 import {campTents} from './camp-tents.js';
-import {crystal,createMineCharge,makeGate,obeliskAt} from './halls-seals.js';
+import {crystal} from './crystal-spire.js';
+import {createCrystalCourt} from './crystal-court.js';
+import {createMineCharge,makeMineGate,obeliskAt} from './halls-seals.js';
+import {createBatGate} from './bat-veil.js';
 import {vault,vaultFloor} from './vault.js';
 import {jade} from './halls-stone.js';
 import {createCascades} from './halls-cascade.js';
@@ -20,8 +23,8 @@ function prop(x,y,w,h,paint) {
 }
 
 export function createIceHalls() {
-  const falls=createCascades();
-  const charge=createMineCharge();
+  const falls=createCascades(),batGate=createBatGate(prop);
+  const charge=createMineCharge(),court=createCrystalCourt();
   const {lake,vault:chamber}=rooms;
   const cy=projectY(lake.x,lake.y),altar=projectY(chamber.x,chamber.y);
   const gateY=projectY(temple.x,temple.y);
@@ -36,8 +39,8 @@ export function createIceHalls() {
     ...[-1,1].map(s=>prop(temple.x+s*159,temple.y+115,154,148,(g,env)=>sentinel(g,env,s))),
     prop(shrineSite.x,shrineSite.y,368,270,shrine),
     ...[-1,1].map(s=>prop(shrineSite.x+s*158,shrineSite.y+77,104,147,lamp)),
-    prop(iceCrystal.x,iceCrystal.y,275,186,crystal),
-    ...makeGate('mine',prop),...makeGate('bats',prop),
+    prop(iceCrystal.x,iceCrystal.y,249,256,crystal),
+    ...makeMineGate(prop),...batGate.objects,
     prop(campFire.x,campFire.y,154,175,fire),
     ...tentSites.map(({x,y},i)=>prop(x,y,294,203,campTents[i].draw)),
     ...pillars.map(({x,y},i)=>prop(x,y,165,256,(g,{time,reduced,boss})=>
@@ -63,6 +66,8 @@ export function createIceHalls() {
       }
       falls(g,env);
       charge(g,env);
+      batGate.ground(g,env);
+      court(g,env);
       if(atLake(env))lakeFloor(g,env);
     },
     air(g,env) {

@@ -5,7 +5,7 @@ import {smallSprite} from '../tong-mon/static-sprite.js';
 import {groundPalette} from './frost-bed.js';
 import {paving} from './ice-paving.js';
 import {bankField,beds,bridgeInfo,campFire,gardenBridges,gardenStreamAt,iceCrystal,
-  iceGates,mineRail,obstacles,projectY,rooms,scenery,shrineSite,spawn,temple,tentSites} from './layout.js';
+  iceGates,batGateX,mineRail,obstacles,projectY,rooms,scenery,shrineSite,spawn,temple,tentSites} from './layout.js';
 
 const pitch=.64;
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u);};
@@ -23,7 +23,7 @@ function shelf(pools){
   }
   exclude(temple,279,108);exclude({x:temple.x,y:temple.y+113},208,42);
   exclude({x:spawn[0],y:spawn[1]},133,82);exclude(shrineSite,193,124);
-  exclude(iceCrystal,151,100);exclude(iceGates.mine,299,89);exclude(iceGates.bats,86,291);
+  exclude(iceCrystal,244,169);exclude(iceGates.mine,299,89);exclude(iceGates.bats,99,61);
   exclude(rooms.bats,133,85);exclude(rooms.camp,151,99);exclude(campFire,108,66);
   for(const p of tentSites)exclude(p,142,79);
   for(const p of beds)exclude(p,p.w/2+14,p.h/2+15);
@@ -34,6 +34,7 @@ function shelf(pools){
   for(const [x,y] of mineRail)exclude({x,y},70,55);
   return (x,y)=>{
     if(y<bridgeInfo.ay+132||bankField(x,y)<37||gardenStreamAt(x,y,91))return false;
+    if(Math.abs(y-iceGates.bats.y)<iceGates.bats.dy+25&&Math.abs(x-batGateX(y))<47)return false;
     for(const p of rows[y>>7]??[]){
       const dx=p.x-x,dy=p.y-y;
       if(Math.abs(dx)<p.w&&Math.abs(dy)<p.h&&(!p.round||(dx/p.w)**2+(dy/p.h)**2<1))return false;

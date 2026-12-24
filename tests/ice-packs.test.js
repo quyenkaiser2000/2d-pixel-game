@@ -1,3 +1,5 @@
+import {crystalPads,chargeMs} from '../src/maps/dong-bang-mach/crystal-pads.js';
+function channel(ice){const players=[{id:1,accountId:1,health:{},state:crystalPads(1)[0]}];ice.channel(players,1);ice.channel(players,1+chargeMs);}
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -16,8 +18,8 @@ import {dungeonMinutes,dungeons} from '../src/maps/dungeons.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 
 const setup=(mode=0,size=1)=>{
-  const ice=createIcePassage();
-  return {ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:()=>true,multiplier:()=>1,onCleared:ice.openMine})};
+  const ice=createIcePassage({requiresClear:true});
+  return {ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:()=>true,multiplier:()=>1,onCleared:ice.enableRitual})};
 };
 const inside=(p,r)=>((p.x-r.x)/r.rx)**2+((p.y-r.y)/r.ry)**2<=1;
 
@@ -37,6 +39,7 @@ test('Động Băng Mạch: quái đứng đúng khu, đi được, không đứ
 test('Động Băng Mạch: hạ hết quái mới mở phong ấn mỏ, quái không hồi sinh',()=>{
   const {ice,packs}=setup();
   const blocked=()=>traceWalk(ice.canWalk,iceGates.mine.x,iceGates.mine.y+60,0,-120).blocked;
+  channel(ice);
   let now=1000;
   for(const slot of icePackSpawns()) {
     const player={accountId:1,health:{},state:{x:slot.x,y:slot.y},stats:{attack:10,defense:9}};
@@ -45,6 +48,8 @@ test('Động Băng Mạch: hạ hết quái mới mở phong ấn mỏ, quái k
     assert.ok(foe.hit(player,1,now++,{reflected:1e6}));
   }
   assert.equal(icePackSpawns().at(-1).species.id,iceGuardianSpecies);
+  assert.equal(blocked(),true);
+  channel(ice);
   assert.equal(blocked(),false);
   for(let i=0;i<50;i++)packs.tick(1,now+=2000,[]);
   assert.equal(packs.near(rooms.mine),false);
@@ -115,6 +120,7 @@ test('Bảng tiến độ Động Băng Mạch: đi đúng ba chặng, nút Tìm
   assert.equal(iceStep(data),'Phá phong ấn mỏ');
   for (const slot of icePackSpawns()) packs.nearby(slot).find(u=>u.home.x===slot.x && u.home.y===slot.y)
     .hit({accountId:1,health:{},state:{x:slot.x,y:slot.y},stats:{attack:1,defense:1}},1,1000,{reflected:1e6});
+  channel(ice);
   data=iceTrialProgress(room,1000);
   assert.deepEqual([data.counts[2],data.goals.length,iceStep(data)],[1,3,'Hạ dơi băng']);
   iceBatIds.forEach(ice.defeat);

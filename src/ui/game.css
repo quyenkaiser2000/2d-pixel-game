@@ -1155,8 +1155,13 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 
 /* Tên vùng hiện vài giây rồi mờ đi để không che đường đi; hiện lại khi có thông báo. */
-.hud-location { transition: opacity .9s ease }
-.hud-location.is-quiet { opacity: 0 }
+.hud-location { transition: opacity .16s ease }
+.hud-location.is-quiet { opacity:0; visibility:hidden; transition:opacity .35s ease,visibility 0s .35s }
+.hud-location.message-only :is(#hud-map-name,.hud-region-icon) { display:none }
+.hud-location.message-only #combat-status { margin:0; color:var(--ink) }
+@media(prefers-reduced-motion:reduce) {
+  .hud-location,.hud-location.is-quiet { transition:none }
+}
 
 #open-cultivation-hud {
   position: absolute;

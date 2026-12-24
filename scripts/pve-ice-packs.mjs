@@ -1,13 +1,15 @@
+import {crystalPads} from '../src/maps/dong-bang-mach/crystal-pads.js';
 import {createHunt} from './regional-hunts.mjs';
 import {icePlan,icePackSpawns,icePackStats} from '../src/maps/dong-bang-mach/pack-rules.js';
 
 const activeRange=620, viewRange=700;
 
 // Quái thường, tinh anh và boss phụ của một lượt Động Băng Mạch. Hạ rồi không hồi sinh trong lượt đó.
-export function createIcePacks({mode=0,size=1,canWalk,hitPlayer,multiplier,onCleared}) {
+export function createIcePacks({mode=0,size=1,canWalk,hitPlayer,multiplier,onCleared,cleared=false}) {
   const packs=new Map(), units=[], counts=[0,0,0];
   const ranks=['normal','elite','mini'];
   for (const [index,{species,x,y,pack}] of icePackSpawns().entries()) {
+    if(cleared){counts[ranks.indexOf(species.rank)]++;continue;}
     if (!packs.has(pack)) packs.set(pack,new Set());
     const base={...species,...icePackStats(species,mode,size),contribute() {}};
     units.push(Object.assign(createHunt(base,{x,y},{index,slot:index%5},canWalk,
@@ -34,7 +36,9 @@ export function iceTrialProgress({ice,packs,bats,boss,mode,revives,expiresAt,def
   const {crystal,bats:slain}=ice.progress, open=slain>=bats.length;
   const spot=(foe,rank)=>foe ? [[Math.round(foe.x),Math.round(foe.y),rank]] : [];
   const mobs=packs.dots(), flock=bats.flatMap(bat=>spot(bat.target(),1)), lord=open ? spot(boss.target(),3) : [];
-  return {id:icePlan.id,mode,revives,counts:[...packs.counts,slain],crystal,open,cleared:Boolean(defeatedAt),
+  const {ritual}=ice.progress;
+  const pads=ritual && crystalPads(ritual.required).filter((_,i)=>!(ritual.mask & (1<<i))).map(p=>[p.x,p.y]);
+  return {id:icePlan.id,mode:mode??0,revives,ritual,counts:[...packs.counts,slain],crystal,open,cleared:Boolean(defeatedAt),
     remaining:Math.max(0,expiresAt-now),dots:[...mobs,...(open ? [] : flock),...lord],
-    goals:open ? lord : crystal ? flock : mobs};
+    goals:open ? lord : crystal ? flock : pads ?? mobs};
 }

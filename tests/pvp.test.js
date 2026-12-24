@@ -905,10 +905,10 @@ test('Máy chủ không cho dịch chuyển tức thời ngoài trường đấu
   assert.ok(x > 500 && x <= 500 + 260, `x = ${x}`);
 });
 
-const testDungeonRooms=positionFor=>({
+const testDungeonRooms=(positionFor,preview=false)=>({
   play:async()=>({status:200}),
   enterDungeonRun:async()=>true,
-  dungeonRun:async account=>({id:account==='other'?'second-room':'first-room',
+  dungeonRun:async account=>({preview,id:account==='other'?'second-room':'first-room',
     expiresAt:Date.now()+60_000,position:positionFor(account)})
 });
 
@@ -930,7 +930,59 @@ test('Băng Mạch chỉ mở thẳng Hồ Lõi cho phòng thử boss của admi
     const preview=name==='admin';
     assert.deepEqual(result.position,preview?{x:rooms.lake.x,y:rooms.lake.y+170}:{x:spawn[0],y:spawn[1]});
     assert.deepEqual(result.iceProgress,{crystal:preview,bats:preview?3:0,camp:preview});
+    const {trial}=await peer.next(e=>e.trial);
+    assert.ok(Number.isFinite(trial.remaining) && trial.remaining>0);
   }
+});
+
+test('Băng Mạch đồng bộ truyền lực Tinh Trụ, ngắt khi rời bệ và chỉ mở cổng của phòng đủ người',async t=>{
+  const {crystalPads,chargeMs}=await import('../src/maps/dong-bang-mach/crystal-pads.js');
+  const m='dong-bang-mach',server=createServer();
+  const [a,b]=crystalPads(2);
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {accountId:name,name,play:{}};
+  },testDungeonRooms(name=>name==='right'?b:a,true));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await multiplayer.close();await new Promise(resolve=>server.close(resolve));});
+  const connect=async name=>{
+    const peer=await open(server.address().port,name);
+    peer.send({t:'map',m});
+    await peer.next(e=>e.iceBats);
+    // Client claims about its coordinates and the open gate are ignored.
+    peer.send({t:'s',m,q:1,d:1,move:[0,0],...crystalPads(1)[0],iceProgress:{crystal:true}});
+    return peer;
+  };
+  const [left,right,other]=await Promise.all(['left','right','other'].map(connect));
+  const ritual=e=>e.me?.iceProgress?.ritual;
+  const charging=e=>ritual(e)?.charge>0;
+  const first=await left.next(charging);
+  assert.equal(ritual(first).mask,3);
+  const same=await right.next(e=>e.at===first.at);
+  assert.deepEqual(ritual(first),ritual(same));
+  for(let q=2;q<5;q++) {
+    right.send({t:'s',m,q,d:2,move:[0,0],to:[b.x,b.y+40]});
+    await new Promise(resolve=>setTimeout(resolve,110));
+  }
+  const exit=await left.next(e=>e.at>first.at && ritual(e)?.mask===1);
+  assert.deepEqual(ritual(exit),{required:2,mask:1,durationMs:chargeMs,charge:0});
+  for(let q=5;q<8;q++){
+    right.send({t:'s',m,q,d:2,move:[0,0],to:[b.x,b.y]});
+    await new Promise(resolve=>setTimeout(resolve,110));
+  }
+  const resumed=await left.next(e=>e.at>exit.at && charging(e));
+  await new Promise(resolve=>{right.ws.once('close',resolve);right.ws.close();});
+  const alone=await left.next(e=>e.at>resumed.at && ritual(e)?.required===1);
+  assert.deepEqual(ritual(alone),{required:1,mask:0,durationMs:chargeMs,charge:0});
+  const back=await connect('right');
+  const start=await left.next(e=>e.at>alone.at && ritual(e)?.mask===3);
+  assert.equal(ritual(start).charge,0);
+  const opened=await left.next(e=>e.me?.iceProgress?.crystal,chargeMs+1500);
+  assert.ok(opened.at-start.at>=chargeMs);
+  assert.deepEqual((await back.next(e=>e.at===opened.at)).me.iceProgress,{crystal:true,bats:0,camp:false});
+  const separate=await other.next(e=>e.at===opened.at);
+  assert.equal(separate.me.iceProgress.crystal,false);
+  assert.deepEqual(ritual(separate),{required:1,mask:0,durationMs:chargeMs,charge:0});
 });
 
 test('Hồ Lõi: kéo hướng Phá Phong Kiếm giữ quãng cố định, bấm nhanh vẫn lao qua boss',async t=>{

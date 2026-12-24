@@ -9,9 +9,12 @@ import {groundPalette} from './frost-bed.js';
 import {loop,spur,halfGauge} from './mine-track.js';
 import {paving} from './ice-paving.js';
 import {bays} from './ground-bridge.js';
+import {batThreshold} from './bat-veil.js';
+import {crystalApron} from './crystal-court.js';
+import {crystalPads} from './crystal-pads.js';
 import {iceBatIds} from './bat-rules.js';
 import {
-  mapWidth,mapHeight,iceGates,iceCrystal,rooms,temple,pillars,elevation,bankField,unprojectY,shrineSite,bridgeInfo,
+  mapWidth,mapHeight,iceGates,batGatePosts,iceCrystal,rooms,temple,pillars,elevation,bankField,unprojectY,shrineSite,bridgeInfo,
   gardenStream,streamWidth,gardenBridges,beds
 } from './layout.js';
 
@@ -151,6 +154,8 @@ export function createIceOverview(){
   route(g);
   entranceFloor(g,temple.x,temple.y);
   landing(g);
+  crystalApron(g,iceCrystal.x,iceCrystal.y);
+  batThreshold(g,iceGates.bats.x,iceGates.bats.y,true);
   // Reuse the actual silhouettes and positions. Give the overview its own
   // gate closures, so baking the unlocked posts cannot trigger a live opening.
   const env={time:0,reduced:true,progress:{crystal:true,bats:iceBatIds.length}};
@@ -166,12 +171,16 @@ export function createIceOverview(){
 
 export function iceMarkers(progress){
   const count=progress?.bats??0;
+  const {required=1,mask=0}=progress?.ritual??{};
+  const pads=crystalPads(required),free=pads.filter((p,i)=>!(mask&(1<<i)));
   const site=(r,extra)=>({kind:'site',name:r.name,x:r.x,y:r.y,target:{x:r.x,y:r.y},...extra});
   return [
     site(rooms.entrance,{left:false}),
     site(rooms.garden,{left:true}),
-    site(rooms.mine,{left:false,siteName:progress?.crystal?'Đã khai mạch':'Hạ hết quái để mở'}),
-    site(rooms.bats,{kind:'hunt',left:false,siteName:count>=iceBatIds.length?'Cửa đá đã mở':`Phá ấn · ${count}/${iceBatIds.length}`}),
+    site(rooms.mine,{left:false,siteName:progress?.crystal?'Đã khai mạch':
+      !progress?.ritual?'Hạ hết quái để truyền lực':'Bệ truyền lực · '+(required-free.length)+'/'+required,
+      ...(progress?.ritual&&free.length?{target:free[0]}:{})}),
+    site(rooms.bats,{kind:'hunt',left:false,siteName:count>=iceBatIds.length?'Kết giới đã mở':`Phá ấn · ${count}/${iceBatIds.length}`}),
     site(rooms.camp,{left:true,siteName:progress?.camp?'Điểm hồi sinh':undefined}),
     site(rooms.bridge,{left:true}),
     site(rooms.lake,{kind:'elite',left:false,siteName:progress?.cleared?'Đã vượt ải':'Hàn Băng Huyền Thú'})
@@ -182,10 +191,10 @@ export function iceMarkers(progress){
 // ratio. Keep the shackle readable on both the circular and whole-map views.
 export function drawIceOverlay(g,x,y,scale,whole,progress){
   const point=p=>[x+p.x*scale,y+p.y*scale];
-  const lock=(gate,vertical)=>{
+  const lock=(gate,posts)=>{
     const [u,v]=point(gate),r=whole?6:7,length=216*scale;
     g.save();g.translate(u,v);
-    const edge=vertical?[[0,-length],[0,length]]:[[-length,0],[length,0]];
+    const edge=posts?posts.map(p=>[(p.x-gate.x)*scale,(p.y-gate.y)*scale]):[[-length,0],[length,0]];
     line(g,edge,ink,5);line(g,edge,'#e7abff',2);
     arc(g,0,-r*.25,r*.6,r*.75,Math.PI,TAU,ink,4);
     arc(g,0,-r*.25,r*.6,r*.75,Math.PI,TAU,gold,2);
@@ -194,10 +203,16 @@ export function drawIceOverlay(g,x,y,scale,whole,progress){
     diamond(g,0,r*.26,1.6,2.5,'#ffffcd');g.restore();
   };
   if(!progress?.crystal){
-    lock(iceGates.mine,false);
+    lock(iceGates.mine);
+    const {required=1,mask=0}=progress?.ritual??{};
+    if(!whole&&progress?.ritual)for(const [i,p] of crystalPads(required).entries()){
+      const [px,py]=point(p);
+      diamond(g,px,py,5.5,5.5,ink);
+      diamond(g,px,py,4,4,mask&(1<<i)?blue:'#ffdc8d');
+    }
     const [u,v]=point(iceCrystal);
     wash(g,u,v,14,14,'#efadffb0');
     arc(g,u,v,8,8,0,TAU,'#f7cbff',1.5);
   }
-  if(!(progress?.bats>=iceBatIds.length))lock(iceGates.bats,true);
+  if(!(progress?.bats>=iceBatIds.length))lock(iceGates.bats,batGatePosts);
 }

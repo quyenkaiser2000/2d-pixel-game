@@ -71,7 +71,7 @@
 }
 #hud-shortcuts [data-feature-locked]::after {inset:2px 3px auto auto;border:1px solid #bc9e6266}
 #hud-shortcuts [data-feature-locked] {filter:saturate(.66)}
-#party-tab[data-invite]::after,
+#party-tab[data-invite]::after,#trial-party-tab[data-invite]::after,
 .game-shell:has([data-item-reward-count]:not([hidden])) #mobile-feature-toggle::after {
   content:'';width:8px;height:8px;border-radius:50%;background:#ff6652;border:1px solid #ffda85;position:absolute;right:2px;top:2px
 }
@@ -233,7 +233,7 @@
     align-items: flex-start;
     max-height: calc(100dvh - var(--inset) - var(--chat-preview-bottom) - var(--chat-preview-height) - 24px);
   }
-  .hud-sidebar > :not(#journey) {flex-shrink:0}
+  .hud-sidebar > :not(#journey,#trial-progress) {flex-shrink:0}
   #journey:not(.quest-folded) {
     min-height: 0;
     overflow: hidden;

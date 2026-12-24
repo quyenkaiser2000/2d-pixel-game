@@ -51,7 +51,8 @@ test('Bảy chặng liên thông khi mở ấn, lối chính đủ rộng và kh
   const {mine,bats}=iceGates;
   for(let i=-330;i<=330;i+=3){
     assert.ok(!canCrossIce(mine.x+i,mine.y,{}));
-    assert.ok(!canCrossIce(bats.x,bats.y+i,{crystal:true,bats:2}));
+    const sx=bats.x-bats.dx*Math.max(-1,Math.min(1,i/bats.dy));
+    assert.ok(!canCrossIce(sx,bats.y+i,{crystal:true,bats:2}));
   }
   assert.ok(!canWalk(2550,5424));
   let start={x:spawn[0],y:spawn[1]};

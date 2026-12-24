@@ -45,7 +45,10 @@ import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import {failureTime,foundationGather,prepareRite,releaseTime} from './effects/breakthrough.js';
-import { playCombatCue, unlockCombatAudio } from './effects/combat-sound.js';
+import { heardHit, loadBank, playCombatCue, setEar, unlockCombatAudio } from './effects/combat-sound.js';
+import {createWorldSound} from './effects/world-sound.js';
+import {music} from './engine/music.js';
+import {bindInterfaceSounds,bindSoundSettings} from './ui/sound-settings.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
 import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
@@ -1462,8 +1465,21 @@ function resizeMap() {
   setResolution(activeMap);
 }
 
-window.addEventListener('keydown', unlockCombatAudio, {once:true});
-window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
+window.addEventListener('keydown', unlockCombatAudio);
+window.addEventListener('pointerdown', unlockCombatAudio);
+bindSoundSettings(document.querySelector('#sound-panel'),document.querySelector('#sound-toggle'));
+bindInterfaceSounds();
+const worldSound=createWorldSound({play:playCombatCue,heard:heardHit,music});
+presence.onWorld(()=>{
+  setEar(liveHero);
+  worldSound.observe({map:activeMap,hero:liveHero,hunts:presence.hunts(),worldBoss:presence.worldBoss(),
+    wolf:activeMap==='rung-tuyet' ? presence.wolf() : undefined,bats:presence.iceBats()});
+});
+setInterval(()=>{
+  setEar(liveHero);
+  worldSound.walk(liveHero,activeMap);
+  music.refresh();
+},66);
 let flyingCrane;
 
 // Preload the deployed companion first.
@@ -1713,6 +1729,17 @@ function openDialog(dialog) {
   input.clear();
   game?.blur();
   dialog.showModal();
+  playCombatCue('open');
+}
+
+// Vào nơi có quái hoặc được PK thì tải sẵn tiếng boss và nhạc trận, lúc đánh khỏi chờ.
+function prepareBattleSound(id) {
+  setTimeout(()=>{
+    if (activeMap!==id) return;
+    if (sharedPveMaps.has(id) || huntCamps.has(id) || dungeons.has(id)) loadBank('quai');
+    if (dungeons.has(id) || id===seaMapId) music.prepare('chien-boss');
+    else if (!safeMaps.has(id)) music.prepare('giao-dau');
+  },4000);
 }
 
 hud.openQuestDialogue = details => {
@@ -2683,6 +2710,8 @@ async function showMap(id, route) {
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes && (!map.renderResolution || map.renderResolution.pixelated)));
     announceMap(map.name);
+    music.setMap(id);
+    prepareBattleSound(id);
     syncDungeonLeave();
     setText(minimapTitle, map.name);
     playerPanel.hidden = false;

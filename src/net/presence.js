@@ -34,7 +34,7 @@ function receiveIntent(value) {
   if (Number.isInteger(value)) for (const listener of swordIntentListeners) listener(value);
 }
 const socialListeners=new Set();
-const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
+const worldListeners = new Set(), hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
 const dungeonDeniedListeners = new Set();
 const meditationListeners = new Set(), craneFlightListeners=new Set();
@@ -319,6 +319,7 @@ function connect() {
       Object.assign(remote, {state, receivedAt:now});
     }
     for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
+    for (const listener of worldListeners) listener();
   });
   socket.addEventListener('close', event => {
     presence.onTower?.({t:'tower-disconnected'});
@@ -666,6 +667,7 @@ export const presence = {
   onSwordIntent(listener) { swordIntentListeners.add(listener); return () => swordIntentListeners.delete(listener); },
   onSwordPractice(listener) { swordPracticeListeners.add(listener); return () => swordPracticeListeners.delete(listener); },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  onWorld(listener) { worldListeners.add(listener); return () => worldListeners.delete(listener); },
   onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },

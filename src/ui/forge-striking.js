@@ -1,3 +1,4 @@
+import {playCombatCue} from '../effects/combat-sound.js';
 import {drawSpiritHammer,drawSpiritForgeImpact,preloadHuntIllustration} from '../effects/hunt-appearance.js';
 import {drawSparkTrail, fly, flyV} from './forge-spark-motion.js';
 
@@ -165,6 +166,7 @@ export function playForgeStriking(canvas, duration, reducedMotion = false, spiri
   const beat = duration / 3;
   const draw=elapsed=>drawForgeStrike(ctx,elapsed,beat,spiritHammer,reducedMotion);
   let animation, stopped = false;
+  const blows=[0,1,2].map(i=>setTimeout(()=>playCombatCue('forge-hammer'),(i+strikePhase)*beat));
 
   function frame(now) {
     const elapsed = Math.max(0, now - start);
@@ -181,6 +183,7 @@ export function playForgeStriking(canvas, duration, reducedMotion = false, spiri
   } else animation = requestAnimationFrame(frame);
   return () => {
     stopped = true;
+    blows.forEach(clearTimeout);
     if (animation !== undefined) cancelAnimationFrame(animation);
   };
 }

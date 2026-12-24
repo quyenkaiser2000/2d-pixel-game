@@ -1,3 +1,4 @@
+import {playCombatCue} from '../effects/combat-sound.js';
 import {inspect,pinButton} from './material-guide.js';
 import {ingredient} from './material-catalog.js';
 import {startBrew,hues} from './alchemy-fire.js';
@@ -96,6 +97,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   }
   function showResult(recipe,batch) {
     const {success,quality,count,burst,refund,xp}=batch;
+    playCombatCue(success ? 'brew-success' : 'brew-failure');
     required.hidden=true;
     resultBox.hidden=false;
     resultBox.style.setProperty('--yield',success?hues[quality]??hues.ha:'#ffab84');

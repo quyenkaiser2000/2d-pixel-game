@@ -1,121 +1,137 @@
-let audio, rush;
-let lastContact=-Infinity;
-const cues={
-  'rite-storm':[116,32,2.1,.09,'triangle'],
-  'rite-gather':[220,660,.95,.032,'sine'],
-  'rite-bell':[794,784,2.85,.068,'sine'],
-  convergence:[92,31,.55,.15,'sawtooth'],
-  fist:[118,48,.11,.052,'triangle'],
-  elbow:[145,58,.13,.062,'triangle'],
-  'dragon-palm':[128,38,.24,.078,'triangle'],
-  horn:[96,32,.32,.105,'sawtooth'],
-  'rush-stop':[91,44,.13,.033,'triangle'],
-  guard:[210,72,.28,.055,'triangle'],
-  slam:[96,31,.42,.11,'triangle'],
-  'dragon-launch':[138,48,.30,.072,'triangle'],
-  'dragon-hit':[112,44,.15,.058,'triangle'],
-  'field-start':[84,37,.34,.067,'triangle'],
-  ascend:[108,28,.54,.13,'triangle'],
-  'form-start':[94,39,.48,.079,'sawtooth'],
-  'sword-dash':[155,74,.14,.018,'triangle'],
-  'sword-swish':[480,160,.10,.018,'triangle'],
-  'sword-thrust':[620,105,.12,.024,'triangle'],
-  'bao-thanh-lien':[495,990,.68,.045,'sine'],
-  'bao-huyen-chung':[525,220,.89,.065,'triangle'],
-  'bao-xich-ho-lo':[180,35,.42,.05,'sawtooth'],
-  'bao-bang-kinh':[1460,610,.66,.045,'sine'],
-  'bao-loi-an':[320,35,.42,.069,'sawtooth'],
-  'bao-nhat-nguyet':[185,920,.88,.058,'triangle'],
-  'sword-hit':[350,95,.11,.047,'sawtooth'],
-  'sword-heavy':[195,46,.18,.072,'triangle'],
-  'sword-guard':[920,375,.18,.047,'triangle'],
-  'sword-sweep':[540,70,.26,.062,'sawtooth'],
-  'myriad-swords':[145,780,.72,.037,'triangle'],
-  'sword-wave':[960,208,.15,.03,'triangle'],
-  'myriad-swords-hit':[152,28,.54,.105,'sawtooth'],
-  'rift-slash':[1230,350,.155,.048,'sine'],
-  'rift-slash-hit':[690,62,.27,.057,'sawtooth'],
-  'star-vortex':[123,498,.56,.046,'sine'],
-  'star-vortex-hit':[211,36,.39,.089,'triangle'],
-  'heaven-blade-land':[138,41,.23,.051,'triangle'],
-  'sword-dodge':[220,490,.12,.033,'triangle'],
-  'sword-perfect':[360,1090,.19,.038,'sine'],
-  'sword-critical':[1180,315,.135,.041,'triangle'],
-  'lava-crackle':[720,180,.055,.012,'sawtooth'],
-  'lava-burst':[305,76,.10,.026,'sawtooth']
-};
+import {activeAudio,audioBus,duckMusic,unlockAudio,wantsEffects} from '../engine/audio.js';
+import {soundBank,syncAt} from './sound-bank.js';
 
-export function unlockCombatAudio() {
-  const Audio=globalThis.AudioContext ?? globalThis.webkitAudioContext;
-  if (!Audio) return;
-  try {
-    audio ??= new Audio();
-    if (audio.state==='suspended') void audio.resume().catch(()=>{});
-    // Generate once during the unlocking gesture, never during the swing.
-    if (!rush) {
-      const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*.2),audio.sampleRate);
-      const data=buffer.getChannelData(0);
-      for (let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
-      rush=buffer;
-    }
-  } catch {
-    // The game remains playable when the browser declines audio.
+export {activeAudio};
+export const unlockCombatAudio=()=>{ unlockAudio(); prepareSounds(); };
+
+const several=(name,count)=>Array.from({length:count},(_,i)=>name+(i+1));
+/* Tên tiếng trong code → mẫu đã thu. gain: to nhỏ. gap: khoảng nghỉ tối thiểu giữa hai lần (giây).
+   hit: tiếng va chạm, đổi cao độ từng lần và chặn tiếng máu tụt lặp lại ngay sau. duck: ép nhạc xuống. */
+const cue=(samples,gain=1,extra)=>Object.freeze({samples:[samples].flat(),gain,gap:.04,jitter:.03,...extra});
+const hit=(samples,gain,extra)=>cue(samples,gain,{hit:true,gap:.055,jitter:.07,...extra});
+export const cues=Object.freeze({
+  'sword-swish':cue(several('vung',3),.62,{jitter:.08}),
+  'sword-thrust':cue('dam-kiem',.7,{jitter:.06}),
+  'sword-swing-heavy':cue('vung-nang',.85),
+  'sword-hit':hit(several('chem',4),.86),
+  'sword-heavy':hit(several('nang',3),1.05,{duck:.32}),
+  'sword-critical':hit(several('chi-mang',2),1.12,{duck:.45,gap:.09}),
+  hurt:hit(several('bi-dau',3),.95,{gap:.09}),
+  'sword-guard':cue(several('do',3),.95,{gap:.08,jitter:.05}),
+  'guard-break':hit('vo-ho-the',1.05,{duck:.4}),
+  'sword-dodge':cue('ne',.75), 'sword-perfect':cue('ne-dep',.9), 'sword-dash':cue('luot',.7,{jitter:.06}),
+  'knocked-out':hit('guc',1.1,{duck:.6}), 'knock-out':hit('ha-guc',1.15,{duck:.65}),
+
+  'flying-sword':cue('phi-kiem',.8), 'flying-plant':hit(several('kiem-cam',3),.5,{gap:.045}), 'flying-blast':hit('phi-kiem-no',1.12,{duck:.5}),
+  'sword-domain':cue('kiem-vuc',.95), 'domain-rain':cue('kiem-vuc-mua',.62), 'domain-blast':hit('kiem-vuc-no',1.2,{duck:.62}),
+  'guard-raise':cue('ho-the',.85),
+  'heaven-blade':cue('thien-kiem-tu',.85), 'heaven-blade-land':hit('thien-kiem-chem',1.2,{duck:.6}),
+  'moon-sword':cue('luong-nghi',.85), 'moon-recall':hit('luong-nghi-ve',1),
+  'heaven-sword':cue('liet-dia',.85), 'heaven-sword-hit':hit('liet-dia-no',1.2,{duck:.6}),
+  'guardian-sword':cue('linh-kiem',.8),
+  'sword-lunge':cue('pha-phong',.9),
+  'sword-sweep':hit('hoanh-tao',1.05,{duck:.35}),
+  'myriad-swords':cue('van-kiem',.95), 'sword-wave':hit('van-kiem-dot',.9,{gap:.12}), 'myriad-swords-hit':hit('van-kiem-no',1.25,{duck:.7}),
+  'rift-charge':cue('cach-the-tu',.6,{held:true}), 'rift-slash':cue('cach-the',.95), 'rift-slash-hit':hit('cach-the-no',1.1,{duck:.45}),
+  'star-vortex':cue('tinh-ha',.85), 'star-vortex-hit':hit('tinh-ha-no',1.15,{duck:.55}),
+  'luu-tinh-kiem':cue('luu-tinh',.9), 'phong-loi-bo-kiem':cue('phong-loi',.95), 'kinh-hong-nhat-thuan':cue('kinh-hong',.95),
+  'tam-tai-phi-kiem':cue('tam-tai',.85), 'truy-tinh-kiem':cue('truy-tinh',.85), 'thien-ha-dao-quyen':cue('thien-ha',.95),
+  'ban-thach-kiem-the':cue('ban-thach',.95), 'thuy-kinh-hoi-phong':cue('thuy-kinh',.85), 'kim-cuong-tran-kiem':cue('kim-cuong',1),
+  convergence:hit('ngu-hanh',1.1,{duck:.5}),
+  'bao-thanh-lien':cue('bao-thanh-lien',.85), 'bao-huyen-chung':cue('bao-huyen-chung',1.05,{duck:.4}), 'bao-xich-ho-lo':cue('bao-xich-ho-lo',.95),
+  'bao-bang-kinh':cue('bao-bang-kinh',.85), 'bao-loi-an':hit('bao-loi-an',1.05,{duck:.45}), 'bao-nhat-nguyet':cue('bao-nhat-nguyet',.95),
+
+  'mob-die':hit(several('quai-guc',2),.8,{gap:.09,jitter:.1}),
+  'mob-growl':cue(['quai-gam1','quai-gam2'],.5,{gap:.55,jitter:.16}), 'mob-hiss':cue('quai-gam3',.45,{gap:.55,jitter:.16}),
+  'mob-strike':cue('quai-danh',.5,{gap:.12,jitter:.1}),
+  'boss-charge':cue('van-luc',.8,{gap:.4}), 'boss-swipe':hit('boss-vo',1,{gap:.12}), 'boss-slam':hit('dap-dat',1.2,{gap:.12,duck:.5}),
+  'boss-fire':hit('boss-lua',1.05,{gap:.12,duck:.35}), 'boss-poison':hit('boss-doc',.9,{gap:.12}), 'boss-ice':hit('boss-bang',1.05,{gap:.12,duck:.35}),
+  'boss-thunder':hit('boss-set',1.1,{gap:.12,duck:.45}), 'boss-water':hit('boss-nuoc',1.1,{gap:.12,duck:.4}),
+  'boss-die':hit('boss-guc',1.25,{duck:.7}),
+  'roar-tree':cue('gam-cay',1,{gap:4}), 'roar-ape':cue('gam-vuon',1,{gap:4}), 'roar-dragon':cue('gam-rong',1.1,{gap:4}),
+  'roar-beast':cue('gam-thu',1,{gap:4}), 'roar-whale':cue('gam-ngu',1.1,{gap:4}),
+
+  'rite-gather':cue('nghi-tu',.85), 'rite-bell':cue('nghi-chuong',1), 'rite-storm':cue('nghi-bao',1), ascend:cue('thang-cap',1,{duck:.5}),
+  'lava-burst':cue('nham-no',.32,{gap:.2,jitter:.1}), 'lava-crackle':cue('nham-tach',.3,{gap:.1,jitter:.15}),
+  step:cue(several('buoc',3),.2,{jitter:.12}), 'step-snow':cue(several('buoc-tuyet',3),.24,{jitter:.12}),
+
+  tap:cue('bam',.45), open:cue('mo-bang',.7), close:cue('dong-bang',.6),
+  loot:cue('nhat-do',.7,{gap:.12}), stones:cue('linh-thach',.6,{gap:.18}), 'loot-rare':cue('do-hiem',.9,{gap:.6}), reward:cue('nhan-thuong',.75,{gap:.3}),
+  notice:cue('thong-bao',.7,{gap:.5}), 'forge-hammer':cue(several('dap-bua',2),.8,{gap:.12,jitter:.05}),
+  'forge-success':cue('ren-duoc',.95), 'forge-failure':cue('ren-hong',.9), brew:cue('lo-dan',.85), 'brew-success':cue('dan-thanh',.95), 'brew-failure':cue('dan-hong',.9)
+});
+// Tiếng cũ của Thể Tu trong phần xem trước dùng chung mẫu mới.
+const shared={fist:'sword-hit',elbow:'sword-hit','dragon-palm':'sword-heavy',horn:'boss-charge','rush-stop':'sword-dash',guard:'sword-guard',slam:'boss-slam',
+  'dragon-launch':'sword-heavy','dragon-hit':'sword-heavy','field-start':'boss-charge','form-start':'guard-raise'};
+
+const banks={}, lastPlayed=new Map(), holding=new Map();
+let voices=0, lastHit=-Infinity, ear;
+export const setEar=position=>{ ear=position; };
+// Đã có tiếng va chạm trong khoảng này chưa, để máu tụt do chính cú đó không kêu thêm lần nữa.
+export const heardHit=(seconds=.3)=>{ const audio=activeAudio(); return Boolean(audio && audio.currentTime-lastHit<seconds); };
+
+export function loadBank(name) {
+  const audio=activeAudio();
+  const bank=banks[name] ??= {};
+  if (!audio || bank.buffer || bank.loading || bank.retry>audio.currentTime) return;
+  bank.loading=true;
+  fetch(new URL(`../../assets/audio/${name}.mp3`,import.meta.url)).then(response=>{
+    if (!response.ok) throw Error('Âm thanh '+response.status);
+    return response.arrayBuffer();
+  }).then(data=>audio.decodeAudioData(data)).then(buffer=>{
+    // Mỗi trình duyệt chèn một khoảng lặng khác nhau ở đầu tệp MP3. Đo bằng tiếng tách rồi trừ đi.
+    const data=buffer.getChannelData(0), end=Math.min(data.length,Math.floor(buffer.sampleRate*.21));
+    let i=0;
+    while (i<end && Math.abs(data[i])<.3) i++;
+    bank.shift=i<end ? i/buffer.sampleRate-syncAt : 0;
+    bank.buffer=buffer;
+  }).catch(()=>{ bank.retry=audio.currentTime+30; }).finally(()=>{ bank.loading=false; });
+}
+export function prepareSounds() { if (wantsEffects()) loadBank('chieu'); }
+
+/** at: {x,y} chỗ phát ra trong thế giới; không có thì nghe ngay tại chỗ. gain, rate: nhân thêm. */
+export function playCombatCue(kind,at) {
+  const entry=cues[kind] ?? cues[shared[kind]], audio=activeAudio();
+  if (!entry || !audio || !wantsEffects()) return false;
+  const now=audio.currentTime;
+  if (now-(lastPlayed.get(entry) ?? -Infinity)<entry.gap) return false;
+  let gain=entry.gain*(at?.gain ?? 1), pan=0;
+  if (at && ear && Number.isFinite(at.x) && Number.isFinite(at.y)) {
+    const dx=at.x-ear.x, distance=Math.hypot(dx,(at.y-ear.y)*1.25);
+    if (distance>620) return false;
+    gain*=(1-(Math.max(0,distance-90)/530))**1.6;
+    pan=Math.max(-.7,Math.min(.7,dx/420));
   }
+  if (gain<.02 || voices>=26 && gain<.7) return false;
+  const name=entry.samples[Math.floor(Math.random()*entry.samples.length)];
+  const set=soundBank.chieu[name] ? 'chieu' : 'quai', bank=banks[set];
+  if (!bank?.buffer) { loadBank(set); return false; }
+  const [start,length]=soundBank[set][name];
+  const source=audio.createBufferSource(), volume=audio.createGain();
+  source.buffer=bank.buffer;
+  source.playbackRate.value=(at?.rate ?? 1)*(1+(Math.random()*2-1)*entry.jitter);
+  volume.gain.value=gain;
+  source.connect(volume);
+  if (pan && audio.createStereoPanner) {
+    const side=audio.createStereoPanner();
+    side.pan.value=pan;
+    volume.connect(side).connect(audioBus('effects'));
+  } else volume.connect(audioBus('effects'));
+  source.start(now,start+bank.shift,length+.02);
+  voices++;
+  source.onended=()=>{ voices--; source.disconnect(); volume.disconnect(); };
+  lastPlayed.set(entry,now);
+  if (entry.hit) lastHit=now;
+  if (entry.held) holding.set(kind,{source,volume});
+  if (entry.duck && gain>.35) duckMusic(entry.duck*Math.min(1,gain),Math.min(.9,length*.4));
+  return true;
 }
 
-// Map sounds share the context unlocked by the player's first gesture.
-export function activeAudio() {
-  return audio?.state==='running' && !document.hidden ? audio : null;
-}
-
-export function playCombatCue(kind) {
-  const cue=cues[kind];
-  if (!cue || !activeAudio()) return;
-  const [start,end,life,volume,type]=cue, now=audio.currentTime;
-  const contact=kind==='sword-hit' || kind==='sword-heavy' || kind==='sword-critical';
-  if (contact) {
-    // Area attacks can hit a whole group on one frame.
-    if (now-lastContact<.055) return;
-    lastContact=now;
-  }
-  const air=kind==='sword-dash' || kind==='sword-swish' || kind==='sword-thrust';
-  if (rush && (contact || air)) {
-    const noise=audio.createBufferSource(), band=audio.createBiquadFilter(), level=audio.createGain();
-    const length=contact ? .047:life;
-    noise.buffer=rush;
-    band.type='bandpass';
-    band.frequency.setValueAtTime(contact ? 4250 : start*6,now);
-    band.frequency.exponentialRampToValueAtTime(contact ? 1050:360,now+length);
-    level.gain.setValueAtTime(.001,now);
-    level.gain.exponentialRampToValueAtTime(volume*2,now+(contact ? .002:.012));
-    level.gain.exponentialRampToValueAtTime(.001,now+length);
-    noise.connect(band).connect(level).connect(audio.destination);
-    noise.start(now);
-    noise.stop(now+length);
-  }
-  if (kind==='rite-bell') {
-    // Slightly inharmonic upper partials and a low, longer ringing tone.
-    for (const [hz,peak,tail] of [[392,.08,2.9],[1177,.03,1.7],[1968,.014,1.1]]) {
-      const partial=audio.createOscillator(),level=audio.createGain();
-      partial.frequency.value=hz;
-      level.gain.setValueAtTime(.0001,now);
-      level.gain.exponentialRampToValueAtTime(peak,now+.012);
-      level.gain.exponentialRampToValueAtTime(.0001,now+tail);
-      partial.connect(level).connect(audio.destination);
-      partial.start(now);
-      partial.stop(now+tail);
-    }
-  }
-  const tone=audio.createOscillator(), filter=audio.createBiquadFilter(), gain=audio.createGain();
-  tone.type=type;
-  tone.frequency.setValueAtTime(start,now);
-  tone.frequency.exponentialRampToValueAtTime(end,now+life*.83);
-  filter.frequency.setValueAtTime(Math.max(start*2,type==='sawtooth'?650:1100),now);
-  filter.frequency.exponentialRampToValueAtTime(95,now+life);
-  gain.gain.setValueAtTime(.001,now);
-  gain.gain.exponentialRampToValueAtTime(volume,now+(contact ? .004:.019));
-  gain.gain.exponentialRampToValueAtTime(.001,now+life);
-  tone.connect(filter).connect(gain).connect(audio.destination);
-  tone.start(now);
-  tone.stop(now+life);
+/** Tắt tiếng đang giữ (vận lực Cách Thế) ngay khi thả tay. */
+export function endCombatCue(kind) {
+  const held=holding.get(kind), audio=activeAudio();
+  holding.delete(kind);
+  if (!held || !audio) return;
+  held.volume.gain.setTargetAtTime(0,audio.currentTime,.02);
+  held.source.stop(audio.currentTime+.12);
 }

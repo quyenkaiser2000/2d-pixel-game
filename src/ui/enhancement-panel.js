@@ -5,6 +5,7 @@ import {
 import { previewEnhancement } from '../characters/equipment-enhancement.js';
 import { getEnhancementGrowthBand } from '../characters/equipment-growth.js';
 import { bindEnhancementEffects } from './enhancement-effects.js';
+import {playCombatCue} from '../effects/combat-sound.js';
 import { showEnhancementLevel } from './enhancement-level.js';
 import { showItemImage } from './equipment-panel.js';
 import { formatNumber, setText } from './hud.js';
@@ -394,6 +395,8 @@ export function bindEnhancementPanel(panel, {enhanceEquipment}) {
       focus.scrollIntoView({block:'center', behavior:'instant'});
     }
     effects.play(result);
+    playCombatCue('forge-hammer');
+    setTimeout(()=>playCombatCue(result.status === 'success' ? 'forge-success' : 'forge-failure'),170);
   });
 
   return (hero,focus) => {

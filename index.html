@@ -321,6 +321,7 @@
         <span class="hud-minimap-bezel" aria-hidden="true"></span>
         <span class="hud-minimap-north" aria-hidden="true">B</span>
       </button>
+      <button id="sound-toggle" class="sound-toggle" type="button" data-sound="off"><span aria-hidden="true"></span></button>
       <span id="minimap-title"></span>
       <div class="auto-combat-controls">
         <button id="auto-combat-button" type="button" aria-pressed="false" title="Tự khóa mục tiêu hợp lệ và chiến đấu">Auto</button>
@@ -906,6 +907,7 @@
     <nav class="settings-pages" aria-label="Nhóm cài đặt">
       <button type="button" aria-controls="graphics-panel" aria-pressed="true">Đồ họa</button>
       <button type="button" aria-controls="controls-panel" aria-pressed="false">Điều khiển</button>
+      <button type="button" aria-controls="sound-panel" aria-pressed="false">Âm thanh</button>
     </nav>
     <section id="graphics-panel" aria-label="Đồ họa">
       <div class="graphics-scroll">
@@ -937,6 +939,11 @@
     <button id="settings-ice-vein" class="settings-option settings-shortcut" type="button"
         aria-haspopup="dialog" aria-controls="dungeons-dialog">Động Băng Mạch <span aria-hidden="true">›</span></button>
     </div>
+    <section id="sound-panel" aria-label="Âm thanh" hidden>
+      <label class="settings-option"><input type="checkbox" data-mute><span><b>Tắt hết tiếng</b><small>Giống bấm nút loa cạnh bản đồ nhỏ.</small></span></label>
+      <div class="sound-levels" data-levels></div>
+      <p class="sound-note">Nhạc tự đổi khi bạn qua bản đồ khác, đánh boss hoặc giao đấu với người chơi.</p>
+    </section>
     <div class="graphics-compare" hidden>
       <span class="graphics-meter" data-frame-rate></span>
       <button type="button" data-switch>So với bản đã lưu</button>

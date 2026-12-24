@@ -1,4 +1,4 @@
-import {activeAudio} from '../../effects/combat-sound.js';
+import {activeAudio,audioBus} from '../../engine/audio.js';
 import {clamp} from '../../engine/pixels.js';
 import {fieldNode} from '../tong-mon/terrain-field.js';
 
@@ -35,7 +35,7 @@ export function loadStormSamples(ctx){
 function createVoices(ctx,buffer){
   const bus=ctx.createGain();
   bus.gain.value=0;
-  bus.connect(ctx.destination);
+  bus.connect(audioBus('effects'));
   const air=ctx.createBufferSource(),wind=ctx.createGain();
   air.buffer=buffer;
   air.loop=true;

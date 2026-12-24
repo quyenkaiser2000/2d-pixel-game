@@ -10,6 +10,7 @@ import { furBonus, forgeBoosters, forgeSalePrice, previewForge } from '../charac
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
 import { formatNumber, setText } from './hud.js';
 import { playForgeStriking } from './forge-striking.js';
+import {playCombatCue} from '../effects/combat-sound.js';
 import {materialIconUrl} from './loot-icons.js';
 
 const recipeMaterials=new Set(forgeRecipes.flatMap(({recipe})=>Object.keys(recipe)));
@@ -599,6 +600,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     render();
     const succeeded = isBatch ? result.succeeded > 0 : result?.status === 'success';
     resultDialog.dataset.stage = succeeded ? 'success' : 'failed';
+    playCombatCue(succeeded ? 'forge-success' : 'forge-failure');
     setText(resultHeading, succeeded ? 'Thành phẩm' : 'Kết quả chế tạo');
     working.hidden = true;
     resultClose.hidden = false;

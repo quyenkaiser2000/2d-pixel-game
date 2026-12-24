@@ -3,7 +3,7 @@ import {domainGrade} from '../skills/tuyet-hoc.js';
 import {swordArts} from '../skills/sword-arts.js';
 import {heavenBladeEffect,heavenBladeTiming} from '../skills/heaven-blade.js';
 import {swordSweepEffect} from '../skills/sword-sweep.js';
-import {daoAim} from '../skills/dao-combat.js';
+import {daoAim,isDaoGuard} from '../skills/dao-combat.js';
 
 /* Bộ não của bóng. Mỗi nhịp nó đọc trận như một người chơi giỏi:
    1. đòn nào sắp trúng mình: đi bộ ra được thì đi, không kịp thì lướt đúng lúc hoặc bật hộ thể;
@@ -146,7 +146,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
       send('dash');
       return true;
     }
-    const parry = self.arsenal().find(s=>['ban-thach-kiem-the','thuy-kinh-hoi-phong'].includes(s.action) && self.canCast(s));
+    const parry = self.arsenal().find(s=>isDaoGuard(s.action) && self.canCast(s));
     if (parry && first<.4 && send(parry.action)) return true;
     if (way) { move = way.h; return true; }
     return false;
@@ -203,7 +203,7 @@ export function createShadowMind(self,foe,{rank=1,random=Math.random,record=()=>
           break;
         default: {
           const profile = daoAim(item.action);
-          if (!profile || ['ban-thach-kiem-the','thuy-kinh-hoi-phong'].includes(item.action)) break;
+          if (!profile || isDaoGuard(item.action)) break;
           const reach = profile.type==='self' ? (item.id==='tam-tai-phi-kiem' ? 400 : profile.range) : profile.range;
           const total = (item.damageStages ?? []).reduce((sum,s)=>sum+s.damageMultiplier*(s.count ?? 1),0) || 1.5;
           if (distance<reach*.92) add(item,Math.min(6,total),profile.pulses[0]/1000 || .1,profile.type==='target' ? .8 : .6,

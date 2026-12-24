@@ -17,8 +17,15 @@ const slots = ['kiem-khi',null,null,null,null,null,null,null];
 const active = {learned:['kiem-khi'], slots};
 const sword = {
   mastery:{'kiem-khi':12}, training:{day:trainingDay(), points:12},
-  learned:['dan-khi-quy-kiem'], passives:['dan-khi-quy-kiem',null,null],
-  preset:0, presets:[null,{slots, passives:[null,null,null]},null]
+  learned:['dan-khi-quy-kiem'], passives:['dan-khi-quy-kiem',null,null,null],
+  preset:0, presets:[null,{slots, passives:[null,null,null,null]},null]
+};
+
+// Máy chủ chưa xác nhận Trúc Cơ thì chỉ giữ ba ô tâm pháp, dù trình duyệt khai bốn.
+const threeSlots = saved => {
+  const copy = structuredClone(saved);
+  for (const layout of [copy.sword, ...copy.sword.presets]) layout?.passives.splice(3);
+  return copy;
 };
 
 async function roundTrip(store) {
@@ -49,7 +56,7 @@ async function roundTrip(store) {
   const otherHash = 'c'.repeat(64);
   const other = await store.openSession('kiem_khac', {salt:'s',passwordHash:'h'}, otherHash, Date.now() + 60_000);
   assert.equal((await store.save(otherHash, 0, {...request, accountId:account.id})).status, 200);
-  assert.deepEqual((await store.publicAccount(other)).progress.skills, skills);
+  assert.deepEqual((await store.publicAccount(other)).progress.skills, threeSlots(skills));
 
   // Thao tác máy chủ ghi lại toàn bộ nhân vật. Bản lưu cũ không được xóa Kiếm Phổ.
   assert.equal((await store.play(hash, tab, 'claim')).status, 200);
@@ -86,7 +93,7 @@ async function roundTrip(store) {
   delete legacy.skills.sword.forms;
   legacy.skills.sword.preset = 1;
   legacy.skills.sword.presets = [{slots,passives:archive.passives},null,null];
-  legacy.skills.sword.passives = [null,null,null];
+  legacy.skills.sword.passives = [null,null,null,null];
   const switched = await store.save(hash, updated.revision, legacy, tab);
   assert.equal(switched.status, 200);
   const changed = (await read()).skills.sword;
@@ -150,5 +157,5 @@ test('Máy chủ loại Biến thức khi thiếu điểm xác nhận dù trình
   claim.skills.sword.presets[1].forms = {'kiem-khi':'flow'};
   const {progress, notes} = guardProgress(saved, claim, 7);
   assert.ok(notes.includes('thong-thao:kiem-khi'));
-  assert.deepEqual(progress.skills, saved.skills);
+  assert.deepEqual(progress.skills, threeSlots(saved.skills));
 });

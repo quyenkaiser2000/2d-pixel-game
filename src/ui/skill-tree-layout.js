@@ -71,12 +71,15 @@ export function treeRows(nodes, section, narrow) {
         (_, row) => group.map(column => column[row])));
   }
   // A single branch still includes the preceding skills from other branches.
+  // Skills outside any chain go last, so they never push a parent away from its child.
+  const linked = new Set(ids.flatMap(id => nodes.get(id).requires.length ? [id, ...nodes.get(id).requires] : []));
   const rows = [];
   for (const id of ids) {
+    if (!linked.has(id)) continue;
     const depth = ancestors(nodes, id).size;
     (rows[depth] ??= []).push(id);
   }
-  return rows.flatMap(row => chunk(row, 3));
+  return [...rows.flatMap(row => chunk(row, 3)), ...chunk(ids.filter(id => !linked.has(id)), 3)];
 }
 
 function connection(from, to) {

@@ -7,11 +7,12 @@ import {daoSkills} from './dao-catalog.js';
 import {swordForm} from './sword-forms.js';
 import {recordSwordDash,recordSwordHit} from './sword-practice.js';
 import {canCastDao,createDaoState,daoActive,daoAim,daoDefense,daoImpact,daoRangeScale,daoStatus,
-  isDaoSkill,releaseDaoGuard,startDaoCast,tickDao} from './dao-combat.js';
+  isDaoSkill,laneThreat,releaseDaoGuard,startDaoCast,tickDao} from './dao-combat.js';
 
 const point=({x,y})=>({x,y});
 const actorId=key=>typeof key==='string' && key.startsWith('p:') ? key.slice(2) : key;
 const guard='ban-thach-kiem-the';
+const cleave='nhat-kiem-khai-thien';
 const moves=id=>id==='phong-loi-bo-kiem' || id==='kinh-hong-nhat-thuan';
 
 // Local enemies and training posts use the same timeline as presence. Network
@@ -33,7 +34,8 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
     return resolvePlayer(id) ?? targets().find(t=>actorId(t.key)===id);
   }
   function emit(event) {
-    if (effects.length>=128) effects.shift();
+    // Chiêu đang diễn ở lại, bỏ bớt tia lóe cũ trước.
+    if (effects.length>=128) effects.splice(Math.max(0,effects.findIndex(e=>!isDaoSkill(e.action))),1);
     effects.push({...event,at:performance.now()});
   }
   function rewards({refundQi,reduceDashMs,rain,critical,reflect},target) {
@@ -73,6 +75,7 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
     return point(hero);
   }
   function hit({cast,target,multiplier,critical,push,dx,dy}) {
+    if (cast.swordId===cleave) playCombatCue('heaven-blade-land',point(target));
     if (!cast.rain) emit({action:'dao-hit',skill:cast.swordId,index:cast.index,chain:cast.chain,origin:point(hero),
       ...point(target),targetId:target.id});
     if (target.serverOwned || String(target.key).startsWith('p:') ||
@@ -101,6 +104,15 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
       aim={x:hero.x+dx*range/length,y:hero.y+dy*range/length};
       if (moves(id)) aim=point(traceWalk(world.canWalk,hero.x,hero.y,aim.x-hero.x,aim.y-hero.y,1));
     } else if (type==='target' && target) aim=point(target);
+    else if (type==='ground') {
+      // Không có địch trong tầm thì dựng trận ngay trước mặt.
+      aim=target ? point(target) : {x:Math.max(0,Math.min((world.mapWidth ?? Infinity)-1,hero.x+facing.x*90)),
+        y:Math.max(0,Math.min((world.mapHeight ?? Infinity)-1,hero.y+facing.y*90))};
+      if (Math.hypot(aim.x-hero.x,aim.y-hero.y)>range) {
+        hud.showStatus('Mục tiêu ở ngoài tầm');
+        return false;
+      }
+    }
     const form=swordForm(hero.player.skillBook.sword,id);
     const targetId=actorId(target?.key);
     const context={...opts,origin,targets:actors,move,hit};
@@ -131,7 +143,10 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
     effects.length=0;
   }
   function update() {
-    while (effects.length && performance.now()-effects[0].at>6500) effects.shift();
+    const time=performance.now();
+    for (let i=effects.length-1;i>=0;i--) {
+      if (time-effects[i].at>Math.max(6500,(daoAim(effects[i].action)?.duration ?? 0)+700)) effects.splice(i,1);
+    }
     if (hero.hp<=0 || hero.bodyStance || hero.talismanStance) {
       if (state.stacks || state.guard || authoritative || daoActive(state,now())) clear();
       return;
@@ -157,6 +172,7 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
     } else if (!local && (isDaoSkill(event.action) ||
         ['dao-hit','dao-step','dao-rain','dao-crit','dao-reflect'].includes(event.action))) {
       if (isDaoSkill(event.action)) playCombatCue(event.action,{...(event.origin ?? event),gain:.85});
+      if (event.skill===cleave && event.action==='dao-hit') playCombatCue('heaven-blade-land',point(event));
       emit(event);
     }
   }
@@ -172,5 +188,7 @@ export function createDaoClient({hero,world,hud,now,targets,resolvePlayer,resolv
     return {...snapshot,until:snapshot.until ? snapshot.until+offset : 0,
       marks:snapshot.marks.map(m=>({...m,until:m.until+offset}))};
   }
-  return {effects,status,update,cast,release,clear,suspend,sync,resolveActor,impact,defend,scale};
+  // Đòn sắp giáng xuống một chỗ cố định, để bóng luyện trong tháp biết đường né.
+  const threats=()=>state.casts.map(cast=>laneThreat(cast,now(),scale())).filter(Boolean);
+  return {effects,status,update,cast,release,clear,suspend,sync,resolveActor,impact,defend,scale,threats};
 }

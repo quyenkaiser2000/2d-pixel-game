@@ -321,3 +321,67 @@ test('Kiếm Khí dùng chung các chiêu cũ và mới, đủ năm tầng tạo
   assert.equal(target.inbox.filter(e=>e.action==='dao-rain').length,1);
   assert.equal(caster.inbox.filter(e=>e.t==='sword-practice' && e.skill===orbit && e.points>0).length,1);
 });
+
+const foundationArts={split:'kiem-quang-phan-hoa',bound:'ban-menh-phi-kiem',formation:'chu-thien-kiem-tran',
+  aegis:'kiem-cuong-bat-hoai',cleave:'nhat-kiem-khai-thien'};
+
+test('Chu Thiên Kiếm Trận: máy chủ chặn điểm đặt quá tầm, kéo nhẹ người chơi, chín nhịp trong trận',async t=>{
+  const {formation}=foundationArts;
+  const {caster,target,ids,step}=await room(t,'sa-mac',600,3000,{caster:disciple(null,[formation])});
+  caster.send(daoEvent(formation,760));
+  caster.send(daoEvent(formation,540,{c:2}));
+  const cast=await target.next(e=>e.t==='dao');
+  assert.deepEqual([cast.c,cast.action,cast.x,cast.y],[2,formation,540,600]);
+  await step(500);
+  const pull=await target.next(e=>e.t==='sword-pull');
+  assert.ok(pull.dx<0 && pull.dx>=-12.001,'kéo về phía tâm, tối đa 12');
+  assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[damage(.8)]);
+  await step(3900);
+  const mine=hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg);
+  assert.deepEqual(mine,[...Array(8).fill(damage(.8)),damage(2.5)]);
+});
+
+test('Kiếm Cương Bất Hoại: khiên đỡ hộ người chơi, phản đòn về kẻ đánh, vỡ thì cả phòng thấy',async t=>{
+  const {aegis,cleave}=foundationArts;
+  const {caster,target,other,ids,step}=await room(t,'sa-mac',600,3000,{
+    caster:disciple('anh',[cleave,'luu-tinh-kiem']),target:{...disciple(null,[aegis]),stats:{...stats,maxHp:1000}}
+  });
+  target.send(daoEvent(aegis));
+  await caster.next(e=>e.action===aegis);
+  caster.send(daoEvent('luu-tinh-kiem'));
+  await target.next(e=>e.action==='luu-tinh-kiem');
+  await step(110);
+  const blow=damage(.9);
+  assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[0]);
+  assert.deepEqual(hits(caster).filter(e=>e.s==='dao-reflect').map(e=>e.dmg),[Math.floor(blow*.4)]);
+  await step(400);
+  assert.equal(other.inbox.some(e=>e.action===aegis && e.phase==='release'),false);
+  caster.send(daoEvent(cleave));
+  await target.next(e=>e.action===cleave);
+  await step(969);
+  assert.equal(hits(caster).some(e=>e.s===cleave),false);
+  await step(1);
+  const big=hits(caster).find(e=>e.s===cleave && e.v===ids.target);
+  assert.equal(big.dmg,damage(13)-(300-3*blow));
+  await other.next(e=>e.action===aegis && e.phase==='release' && e.a===ids.target);
+  await target.next(e=>e.t==='dao-status' && !e.defense);
+});
+
+test('Phân Hóa và Bản Mệnh qua máy chủ: chưa học thì không ra chiêu, mỗi người trúng đúng số nhát',async t=>{
+  const {split,bound}=foundationArts;
+  const {caster,target,other,ids,step}=await room(t,'sa-mac',600,3000,{caster:disciple(null,[split,bound]),target:disciple(null,[])});
+  target.send(daoEvent(split));
+  caster.send(daoEvent(split));
+  const cast=await other.next(e=>e.t==='dao');
+  assert.notEqual(cast.a,ids.target);
+  await step(760);
+  const to=name=>hits(caster).filter(e=>e.v===ids[name]).map(e=>e.dmg);
+  assert.deepEqual(to('target'),[damage(2.2),damage(1.3),damage(1.3)]);
+  assert.deepEqual(to('other'),[damage(1.3),damage(1.3)]);
+  assert.deepEqual(other.inbox.filter(e=>e.action==='dao-hit' && e.skill===split).map(e=>e.index),[0,1,2,3,4]);
+  caster.inbox.length=0;
+  caster.send(daoEvent(bound));
+  await target.next(e=>e.action===bound);
+  await step(2400);
+  assert.deepEqual(hits(caster).map(e=>[e.v,e.dmg]),Array(3).fill([ids.target,damage(.55)]));
+});

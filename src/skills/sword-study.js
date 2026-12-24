@@ -75,6 +75,8 @@ function manual(profile, source, practice, condition) {
 const lesson = (flag, title, xp) => ({flag, title, id:basics, xp});
 const train = (id, xp) => ({id, xp});
 const requireLearned = id => ({id, learned:true});
+// Võ kỹ Trúc Cơ ghép từ Tàn Quyển. Tàn Quyển chỉ mất khi tham ngộ thành công.
+const scrolls = (material, name, count) => ({material, name, count});
 const p = manualProfile;
 const manuals = {
   'kiem-khi':manual(entryProfile(), 'Kiếm sư Hứa An', 'Nối ba thức ở sân gỗ. Xuyên Tuyết trúng đích được thêm 1 điểm.'),
@@ -116,6 +118,11 @@ const manuals = {
   'kim-cuong-kiem-cot':manual(p('hoang', 3, 4, 5, 6, ['tho']), 'Bài luyện Kiếm Cương', 'Giữ Cương Khí để giảm sát thương khi bị vây.', train(basics, 15)),
   'ta-luc-da-luc':manual(p('huyen', 1, 7, 8, 9, ['tho']), 'Bài luyện Kiếm Cương', 'Đỡ đòn rồi chém trả trong 4 giây.', requireLearned('ban-thach-kiem-the')),
   'bat-dong-kiem-tam':manual(p('huyen', 3, 10, 11, 11, ['tho']), 'Bài luyện Kiếm Cương', 'Tận dụng lúc khiên còn hiệu lực để hồi phục.', requireLearned('thuy-kinh-hoi-phong')),
+  'kiem-quang-phan-hoa':manual(p('dia', 1, 11, 13, 15, ['kim']), 'Kiếm Trủng · Vạn Kiếm Khôi', 'Nhắm vào giữa đám địch để kiếm ảnh đủ chỗ tìm mục tiêu.', scrolls('tan-quyen-tang-kiem', 'Tàn Quyển Táng Kiếm', 4)),
+  'ban-menh-phi-kiem':manual(p('dia', 2, 14, 16, 18, ['moc']), 'Kiếm Trủng · Vạn Kiếm Khôi', 'Gọi kiếm trước khi giao chiến để đánh đủ mười lăm nhát.', scrolls('tan-quyen-tang-kiem', 'Tàn Quyển Táng Kiếm', 6)),
+  'chu-thien-kiem-tran':manual(p('dia', 1, 12, 14, 16, ['thuy']), 'Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long', 'Dựng trận chặn đường lui, giữ địch bên trong tới lúc khép trận.', scrolls('tan-quyen-loi-tran', 'Tàn Quyển Lôi Trận', 5)),
+  'kiem-cuong-bat-hoai':manual(p('dia', 1, 12, 14, 16, ['tho']), 'Xích Phong Sa Mạc · Hậu Thổ Thạch Quân', 'Vận cương ngay trước đòn nặng để phản lại nhiều nhất.', scrolls('tan-quyen-tho-cuong', 'Tàn Quyển Thổ Cương', 4)),
+  'nhat-kiem-khai-thien':manual(p('dia', 3, 17, 19, 20, ['hoa']), 'Tâm Ma cửa tầng 7', 'Khống chế địch trước rồi mới tụ lực.', {inner:17, text:'Thắng Tâm Ma để vào Trúc Cơ tầng 7'}),
   ...foundationManuals
 };
 
@@ -133,6 +140,9 @@ function studyOrder() {
   return order;
 }
 export const swordStudyOrder = Object.freeze(studyOrder());
+// Các bí kíp ghép từ một loại Tàn Quyển, để bảng vật phẩm chỉ chỗ dùng.
+export const scrollManuals = material => Object.entries(manuals).filter(([, {condition}]) => condition?.material === material)
+  .map(([id, {condition}]) => ({id, name:skills.get(id).name, count:condition.count}));
 export const swordManualProfile = id => manuals[id]?.profile;
 // Uy lực theo tu vi (Lực bất tòng tâm). points: điểm tu vi (skill-grades.js).
 // early: danh sách chiêu ngộ sớm (comprehensionEarly). Chiêu không có trong danh sách luôn đủ uy lực.
@@ -141,6 +151,13 @@ export const swordSkillPower = (points, id, early = []) => id!==domainSkillId &&
 const learnedSword = (player, id) => skills.has(id) ? player.skillBook.hasLearned(id) : player.skillBook.sword.hasLearned(id);
 
 function sourceRequirement(player, condition) {
+  if (condition.material) {
+    const {material, name, count} = condition;
+    const held = player.equipment?.materials?.[material] ?? 0;
+    return {text:`${name} ${Math.min(held, count)}/${count}`, met:held >= count, kind:'source'};
+  }
+  // Vào được tầng 7 nghĩa là đã thắng Tâm Ma ở cửa tầng.
+  if (condition.inner) return {text:condition.text, met:cultivationPoints(player.tier) >= condition.inner, kind:'source'};
   const {flag, work, title, id:prerequisite, xp} = condition;
   if (condition.learned) return {text:'Học ' + skills.get(prerequisite).name, met:learnedSword(player, prerequisite), kind:'source'};
   const chapter = player.journeys?.['chuong-1'];
@@ -173,7 +190,7 @@ export function swordStudy(player, id) {
       met:trial.completed, kind:'source'});
   }
   const hasManual = requirements.every(r => r.met);
-  const prerequisiteXp = condition ? player.skillBook.sword.xp(condition.id) : 0;
+  const prerequisiteXp = condition?.id ? player.skillBook.sword.xp(condition.id) : 0;
   const odds = comprehensionChance(player, profile, {prerequisiteXp, id});
   if (!profile.entry) requirements.push({text:'Ngưỡng tham ngộ: ' + pointsLabel(profile.gate), met:odds.gateMet, kind:'gate'});
   const ready = !learned && requirements.every(r => r.met);
@@ -216,6 +233,10 @@ export function comprehendSwordSkill(player, id, {roll = Math.random, now = Date
   if (study.canLearn) return {ok:grantSwordSkill(player, id), success:true, chance:100, cost:0, learned:true};
   if (!study.hasManual) return {ok:false, reason:'Chưa có bí kíp. ' + study.requirements.find(r => r.kind === 'source' && !r.met)?.text};
   const result = rollComprehension(player, id, study.profile, {roll, now, prerequisiteXp:study.prerequisiteXp});
-  if (result.ok && result.success) result.learned = grantSwordSkill(player, id);
+  if (result.ok && result.success) {
+    const {material, count} = manuals[id].condition ?? {};
+    if (material) player.equipment.materials[material] -= count;
+    result.learned = grantSwordSkill(player, id);
+  }
   return result;
 }

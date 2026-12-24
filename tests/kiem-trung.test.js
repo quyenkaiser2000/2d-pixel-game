@@ -46,6 +46,7 @@ test('Kiếm Trủng: máy chủ mở phòng đủ quái, hạ hết quái và h
   const [boss]=room.nearby(home), mob=boss.snapshot(1000);
   assert.equal(mob.species,'kiem-trung-boss-0');
   assert.equal(huntSpecies.get(mob.species).name,'Vạn Kiếm Khôi');
+  assert.equal(boss.pull,undefined,'boss không bị chiêu nào kéo');
 });
 
 const lord=huntCamps.get('sa-mac').find(camp=>camp.id==='hau-tho-thach-quan');

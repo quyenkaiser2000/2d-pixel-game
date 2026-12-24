@@ -4,7 +4,8 @@ import {gradeMaterial} from './material-grade.js';
 import {materialGradeName} from '../characters/material-grades.js';
 import {renderGuide} from './material-guide.js';
 import {canonical,recipesFor,stock as quantity} from './material-catalog.js';
-import {lootExchanges,lootSources,wolfQuantity} from '../characters/loot-catalog.js';
+import {foundationDrops,lootExchanges,lootSources,wolfQuantity} from '../characters/loot-catalog.js';
+import {scrollManuals} from '../skills/sword-study.js';
 import {craneSites,craneFeather,craneFood} from '../characters/crane.js';
 import {groundBranches} from '../characters/mount-stable.js';
 import {harvestSites,tideExchange} from '../maps/harvest-sites.js';
@@ -75,7 +76,7 @@ export function dropQuantity(sourceId,gift){
   return '×'+(amounts[0]===amounts[3]?amounts[0]:amounts.join('/')+' theo cấp sói');
 }
 // Phần chỉ rơi cho người đã Trúc Cơ, ghi theo Thường / Khó / Cực hạn.
-export const foundationQuantity=({foundation:{counts}})=>'×'+counts.join('/');
+export const foundationQuantity=({counts})=>'×'+counts.join('/');
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
@@ -109,7 +110,7 @@ export function describeItem(id,player) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
     for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}% · ${dropQuantity(key,gift)}`);
-    if (source.foundation && sameItem(source.foundation.gift.id,id)) notes.push(`chắc chắn ${foundationQuantity(source)} khi đã Trúc Cơ`);
+    for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`chắc chắn ${foundationQuantity(drop)} khi đã Trúc Cơ`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area ?? sourceMaps[key];
@@ -139,6 +140,7 @@ export function describeItem(id,player) {
   if (relicIds.includes(id)) uses.push('Mang đủ bốn di vật tới Thủ các ở Tàng Vân Các để nhận 75 Linh Thạch.');
   if (id===enhancementMetalId) uses.push('Cường hóa trang bị. Mỗi cấp cần thêm Linh Thiết.');
   if (id===enhancementProtectionId) uses.push('Giữ cấp cường hóa khi cường hóa thất bại.');
+  for (const {name,count} of scrollManuals(id)) uses.push(`Tham Ngộ ${name} · cần ${count}, chỉ mất khi thành công`);
   if (id===refinementMaterialId) uses.push('Tinh luyện trang bị Thượng phẩm lên Cực phẩm.');
   const booster=forgeBoosters.find(item=>item.id===id);
   if (booster) uses.push(`Trợ chế: +${booster.bonus}% tỷ lệ thành công khi rèn đồ cùng phẩm.`);

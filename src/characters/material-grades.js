@@ -24,7 +24,7 @@ const groups = {
     'root-fragment','bang-mach-tinh-hach','hai-linh-chau','an-san-con','phu-ho-ren',
     'an-chuyen-ren','han-suong-bang-tam','tan-trang-kiem-pho','hac-tien-vu','loc-ngoc-bach',
     'ho-an-huyen','ngoc-linh-kinh','alchemy:loi-tuy','alchemy:tinh-kim','alchemy:tinh-moc','alchemy:tinh-thuy',
-    'alchemy:tinh-hoa','alchemy:tinh-tho'
+    'alchemy:tinh-hoa','alchemy:tinh-tho','tan-quyen-tang-kiem','tan-quyen-loi-tran','tan-quyen-tho-cuong'
   ],
   thien: ['tan-quyen-kiem-vuc','cuc-linh-tuy','nguyet-hoa-linh-lo','vay-con-to','loc-an-tien','ho-an-than','an-hai-kinh']
 };

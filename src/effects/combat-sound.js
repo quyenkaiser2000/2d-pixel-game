@@ -37,6 +37,8 @@ export const cues=Object.freeze({
   'luu-tinh-kiem':cue('luu-tinh',.9), 'phong-loi-bo-kiem':cue('phong-loi',.95), 'kinh-hong-nhat-thuan':cue('kinh-hong',.95),
   'tam-tai-phi-kiem':cue('tam-tai',.85), 'truy-tinh-kiem':cue('truy-tinh',.85), 'thien-ha-dao-quyen':cue('thien-ha',.95),
   'ban-thach-kiem-the':cue('ban-thach',.95), 'thuy-kinh-hoi-phong':cue('thuy-kinh',.85), 'kim-cuong-tran-kiem':cue('kim-cuong',1),
+  'kiem-quang-phan-hoa':cue('truy-tinh',.95), 'ban-menh-phi-kiem':cue('linh-kiem',.9), 'chu-thien-kiem-tran':cue('tinh-ha',.95),
+  'kiem-cuong-bat-hoai':cue('ho-the',1), 'nhat-kiem-khai-thien':cue('thien-kiem-tu',1),
   convergence:hit('ngu-hanh',1.1,{duck:.5}),
   'bao-thanh-lien':cue('bao-thanh-lien',.85), 'bao-huyen-chung':cue('bao-huyen-chung',1.05,{duck:.4}), 'bao-xich-ho-lo':cue('bao-xich-ho-lo',.95),
   'bao-bang-kinh':cue('bao-bang-kinh',.85), 'bao-loi-an':hit('bao-loi-an',1.05,{duck:.45}), 'bao-nhat-nguyet':cue('bao-nhat-nguyet',.95),

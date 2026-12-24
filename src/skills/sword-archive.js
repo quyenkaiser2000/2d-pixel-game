@@ -1,6 +1,7 @@
 import {masteryThresholds, swordPassives} from './sword-study.js';
 import {swordForms, swordFormThreshold} from './sword-forms.js';
 import {isSwordDao, swordDefenseSkills} from './sword-dao.js';
+import {cultivationPoints} from './skill-grades.js';
 
 export const dailyTrainingLimit = 30;
 const dayOffset = 7 * 60 * 60 * 1000; // Cùng giờ đổi ngày với lượt vào bí cảnh.
@@ -11,10 +12,11 @@ export function trainingDay(now = Date.now()) {
 }
 
 const passiveIds = new Set(swordPassives.map(skill => skill.id));
-const passiveCount = 3;
+const maxPassives = 4;
+/** Số ô tâm pháp theo cảnh giới: Luyện Khí 3 ô, từ Trúc Cơ (hơn 10 điểm tu vi) có ô thứ 4. */
+export const passiveSlotCount = tier => cultivationPoints(tier) > 10 ? maxPassives : maxPassives - 1;
 export const swordPresetCount = 3;
 const isPreset = index => Number.isInteger(index) && index >= 0 && index < swordPresetCount;
-const isPassiveSlot = slot => Number.isInteger(slot) && slot >= 1 && slot <= passiveCount;
 const pointsUpTo = (value, limit) => Number.isSafeInteger(value) && value > 0 ? Math.min(value, limit) : 0;
 const maxXP = masteryThresholds.at(-1);
 const saveForms = forms => forms.size ? {forms:Object.fromEntries(forms)} : {};
@@ -29,7 +31,10 @@ function readTraining(record) {
   return {day:trainingDay(), points:0};
 }
 
-export function createSwordArchive(catalog, saved, {getSlots, setSlots, normalizeSlots, isLearned}) {
+// passiveLimit đọc lại mỗi lần dùng: đột phá Trúc Cơ xong là có ô mới ngay, không phải nạp lại sổ.
+export function createSwordArchive(catalog, saved, {getSlots, setSlots, normalizeSlots, isLearned, passiveLimit = () => maxPassives - 1}) {
+  const isPassiveSlot = slot => Number.isInteger(slot) && slot >= 1 && slot <= passiveLimit();
+  const openPassives = list => list.slice(0, passiveLimit());
   const activeIds = new Set(catalog.filter(skill => skill.kind === 'active').map(skill => skill.id));
   const enabled = activeIds.has('kiem-khi');
   if (!enabled) saved = undefined;
@@ -70,7 +75,7 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
   }
 
   function passiveSlots(ids) {
-    const result = Array(passiveCount).fill(null);
+    const result = Array(maxPassives).fill(null);
     if (Array.isArray(ids)) {
       for (let i=0; i<result.length; i++) {
         const id = ids[i];
@@ -172,9 +177,9 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
     return {
       mastery:Object.fromEntries(mastery), training:{...training},
       ...(confirmed.size ? {confirmed:Object.fromEntries(confirmed)} : {}),
-      learned:[...learned], passives:passives.slice(), preset, ...saveForms(forms), ...saveDao(dao),
+      learned:[...learned], passives:openPassives(passives), preset, ...saveForms(forms), ...saveDao(dao),
       presets:presets.map(layout => layout && {
-        slots:layout.slots.slice(), passives:layout.passives.slice(), ...saveForms(layout.forms), ...saveDao(layout.dao)
+        slots:layout.slots.slice(), passives:openPassives(layout.passives), ...saveForms(layout.forms), ...saveDao(layout.dao)
       })
     };
   }
@@ -182,10 +187,11 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
   return {
     get preset() { return preset; },
     get dao() { return dao; },
+    get passiveCount() { return passiveLimit(); },
     switchPreset, setDao, restoreLayout, selectForm, learnPassive, assignPassive, award, trainingLeft, snapshot,
     form:id => forms.get(id) ?? null,
     hasLearned:id => learned.has(id),
-    equipped:id => learned.has(id) && passives.includes(id),
+    equipped:id => learned.has(id) && isPassiveSlot(passives.indexOf(id) + 1),
     passiveAt:slot => isPassiveSlot(slot) ? passives[slot - 1] : null,
     xp:id => mastery.get(id) ?? 0,
     confirmed:id => confirmed.get(id) ?? 0

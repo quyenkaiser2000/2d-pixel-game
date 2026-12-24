@@ -21,6 +21,9 @@ const regionalIcons=new Set([
 const extraIcons = new Set([
   "tan-trang-kiem-pho",
   "tan-quyen-kiem-vuc",
+  "tan-quyen-tang-kiem",
+  "tan-quyen-loi-tran",
+  "tan-quyen-tho-cuong",
   "hac-bi-kip-vu-ho",
   "tung-moc-chi-tuy",
   "dai-hoi-xuan-dan",

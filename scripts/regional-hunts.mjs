@@ -325,7 +325,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     Object.assign(state,{x,y});
   }
 
-  return {key,elite:species.elite,home,sight:field?760:430,tick,hit,melee,pull,stun,slow,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
+  return {key,elite:species.elite,home,sight:field?760:430,tick,hit,melee,...(!field && base.rank!=='boss' && {pull}),stun,slow,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({...state,...(base.swim?.waterAt(state.x,state.y)&&{swimming:true}),x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,

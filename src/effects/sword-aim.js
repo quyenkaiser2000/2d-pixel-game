@@ -14,6 +14,8 @@ const artColors={
   'myriad-swords':{edge:'#ffe491',ink:'#41252ade',wash:'#ffaa2334',accent:'#fff8ce'},
   'rift-slash':{edge:'#97fcff',ink:'#062c46ed',wash:'#43dfff35',accent:'#fff'},
   'sword-sweep':{edge:'#ffe491',ink:'#41252ade',wash:'#ffaa2334',accent:'#fff8ce'},
+  'nhat-kiem-khai-thien':{edge:'#ffe491',ink:'#41252ade',wash:'#ffaa2334',accent:'#fff8ce'},
+  'chu-thien-kiem-tran':{edge:'#a9bcff',ink:'#191e55ed',wash:'#5a6fe836',accent:'#fff6de'},
   'star-vortex':{edge:'#cdb4ff',ink:'#201752ed',wash:'#7652e836',accent:'#fff6de'}
 };
 const red={edge:'#ff8065',ink:'#481526dd',wash:'#f53e342d',accent:'#ffe2d0'};
@@ -186,7 +188,7 @@ export function drawSwordAim(ctx,project,hero,aim,atlas) {
     if (!valid && center) miss(ctx,project(center.x,center.y));
   } else {
     const profile=!center ? aim : kind==='target' ? daoAim(action) ?? flyingSwordEffect
-      : action==='heaven-sword' ? getHeavenSwordProfile() : swordArts[action]?.effect ;
+      : action==='heaven-sword' ? getHeavenSwordProfile() : daoAim(action) ?? swordArts[action]?.effect ;
     circle(ctx,project,hero,profile.range);
     ctx.setLineDash([4,6]);
     outline(ctx,rangeGuide);

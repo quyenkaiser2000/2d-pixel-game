@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openAccountStore} from '../scripts/account-store.mjs';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
+import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 
 let PGlite;
 try { ({PGlite} = await import('@electric-sql/pglite')); } catch {}
@@ -88,8 +89,41 @@ async function earthCores(store) {
   const [early, late] = await reward(1);
   assert.ok(early.some(gift => gift.id === 'sa-giap-hach'));
   assert.deepEqual([cores(early), cores(late)], [[], [2]]);
+  const scrolls = gifts => gifts.filter(gift => gift.id === 'tan-quyen-tho-cuong').map(gift => gift.count);
+  assert.deepEqual([scrolls(early), scrolls(late)], [[], [1]]);
   await reward(2);
   assert.deepEqual(await reward(3), [null, null]);
+}
+
+// Tham ngộ bằng Tàn Quyển: máy chủ trừ đúng 4 mảnh, và trình duyệt không tự khai thêm mảnh hay chiêu được.
+async function scrollStudy(store) {
+  const hash = 'c'.repeat(64), tab = 'd'.repeat(36), id = 'kiem-cuong-bat-hoai';
+  const account = await store.openSession('tan_quyen', {salt:'s', passwordHash:'h'}, hash, Date.now() + 86_400_000);
+  const progress = restorePlayer({tier:'truc-co-vien-man', currency:{linhThach:9000}, spiritRoots:{awakened:true, rootIds:['tho'], primaryId:'tho'}}).player;
+  progress.equipment.materials['tan-quyen-tho-cuong'] = 3;
+  assert.equal((await store.save(hash, 0, snapshotPlayer(progress), undefined, {trusted:true})).status, 200);
+  assert.equal((await store.play(hash, tab, 'claim')).status, 200);
+  const read = async () => store.publicAccount(account);
+  const study = async () => store.loot(hash, tab, {action:'comprehend', id, revision:(await read()).revision});
+  assert.equal((await study()).status, 409);
+  const saved = await read(), claim = structuredClone(saved.progress);
+  claim.equipment.materials['tan-quyen-tho-cuong'] = 40;
+  claim.skills.learned.push(id);
+  await store.save(hash, saved.revision, claim, tab);
+  let now = await read();
+  assert.equal(now.progress.equipment.materials['tan-quyen-tho-cuong'], 3);
+  assert.equal(now.progress.skills.learned.includes(id), false);
+  now.progress.equipment.materials['tan-quyen-tho-cuong'] = 6;
+  assert.equal((await store.save(hash, now.revision, now.progress, tab, {trusted:true})).status, 200);
+  for (let tries = 0; tries < 40; tries++) {
+    const {status, result} = await study();
+    assert.equal(status, 200);
+    now = await read();
+    if (result.comprehension.success) break;
+    assert.equal(now.progress.equipment.materials['tan-quyen-tho-cuong'], 6);
+  }
+  assert.equal(now.progress.equipment.materials['tan-quyen-tho-cuong'], 2);
+  assert.equal(now.progress.skills.learned.includes(id), true);
 }
 
 test('SQLite: dung hợp, Đạo Văn, Tâm Ma và tiến tầng được lưu đủ', async t => {
@@ -99,6 +133,7 @@ test('SQLite: dung hợp, Đạo Văn, Tâm Ma và tiến tầng được lưu �
   await roundTrip(store, t);
   t.mock.restoreAll();
   await earthCores(store);
+  await scrollStudy(store);
 });
 
 test('Postgres: dung hợp, Đạo Văn, Tâm Ma và tiến tầng giống SQLite', {skip:!PGlite && 'pglite chưa cài'}, async t => {
@@ -114,4 +149,5 @@ test('Postgres: dung hợp, Đạo Văn, Tâm Ma và tiến tầng giống SQLit
   await roundTrip(store, t);
   t.mock.restoreAll();
   await earthCores(store);
+  await scrollStudy(store);
 });

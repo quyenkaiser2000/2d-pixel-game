@@ -629,7 +629,7 @@
 .skills-tabs button:disabled { cursor: default; opacity: .7 }
 
 .skills-passivebar {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .skills-passivebar button {
   display: flex;
@@ -649,7 +649,8 @@
 }
 .skills-passivebar .skills-art { width: 32px; border-radius: 50% }
 .skills-passivebar [data-slot-state="empty"] { border-style: dashed; justify-content: center; color: var(--skills-muted) }
-.skills-passivebar [data-slot-state="empty"] .skills-art { display: none }
+.skills-passivebar [data-slot-state="sealed"] { border-color: #4a5f5f; justify-content: center; color: #8fa9a2; opacity: .75; cursor: default }
+.skills-passivebar :is([data-slot-state="empty"], [data-slot-state="sealed"]) .skills-art { display: none }
 .skills-passivebar [data-slot-state="empty"]::before { content: '+'; color: #9bceb7; font-size: 1.3em }
 .skills-passivebar button:not(:disabled):hover { background: #21454a }
 .skills-bar button[data-assignable="true"] { border: 1px solid #acffe1; background-color: #2d5755; box-shadow: inset 0 0 8px #6ad9ba65 }
@@ -819,6 +820,7 @@
 }
 @media (max-width: 415px) {
   .skills-passivebar [data-slot-state="empty"]::before { display: none }
+  .skills-passivebar { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .skills-combo :is(th, td) { padding: 4px }
   .skills-meta > div { padding: 5px }
   .skills-form-options { grid-template-columns: minmax(0, 1fr) }

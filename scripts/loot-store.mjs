@@ -16,7 +16,7 @@ import {fieldSupplyById,supplyEffectBase} from '../src/characters/field-supplies
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {realmAllows} from '../src/characters/realm.js';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
-import {lootExchanges, lootSources, rollLoot, foundationCount} from '../src/characters/loot-catalog.js';
+import {lootExchanges, lootSources, rollLoot, foundationGifts} from '../src/characters/loot-catalog.js';
 import {alchemyMaterials} from '../src/characters/alchemy.js';
 import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
@@ -107,9 +107,9 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
     if (Number(row.total)>=source.limit) return;
   }
   const gifts=markerOnly?[]:rollLoot(table??source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
-  if (!markerOnly && source.foundation) {
+  if (!markerOnly && (source.foundation || source.scroll)) {
     const [character]=yield query('select tier from @characters where account_id=?',accountId);
-    if (foundationTiers.has(character?.tier)) gifts.push({...source.foundation.gift,count:foundationCount(source,mode)});
+    if (foundationTiers.has(character?.tier)) gifts.push(...foundationGifts(source,mode));
   }
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));

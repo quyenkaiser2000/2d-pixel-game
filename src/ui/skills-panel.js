@@ -24,7 +24,8 @@ import { swordDomainEffect } from '../skills/sword-domain.js';
 import { getSpiritStones } from '../characters/currency.js';
 
 const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
-const passiveSlots = [1, 2, 3];
+// Ô thứ 4 chỉ dùng được từ Trúc Cơ, trước đó hiện khóa để người chơi biết là sẽ có.
+const passiveSlots = [1, 2, 3, 4];
 
 function icon() {
   const element = document.createElement('span');
@@ -580,7 +581,7 @@ export function bindSkillsPanel(panel, {
 
   function studyPhase(entry) {
     const gate=entry.profile?.gate??0;
-    return gate>=10?'Viên Mãn':gate>=7?'Hậu kỳ':gate>=4?'Trung kỳ':gate>0?'Sơ kỳ':'Nhập môn';
+    return gate>10?'Trúc Cơ':gate===10?'Viên Mãn':gate>=7?'Hậu kỳ':gate>=4?'Trung kỳ':gate>0?'Sơ kỳ':'Nhập môn';
   }
 
   function renderList(entries) {
@@ -759,14 +760,15 @@ export function bindSkillsPanel(panel, {
     for (const [index, button] of passiveButtons.entries()) {
       const number = passiveSlots[index];
       const equipped = swordPassives.find(skill => skill.id === player.skillBook.sword.passiveAt(number));
-      const available = assigning && passive && number !== slot;
-      button.dataset.slotState = equipped ? 'filled' : 'empty';
+      const sealed = number > player.skillBook.sword.passiveCount;
+      const available = assigning && passive && number !== slot && !sealed;
+      button.dataset.slotState = sealed ? 'sealed' : equipped ? 'filled' : 'empty';
       button.dataset.assignable = String(available);
       button.querySelector('.skills-art').dataset.skillIcon = equipped?.icon ?? '';
-      setText(button.querySelector('strong'), equipped?.name ?? `Tâm pháp ${number}`);
-      button.disabled = assigning ? !available : !canEdit;
+      setText(button.querySelector('strong'), sealed ? 'Trúc Cơ mở' : equipped?.name ?? `Tâm pháp ${number}`);
+      button.disabled = sealed || (assigning ? !available : !canEdit);
       button.setAttribute('aria-pressed', String(passive && (targetSlot ? number === targetSlot : equipped?.id === selectedId)));
-      const label = `Ô tâm pháp ${number} · ${equipped?.name ?? 'Trống'}`;
+      const label = `Ô tâm pháp ${number} · ${sealed ? 'Đột phá Trúc Cơ để mở' : equipped?.name ?? 'Trống'}`;
       button.setAttribute('aria-label', label);
       button.title = available ? `Gán ${skill.name} vào ${label.toLowerCase()}` : label;
     }

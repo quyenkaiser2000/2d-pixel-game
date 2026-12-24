@@ -20,6 +20,7 @@ test('Điểm tu vi: Luyện Khí tầng n = n, Viên Mãn 10, Trúc Cơ 1 = 11'
   assert.equal(cultivationPoints(perfectedTier), 10);
   assert.equal(cultivationPoints(foundationTier), 11);
   assert.equal(pointsLabel(10), 'Luyện Khí Viên Mãn');
+  assert.equal(pointsLabel(20), 'Trúc Cơ Đại Viên Mãn');
   assert.equal(skillRank('huyen', 2).label, 'Huyền giai Trung phẩm');
   assert.ok(skillRank('dia', 1).stones > skillRank('huyen', 3).stones);
 });

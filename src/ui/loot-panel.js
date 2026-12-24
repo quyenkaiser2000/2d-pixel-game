@@ -1,4 +1,4 @@
-import {lootSources} from '../characters/loot-catalog.js';
+import {foundationDrops,lootSources} from '../characters/loot-catalog.js';
 import {foundationQuantity,itemDetailButton,lootEligibility} from './item-detail.js';
 
 export function bindLootPanel(container,{sources,filter,rewards,exchange,player,load,online}) {
@@ -17,7 +17,7 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
     mark(list);
     const drops = [
       ...(source.guaranteed??[]).map(gift=>({gift})),
-      ...(source.foundation?[{gift:source.foundation.gift,amount:foundationQuantity(source)}]:[]),
+      ...foundationDrops(source).map(drop=>({gift:drop.gift,amount:foundationQuantity(drop)})),
       ...source.separate??[],...source.bonus??[]
     ];
     for (const {gift,odds,amount} of drops) {

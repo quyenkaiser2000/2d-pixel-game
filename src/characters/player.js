@@ -6,6 +6,7 @@ import { collectEquipmentStats, createEquipment, previewEquipment } from './equi
 import { cultivationBaseStats, rootLayer } from './spirit-root-stats.js';
 import { awakenSpiritRoots, createSpiritRootProfile, withPrimarySpiritRoot } from './spirit-roots.js';
 import { createSkillBook } from '../skills/skill-book.js';
+import { passiveSlotCount } from '../skills/sword-archive.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
 import { restoreCharacterAppearance, startingAppearance } from './appearance.js';
 import { foundationStats } from '../skills/foundation-skills.js';
@@ -25,7 +26,9 @@ export function createPlayer(tier = mortalTier, {
   const equipment = createEquipment();
   let spiritRoots = createSpiritRootProfile(savedSpiritRoots);
   const catalog = getSkillCatalog(character.classId);
-  const skillBook = createSkillBook(catalog, savedSkills);
+  let current;
+  const bookRules = {passiveLimit:() => passiveSlotCount(current?.tier ?? tier)};
+  const skillBook = createSkillBook(catalog, savedSkills, bookRules);
   let testSpiritRoots, testSkillBook;
   // Hồ sơ Linh căn kèm tầng từng căn để thiên phú mạnh theo tầng. Giữ nguyên đối tượng khi tầng không đổi.
   let layeredRoots, layeredSource, layeredKey;
@@ -73,7 +76,7 @@ export function createPlayer(tier = mortalTier, {
     setTestSpiritRoots: {value(profile) {
       const layout = (testSkillBook ?? skillBook).snapshot();
       testSpiritRoots = profile;
-      testSkillBook = profile ? createSkillBook(catalog, layout) : undefined;
+      testSkillBook = profile ? createSkillBook(catalog, layout, bookRules) : undefined;
     }},
     selectPrimarySpiritRoot: {value(id) {
       const selected = withPrimarySpiritRoot(spiritRoots, id);
@@ -93,6 +96,7 @@ export function createPlayer(tier = mortalTier, {
       return layered();
     }}
   });
+  current = player;
   player.stats = playerStats(player);
   return player;
 }

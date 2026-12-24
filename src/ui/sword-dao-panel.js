@@ -122,7 +122,7 @@ export function bindSwordDao(container, {selectSwordDao, canEditSword, practiceP
       <section class="dao-guide" hidden>
         <p>Chọn chiêu để xem bí kíp và biến thức gợi ý.</p>
         <h4>Võ kỹ · 8 ô, ô đầu cố định</h4><div data-dao-list="active"></div>
-        <h4>Tâm pháp · Chọn tối đa 3</h4><div data-dao-list="passive"></div>
+        <h4>Tâm pháp · Chọn tối đa <span data-dao-passives>3</span></h4><div data-dao-list="passive"></div>
       </section>
     </div>
     <footer>
@@ -175,6 +175,7 @@ export function bindSwordDao(container, {selectSwordDao, canEditSword, practiceP
       ultimate.textContent = (level === 3 ? 'Xem bí kíp ' : 'Qua thử luyện để mở ') + skill.name + ' ›';
     } else {
       const build = daoBuilds[id];
+      find('[data-dao-passives]').textContent = player.skillBook.sword.passiveCount;
       for (const list of dialog.querySelectorAll('[data-dao-list]')) {
         const kind = list.dataset.daoList;
         const options = new Map(entries(kind).map(entry => [entry.skill.id, entry]));

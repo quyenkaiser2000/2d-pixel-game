@@ -139,6 +139,35 @@ write('tang-kiem-thiet',()=>{
   line(gold,12,24,24,24);
   line(amber,13,25,23,25);
 },'loot');
+// Tàn Quyển võ kỹ: nửa cuộn trục rách mép phải, giữa trang là dấu của chiêu.
+const paper=palette('6b4a2a a87f4c d9b877 f3dda6 fff6d6');
+function scroll(rod,emblem) {
+  poly((x,y)=>(x*5+y*3)%23<2?paper[1]:y<12?paper[2]:paper[3],8,8,27,6,29,10,26,14,30,18,27,22,29,27,9,29);
+  line(paper[4],10,9,26,8);
+  line(paper[1],10,27,27,25);
+  for (const [x,y] of [[27,14],[28,18],[27,23],[25,14]]) dot(x,y,paper[0]);
+  // Trục cuộn bên trái, hai đầu bịt vàng.
+  poly((x)=>x<6?rod[1]:x<8?rod[3]:rod[2],4,6,9,6,10,31,5,31);
+  line(rod[4],7,8,8,29);
+  poly(gold,4,3,9,3,9,6,4,6); poly(amber,5,30,10,30,10,33,5,33);
+  emblem();
+}
+write('tan-quyen-tang-kiem',()=>scroll(palette('0d2c33 17505a 24848c 4cc4c2 b7fff0'),()=>{
+  poly(0x15323a,18,9,21,13,20,22,23,22,23,24,20,24,20,27,17,27,17,24,14,24,14,22,16,22,15,13);
+  poly(0x4cc4c2,18,11,19,14,18,22,17,22,16,14);
+  line(0xe2fff6,17,14,17,20);
+}),'loot');
+write('tan-quyen-loi-tran',()=>scroll(hues.violet,()=>{
+  for (let a=0;a<Math.PI*2;a+=.08) dot(18.5+Math.cos(a)*7,18+Math.sin(a)*7,Math.floor(a*4)%5?hues.violet[2]:hues.violet[0]);
+  poly(hues.storm[1],20,11,14,19,18,19,16,26,23,17,19,17);
+  line(hues.storm[3],19,13,16,18,19,18,18,23);
+}),'loot');
+write('tan-quyen-tho-cuong',()=>scroll(hues.tho,()=>{
+  poly(hues.tho[0],18,10,25,12,24,20,18,27,12,20,11,12);
+  poly(hues.tho[2],18,12,23,13,22,19,18,24,14,19,13,13);
+  poly(hues.tho[3],18,12,18,24,14,19,13,13);
+  line(gold,18,13,18,23); line(gold,15,16,21,16);
+}),'loot');
 
 function write(id,draw,folder='alchemy') {
   cells=new Array(size*size);

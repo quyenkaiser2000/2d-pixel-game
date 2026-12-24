@@ -99,10 +99,12 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
     if(rewards.dataset.shown===key)return;
     rewards.dataset.shown=key;
     rewards.replaceChildren(...dungeonDrops(selected.id,mode).map(({id,name,count,odds,foundation})=>{
-      const item=element('li'), text=element('span',name+(count>1?' ×'+count:''));
-      text.append(element('small',(odds===undefined?'Luôn có':odds.toLocaleString('vi-VN')+'%')+(foundation?' · Trúc Cơ':'')));
+      const item=element('li'), label=name+(count>1?' ×'+count:''), text=element('span',label);
+      // Bí cảnh vốn chỉ mở từ Trúc Cơ thì không cần nhắc lại điều kiện.
+      const chance=(odds===undefined?'Luôn có':odds.toLocaleString('vi-VN')+'%')+(foundation && !(selected.level>9)?' · cần Trúc Cơ':'');
+      text.append(element('small',chance));
       item.append(artwork(materialIconUrl(id)),text);
-      item.title=text.textContent;
+      item.title=label+' · '+chance;
       return gradeMaterial(item,id,'row');
     }));
   }

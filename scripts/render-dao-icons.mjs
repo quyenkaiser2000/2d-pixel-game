@@ -3,7 +3,7 @@
 import {writeFileSync} from 'node:fs';
 import {encodePng} from './pixel-png.mjs';
 
-const size=36, zoom=3;
+const size=36;
 const palette=s=>s.split(' ').map(c=>parseInt(c,16));
 const ink=0x0b0d22, white=0xffffff, gold=0xffd873, amber=0xff9a34;
 // Tối đến sáng.
@@ -169,15 +169,41 @@ write('tan-quyen-tho-cuong',()=>scroll(hues.tho,()=>{
   line(gold,18,13,18,23); line(gold,15,16,21,16);
 }),'loot');
 
+// Nút Menu của trang Đạo Cơ: đài đá ba bậc viền vàng, năm hạt ngũ hành quanh bậc giữa, lõi linh khí ở trên.
+write('dao-co-shortcut',()=>{
+  const stone=palette('1d3440 2f5560 4d7f84 7fb3ae c4e6d6'), core=hues.jade;
+  const step=(cy,rx,ry,h)=>{
+    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+      const dx=(x-17.5)/rx, top=(y-cy)/ry, side=(y-cy-h)/ry;
+      if (Math.abs(dx)>1) continue;
+      if (dx*dx+top*top<=1) dot(x,y,stone[dx*dx+top*top>.72?4:dx<-.1?3:2]);
+      else if (y>cy && dx*dx+side*side<=1) dot(x,y,stone[dx<-.35?2:dx<.45?1:0]);
+    }
+    for (let a=0;a<=1;a+=.01) dot(17.5+Math.cos(Math.PI*a)*(rx-.6),cy+Math.sin(Math.PI*a)*(ry-.4),a>.62?0xfff0b8:a>.3?gold:amber);
+  };
+  step(26,16,5,4);
+  step(21,11.5,3.8,4);
+  step(16.5,7,2.4,3.5);
+  for (const [x,y,p] of [[5,27,hues.moc],[11,30,hues.hoa],[17,31,hues.tho],[23,30,hues.kim],[29,27,hues.thuy]]) {
+    poly(ink,x-1,y-2,x+3,y-2,x+3,y+2,x-1,y+2);
+    dot(x,y-1,p[4]); dot(x+1,y-1,p[3]); dot(x,y,p[3]); dot(x+1,y,p[2]);
+  }
+  poly(core[1],17,2,23,9,18,16,12,9);
+  poly(core[3],17,3,17,15,13,9);
+  poly(core[2],18,3,22,9,18,15);
+  poly(core[4],17,5,18,9,17,12,15,9);
+},'');
+
 function write(id,draw,folder='alchemy') {
   cells=new Array(size*size);
   draw();
   outline();
   if (!pills[id]) { sparkle(id==='loi-tuy'?29:27,id==='loi-tuy'?22:6); dot(6,12,white); }
-  const side=size*zoom, rgba=Buffer.alloc(side*side*4);
+  // Icon trên Menu cùng cỡ 72 điểm ảnh với các nút khác.
+  const zoom=folder?3:2, side=size*zoom, rgba=Buffer.alloc(side*side*4);
   for (let y=0;y<side;y++) for (let x=0;x<side;x++) {
     const c=cells[Math.floor(x/zoom)+Math.floor(y/zoom)*size];
     if (c!==undefined) rgba.set([c>>16,c>>8&255,c&255,255],(x+y*side)*4);
   }
-  writeFileSync(new URL(`../assets/ui/${folder}/${id}.png`,import.meta.url),encodePng(side,side,rgba));
+  writeFileSync(new URL(`../assets/ui/${folder && folder+'/'}${id}.png`,import.meta.url),encodePng(side,side,rgba));
 }

@@ -16,7 +16,7 @@ const chancePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFrac
 function practiceSource(player, pool) {
   if (!separateRootCultivation(player)) {
     const hours = barSeconds(player) / 3600;
-    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`} · Đạo Cơ ${daoGrade(player)}, ${fusedRoots(player).length}/5 hành${pendingPatterns(player) ? ` · Còn ${pendingPatterns(player)} Đạo Văn chưa khắc ở bảng Linh căn` : ''}`;
+    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`} · Đạo Cơ ${daoGrade(player)}, ${fusedRoots(player).length}/5 hành`;
   }
   const rate = pool ? '1% mỗi 10 giây trong Linh Trì' : `${ratePercent.format(cultivationRate(false))}/giây ngoài Linh Trì`;
   return player.tier === mortalTier ? rate : `${rate} · Mỗi Linh căn tu riêng, lên tầng riêng`;
@@ -190,7 +190,7 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(field('source'),practiceSource(player,pool));
     const nextTier = plan?.next;
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
-      player.tier===falseCoreTier && !fusing ? 'Đã đạt cảnh giới cao nhất hiện tại.'+(player.spiritRoots.rootIds.length<5 ? ' Vẫn có thể dung hợp thêm hành ở bảng Linh căn.' : '') :
+      player.tier===falseCoreTier && !fusing ? 'Đã đạt cảnh giới cao nhất hiện tại.'+(player.spiritRoots.rootIds.length<5 ? ' Vẫn có thể dung hợp thêm hành ở trang Đạo Cơ.' : '') :
       layer && !ready ? layerState(player, plan, {pool, pills, active, meditating, onFusion}) :
       layer ? `Đủ điều kiện ${plan.falseCore ? 'ngưng Giả Đan' : `lên ${nextTier.label}`}.` :
       ready ? (firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : atMax ? `Đủ điều kiện đột phá ${nextTier.label}.` : `Linh căn ${rootName(plan.element)} đủ điều kiện lên tầng ${nextTier.level}.`) :
@@ -212,6 +212,10 @@ export function bindQuietSeat(dialog, openDialog, {
         ? `Dùng Hộ Mạch Đan (${owned}) · thất bại vẫn giữ nguyên Tu vi`
         : atMax ? 'Không có Hộ Mạch Đan · thất bại thì mọi Linh căn còn 50% Tu vi tầng 9' : 'Không có Hộ Mạch Đan · thất bại thì Đạo Cơ còn 80% Tu vi');
     }
+    // Lối sang trang Đạo Cơ, nói rõ còn việc gì ở đó.
+    const dao = field('dao'), uncarved = pendingPatterns(player);
+    dao.hidden = separateRootCultivation(player);
+    setText(dao, uncarved ? `Mở Đạo Cơ · còn ${uncarved} Đạo Văn chưa khắc` : 'Mở Đạo Cơ');
     renderRoots(player);
     // Đạo Cơ một thanh thì thanh lớn phía trên đã đủ.
     rootList.hidden = rootRows.length < 2 && !separateRootCultivation(player);

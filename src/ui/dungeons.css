@@ -49,6 +49,7 @@
 .dungeon-rewards,.dungeon-party ul {list-style:none;padding:0;margin:0}
 .dungeon-rewards {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dungeon-rewards li {display:flex;align-items:center;gap:8px;font-size:.89em}
+.dungeon-rewards small {display:block;color:#b9cfcc;font-size:.88em;line-height:1.2}
 .dungeon-rewards img {width:38px;height:38px;object-fit:contain;background:#132f39;border:1px solid #92815d;image-rendering:pixelated}
 .dungeon-prizes p {color:#ecd092;margin:12px 0 0;font-size:.94em}
 .dungeon-modes,.dungeon-stats {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}

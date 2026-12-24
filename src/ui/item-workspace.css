@@ -233,7 +233,7 @@ button.item-workspace-row {
   flex: 1;
 }
 
-.hud-shortcuts > [data-item-open] {
+.hud-shortcuts > :is([data-item-open], #dao-co-button) {
   position: relative;
 }
 
@@ -241,7 +241,7 @@ button.item-workspace-row {
 .hud-shortcuts .item-hunt-icon { background: url('../../assets/ui/menu/hunt.png') center / contain no-repeat; }
 .hud-shortcuts .item-reward-icon { background: url('../../assets/ui/menu/reward.png') center / contain no-repeat; }
 
-[data-item-reward-count] {
+:is([data-item-reward-count], [data-dao-pending]) {
   position: absolute;
   top: -5px;
   right: -5px;
@@ -393,3 +393,4 @@ button.item-workspace-row {
   height: auto;
   aspect-ratio: 480 / 222;
 }
+#dao-co-button > [data-dao-pending] { top: 0; right: 4px; }

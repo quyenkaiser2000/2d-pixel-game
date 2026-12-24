@@ -465,6 +465,9 @@
     <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
     </button>
+    <button type="button" id="dao-co-button" data-hud-page="dao-co" aria-haspopup="dialog" aria-controls="feature-dialog" hidden>
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đạo Cơ</span><b data-dao-pending hidden></b>
+    </button>
 
     <h3>Chế tác</h3>
     <button type="button" data-hud-page="craft" aria-haspopup="dialog" aria-controls="feature-dialog">
@@ -955,6 +958,10 @@
     <header class="hud-dialog-heading">
       <span id="feature-icon" class="hud-shortcut-icon" aria-hidden="true"></span>
       <h2 id="feature-heading"></h2>
+      <nav class="item-workspace-tabs root-pages" data-root-pages aria-label="Đạo Cơ và Linh căn" hidden>
+        <button type="button" data-root-page="dao-co">Đạo Cơ</button>
+        <button type="button" data-root-page="spirit-roots">Linh căn</button>
+      </nav>
       <button type="button" class="hud-dialog-close" aria-label="Đóng bảng thông tin" autofocus>×</button>
     </header>
     <section data-hud-panel="character" hidden>
@@ -1056,6 +1063,7 @@
     <section data-hud-panel="enhancement" hidden></section>
     <section data-hud-panel="skills" hidden></section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
+    <section data-hud-panel="dao-co" class="dao-panel" hidden></section>
     <section class="hud-chapter-view" data-hud-panel="quests" hidden>
       <div class="chapter-meta">
         <p>Chương 1 · Vết Nứt Dưới Trận Nguyệt</p>
@@ -1240,6 +1248,7 @@
       </div>
       <ul class="cultivation-roots" data-practice-roots></ul>
       <p data-practice-state role="status"></p>
+      <button type="button" class="mg-button" data-practice-dao hidden></button>
       <p id="cultivation-result" role="status"></p>
       <p data-practice-pill></p><button type="button" class="mg-button" data-practice-recipe hidden></button>
       <div class="cultivation-foundation" data-practice-foundation hidden>

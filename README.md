@@ -61,7 +61,7 @@ Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu 
 
 **Linh Dược Các** cho một cây khi hái lần đầu. Từ Luyện Khí 1, luống mọc một cây mỗi phút và tích tối đa 5 cây. Phải đến luống để thu hoạch. Nhật vụ ghi nhận số cây thực hái.
 
-Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim, thưởng theo thứ tự bốn hạng sói và mọi lò đan đều thành. Với 12 lượt nhận thưởng sói và thành công lần đầu, cần 84 Linh thảo tính cả Nhập Môn Đan, cùng 7 lần hạ Bạch Vĩ Thử, 24 lần hạ Băng Tàm và 8 lần hạ Hàn Sơn Trư Vương. Không tính thời gian di chuyển, chiến đấu, chờ quái hồi sinh hoặc lò đan thất bại.
+Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim, thưởng theo thứ tự bốn hạng sói và mọi lò đan đều thành. Với 12 lượt nhận thưởng sói và thành công lần đầu, cần 84 Linh thảo tính cả Nhập Môn Đan, 7 Tuyết Liên Tử, 24 Băng Tàm Dịch và 8 Trư Vương Đởm. Mô phỏng cho mỗi lần hạ quái đều rơi món cần, còn ngoài game phải tính theo tỷ lệ rơi: 8 Trư Vương Đởm trung bình mất 18 lần hạ. Không tính thời gian di chuyển, chiến đấu, chờ quái hồi sinh hoặc lò đan thất bại.
 
 ### Rừng Tuyết mở rộng và Luyện Đan Sư
 
@@ -71,7 +71,7 @@ Phần mở rộng phía nam và đông Rừng Tuyết có ba bãi quái mới, 
 |---|---|---|
 | Bạch Vĩ Thử | Hang Thử Sương (Khe Sương Lam) | Tuyết Liên Tử 55%, Tuyết Vĩ Mao 30%, Linh thảo 6% |
 | Băng Tàm | Bãi Kén Băng (đường tuần sơn) | Băng Tàm Dịch 55%, Băng Tàm Ti 30%, Hàn tinh luyện đan 8% |
-| Hàn Sơn Trư Vương | Hang Trư Vương (Vọng Tuyết Lĩnh) | Bảo đảm Trư Vương Đởm và Da Trư Vương, Yêu đan 25%, Phù Hộ Rèn 10%. Tối đa 6 lượt mỗi giờ, người gây từ 15% máu đều nhận |
+| Hàn Sơn Trư Vương | Hang Trư Vương (Vọng Tuyết Lĩnh) | Trư Vương Đởm 45%, Da Trư Vương 45%, Yêu đan 25%, Phù Hộ Rèn 5%, chắc chắn có 2 Da Sương Bì. Tối đa 6 lượt mỗi giờ, người gây từ 15% máu đều nhận |
 
 Việc phụ mới ở Rừng Tuyết: Nén hương Miếu đá, Bầu nước Ngọc Tuyền (từ LK1) và Cờ hiệu Thiên Tuyết Quan (từ LK2) làm lại ở mỗi tầng. Ba chuyến săn đầu tiên chỉ làm một lần: Đuôi trắng trong sương (hạ 3 Bạch Vĩ Thử, 12 Linh thạch), Kén băng ven đường tuần (hạ 3 Băng Tàm, 15 Linh thạch) và Vết nanh trên Vọng Tuyết Lĩnh (hạ Trư Vương, 20 Linh thạch).
 
@@ -86,7 +86,9 @@ Việc phụ mới ở Rừng Tuyết: Nén hương Miếu đá, Bầu nước N
 | Hộ Mạch Đan | 5 Linh thảo, 2 Yêu đan, 3 Hàn tinh, 2 Tuyết Liên Tử | 60% |
 | Trúc Cơ Đan | 8 Linh thảo, 4 Yêu đan, 3 Hàn tinh, 2 Tuyết Liên Tử, 2 Trư Vương Đởm | 50% |
 
-Lò thất bại trả lại một nửa mỗi loại nguyên liệu (làm tròn xuống). Lò thành có thể **nổ hũ** ra 2 viên, từ Tam phẩm có thể ra 3 viên. Mỗi lò, kể cả thất bại, cho kinh nghiệm **Luyện Đan Sư** (Đan Đồng, Nhất phẩm đến Ngũ phẩm Đan Sư ở 40, 150, 400, 900 và 1800 kinh nghiệm) và tăng **thành thạo** của loại đan đó (Nhập môn 5 lò, Thuần thục 15, Tinh thông 35, Hóa cảnh 70). Mỗi phẩm cấp và mỗi bậc thành thạo cộng 3% tỷ lệ thành (tối đa 97%), lần lượt 2,5% và 2% tỷ lệ nổ hũ (tối đa 35%), và nâng cơ hội ra viên phẩm chất cao.
+Lò thất bại trả lại một nửa mỗi loại nguyên liệu (làm tròn xuống). Lò thành có thể **nổ hũ** ra 2 viên, từ Tam phẩm có thể ra 3 viên. Mỗi lò, kể cả thất bại, cho kinh nghiệm **Luyện Đan Sư** (Đan Đồng, Nhất phẩm đến Ngũ phẩm Đan Sư ở 40, 150, 400, 900 và 1800 kinh nghiệm) và tăng **thành thạo** của loại đan đó (Nhập môn 5 lò, Thuần thục 15, Tinh thông 35, Hóa cảnh 70). Mỗi phẩm cấp và mỗi bậc thành thạo cộng 3% tỷ lệ thành, lần lượt 2,5% và 2% tỷ lệ nổ hũ (tối đa 35%), và nâng cơ hội ra viên phẩm chất cao.
+
+Trừ Nhập Môn Đan của bài hướng dẫn, đan nào cũng có thể hỏng dù tay nghề và lò cao tới đâu. Tỷ lệ thành tối đa 90%. Đan hiếm (Trúc Cơ Đan, Ngưng Nguyên Đan, Kết Nguyên Đan và năm loại đan ngũ hành) tối đa 80%. Đan mang theo khi đi săn cũng quay tỷ lệ: 80% cho bản thường, 65% cho bản mạnh, cộng 3% mỗi phẩm Đan Sư. Phù, hương và đèn chỉ ghép vật liệu nên luôn thành.
 
 Viên đan có bốn phẩm chất: Hạ, Trung, Thượng, Cực phẩm. Viên tốt nhất được dùng trước. Hiệu ứng kèm theo Trung/Thượng/Cực phẩm:
 
@@ -112,7 +114,7 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Mỗi tầng cần 2 giờ vận công trong Linh Trì, dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
 
-**Đạo Cơ** thay cho cách tu từng Linh căn. Mọi hành đã mở nhập vào một thanh chung và lên tầng cùng nhau. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
+**Đạo Cơ** có trang riêng: **Menu → Đạo Cơ**, hoặc nút **Mở Đạo Cơ** trong bảng Tu Vi. Khắc Đạo Văn và dung hợp hành mới đều làm ở đây. Hai nút trên đầu bảng đổi qua lại giữa Đạo Cơ và Linh căn. Đạo Cơ thay cho cách tu từng Linh căn. Mọi hành đã mở nhập vào một thanh chung và lên tầng cùng nhau. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
 
 Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần một hành. Giá chốt theo kỳ lúc bắt đầu. Thanh dung hợp đầy tới đâu thì hành góp sức tới đó, đầy thì bằng người mở từ Luyện Khí.
 
@@ -123,16 +125,19 @@ Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần 
 | Tầng 7–9 | 6 | 10 | 6 giờ |
 | Đại Viên Mãn, Giả Đan | 8 | 12 | 8 giờ |
 
-Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ.
+Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ. Mỗi món quay riêng, tỷ lệ ghi theo Thường / Khó / Cực hạn.
 
-| Nguồn | Nguyên liệu mỗi lượt (Thường / Khó / Cực hạn) | Tàn Quyển |
-| --- | --- | --- |
-| Kiếm Trủng · Vạn Kiếm Khôi | Canh Kim Tinh 2 / 3 / 4, Táng Kiếm Thiết 3 / 5 / 8 | Tàn Quyển Táng Kiếm |
-| Vạn Mộc | Ất Mộc Tinh 2 / 3 / 4 | |
-| Động Băng Mạch | Quý Thủy Tinh 2 / 3 / 4 | |
-| Xích Diễm | Bính Hỏa Tinh 2 / 3 / 4 | |
-| Sa Mạc · Hậu Thổ Thạch Quân, 2 lần mỗi ngày | Mậu Thổ Tinh 2 | Tàn Quyển Thổ Cương |
-| Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long | Lôi Tủy 3 / 5 / 8, Lôi Văn Thiết 3 / 5 / 8 | Tàn Quyển Lôi Trận |
+| Nguồn | Nguyên liệu | Số lượng khi rơi | Tỷ lệ | Tàn Quyển |
+| --- | --- | --- | --- | --- |
+| Kiếm Trủng · Vạn Kiếm Khôi | Canh Kim Tinh | 3 / 4 / 5 | 50 / 65 / 80% | Táng Kiếm, 30 / 45 / 60% |
+| | Táng Kiếm Thiết | 4 / 6 / 9 | 50 / 65 / 80% | |
+| Vạn Mộc | Ất Mộc Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
+| Động Băng Mạch | Quý Thủy Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
+| Xích Diễm | Bính Hỏa Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
+| Sa Mạc · Hậu Thổ Thạch Quân, 2 lần mỗi ngày | Mậu Thổ Tinh | 3 | 50% | Thổ Cương, 35% |
+| Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long | Lôi Tủy, Lôi Văn Thiết | 4 / 6 / 9 | 50 / 65 / 80% | Lôi Trận, 30 / 45 / 60% |
+
+Quy tắc chung cho boss và bí cảnh: vật phẩm từ Huyền cấp trở lên (viền xanh dương, tím, vàng) không bao giờ rơi chắc chắn. Một lượt thắng luôn có Linh Thạch hoặc nguyên liệu thường, còn đồ hiếm tùy vận. Bảng Bí Cảnh ghi tỷ lệ từng món theo độ khó đang chọn. Phần thưởng do thành tích như Top 10 Trấn Uyên, Ấn Kiếm Đấu, Nhật Vụ, điểm danh và mốc tháp vẫn trao đủ.
 
 **Trang bị Huyền cấp** gồm ba bộ, chỉ rèn và mặc được từ Trúc Cơ: Lôi Tiêu (tầng 1), Táng Kiếm (tầng 4) và Hỗn Nguyên (tầng 7).
 

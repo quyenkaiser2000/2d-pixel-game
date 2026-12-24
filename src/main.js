@@ -39,7 +39,7 @@ import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,cr
 import {preloadConPair} from './characters/con-pair-art.js';
 import {claimRetreat, leavePool, remaining} from './characters/offline-retreat.js';
 import {featureLevels, maxRealmLevel, milestoneLevels, milestones, realmLevel} from './characters/realm.js';
-import {carvePattern, daoBarId, daoGrade, fusionOf, fusionShare, heartTrial} from './characters/dao-co.js';
+import {carvePattern, daoBarId, daoGrade, fusionOf, fusionShare, heartTrial, inFoundation, pendingPatterns} from './characters/dao-co.js';
 import {settleFusion, startFusion} from './characters/dao-fusion.js';
 import {choosePills,showRiteResult} from './ui/advance.js';
 import { advancePreview,advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -779,6 +779,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
     itemWorkspace.open('exchange',exchange.counter==='tide'?'tide':exchange.cost.id==='bang-mach-tinh-hach'?'ice':'other',exchange.id);
   },
   online:()=>Boolean(onlineAccount),
+  openCultivation() {
+    featureDialog.close();
+    openCultivationSheet();
+  },
   choosingRoot:()=>Boolean(firstRootRite),
   async chooseFirstRoot(element) {
     const start = firstRootRite;
@@ -803,7 +807,11 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   // Dung hợp hành mới vào Đạo Cơ khi đã Trúc Cơ.
   async fuseRoot(element) {
-    if (!liveHero || pendingMap || isCultivating() || liveHero.hp <= 0) return false;
+    if (!liveHero || pendingMap || liveHero.hp <= 0) return false;
+    if (isCultivating()) {
+      showStatus('Dừng vận công rồi mới dung hợp được.');
+      return false;
+    }
     if (onlineAccount) {
       if (!(await accounts.play('fuse-root',{element}))?.changed) return false;
     } else {
@@ -1141,6 +1149,15 @@ let liveHero;
 let liveCombatPower;
 let saveProgressNow = () => {};
 
+// Nút Đạo Cơ chỉ có từ Trúc Cơ, kèm số đường Đạo Văn chưa khắc.
+const daoCoButton = document.querySelector('#dao-co-button'), daoCoPending = daoCoButton.querySelector('[data-dao-pending]');
+function showDaoCoShortcut() {
+  daoCoButton.hidden = !inFoundation(player);
+  const pending = daoCoButton.hidden ? 0 : pendingPatterns(player);
+  daoCoPending.hidden = !pending;
+  setText(daoCoPending, pending);
+}
+
 function showHero(hero, combatPower, noticeOptions) {
   const {name, cultivationPath, tier, stats, cultivation} = hero.player;
   if (liveHero && liveHero !== hero && liveHero.player === hero.player) {
@@ -1177,6 +1194,7 @@ function showHero(hero, combatPower, noticeOptions) {
   }
   showSkillHotbar(hero);
   showCultivation(cultivation);
+  showDaoCoShortcut();
   if (quietSeatDialog.open) {
     seat.render();
     const level=realmLevel(player.tier);
@@ -1895,6 +1913,10 @@ function openCultivationSheet() {
 }
 
 document.querySelector('#open-cultivation-hud').addEventListener('click', openCultivationSheet);
+quietSeatDialog.querySelector('[data-practice-dao]').addEventListener('click', () => {
+  quietSeatDialog.close();
+  openItemFeature('dao-co');
+});
 
 const advanceMessages = {
   'max-tier': 'Đã tới Giả Đan, cảnh giới cao nhất hiện tại.',

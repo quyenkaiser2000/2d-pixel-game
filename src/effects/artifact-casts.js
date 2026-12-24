@@ -36,7 +36,7 @@ export function createArtifactEffects(hero,canSee) {
       drawArtifactSkill(ctx,{id,level,x,y,tx,ty,age},simple,layer);
       if (cast.mine && age>=.1 && layer!=='ground') {
         ctx.globalAlpha*=Math.min(1,(age-.1)*7,(1.6-age)*3);
-        const height=Math.round(y-80-(reduced?0:age*7));
+        const height=Math.round(y-(id==='huyen-chung' ? 122 : 80)-(reduced?0:age*7));
         ctx.font='bold 11px system-ui';
         ctx.textAlign='center';
         ctx.lineJoin='round';

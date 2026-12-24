@@ -3581,9 +3581,11 @@ async function sweepPendingLoot() {
 setInterval(()=>{ if (onlineAccount) void itemWorkspace.refresh(); },12000);
 const updateTrial=bindTrialProgress(document.querySelector('#trial-progress'),async()=>{
   const data=presence.trial();
-  if(!data || data.id!==activeMap || !game || !liveHero || pendingMap || !data.dots.length)return;
+  if(!data || data.id!==activeMap || !game || !liveHero || pendingMap)return;
+  const goals=data.goals?.length?data.goals:data.dots;
+  if(!goals.length)return;
   const distance=([x,y])=>Math.hypot(x-liveHero.x,y-liveHero.y);
-  const [x,y]=data.dots.reduce((a,b)=>distance(a)<distance(b)?a:b);
+  const [x,y]=goals.reduce((a,b)=>distance(a)<distance(b)?a:b);
   stopAutoForManualMove();
   const layout=geography(activeMap);
   const bank=layout.waterAt?.(x,y)?layout.shorePoint(x,y):null;

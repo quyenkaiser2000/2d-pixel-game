@@ -4,9 +4,10 @@ import {createServer} from 'node:http';
 import {setTimeout as wait} from 'node:timers/promises';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
-import {createIcePacks} from '../scripts/pve-ice-packs.mjs';
+import {createIcePacks,iceTrialProgress} from '../scripts/pve-ice-packs.mjs';
 import {createIcePassage} from '../scripts/pve-ice-passage.mjs';
-import {iceGuardianSpecies,icePackSpawns} from '../src/maps/dong-bang-mach/pack-rules.js';
+import {iceBatIds} from '../src/maps/dong-bang-mach/bat-rules.js';
+import {iceGuardianSpecies,icePackSpawns,icePlan,iceStep} from '../src/maps/dong-bang-mach/pack-rules.js';
 import {iceGates,rooms,road,spawn,iceCheckpoint} from '../src/maps/dong-bang-mach/layout.js';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {dungeonMinutes,dungeons} from '../src/maps/dungeons.js';
@@ -87,6 +88,7 @@ test('Động Băng Mạch: đánh gục boss phụ qua máy chủ thì phong �
   pose(0);
   const first=await next(e=>e.hunts?.length);
   assert.ok(first.hunts.some(h=>h.species===iceGuardianSpecies) && first.me.iceProgress.crystal===false);
+  assert.deepEqual([first.trial.id,first.trial.counts,first.trial.revives,first.trial.dots.length],[m,[0,0,0,0],5,32]);
   for (let i=0;i<8 && !inbox.some(e=>e.me?.iceProgress?.crystal);i++) {
     pose([0,1,.02]);
     await wait(95);
@@ -96,4 +98,25 @@ test('Động Băng Mạch: đánh gục boss phụ qua máy chủ thì phong �
     pose(0);
   }
   await next(e=>e.me?.iceProgress?.crystal);
+  await next(e=>e.trial?.counts[2]===1 && e.trial.crystal);
+  assert.ok(inbox.some(e=>/Phong ấn ở mỏ đã mở/.test(e.lobbyNotice??'')));
+});
+
+test('Bảng tiến độ Động Băng Mạch: đi đúng ba chặng, nút Tìm dẫn tới mục tiêu của chặng',()=>{
+  const {ice,packs}=setup();
+  const bats=iceBatIds.map((id,i)=>({id,target:()=>({x:i,y:9})}));
+  const room={ice,packs,bats,boss:{target:()=>({x:7,y:8})},mode:0,revives:5,expiresAt:5000};
+  let data=iceTrialProgress(room,1000);
+  assert.deepEqual([data.counts,data.open,data.cleared,data.remaining],[[0,0,0,0],false,false,4000]);
+  assert.equal(data.counts.length,icePlan.counts.length);
+  assert.equal(data.dots.length,icePlan.counts.reduce((a,b)=>a+b,0));
+  assert.deepEqual(data.goals.map(goal=>goal[2]),[2]);
+  assert.equal(iceStep(data),'Hạ Trấn Mỏ Trư Vương');
+  const slot=icePackSpawns().at(-1);
+  packs.nearby(slot).find(u=>u.rank===2).hit({accountId:1,health:{},state:{x:slot.x,y:slot.y},stats:{attack:1,defense:1}},1,1000,{reflected:1e6});
+  data=iceTrialProgress(room,1000);
+  assert.deepEqual([data.counts[2],data.goals.length,iceStep(data)],[1,3,'Hạ dơi băng']);
+  iceBatIds.forEach(ice.defeat);
+  data=iceTrialProgress(room,1000);
+  assert.deepEqual([data.open,data.counts[3],data.goals],[true,3,[[7,8,3]]]);
 });

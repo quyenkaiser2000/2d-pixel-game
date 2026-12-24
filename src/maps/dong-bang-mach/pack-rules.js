@@ -1,5 +1,7 @@
 import {difficultyModes} from '../difficulty.js';
-import {iceVeinMapId} from './layout.js';
+import {iceVeinMapId,rooms} from './layout.js';
+import {iceBatIds} from './bat-rules.js';
+import {iceBoss} from './boss-rules.js';
 
 /* Quái canh Dược Cốc và Mỏ Hàn Tinh. Bãi Nghỉ và cầu băng để trống cho đội nghỉ, Hồ Lõi chỉ có boss.
    art, wild: hình quái Rừng Tuyết dùng lại. Hạ boss phụ thì phong ấn ở mỏ mở. */
@@ -39,6 +41,11 @@ export function icePackSpawns() {
   add('mini',0,3610,6620,camps.length);
   return slots;
 }
+
+// Bảng tiến độ dùng chung với ba bí cảnh kia. Hàng thứ tư là ba con dơi canh cửa thứ hai.
+export const icePlan=Object.freeze({id:iceVeinMapId,name:'Động Băng Mạch',color:'#9fe4ff',boss:iceBoss.name,bossArea:rooms.lake.name,untimed:true,
+  counts:Object.freeze([...['normal','elite','mini'].map(rank=>icePackSpawns().filter(slot=>slot.species.rank===rank).length),iceBatIds.length])});
+export const iceStep=progress=>!progress.crystal?'Hạ '+byId.get(iceGuardianSpecies).name:'Hạ dơi băng';
 
 export function icePackStats({hp,attack,defense},mode,size) {
   const rule=difficultyModes[mode];

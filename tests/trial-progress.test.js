@@ -15,7 +15,7 @@ function setup(){
     });
     return nodes.get(name);
   }
-  const rows=['normal','elite','mini'].map(get);
+  const rows=['normal','elite','mini','bats'].map(get);
   get('ul').querySelectorAll=()=>rows;
   const notice=get('notice');
   notice.hidden=true;
@@ -36,7 +36,8 @@ for(const plan of trials)test(plan.name+' · one unlock per run, including when 
   assert.equal(panel.hidden,false);
   assert.equal(get('time').textContent,'1:02');
   assert.equal(get('[data-find] span').textContent,'Tìm quái · Còn 1');
-  assert.deepEqual(rows.map(r=>r.classList.complete),[true,true,false]);
+  assert.deepEqual(rows.map(r=>r.classList.complete),[true,true,false,undefined]);
+  assert.deepEqual(rows.map(r=>r.hidden),[false,false,false,true]);
   assert.equal(notice.hidden,true);
   get('button').onclick();
   assert.equal(get('button')['aria-expanded'],'false');
@@ -105,4 +106,19 @@ test('Vạn Mộc · both gates drain between snapshots and entrance lamps remai
   assert.equal(clock({open:false},false,4000),0);
   assert.equal(clock(open,true,4200),Infinity);
   assert.equal(clock(open,false,4300),Infinity);
+});
+
+test('Động Băng Mạch · có bảng tiến độ, hàng dơi băng, không đếm giờ',()=>{
+  const {get,rows,update,panel}=setup();
+  const data={id:'dong-bang-mach',counts:[3,0,0,0],crystal:false,open:false,cleared:false,remaining:9e6,mode:0,revives:5};
+  update(data.id,data);
+  assert.equal(panel.hidden,false);
+  assert.equal(get('time').hidden,true);
+  assert.equal(get('.trial-goal span').textContent,'Hạ Trấn Mỏ Trư Vương');
+  assert.deepEqual(rows.map(r=>[r.hidden,r.querySelector('b').textContent]),[[false,'3/24'],[false,'0/4'],[false,'0/1'],[false,'0/3']]);
+  update(data.id,{...data,counts:[3,0,1,1],crystal:true});
+  assert.equal(get('.trial-goal span').textContent,'Hạ dơi băng');
+  update(data.id,{...data,counts:[3,0,1,3],crystal:true,open:true});
+  assert.equal(get('.trial-goal span').textContent,'Đường tới Hồ Lõi đã mở');
+  assert.equal(get('p strong').textContent,'Hàn Băng Huyền Thú');
 });

@@ -138,7 +138,7 @@ export function bindDungeons(dialog,{points=()=>11,presence,showStatus,showMembe
       node.append(element('strong',String(value)));
       return node;
     }));
-    find('[data-hint]').textContent=selected.level?'Diệt đủ '+selected.counts.join(' / ')+' quái thường, tinh anh và boss phụ. '+selected.hint:config.hint;
+    find('[data-hint]').textContent=selected.level?'Diệt đủ '+selected.counts.join(' / ')+' quái thường, tinh anh và boss phụ. '+selected.hint:'Hạ Trấn Mỏ Trư Vương và đủ 3 dơi băng để mở đường tới Hồ Lõi. '+config.hint;
     find('[data-first-clear]').textContent=!visit?'Đăng nhập để xem thưởng lần đầu':exhausted?'Hỗ trợ · Không nhận vật phẩm':cleared.includes(mode)?
       'Đã nhận thưởng vượt lần đầu':'Vượt lần đầu  +'+config.first+' Linh Thạch';
     for(const label of dialog.querySelectorAll('[data-ice-odds]'))

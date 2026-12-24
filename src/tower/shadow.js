@@ -120,7 +120,7 @@ export function createShadowMirror(player,{rank=1,now=Date.now(),send,input,ctx,
     if (guarded && !data.guard) duel.combat.guardBroken(duel.hero,hero);
     guarded = data.guard;
     shadow.accept({...data,enemies:[{...shadowSide.enemies[0]}],events:[],won:false,status:s.status,
-      hero:{...data.hero,...s,ng:s.ng,ngBurst:s.ngBurst,artifactCast:undefined,artifactStatus:undefined,spiritPet:undefined,dao:undefined,x:hero.x,y:hero.y}});
+      hero:{...data.hero,...s,ng:s.ng,ngBurst:s.ngBurst,artifactCast:s.artifactCast,artifactStatus:s.artifactStatus,spiritPet:undefined,dao:undefined,x:hero.x,y:hero.y}});
     target = {x:s.x,y:s.y,left:stride};
     move = s.move;
     for (const cast of s.casts) if (cast.id>latest) {
@@ -200,8 +200,8 @@ export function createShadowTrial(player,{rank=1,now=Date.now(),accountId='guest
   }
   function snapshot() {
     // ng, ngBurst: Ngũ Hành của bóng, để người chơi thấy vòng nổ sắp choáng mình.
-    const {x,y,direction,hp,qi,stamina,ng,ngBurst} = shadow.snapshot().hero;
-    return {...heroSnapshot(),guard:duel.guarding(),shadow:{x,y,direction,hp,qi,stamina,ng,ngBurst,move:mind.move(),guard:shadow.guarding(),status:{...shadowSide.status},casts:casts.slice()}};
+    const {x,y,direction,hp,qi,stamina,ng,ngBurst,artifactCast,artifactStatus} = shadow.snapshot().hero;
+    return {...heroSnapshot(),guard:duel.guarding(),shadow:{x,y,direction,hp,qi,stamina,ng,ngBurst,artifactCast,artifactStatus,move:mind.move(),guard:shadow.guarding(),status:{...shadowSide.status},casts:casts.slice()}};
   }
   return {...duel,advance,snapshot,shadow,twin,mind,grade:domainGrade(rank)};
 }

@@ -130,8 +130,11 @@ export function createShadowSession(player,options) {
       if (foe.y>hero.y) shade();
       shadow.combat.drawSpiritEffects(ctx,project,'front');
       combat.drawSpiritEffects(ctx,project,'front');
-      const cast=hero.artifactCast, age=cast ? duel.elapsed()-cast.at : 9;
-      if (!finalFrame && cast && age>=0 && age<1.6) drawArtifactSkill(ctx,{...cast,x:hero.x,y:hero.y,age},reduced);
+      // Pháp bảo của cả hai bên.
+      for (const {artifactCast:cast,x,y} of [hero,foe]) {
+        const age=cast ? duel.elapsed()-cast.at : 9;
+        if (!finalFrame && !(fade && x===foe.x) && age>=0 && age<1.6) drawArtifactSkill(ctx,{...cast,x,y,age},reduced);
+      }
       effects.drawCombatMotes();
       effects.drawPowder();
       shadow.effects.drawCombatMotes?.();

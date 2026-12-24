@@ -1,3 +1,4 @@
+import {relics} from '../src/maps/kiem-trung/wilderness.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
@@ -6,7 +7,8 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {frameOf} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
 import {describeItem} from '../src/ui/item-detail.js';
@@ -34,8 +36,44 @@ test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm
   }
   // Vừa vào không bị quái vây: trại gần nhất còn ngoài tầm nhìn thấy.
   assert.ok(camps.every(([,x,y])=>Math.hypot(x-spawn[0],y-spawn[1])>400));
-  for (const {kind} of landscape().props) assert.ok(frames[kind],kind);
+  for (const kind of Object.keys(frames)) assert.ok(landscape().props.some(p=>p.kind===kind),kind);
   for (const art of ['co-vat','yeu-thu']) assert.ok(existsSync(new URL(`../assets/maps/kiem-trung/${art}.webp`,import.meta.url)));
+});
+
+test('Kiếm Trủng: nới khoảng cách, giữ nguyên cỡ đài, hồ và cổng',()=>{
+  assert.deepEqual([mapWidth,mapHeight,...spawn,sealY],[7200,5760,3600,5244,1764]);
+  assert.deepEqual(altar,{x:3600,y:960,rx:470,ry:292});
+  assert.deepEqual(pool,{x:5844,y:3984,rx:268,ry:142});
+  assert.equal(sites.length,9);
+  assert.equal(encounters().length,57);
+  for(const [,x,y] of camps)assert.ok(canWalk(x,y,false),[x,y].join());
+  const [,y,,h]=plans[1];
+  // Include the stair run and the full raster bounds, even transparent pixels.
+  assert.ok(gates[0].y-290-(y+h+64)>=160);
+  assert.ok(gates[1].y-290*gates[1].size-(altar.y+360)>=160);
+  for(const [,x,y] of sites){
+    for(const [u,v,w,h] of [...plans,[altar.x,altar.y,565,360]]){
+      if(Math.abs(u-x)<w&&Math.abs(v-y)<h)continue;
+      // 640×360 logical pixels, minimum zoom .7, up to .43 camera lead.
+      assert.ok(Math.abs(u-x)>w+64+320/.7||Math.abs(v-y)>h+64+360*.93/.7);
+    }
+  }
+});
+
+test('Kiếm Trủng: chân vật chắn đường đúng vị trí, tim đường thông suốt',()=>{
+  const {props,road}=landscape();
+  for(const p of props){
+    assert.ok(frameOf(p).every(Number.isFinite),p.kind);
+    for(const [x,y,w] of footprints(p)){
+      assert.equal(canWalk(x,y),false,p.kind);
+      assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>=w+roadRadius+40,p.kind);
+      if(p.kind!=='gate')assert.ok(!onCourt(x,y),p.kind);
+    }
+  }
+  for(const route of paths)for(let i=1;i<route.length;i++){
+    const [x,y]=route[i-1],[u,v]=route[i],steps=Math.ceil(Math.hypot(u-x,v-y)/cell);
+    for(let j=0;j<=steps;j++)assert.ok(canWalk(x+(u-x)*j/steps,y+(v-y)*j/steps));
+  }
 });
 
 test('Kiếm Trủng: máy chủ mở phòng đủ quái, hạ hết quái và hộ pháp mới tới boss',()=>{
@@ -108,4 +146,65 @@ test('Mỗi loại Tinh có đúng một nguồn, tỷ lệ và số lượng t�
     assert.deepEqual([odds,counts],[[50,65,80],[4,6,9]]);
     assert.ok(!lootSources[source].guaranteed.some(gift=>gift.id===id));
   }
+});
+
+test('Kiếm Trủng: cây có đất dưới chân, cự kiếm nằm trọn bên vách',()=>{
+  const {props,margin,solid}=landscape();
+  for(const p of props.filter(p=>p.w)){
+    assert.ok(margin[Math.round(p.y/cell)*cols+Math.round(p.x/cell)]>=6,p.kind);
+  }
+  assert.ok(relics.length>=5&&relics.length<=7);
+  for(const [x,y,angle,height,width,reach] of relics){
+    for(let j=-15;j<height+10;j+=2){
+      const radius=j<16?width+16:Math.abs(j-height+80)<44?reach+2:width+5;
+      for(let i=-radius;i<=radius;i+=2){
+        const u=x+i*Math.cos(angle)+j*Math.sin(angle),v=y+i*Math.sin(angle)-j*Math.cos(angle);
+        const k=Math.round(v/cell)*cols+Math.round(u/cell);
+        assert.ok(solid[k]&&margin[k]<6,`${x},${y}`);
+      }
+    }
+  }
+});
+
+test('Kiếm Trủng: tim đường vuông góc bậc và đủ rộng suốt tuyến',()=>{
+  assert.equal(roadRadius,48);
+  for(const [index,plan] of plans.entries())for(const side of plan[8]){
+    if(index===0&&side==='s')continue; // Lối xuất phát ở sân phía nam.
+    const [x,y]=landing(index,side);
+    const ends=paths.flatMap(p=>[[p[0],p[1]],[p.at(-1),p.at(-2)]]);
+    const matches=ends.filter(([[u,v]])=>Math.hypot(x-u,y-v)<=4);
+    assert.equal(matches.length,1,plan.join()+side);
+    const [[,[u,v]]]=matches;
+    const [dx,dy]={e:[1,0],w:[-1,0],n:[0,-1],s:[0,1]}[side];
+    assert.equal(Math.abs((u-x)*dy-(v-y)*dx),0);
+    assert.ok((u-x)*dx+(v-y)*dy>=90);
+  }
+  for(const path of paths)for(let i=1;i<path.length;i++){
+    const [x,y]=path[i-1],[u,v]=path[i],len=Math.hypot(u-x,v-y);
+    for(let d=0;d<len;d+=2)for(let w=-roadRadius;w<=roadRadius;w+=4){
+      assert.ok(canWalk(x+((u-x)*d-(v-y)*w)/len,y+((v-y)*d+(u-x)*w)/len));
+    }
+  }
+});
+
+test('Kiếm Trủng: quét tám cạnh mỗi sân, chỉ mở ở bậc',()=>{
+  plans.forEach(([x,y,w,h,c],index)=>{
+    const corners=[[-w+c,-h],[w-c,-h],[w,-h+c/2],[w,h-c/2],
+      [w-c,h],[-w+c,h],[-w,h-c/2],[-w,-h+c/2]];
+    corners.forEach(([u,v],i)=>{
+      const [a,b]=corners[(i+1)%8],steps=Math.ceil(Math.hypot(a-u,b-v));
+      for(let j=0;j<steps;j++){
+        const px=x+u+(a-u)*j/steps,py=y+v+(b-v)*j/steps;
+        const mouth=flights[index].some(f=>Math.abs((px-f.x)*f.dx+(py-f.y)*f.dy)<=22
+          &&Math.abs((px-f.x)*f.dy-(py-f.y)*f.dx)<=f.half);
+        if(!mouth)assert.ok(!canWalk(px,py),[index,px,py].join());
+      }
+    });
+    for(const f of flights[index])for(let d=-32;d<=f.run+8;d++){
+      assert.ok(canWalk(f.x+d*f.dx,f.y+d*f.dy),[index,f.side,d].join());
+    }
+  });
+  const signs=landscape().props.filter(p=>p.kind==='marker');
+  assert.equal(signs.length,4);
+  for(const p of signs)assert.ok(!onCourt(p.x,p.y)&&!canWalk(p.x,p.y));
 });

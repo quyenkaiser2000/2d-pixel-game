@@ -3,25 +3,34 @@ import {field} from '../tong-mon/terrain-field.js';
 
 /* Kiếm Trủng: thung lũng chôn kiếm. Từ cổng nam lên bi lâm, hai điện canh mộ ở tây và đông, Vạn Kiếm Đài ở cực bắc.
    Máy chủ và máy khách dùng chung lưới này để tính chỗ đi được. */
-export const mapWidth=4800, mapHeight=3840, cell=8, cols=mapWidth/cell+1, rows=mapHeight/cell+1;
-export const spawn=[2400,3496], sealY=1176;
-export const altar={x:2400,y:640,rx:470,ry:292};
-export const pool={x:3896,y:2656,rx:268,ry:142};
+export const mapWidth=7200, mapHeight=5760, cell=8, cols=mapWidth/cell+1, rows=mapHeight/cell+1;
+// Only survey points scale. Keep building dimensions and offsets in world pixels.
+const point=(x,y)=>[x*1.5,y*1.5];
+export const spawn=point(2400,3496), sealY=1176*1.5;
+export const altar={x:3600,y:960,rx:470,ry:292};
+export const pool={x:5844,y:3984,rx:268,ry:142};
 export const ROCK=0, LAND=1, ROAD=2, WATER=3;
 
 export const sites=[
   ['Kiếm Trủng Khẩu',...spawn,430,232],
-  ['Đoạn Kiếm Lộ',2400,2848,560,318],
-  ['Táng Kiếm Cốc',984,2704,712,408],
-  ['Tẩy Kiếm Trì',3840,2704,736,420],
-  ['Vạn Kiếm Bi Lâm',2400,2040,770,408],
-  ['Tây Kiếm Lư',896,1584,498,322],
-  ['Đông Kiếm Mộ',3904,1584,498,322],
-  ['Khóa Kiếm Môn',2400,1344,430,208],
+  ['Đoạn Kiếm Lộ',...point(2400,2848),560,318],
+  ['Táng Kiếm Cốc',...point(984,2704),712,408],
+  ['Tẩy Kiếm Trì',...point(3840,2704),736,420],
+  ['Vạn Kiếm Bi Lâm',...point(2400,2040),770,408],
+  ['Tây Kiếm Lư',...point(896,1584),498,322],
+  ['Đông Kiếm Mộ',...point(3904,1584),498,322],
+  ['Khóa Kiếm Môn',...point(2400,1344),430,208],
   ['Vạn Kiếm Đài',altar.x,altar.y,790,452]
+].map(([name,x,y,w,h])=>[name,x,y,w*1.3,h*1.3]);
+export const [entry,crossing,valley,spring,forest,forge,tomb,lock,summit]=sites;
+export const local=([,x,y],dx=0,dy=0)=>[x+dx,y+dy];
+export const gates=[
+  {x:entry[1],y:entry[2]-166,size:1,sealed:false},
+  // Keep the lintel south of the altar steps. The seal spans the passage behind it.
+  {x:lock[1],y:lock[2]-174,size:1.18,sealed:true}
 ];
 // Điểm dẫn đường của Tẩy Kiếm Trì nằm trên đường phía nam hồ, không ở giữa nước.
-export const markers=sites.map(([name,x,y])=>({name,x,y:name==='Tẩy Kiếm Trì'?2872:y,kind:'site'}));
+export const markers=sites.map(([name,x,y])=>({name,x,y:name==='Tẩy Kiếm Trì'?2872*1.5:y,kind:'site'}));
 export function zoneAt(x,y) {
   let best=Infinity, label;
   for (const [name,u,v] of sites) {
@@ -30,17 +39,94 @@ export function zoneAt(x,y) {
   }
   return label;
 }
-export const paths=[
-  [spawn,[2400,3240],[2352,3050],[2400,2848]],
-  [[2400,2848],[2010,2920],[1600,2830],[1330,2780],[984,2704]],
-  [[984,2704],[800,2380],[720,2060],[896,1800],[896,1584]],
-  [[896,1584],[1300,1690],[1620,1880],[2000,2010],[2400,2040]],
-  [[2400,2848],[2800,2930],[3200,2860],[3500,2850],[3840,2872]],
-  [[3840,2872],[4230,2760],[4180,2420],[4060,2100],[3904,1800],[3904,1584]],
-  [[3904,1584],[3490,1690],[3180,1880],[2800,2010],[2400,2040]],
-  [[2400,2848],[2440,2540],[2370,2280],[2400,2040]],
-  [[2400,2040],[2400,1700],[2400,1344],[2400,1000],[altar.x,altar.y]]
+export const plans=[
+  [...local(entry,0,-71),284,133,81,121,20,'#8adccc','ns'],
+  [...local(crossing),246,137,116,146,0,'#8dc5ce','nsew'],
+  [...local(valley,17),174,96,72,137,0,'#ffc48c','ne'],
+  [...local(forest),303,172,92,208,0,'#8de3d8','nesw'],
+  [...local(forge,0,4),243,162,54,119,35,'#ffad58','es'],
+  [...local(tomb,0,4),242,162,65,125,32,'#c3afff','ws'],
+  [...local(lock,0,-24),252,176,62,134,16,'#79dbf8','ns']
 ];
+export function onCourt(x,y,pad=0){
+  return plans.some(([a,b,w,h,cut])=>{
+    const u=Math.abs(x-a)-w,v=Math.abs(y-b)-h;
+    return u<pad&&v<pad&&u+v*2<3*pad-cut;
+  });
+}
+
+export const roadRadius=48, stairOffset=40, stairRun=37;
+const axes={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
+export const flights=plans.map(([x,y,w,h,,,,,exits])=>Array.from(exits,side=>{
+  const [dx,dy]=axes[side];
+  return {side,dx,dy,x:x+dx*w,y:y+dy*h+(dx?stairOffset:0),half:dx?56:68,run:stairRun};
+}));
+export function landing(index,side){
+  const f=flights[index].find(f=>f.side===side);
+  return [f.x+f.dx*f.run,f.y+f.dy*f.run];
+}
+
+// Sample the octagon and the stair cheeks on the same grid as movement.
+// A cell corner can reach four pixels in both axes across a chamfer.
+function blockCourts(solid){
+  plans.forEach(([cx,cy,w,h,cut],index)=>{
+    const pad=stairRun+cell;
+    for(let y=Math.floor((cy-h-pad)/cell)*cell;y<=cy+h+pad;y+=cell){
+      for(let x=Math.floor((cx-w-pad)/cell)*cell;x<=cx+w+pad;x+=cell){
+        const u=Math.abs(x-cx)-w,v=Math.abs(y-cy)-h;
+        const edge=Math.max(u,v,(u+cut)/2+v);
+        let blocked=edge>=-9&&edge<=(y>cy?18:10);
+        for(const f of flights[index]){
+          const a=x-f.x,b=y-f.y,d=a*f.dx+b*f.dy;
+          if(d< -18||d>f.run+4)continue;
+          const across=Math.abs(a*f.dy-b*f.dx);
+          if(across<=f.half-(d>=f.run-8?4:5))blocked=false;
+          else if(across<=f.half+10)blocked=true;
+        }
+        if(blocked)solid[at(x,y)]=1;
+      }
+    }
+  });
+}
+function approach(index,side){
+  const [x,y]=landing(index,side),[dx,dy]=axes[side];
+  return [[x,y],[x+dx*164,y+dy*164]];
+}
+const arrive=(index,side)=>approach(index,side).reverse();
+export const fork=[markers[3].x,markers[3].y,90];
+const junction=fork.slice(0,2);
+
+// Round each bend once for both paving and collision. Leave at least 100
+// pixels of the normal at either stair before the first curved course.
+function roundRoad(points){
+  const out=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const [x,y]=points[i];
+    const trim=([u,v])=>{
+      const t=Math.min(.38,115/Math.hypot(u-x,v-y));
+      return [(u-x)*t,(v-y)*t];
+    };
+    const [a,b]=trim(points[i-1]),[c,d]=trim(points[i+1]);
+    for(let j=0;j<=6;j++){
+      const t=j/6;
+      out.push([x+a*(1-t)**2+c*t*t,y+b*(1-t)**2+d*t*t]);
+    }
+  }
+  return [...out,points.at(-1)];
+}
+export const paths=[
+  [...approach(0,'n'),...arrive(1,'s')],
+  [...approach(1,'w'),point(1600,2830),...arrive(2,'e')],
+  [...approach(2,'n'),point(800,2380),point(720,2060),...arrive(4,'s')],
+  [...approach(4,'e'),point(1620,1880),...arrive(3,'w')],
+  [...approach(1,'e'),point(3200,2860),junction],
+  [junction,point(4140,2872),point(4230,2760),point(4180,2420),point(4060,2100),...arrive(5,'s')],
+  [...approach(5,'w'),point(3180,1880),...arrive(3,'e')],
+  [...approach(1,'n'),...arrive(3,'s')],
+  [landing(3,'n'),landing(6,'s')],
+  [landing(6,'n'),[altar.x,altar.y+altar.ry]],
+  [junction,[junction[0],pool.y+pool.ry+4]]
+].map(roundRoad);
 
 const at=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
 let cache;
@@ -56,24 +142,25 @@ export function landscape() {
     for (let y=Math.floor((Math.min(ay,ay+dy)-reach)/cell)*cell;y<=Math.max(ay,ay+dy)+reach;y+=cell)
       for (let x=Math.floor((Math.min(ax,ax+dx)-reach)/cell)*cell;x<=Math.max(ax,ax+dx)+reach;x+=cell) {
         if (x<0 || y<0 || x>mapWidth || y>mapHeight) continue;
-        const u=x+(field(x/120,y/90,816)-.5)*64, v=y+(field(x/110,y/84,817)-.5)*52;
-        const t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/length)), k=at(x,y);
-        road[k]=Math.min(road[k],Math.hypot(u-ax-t*dx,(v-ay-t*dy)*1.25));
+        const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/length)), k=at(x,y);
+        road[k]=Math.min(road[k],Math.hypot(x-ax-t*dx,y-ay-t*dy));
       }
   }
   for (let j=0,k=0;j<rows;j++) for (let i=0;i<cols;i++,k++) {
     const x=i*cell, y=j*cell;
+    road[k]=Math.min(road[k],Math.max(0,Math.hypot(x-fork[0],y-fork[1])-fork[2]+roadRadius));
     let m=-900;
     for (const [,u,v,w,h] of sites) {
       const dx=(x-u)/w, dy=(y-v)/h;
       if (Math.abs(dx)<1.5 && Math.abs(dy)<1.7) m=Math.max(m,(1-Math.hypot(dx,dy))*Math.min(w,h));
     }
-    m=Math.max(m,128-road[k]);
+    m=Math.max(m,147-road[k]);
     m+=(field(x/190,y/120,811)-.5)*118+(field(x/52,y/38,812)-.5)*40+(field(x/17,y/13,813)-.5)*12;
     // Vòng ngoài luôn là vách, không có lối ra mép bản đồ.
-    margin[k]=Math.min(m,x-150,mapWidth-150-x,y-150,mapHeight-120-y);
+    margin[k]=Math.min(m,x-225,mapWidth-225-x,y-225,mapHeight-180-y);
     shore[k]=(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+(field(x/41,y/29,815)-.5)*22;
   }
+  blockCourts(solid);
   const props=plant({margin,road,shore,solid});
   // Chỉ giữ phần nối được với cổng vào, để lướt hay tìm mục tiêu không rơi vào ngách kín.
   const queue=new Uint32Array(size), seen=new Uint8Array(size);
@@ -88,11 +175,11 @@ export function landscape() {
 export function kindAt(x,y) {
   if (!(x>=0 && y>=0 && x<=mapWidth && y<=mapHeight)) return ROCK;
   const {margin,road,shore}=landscape(), k=at(x,y);
-  return margin[k]<6?ROCK:shore[k]>=0?WATER:road[k]<50?ROAD:LAND;
+  return margin[k]<6?ROCK:shore[k]>=0?WATER:road[k]<=roadRadius?ROAD:LAND;
 }
 export function canWalk(x,y,open=true) {
   if (!(x>=0 && y>=0 && x<=mapWidth && y<=mapHeight)) return false;
-  if (!open && y<sealY && Math.abs(x-spawn[0])<1010) return false;
+  if (!open && y<sealY && Math.abs(x-spawn[0])<1010*1.5) return false;
   return !landscape().solid[at(x,y)];
 }
 
@@ -103,62 +190,130 @@ export const camps=[
   [2,3190,2880],[3,3560,2470,1],[0,4170,2900],[2,4390,2600],[1,3500,2790,1],[3,4170,2300],
   [0,2110,2200],[1,2720,2180,1],[2,2010,1890,1],[3,2820,1900],[0,2400,1760,1],
   [1,1420,1740],[2,3400,1740]
-];
+].map(([type,x,y,...extra])=>[type,...point(x,y),...extra]);
 export function encounters() {
   const units=[];
   camps.forEach(([type,x,y,guard],pack)=>{
     for (const s of [-1,1]) units.push({rank:'normal',type,x:x+s*46,y:y+s*[14,-18,8][pack%3],pack});
     if (guard) units.push({rank:'elite',type:0,x,y:y-72,pack});
   });
-  [[896,1584],[3904,1584]].forEach(([x,y],i)=>units.push({rank:'mini',type:0,x,y,pack:40+i}));
+  [forge,tomb].forEach(([,x,y],i)=>units.push({rank:'mini',type:0,x,y,pack:40+i}));
   units.push({rank:'boss',type:0,x:altar.x,y:altar.y,pack:50});
   return units;
 }
 
-/* Kiếm, bia, đèn hồn và cổng. solid ghi chân những vật đủ lớn để chắn đường. */
-function plant({margin,road,shore,solid}) {
-  const rng=randomFrom(77120), props=[], units=encounters();
-  const clear=(x,y,r)=>units.every(p=>Math.hypot(p.x-x,(p.y-y)*1.3)>r);
-  function block(x,y,rx,ry) {
-    for (let v=Math.ceil((y-ry)/cell)*cell;v<=y+ry;v+=cell) for (let u=Math.ceil((x-rx)/cell)*cell;u<=x+rx;u+=cell)
-      if (((u-x)/rx)**2+((v-y)/ry)**2<=1) solid[at(u,v)]=1;
+// Radii of the feet, independent of the height of each sprite. The third
+// value cuts corners on the stone bases in the same 2:1 plan as stoneCourse.
+const feet={
+  forge:[163,20.5,29.52,-5],tomb:[150,20.5,29.52,-5],guardian:[55,18,18],
+  split:[31,11,9.92],tablet:[42,11,13.44],marker:[14,6,4.48],
+  great:[35,12,15.4],lamp:[18,8,7.92],stele:[28,10.5,12.32,-1],
+  censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
+};
+export function footprints(p){
+  if(p.kind==='cord')return [];
+  if(p.kind==='gate')return [-1,1].map(s=>[p.x+s*150*p.size,p.y-5*p.size,36*p.size,17.5*p.size,17.28*p.size]);
+  const [w,h,cut=0,dy=0]=p.w?[p.w*.105,p.w*.05]:feet[p.kind], k=p.scale??1;
+  return [[p.x,p.y+dy*k,w*k,h*k,cut*k]];
+}
+
+function plant({margin,road,shore,solid}){
+  const rng=randomFrom(77120),props=[],units=encounters();
+  function add(kind,x,y,extra={}){
+    const p={kind,x:Math.round(x),y:Math.round(y),flip:false,variant:0,...extra};
+    props.push(p);
+    for(const [cx,cy,w,h,cut] of footprints(p)){
+      for(let v=Math.ceil((cy-h)/cell)*cell;v<=cy+h;v+=cell){
+        for(let u=Math.ceil((cx-w)/cell)*cell;u<=cx+w;u+=cell){
+          const dx=Math.abs(u-cx),dy=Math.abs(v-cy);
+          if(cut?dx<=w&&dy<=h&&dx+2*dy<=w+2*h-cut:(dx/w)**2+(dy/h)**2<=1)solid[at(u,v)]=1;
+        }
+      }
+      solid[at(cx,cy)]=1;
+    }
   }
-  const add=(kind,x,y,size,extra)=>{ const p={kind,x:Math.round(x),y:Math.round(y),size,flip:rng()<.5,variant:Math.floor(rng()*24),...extra}; props.push(p); return p; };
-  // Hai cổng kiếm bắt chéo: cổng vào và Khóa Kiếm Môn.
-  for (const y of [3330,sealY+16]) {
-    add('gate',spawn[0],y,y>2000?1:1.18,{flip:false});
-    for (const s of [-1,1]) block(spawn[0]+s*(y>2000?150:178),y-4,34,18);
+  for(const gate of gates)add('gate',gate.x,gate.y,gate);
+  add('forge',...local(forge,0,-203));
+  add('tomb',...local(tomb,0,-203));
+  for(const d of [-1,1]){
+    const place=(site,kind,x,y,scale=1,variant=0)=>add(kind,...local(site,d*x,y),{scale,variant,flip:d>0});
+    place(entry,'guardian',320,-49,.86);
+    place(entry,'lamp',315,53);
+    place(crossing,'split',308,-148,.82);
+    place(crossing,'lamp',142,-165);
+    place(forest,'tablet',145,-210,1.05,d<0?3:1);
+    place(forest,'tablet',281,-195,.94,d<0?0:2);
+    place(forest,'cord',213,-194);
+    place(forest,'tablet',373,238,.75,d<0?1:3);
+    place(forest,'tablet',350,-143,.8,d<0?2:0);
+    place(forest,'tablet',509,-98,.62,d<0?3:2);
+    place(forest,'lamp',280,183);
+    place(lock,'lamp',283,-99);
+    place(lock,'lamp',184,183);
+    for(const site of [forge,tomb]){
+      place(site,'lamp',179,193);
+      place(site,'censer',280,-151);
+    }
+    place(valley,'lamp',153,-145);
+    place(spring,'lamp',370,-12);
+    place(summit,'lamp',533,-159);
+    place(summit,'lamp',304,318);
+    for(const index of [1,3]){
+      const [x,y]=landing(index,d<0?'w':'e');
+      const label=index===1?(d<0?'← Táng Kiếm Cốc':'Tẩy Kiếm Trì →'):(d<0?'← Tây Kiếm Lư':'Đông Kiếm Mộ →');
+      add('marker',x+d*65,y-113,{label});
+    }
   }
-  for (const [x,y,flip] of [[896,1410,false],[3904,1410,true]]) { add(flip?'tomb':'forge',x,y,1,{flip:false}); block(x,y-26,128,44); }
-  // Mười hai cự kiếm quanh Vạn Kiếm Đài.
-  for (let i=0;i<12;i++) {
-    const a=(i+.5)*Math.PI/6, x=altar.x+Math.cos(a)*(altar.rx+96), y=altar.y+Math.sin(a)*(altar.ry+62);
-    if (Math.abs(x-altar.x)<190 && y>altar.y) continue;
-    add('great',x,y,1.05+.2*(i%2),{variant:i});
-    block(x,y,30,15);
+  for(let i=0;i<12;i++){
+    const a=(i+.5)*Math.PI/6,dx=Math.cos(a)*(altar.rx+156),dy=Math.sin(a)*(altar.ry+112);
+    if(Math.abs(dx)<190&&dy>0)continue;
+    add('great',...local(summit,dx,dy),{variant:i});
   }
-  for (const [x,y] of [[2250,3430],[2550,3430],[2270,2700],[2540,2690],[2216,1980],[2584,1980],[2272,1490],[2528,1490],[2272,1290],[2528,1290],
-    [740,1660],[1052,1660],[3748,1660],[4060,1660],[1180,2660],[800,2560],[3620,2620],[4190,2700],[2010,560],[2790,560],[2130,890],[2670,890]]) {
-    add('lamp',x,y,1);
-    block(x,y,13,8);
+
+  // Groves are anchored to their own clearing, never to the viewport.
+  function grove(site,kind,points){
+    points.forEach(([dx,dy,w],i)=>{
+      const [x,y]=local(site,dx,dy);
+      add(kind,x,y,{w,size:w,planY:y,variant:i%3,flip:!!(i%2)});
+    });
   }
-  const wide=(x,y,r)=>[[r,0],[-r,0],[0,r*.6],[0,-r*.6]].every(([u,v])=>margin[at(x+u,y+v)]>10);
-  const crowded=(x,y,r)=>props.some(p=>Math.abs(p.x-x)<r && Math.abs(p.y-y)<r*.7);
-  const dry=(x,y,r)=>shore[at(x,y)]<-r;
-  const court=(x,y)=>((x-altar.x)/(altar.rx+36))**2+((y-altar.y)/(altar.ry+30))**2<1;
-  function scatter(kind,count,{gap,off,edge=0,guard=96,size,foot}) {
-    for (let n=0,tries=0;n<count && tries<count*60;tries++) {
-      const x=Math.round(rng()*(mapWidth-400)+200), y=Math.round(rng()*(mapHeight-400)+230), k=at(x,y);
-      if (margin[k]<18+edge || road[k]<off || court(x,y) || !dry(x,y,26) || !wide(x,y,foot?foot[0]+14:10) || !clear(x,y,guard) || crowded(x,y,gap)) continue;
-      add(kind,x,y,size());
-      if (foot) block(x,y,...foot);
+  grove(entry,'ember',[[-404,-100,194],[411,-94,224],[-388,138,160],[390,147,156]]);
+  grove(forge,'ember',[[-389,-114,203],[394,-87,225],[383,285,161],[-289,258,159]]);
+  grove(tomb,'maple',[[-401,-85,212],[380,-113,199],[-376,280,174],[281,255,162]]);
+  grove(crossing,'pine',[[-282,322,177],[274,315,195],[-388,-141,189],[384,-141,190],[356,265,156],[-470,240,128],[-610,-113,145]]);
+  grove(forest,'pine',[[-442,-254,204],[447,-267,187],[-610,290,155],[621,293,169],[-722,-285,140],[-795,78,154],[640,-305,169],[795,89,142]]);
+  grove(valley,'ember',[[-390,-65,156],[323,280,172],[528,-87,138],[621,291,177]]);
+  grove(valley,'dead',[[-576,-278,185],[-224,-208,185],[563,-221,194],[-298,277,166],[-335,-393,169],[-679,126,161],[706,-147,171]]);
+  grove(spring,'pine',[[-573,-274,160],[452,395,156],[301,-364,155],[675,-190,173]]);
+  grove(spring,'maple',[[116,-431,147],[657,-292,147],[-146,-380,180],[-481,-43,136],[-574,358,171],[-756,-72,171]]);
+  grove(lock,'pine',[[-395,-41,213],[395,-41,197],[-324,131,151],[324,131,146]]);
+  grove(summit,'pine',[[-752,122,190],[750,122,202],[-658,-309,158],[658,-309,174]]);
+
+  // Cap the number of relics independently of the new map area.
+  // Reserve the silhouette above tall pieces as well as the ground at their feet.
+  const clearance={gate:[340,390],great:[72,210],cairn:[105,145],tablet:[66,175],stele:[51,92]};
+  function crowded(x,y,gap){
+    return props.some(p=>{
+      const [width,height]=clearance[p.kind]??[0,0];
+      return Math.abs(p.x-x)<Math.max(gap,p.w*.8||0,width)
+        && Math.abs(p.y-y)<Math.max(gap*.8,p.w||0,p.y>y?height:0);
+    });
+  }
+  function scatter(kind,count,gap,off,guard){
+    for(let n=0,tries=0;n<count&&tries<count*300;tries++){
+      const x=Math.round(rng()*(mapWidth-400)+200),y=Math.round(rng()*(mapHeight-400)+200),k=at(x,y);
+      if(margin[k]<off*.6||road[k]<Math.max(off,roadRadius+46+feet[kind][0])||shore[k]>-off||onCourt(x,y,off+20))continue;
+      if(Math.hypot((x-altar.x)/760,(y-altar.y)/540)<1||Math.hypot((x-pool.x)/459,(y-pool.y)/350)<1)continue;
+      if([forge,tomb].some(([,u,v])=>Math.abs(x-u)<306&&y<v-145&&y>v-556))continue;
+      if(units.some(p=>Math.hypot(p.x-x,(p.y-y)*1.25)<guard))continue;
+      if(crowded(x,y,gap))continue;
+      add(kind,x,y,{flip:rng()<.5,variant:Math.floor(rng()*24)});
       n++;
     }
   }
-  scatter('great',26,{gap:230,off:120,guard:140,size:()=>.8+rng()*.5,foot:[28,14]});
-  scatter('cairn',26,{gap:190,off:112,guard:140,size:()=>.85+rng()*.4,foot:[50,20]});
-  scatter('stele',46,{gap:120,off:84,guard:110,size:()=>.85+rng()*.35,foot:[22,10]});
-  scatter('sword',430,{gap:34,off:58,guard:60,size:()=>.75+rng()*.65});
-  props.sort((a,b)=>a.y-b.y);
-  return props;
+  scatter('great',26,198,125,181);
+  scatter('cairn',26,165,125,160);
+  scatter('stele',42,111,92,101);
+  scatter('sword',150,72,79,103);
+  return props.sort((a,b)=>a.y-b.y);
 }

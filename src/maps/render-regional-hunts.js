@@ -1,3 +1,4 @@
+import {guardAura} from './kiem-trung/relics.js';
 import {createHuntReactions,huntFlash,huntRecoil} from './hunt-reactions.js';
 import {drawImpact,drawImpactDust} from '../effects/impact-art.js';
 import {bossPoses,bossFallMs} from './boss-poses.js';
@@ -70,10 +71,10 @@ const palaceFrames={
 // Khung do scripts/bake-sword-tomb.py in ra.
 const tombFrames={
   'tan-kiem-linh':[0,0,144,182],'thiet-thi':[148,0,194,198],'kiem-giap-trung':[346,0,214,140],
-  'kiem-vu-nha':[564,0,196,170],'kiem-no':[764,0,256,238],'thu-mo-tuong':[1024,0,512,426]
+  'kiem-vu-nha':[564,0,196,170],'kiem-no':[764,68,256,170],'thu-mo-tuong':[1024,0,512,426]
 };
 // Boss vẽ theo dải: phần thân trong khung đầu của dáng đứng, dùng để tính tỉ lệ và vẽ tạm khi dải khác chưa tải.
-const poseBodies={'kiem-trung':['kiem-trung/boss/kiem-khoi-dung',[62,56,404,368]],'sa-mac':['sa-mac/boss/thach-quan-dung',[144,92,258,336]]};
+const poseBodies={'kiem-trung':['kiem-trung/boss/kiem-khoi-tinh',[34,56,428,368]],'sa-mac':['sa-mac/boss/thach-quan-dung',[144,92,258,336]]};
 // The second row of the original trial boss sheet is Ma Viên.
 const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
 const hardColors={
@@ -135,7 +136,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         sheet.src=new URL('../../assets/maps/thien-loi/loi-long.webp',import.meta.url).href;
         images.set('loi-long',sheet);
       }
-      const poses=boss && bossPoses[species.area];
+      // Kiếm Trủng dùng một khung 560×460 cho mọi trạng thái, không tải dải động tác cũ.
+      const poses=boss && !tomb && bossPoses[species.area];
       if(poses)poses.load(images);
       const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
@@ -208,6 +210,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         // Lóe bằng cách vẽ chồng thân một lớp cộng sáng: nhẹ hơn bộ lọc và chạy được trên iPhone.
         const bright=struck ? huntFlash(struck,hitAge)*(dragon ? .5 : 1) : hunt.flash ? .35 : 0;
         const tint=[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
+        if(tomb)guardAura(ctx,species,size,hunt,reduced?0:now/1000);
         const body=()=>{
           ctx.imageSmoothingEnabled=false;
           if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
@@ -248,7 +251,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
               const [hx,hy]=project(hero.x,hero.y);
               if(Math.abs(hx-x)<w*.55 && hy-y>-h)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
             }
-            const [name,column]=poses.at(hunt,attack,gait.run,now,reduced), sheet=images.get(name);
+            const [name,column]=tomb?[atlas,0]:poses.at(hunt,attack,gait.run,now,reduced), sheet=images.get(name);
             if(sheet?.naturalWidth)paintBody(ctx,sheet,[column*560,0,560,460,
               -Math.round(280*unit),2-Math.round(420*unit),Math.round(560*unit),Math.round(460*unit)],overlap);
             else paintBody(ctx,image,[...frame,-Math.round(w/2),2-h,w,h],overlap);

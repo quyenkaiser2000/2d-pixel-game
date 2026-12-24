@@ -1,4 +1,5 @@
 import {activeArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
+import {drawIceWard,loadIceMirrorArt,mirrorId} from './ice-mirror-fx.js';
 import {createTreasureArt,ease,span} from './treasure-art.js';
 
 /* Huyền Kim Chung. Hình vẽ tay trong assets/effects/phap-bao: thân chuông, hoa văn khắc dần, chuông ánh sáng, vỡ, sóng âm.
@@ -68,20 +69,22 @@ export function trackBellWard(hero,now) {
   return ward;
 }
 
-// Gọi hai lần, trước và sau khi vẽ người. Gốc toạ độ x, y ở chân nhân vật.
+// Khiên của Huyền Kim Chung và Băng Tâm Kính. Gọi hai lần, trước và sau khi vẽ người. Gốc toạ độ x, y ở chân nhân vật.
 export function drawBellWard(g,hero,x,y,now,reduced,front) {
   const treasure=activeArtifact(hero.player?.equipment);
-  if (treasure?.id!==bellId) { hero.wardFx=undefined; return; }
-  loadBellArt();
+  const ice=treasure?.id===mirrorId;
+  if (!ice && treasure?.id!==bellId) { hero.wardFx=undefined; return; }
+  if (ice) loadIceMirrorArt(); else loadBellArt();
   const ward=trackBellWard(hero,now), held=now-ward.since, gone=now-ward.end;
   const active=ward.amount>0;
-  if (!active && !(gone<.8)) return;
+  if (!active && !(gone<.8) || ice && !front) return;
   const scale=bellScale(treasure.level), beat=reduced ? 0 : Math.floor(now*9)%8;
   g.save();
   g.translate(x,y);
   g.scale(scale,scale);
   g.imageSmoothingEnabled=false;
-  if (active) {
+  if (ice) drawIceWard(g,ward,now,{reduced,held,gone,seconds:shieldSeconds});
+  else if (active) {
     // Sắp hết giờ thì nhấp nháy.
     const waning=reduced ? 0 : span(held,shieldSeconds-.9,shieldSeconds-.6)*(.35+.35*Math.sin(now*22));
     const hit=reduced ? 1 : span(now-ward.hit,0,.26), swell=size*(1+.05*(1-hit));

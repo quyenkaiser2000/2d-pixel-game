@@ -16,12 +16,15 @@ const blades = [
   ['bac-minh',  'tide',    24, '15205d', '2550dd', 'c2fbff', '54ffe1'],
   ['van-truc',  'bamboo',  22, '134238', '6cbb34', 'f4ffc1', 'baff53'],
   ['tu-dien',   'storm',   23, '352068', '8b55f9', 'f4eaff', '56faff'],
-  ['nhat-luan', 'sun',     24, '882528', 'ff8427', 'fffcec', 'fff47b']
+  ['nhat-luan', 'sun',     24, '882528', 'ff8427', 'fffcec', 'fff47b'],
+  ['loi-tieu',  'thunder', 24, '14195c', '3d6bff', 'eaf6ff', 'ffd84a', 'huyen'],
+  ['tang-kiem', 'tomb',    24, '1d2630', '71818f', 'f1fffb', '3ff0c8', 'huyen'],
+  ['hon-nguyen','origin',  24, '4b3a7e', 'cbb9ff', 'ffffff', 'fff2b8', 'huyen']
 ];
 
 const rgb = hex => hex.match(/../g).map(pair => Number.parseInt(pair,16));
-export const swordVisuals = Object.fromEntries(blades.map(([id, motif, bladeLength, dark, mid, edge, gem]) =>
-  [`hoang-${id}-weapon`, {
+export const swordVisuals = Object.fromEntries(blades.map(([id, motif, bladeLength, dark, mid, edge, gem, rank='hoang']) =>
+  [`${rank}-${id}-weapon`, {
     motif, grip:[14.5,49.5], tip:[59.5,4.5], portraitAngle:166, bladeLength,
     bladeColors:[dark,mid,edge].map(rgb), light:'#'+gem, enamel:'#'+mid
   }]

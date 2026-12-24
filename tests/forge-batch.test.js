@@ -147,3 +147,36 @@ test('Chế hàng loạt dừng khi hết Băng Tàm Ti, không tự bỏ bảo 
   assert.equal(player.equipment.materials.fang,6);
   assert.equal(player.equipment.materials['bang-tam-ti'],0);
 });
+
+test('Máy chủ trừ Tinh trong kho Đan Phòng khi rèn Hỗn Nguyên và gửi lại số còn', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-huyen-'));
+  const cores = {'tinh-kim':2, 'tinh-moc':2, 'tinh-thuy':2, 'tinh-hoa':2, 'tinh-tho':2};
+  const seeded = await seedLegacyAccounts(folder, [{username:'ren_huyen', progress:{tier:'truc-co-7',
+    spiritRoots:{awakened:true, rootIds:['kim'], primaryId:'kim'},
+    equipment:{materials:{'loi-van-thiet':6, 'tang-kiem-thiet':6}},
+    cultivation:{initiation:{learned:true, practiced:true, element:'dao-co', rootProgress:{'dao-co':1}, alchemy:{materials:cores}}}}}]);
+  const api = await createAccountApi(join(folder, 'game.sqlite'), seeded.file, {databaseUrl:null});
+  const server = createServer((req, res) => api(req, res, req.url));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    api.close();
+    await rm(folder, {recursive:true, force:true});
+  });
+  const forge = async (revision, roll) => {
+    const mock = t.mock.method(Math, 'random', () => roll);
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/forge`, {method:'POST',
+      headers:{'Content-Type':'application/json', Cookie:seeded.cookies.ren_huyen},
+      body:JSON.stringify({revision, recipeId:'huyen-hon-nguyen-weapon', mode:'forge'})});
+    mock.mock.restore();
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const first = await forge(1, 0);
+  assert.equal(first.result.item.setId, 'hon-nguyen');
+  for (const id of Object.keys(cores)) assert.equal(first.medicine[id], 1, id);
+  const second = await forge(first.revision, .999);
+  assert.equal(second.result.status, 'failure');
+  for (const id of Object.keys(cores)) assert.equal(second.medicine[id], 1, id);
+  assert.equal(second.equipment.materials['loi-van-thiet'], 1);
+});

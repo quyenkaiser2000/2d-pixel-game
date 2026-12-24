@@ -92,7 +92,7 @@ export const equipmentMaterialDrops = Object.freeze({
   'nguyet-anh-chu':Object.freeze({moon:1})
 });
 
-const hoangSets = [
+const setDefinitions = [
   {id:'tung-moc', name:'Tùng Mộc', bonuses:[{maxHp:6}, {defense:3}, {attack:1}], stats:{
     weapon:{attack:2}, armor:{maxHp:8, defense:2}, bracers:{defense:3},
     boots:{maxStamina:20}, ring:{attack:1}, pendant:{maxHp:4, maxQi:6}
@@ -111,6 +111,7 @@ const hoangSets = [
   }}
 ];
 
+// `grade` là phẩm gốc mà các số dưới đây được viết theo. `rank` bỏ trống là Hoàng cấp.
 const regionalSets = [
   {id:'suong-liep',name:'Sương Liệp',grade:0,tier:'luyen-khi-3',material:'da-suong-bi',attack:3,hp:16,defense:4,stamina:20,qi:5},
   {id:'lien-vu',name:'Liên Vụ',grade:1,tier:'luyen-khi-4',material:'vu-lan',attack:5,hp:23,defense:4,stamina:15,qi:17},
@@ -121,12 +122,33 @@ const regionalSets = [
   {id:'bac-minh',name:'Bắc Minh',grade:3,tier:'truc-co-1',material:'vay-con-to',attack:18,hp:106,defense:8,stamina:35,qi:34,dropOnly:true},
   {id:'van-truc',name:'Vân Trúc',grade:1,tier:'luyen-khi-5',material:'tung-moc-tam',attack:5,hp:19,defense:3,stamina:32,qi:18},
   {id:'tu-dien',name:'Tử Điện',grade:2,tier:'luyen-khi-8',material:'trieu-ngoc',attack:11,hp:41,defense:5,stamina:18,qi:30},
-  {id:'nhat-luan',name:'Nhật Luân',grade:3,tier:'truc-co-1',material:'hai-linh-chau',attack:20,hp:96,defense:7,stamina:25,qi:42}
+  {id:'nhat-luan',name:'Nhật Luân',grade:3,tier:'truc-co-1',material:'hai-linh-chau',attack:20,hp:96,defense:7,stamina:25,qi:42},
+  // Huyền cấp: mỗi bộ mở ở một chặng Trúc Cơ. Cùng phẩm, bộ sau đã +7 vẫn hơn bộ trước +10.
+  {id:'loi-tieu',name:'Lôi Tiêu',rank:'huyen',grade:3,tier:'truc-co-1',attack:25,hp:150,defense:12,stamina:32,qi:36},
+  {id:'tang-kiem',name:'Táng Kiếm',rank:'huyen',grade:3,tier:'truc-co-4',attack:34,hp:202,defense:17,stamina:36,qi:46},
+  {id:'hon-nguyen',name:'Hỗn Nguyên',rank:'huyen',grade:3,tier:'truc-co-7',attack:46,hp:277,defense:23,stamina:42,qi:62}
 ];
+
+// Công thức Huyền cấp: `rare` giữ nguyên khi rèn hỏng, `other` mất một nửa như đồ Hoàng cấp.
+// Vũ khí và pháp y cần nhiều hơn bốn món còn lại.
+const huyenRecipes = {
+  'loi-tieu':{
+    main:{rare:{'loi-van-thiet':4}, other:{'trieu-ngoc':2, 'hai-linh-chau':1}},
+    side:{rare:{'loi-van-thiet':2}, other:{'trieu-ngoc':1, 'xich-sa-thach':2}}
+  },
+  'tang-kiem':{
+    main:{rare:{'tang-kiem-thiet':5}, other:{'hac-dieu-thach':3, 'hoa-tinh':3}},
+    side:{rare:{'tang-kiem-thiet':3}, other:{'hac-dieu-thach':2, 'hoa-tinh':2}}
+  },
+  'hon-nguyen':{
+    main:{rare:{'alchemy:tinh-kim':1, 'alchemy:tinh-moc':1, 'alchemy:tinh-thuy':1, 'alchemy:tinh-hoa':1, 'alchemy:tinh-tho':1}, other:{'loi-van-thiet':3, 'tang-kiem-thiet':3}},
+    side:{rare:{'alchemy:tinh-kim':1, 'alchemy:tinh-moc':1, 'alchemy:tinh-thuy':1, 'alchemy:tinh-hoa':1, 'alchemy:tinh-tho':1}, other:{'loi-van-thiet':1, 'tang-kiem-thiet':1}}
+  }
+};
 
 for (const set of regionalSets) {
   const {attack,hp,defense,stamina,qi}=set;
-  hoangSets.push({...set,bonuses:[{maxHp:Math.round(hp/4)},{maxStamina:6,defense:2},{attack:Math.round(attack/3),maxQi:Math.round(qi/3)}],
+  setDefinitions.push({...set,bonuses:[{maxHp:Math.round(hp/4)},{maxStamina:6,defense:2},{attack:Math.round(attack/3),maxQi:Math.round(qi/3)}],
     stats:{
       weapon:{attack},armor:{maxHp:hp,defense},bracers:{defense:defense+1},boots:{maxStamina:stamina},
       ring:{attack:Math.ceil(attack/3)},pendant:{maxHp:Math.round(hp/2),maxQi:qi}
@@ -139,8 +161,8 @@ function scaleStats(stats, grade, nativeGrade) {
     [id, roundEquipmentStat(value * ratio)])));
 }
 
-const setsById = new Map(hoangSets.map(({id, name, bonuses}, nativeIndex) => {
-  const nativeGrade = grades[hoangSets[nativeIndex].grade ?? nativeIndex];
+const setsById = new Map(setDefinitions.map(({id, name, grade, bonuses}, nativeIndex) => {
+  const nativeGrade = grades[grade ?? nativeIndex];
   return [id, Object.freeze({
     id, name,
     bonuses:Object.freeze(bonuses.map((stats, index) => Object.freeze({
@@ -165,47 +187,59 @@ function recipeForSlot(slot, setIndex, setMaterial) {
   return Object.freeze(recipe);
 }
 
-const hoang = equipmentLadder[0];
-const hoangBlueprints = hoangSets.flatMap((set, setIndex) => {
-  const nativeGrade = hoang.grades[set.grade ?? setIndex];
+function hoangRecipe(set, setIndex, slot) {
+  const recipeMaterials=set.id==='suong-liep'
+    ? Object.freeze({'da-suong-bi':slot==='weapon' || slot==='armor'?4:3})
+    : recipeForSlot(slot,set.grade??setIndex,set.material);
+  const extras={
+    'van-truc':{'truc-bi':3},
+    'tu-dien':{'xich-sa-thach':2},
+    'nhat-luan':{'hoa-tinh':4},
+    'tran-sa':{ 'sa-thiet':2 },
+    'xich-lo':slot==='armor'?{'hoa-toi-thach':1,'giap-xich-nham':1}:
+      {'hoa-toi-thach':1,'hac-dieu-thach':1}
+  };
+  return {
+    recipe:extras[set.id]?Object.freeze({...recipeMaterials,...extras[set.id]}):recipeMaterials,
+    rareMaterials:Object.freeze(set.material?[set.material]:[])
+  };
+}
+
+function huyenRecipe(set, setIndex, slot) {
+  const {rare,other}=huyenRecipes[set.id][slot==='weapon'||slot==='armor'?'main':'side'];
+  return {recipe:Object.freeze({...rare,...other}),rareMaterials:Object.freeze(Object.keys(rare))};
+}
+
+const blueprints = setDefinitions.flatMap((set, setIndex) => {
+  const rank = equipmentLadder.find(({id}) => id === (set.rank ?? 'hoang'));
+  const nativeGrade = rank.grades[set.grade ?? setIndex];
   return equipmentSlots.map(({id:slot, label}) => {
-    const id = `${hoang.id}-${set.id}-${slot}`;
+    const id = `${rank.id}-${set.id}-${slot}`;
     const name = `${slot === 'weapon' ? 'Kiếm' : label} ${set.name}`;
-    const visualId = set.tier ? id : `${hoang.id}-${nativeGrade.id}-${slot}`;
-    const variants = hoang.grades.map(grade => Object.freeze({
-      id:grade === nativeGrade ? visualId : `${hoang.id}-${set.id}-${grade.id}-${slot}`,
+    const visualId = set.tier ? id : `${rank.id}-${nativeGrade.id}-${slot}`;
+    const variants = rank.grades.map(grade => Object.freeze({
+      id:grade === nativeGrade ? visualId : `${rank.id}-${set.id}-${grade.id}-${slot}`,
       visualId,
       blueprintId:id, minimumTier:set.tier,
-      name, slot, rankId:hoang.id, gradeId:grade.id, setId:set.id,
-      qualityLabel:`${hoang.label} cấp · ${grade.label}`,
+      name, slot, rankId:rank.id, gradeId:grade.id, setId:set.id,
+      qualityLabel:`${rank.label} cấp · ${grade.label}`,
       stats:scaleStats(set.stats[slot], grade, nativeGrade)
     }));
-    const recipeMaterials=set.id==='suong-liep'
-      ? Object.freeze({'da-suong-bi':slot==='weapon' || slot==='armor'?4:3})
-      : recipeForSlot(slot,set.grade??setIndex,set.material);
-    const extras={
-      'van-truc':{'truc-bi':3},
-      'tu-dien':{'xich-sa-thach':2},
-      'nhat-luan':{'hoa-tinh':4},
-      'tran-sa':{ 'sa-thiet':2 },
-      'xich-lo':slot==='armor'?{'hoa-toi-thach':1,'giap-xich-nham':1}:
-        {'hoa-toi-thach':1,'hac-dieu-thach':1}
-    };
     const sourceItem = variants[2];
     const refinedItem = variants[3];
     const recipe = Object.freeze({
-      id, name, visualId, slot, rankId:hoang.id, setId:set.id, setLabel:set.name,
-      nativeGradeId:nativeGrade.id, minimumTier:set.tier, dropOnly:set.dropOnly, rareMaterial:set.material,
-      recipe:extras[set.id]?Object.freeze({...recipeMaterials,...extras[set.id]}):recipeMaterials,
+      id, name, visualId, slot, rankId:rank.id, setId:set.id, setLabel:set.name,
+      nativeGradeId:nativeGrade.id, minimumTier:set.tier, dropOnly:set.dropOnly,
+      ...(set.rank==='huyen'?huyenRecipe:hoangRecipe)(set,setIndex,slot),
       outcomes:Object.freeze(variants.slice(0, 3)), sourceItem, refinedItem
     });
     return {recipe, variants};
   });
 });
-export const forgeRecipes = Object.freeze(hoangBlueprints.map(({recipe}) => recipe).filter(recipe=>!recipe.dropOnly));
-export const equipmentItems = Object.freeze(hoangBlueprints.flatMap(({variants}) => variants));
+export const forgeRecipes = Object.freeze(blueprints.map(({recipe}) => recipe).filter(recipe=>!recipe.dropOnly));
+export const equipmentItems = Object.freeze(blueprints.flatMap(({variants}) => variants));
 const itemsById = new Map(equipmentItems.map(item => [item.id, item]));
-const forgeRecipesById = new Map(hoangBlueprints.map(({recipe}) => [recipe.id, recipe]));
+const forgeRecipesById = new Map(blueprints.map(({recipe}) => [recipe.id, recipe]));
 
 export function getForgeRecipe(id) {
   return forgeRecipesById.get(id);

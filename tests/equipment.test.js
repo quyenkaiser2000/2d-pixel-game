@@ -28,7 +28,7 @@ function grantTestItem(player, id) {
   player.equipment.inventory.push(id);
 }
 
-test('Hoàng cấp có 72 công thức và 336 biến thể, giữ nguyên ID của bốn bộ ban đầu', () => {
+test('72 công thức Hoàng cấp và 18 công thức Huyền cấp, giữ nguyên ID của bốn bộ ban đầu', () => {
   const {equipment} = createPlayer();
   assert.deepEqual(equipmentLadder.map(rank => rank.id), ['hoang', 'huyen', 'dia', 'thien']);
   for (const rank of equipmentLadder) {
@@ -37,8 +37,11 @@ test('Hoàng cấp có 72 công thức và 336 biến thể, giữ nguyên ID c�
   assert.equal(equipmentSlots.length, 6);
   assert.deepEqual(equipment.inventory, []);
   for (const {id} of equipmentMaterials) assert.equal(equipment.materials[id], 0);
-  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 72);
-  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 336);
+  const byRank = rank => entry => entry.rankId === rank;
+  assert.equal(new Set(forgeRecipes.filter(byRank('hoang')).map(recipe => recipe.id)).size, 72);
+  assert.equal(new Set(forgeRecipes.filter(byRank('huyen')).map(recipe => recipe.id)).size, 18);
+  assert.equal(new Set(equipmentItems.filter(byRank('hoang')).map(item => item.id)).size, 336);
+  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 408);
 
   for (const {id:slot} of equipmentSlots) {
     hoangSets.forEach((setId, index) => {
@@ -66,7 +69,7 @@ test('Hoàng cấp có 72 công thức và 336 biến thể, giữ nguyên ID c�
 
 test('Đồ vùng dùng hình đúng bộ và ô, kể cả bản sao và đồ rơi', () => {
   for (const item of equipmentItems.filter(item => item.minimumTier)) {
-    const visualId = `hoang-${item.setId}-${item.slot}`;
+    const visualId = `${item.rankId}-${item.setId}-${item.slot}`;
     assert.equal(item.visualId, visualId);
     assert.equal(getEquipmentItem(item.id + '#2').visualId, visualId);
     assert.equal(getForgeRecipe(item.blueprintId).visualId, visualId);
@@ -86,7 +89,7 @@ for (const [setId, tierId, rare, extra] of [
     for (const {id:slot} of equipmentSlots) {
       const recipe = getForgeRecipe(`hoang-${setId}-${slot}`);
       assert.ok(forgeRecipes.includes(recipe));
-      assert.equal(recipe.rareMaterial, rare);
+      assert.deepEqual(recipe.rareMaterials, [rare]);
       assert.ok(recipe.recipe[rare] && recipe.recipe[extra]);
       for (const key of Object.keys(recipe.recipe)) {
         assert.ok(equipmentMaterials.some(m => m.id === key && m.available), key);
@@ -565,4 +568,92 @@ test('Mỗi mốc 2, 4 và 6 lấy phẩm của món thứ N cao nhất cùng b�
   assert.ok(preview.stats.defense > player.stats.defense);
   assert.ok(preview.stats.attack > player.stats.attack);
   assert.equal(milestones(player.equipment.equipped)[1].gradeId, 'trung');
+});
+
+const huyenSets = [['loi-tieu','truc-co-1'],['tang-kiem','truc-co-4'],['hon-nguyen','truc-co-7']];
+const tierById = id => cultivationTiers.find(tier => tier.id === id);
+// Kho rèn và kho Đan Phòng là hai chỗ khác nhau; công thức ghi `alchemy:` cho món ở Đan Phòng.
+function stockRecipe(player, recipe) {
+  for (const [id, amount] of Object.entries(recipe)) {
+    if (id.startsWith('alchemy:')) player.cultivation.initiation.alchemy.materials[id.slice(8)] += amount;
+    else addCraftMaterials(player.equipment, {[id]:amount});
+  }
+}
+const medicineOf = player => player.cultivation.initiation.alchemy.materials;
+
+test('Ba bộ Huyền cấp chỉ rèn và mặc được từ đúng tầng Trúc Cơ', () => {
+  for (const [setId, tierId] of huyenSets) {
+    const index = cultivationTiers.findIndex(tier => tier.id === tierId);
+    const early = createHero(cultivationTiers[index - 1]), hero = createHero(cultivationTiers[index]);
+    for (const {id:slot} of equipmentSlots) {
+      const recipe = getForgeRecipe(`huyen-${setId}-${slot}`);
+      assert.ok(forgeRecipes.includes(recipe));
+      stockRecipe(early.player, recipe.recipe);
+      assert.equal(craftEquipment(early.player, recipe.id, successfulRoll), null, `${setId} rèn sớm`);
+      grantTestItem(early.player, recipe.refinedItem.id);
+      assert.equal(applyEquipment(early, slot, recipe.refinedItem.id), false, `${setId} mặc sớm`);
+
+      stockRecipe(hero.player, recipe.recipe);
+      const {item} = craftEquipment(hero.player, recipe.id, {roll:() => 0, qualityRoll:() => .99});
+      assert.equal(item.qualityLabel, 'Huyền cấp · Thượng phẩm');
+      assert.ok(applyEquipment(hero, slot, item.id));
+      for (const id of Object.keys(recipe.recipe)) {
+        const left = id.startsWith('alchemy:') ? medicineOf(hero.player)[id.slice(8)] : hero.player.equipment.materials[id];
+        assert.equal(left, 0, id);
+      }
+    }
+    const {player:restored} = restorePlayer(snapshotPlayer(hero.player));
+    assert.deepEqual(restored.equipment.equipped, hero.player.equipment.equipped);
+    assert.deepEqual(restored.stats, hero.player.stats);
+  }
+});
+
+test('Cùng phẩm, bộ mở sau đã +7 vẫn hơn bộ mở trước +10', () => {
+  const total = (rank, setId, level, grade = 'cuc') => {
+    const equipped = {}, enhancements = {};
+    for (const {id:slot} of equipmentSlots) {
+      const recipe = getForgeRecipe(`${rank}-${setId}-${slot}`);
+      const item = [...recipe.outcomes, recipe.refinedItem].find(({gradeId}) => gradeId === grade);
+      equipped[slot] = item.id;
+      enhancements[item.id] = level;
+    }
+    const base = Object.fromEntries(Object.keys(foundationTier.stats).map(key => [key, 0]));
+    return collectEquipmentStats(foundationTier, equipped, enhancements, undefined, base);
+  };
+  const ladder = [['hoang','xich-lo'],['huyen','loi-tieu'],['huyen','tang-kiem'],['huyen','hon-nguyen']];
+  for (const grade of grades) for (let i = 1; i < ladder.length; i++) {
+    const before = total(...ladder[i - 1], 10, grade), after = total(...ladder[i], 7, grade);
+    for (const stat of ['maxHp','attack','defense']) assert.ok(after[stat] > before[stat], `${ladder[i][1]} ${grade} ${stat}`);
+  }
+});
+
+test('Rèn hỏng đồ Huyền giữ kim loại và Tinh, thiếu một loại Tinh thì không rèn được', () => {
+  const player = createPlayer(tierById('truc-co-7'));
+  const recipe = getForgeRecipe('huyen-hon-nguyen-weapon');
+  stockRecipe(player, recipe.recipe);
+  assert.equal(previewForge(player, recipe).maxBatch, 1);
+  medicineOf(player)['tinh-tho'] = 0;
+  assert.equal(previewForge(player, recipe).canCraft, false);
+  assert.equal(craftEquipment(player, recipe.id, successfulRoll), null);
+  medicineOf(player)['tinh-tho'] = 1;
+  const failed = craftEquipment(player, recipe.id, failedRoll);
+  assert.equal(failed.status, 'failure');
+  assert.deepEqual(failed.consumed, {'loi-van-thiet':2, 'tang-kiem-thiet':2});
+  for (const key of ['kim','moc','thuy','hoa','tho']) assert.equal(medicineOf(player)['tinh-' + key], 1);
+
+  const metal = getForgeRecipe('huyen-tang-kiem-boots');
+  stockRecipe(player, metal.recipe);
+  const stock = player.equipment.materials['tang-kiem-thiet'];
+  assert.equal(craftEquipment(player, metal.id, failedRoll).status, 'failure');
+  assert.equal(player.equipment.materials['tang-kiem-thiet'], stock);
+});
+
+test('Tháo đồ Hỗn Nguyên không trả Tinh, giá bán đồ Huyền gấp đôi đồ Hoàng cùng phẩm', () => {
+  const player = createPlayer(tierById('truc-co-7'));
+  const {refinedItem} = getForgeRecipe('huyen-hon-nguyen-armor');
+  grantTestItem(player, refinedItem.id);
+  const {refunds} = decomposeEquipment(player, refinedItem.id);
+  assert.ok(Object.keys(refunds).length && !Object.keys(refunds).some(id => id.startsWith('alchemy:')));
+  const sale = id => { grantTestItem(player, id); return sellForgedItem(player, id).price; };
+  assert.equal(sale(refinedItem.id), 2 * sale(getForgeRecipe('hoang-xich-lo-armor').refinedItem.id));
 });

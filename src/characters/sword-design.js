@@ -18,19 +18,26 @@ export const swordProfiles = {
   moon:   [[9,4],[16,6],[23,4],[34,3],[46,4],[55,3],[64,0]],
   tide:   [[8,5],[16,7],[20,5],[32,4],[47,5],[55,3],[64,0]],
   storm:  [[8,4],[17,7],[23,3],[30,5],[37,3],[42,4],[47,2],[56,3],[64,0]],
-  sun:    [[8,5],[16,8],[23,5],[28,4],[36,5],[44,4],[52,5],[64,0]]
+  sun:    [[8,5],[16,8],[23,5],[28,4],[36,5],[44,4],[52,5],[64,0]],
+  thunder:[[8,5],[16,8],[21,4],[27,6],[31,3],[38,5],[42,3],[49,5],[53,2],[64,0]],
+  tomb:   [[8,5],[15,7],[20,6],[25,6],[26,4],[28,6],[41,6],[42,5],[44,6],[55,5],[64,0]],
+  origin: [[8,4],[17,7],[23,4],[33,3],[45,4],[54,3],[64,0]]
 };
+
+// Năm hành khảm dọc thân Kiếm Hỗn Nguyên: Kim, Mộc, Thủy, Hỏa, Thổ.
+const fiveGems=['ffd75e','5ce08a','4fb8ff','ff6a4a','d99a4e'].map(color);
 
 export function swordPalette({bladeColors, light, motif}) {
   const [dark,mid,edge]=bladeColors;
   // Existing icons encode a zero red channel followed by the middle four
   // digits of the #rrggbb light. Keep the gem distinct from the aura.
-  const gem=[0,...color(light.slice(2,6))];
-  const silver=['fang','wave','frost','ice','storm'].includes(motif);
+  const fine=['thunder','tomb','origin'].includes(motif);
+  const gem=fine ? color(light.slice(1)) : [0,...color(light.slice(2,6))];
+  const silver=['fang','wave','frost','ice','storm','tomb'].includes(motif);
   const base=silver ? pewter : bronze, metal=silver ? color('9abad8') : gold;
   const gleam=silver ? white : sun;
   const shadow=mix(dark,ink,.55), bright=mix(mid,edge,.52);
-  const deep=['dune','flame','tide'].includes(motif);
+  const deep=['dune','flame','tide','thunder'].includes(motif);
   return {dark,mid,edge,gem,base,metal,gleam,shadow,bright,ink,gold,white,deep};
 }
 
@@ -43,7 +50,11 @@ export function paintSwordDetails({motif,bladeLength}, palette, {line,poly,jewel
   if(motif==='storm') line(white,16,1,33,-2,30,2,46,-1,44,1,58,0);
   if(motif==='flame') line(gem,16,-3,25,2,30,0,34,2,43,-1,47,1,59,0);
   if(motif==='bamboo') for(const u of [21,39]) line(gleam,u,-3,u,3);
-  if(bladeLength>=23) {
+  if(motif==='thunder') line(gem,18,-2,27,3,31,-1,38,3,43,-2,50,1,61,0);
+  // Vết mẻ của thanh kiếm đã chôn ngàn năm, còn linh quang chạy trong kẽ nứt.
+  if(motif==='tomb') {line(shadow,30,4,34,1,33,-1,38,-4);line(gem,46,3,49,0,48,-2,52,-3);}
+  if(motif==='origin') fiveGems.forEach((stone,i)=>{ const u=24+i*7; poly(stone,u-2.4,0,u,-1.8,u+2.4,0,u,1.8); line(white,u-1,-.7,u,-.7); });
+  else if(bladeLength>=23) {
     jewel(21,0,3,gem);
     line(gleam,42,0,47,-2,51,0,47,2,42,0);
     line(white,46,0,57,0);
@@ -87,6 +98,28 @@ export function paintSwordDetails({motif,bladeLength}, palette, {line,poly,jewel
         wing(bright,5,3,5,12,9,6,19,8,15,5);
         trace(edge,5,12,9,5,22,8);
         if(motif==='lotus') wing(gem,10,7,11,13,15,16,15,11);
+        break;
+      case 'thunder':
+        wing(dark,1,8,7,6,8,18,15,10,17,18,31,7,17,7,9,2);
+        wing(mid,3,8,8,5,10,16,15,8,18,15,27,7,15,6,9,3);
+        trace(gem,3,8,9,5,10,16,16,8,18,16,29,7);
+        trace(white,9,6,11,12);
+        break;
+      case 'tomb':
+        // Mỗi bên chắn tay là một lưỡi kiếm cụt.
+        wing(shadow,5,4,4,17,7,20,10,17,11,4);
+        wing(bright,6,5,6,16,7,18,8,16,9,5);
+        wing(dark,12,5,13,12,25,8,21,5);
+        trace(edge,7,6,7,17);
+        trace(gem,14,10,22,7);
+        break;
+      case 'origin':
+        // Hai vòng Hỗn Nguyên ôm lấy ngọc chuôi.
+        wing(gold,4,5,2,11,6,15,12,15,17,11,14,11,10,12,7,11,7,6);
+        trace(gleam,4,6,3,11,7,14,12,14,16,11);
+        wing(dark,14,5,18,11,27,14,34,11,27,10,22,5);
+        wing(bright,15,5,20,10,27,12,31,11,25,9,20,5);
+        trace(white,17,7,21,11,28,12);
         break;
       case 'storm': case 'flame':
         wing(dark,1,9,8,6,10,16,16,11,14,15,29,8,16,8,8,2);

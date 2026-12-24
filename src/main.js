@@ -727,8 +727,9 @@ function syncCraftRewards(result) {
   rewards.scan(player, items.map(item => item.id));
 }
 
-function applyForgeSave({equipment, currency, result}) {
+function applyForgeSave({equipment, currency, medicine, result}) {
   player.equipment = equipment;
+  if (medicine) Object.assign(player.cultivation.initiation.alchemy.materials, medicine);
   player.currency = currency;
   syncCraftRewards(result);
   refreshForgedEquipment();

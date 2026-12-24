@@ -432,6 +432,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency,
+          ...(forging && {medicine:progress.cultivation.initiation.alchemy.materials}),
           ...(advanced ? {chapter:progress.journeys[chapterOneKey]} : {})});
         accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:artifact});
         if (forging) {

@@ -132,6 +132,18 @@ test('Ngưng Tụ chỉ đếm mục tiêu mới, mưa kiếm sau 180ms không t
   assert.equal(basic.status().stacks,1);
 });
 
+test('Mưa kiếm nổ được từ mọi chiêu kiếm, kể cả đòn thường không có trong bảng Kiếm Đạo', () => {
+  const ordinary = ['kiem-khi','ngu-kiem-phi-hong','thien-kiem-tram','kim-lang-phe','van-kiem-quy-tong'];
+  assert.ok(ordinary.every(id => !isDaoSkill(id)));
+  for (const id of [...ordinary,...daoSkills.map(skill => skill.id)]) {
+    const f = fight('khi'), target = enemy('a',40,0,{victim:{}});
+    for (let i = 0; i < 6; i++) f.hit(id,target);
+    f.opts.targets = [target];
+    f.tick(180);
+    assert.deepEqual(f.hits.map(h => [h.id,h.power,h.rain]), [['a',1,true]], id);
+  }
+});
+
 test('Lưu Tinh đâm địch gần trước, chỉ nhát cuối xuyên hàng và tiêu ấn của từng mục tiêu', () => {
   const f = fight('anh',['tan-anh-hoi-phong']);
   const a = enemy('a',40), b = enemy('b',80), c = enemy('c',50,20);

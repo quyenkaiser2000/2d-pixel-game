@@ -136,7 +136,7 @@ Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần 
 | Cực | Tầng 7 | 10 | 2 | 50% | khoảng +11% |
 | Thiên | Đại Viên Mãn | 15 | 3 | 35% | khoảng +15% |
 
-Mỗi bậc cộng 5% phần chỉ số riêng và 2,5% thiên phú của chính hành đó. Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau được cộng 10% tỷ lệ. Giữa hai người cùng trang bị, đủ năm hành Thiên lợi hơn năm hành Hạ khoảng 1,3 lần, còn năm hành Hạ vẫn hơn bốn hành Thiên.
+Mỗi bậc cộng 5% phần chỉ số riêng và 2,5% thiên phú của chính hành đó. Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau được cộng 10% tỷ lệ. Giữa hai người cùng trang bị, đủ năm hành Thiên lợi hơn năm hành Hạ khoảng 1,3 lần, còn năm hành Hạ vẫn hơn bốn hành Thiên. Khi ngồi thiền, luồng khí của hành nào đậm và dày theo bậc của hành đó, người chơi khác cũng thấy.
 
 Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ. Mỗi món quay riêng, tỷ lệ ghi theo Thường / Khó / Cực hạn.
 

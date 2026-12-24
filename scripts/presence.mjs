@@ -195,6 +195,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     perMessageDeflate:process.env.WS_DEFLATE==='1' && {threshold:512, serverNoContextTakeover:true, clientNoContextTakeover:true,
       zlibDeflateOptions:{level:1, memLevel:7}}});
   const players = new Map();          // socket -> {id, name, map, state, budget}
+  // Máy chủ giữ mọi phòng bí cảnh trong bộ nhớ, sập là cả đội phải đánh lại từ đầu. Một lỗi lẻ chỉ được bỏ dở đúng
+  // việc đang làm (một người, một phòng, một tin), phần còn lại chạy tiếp. Cùng một lỗi ghi log mỗi 10 giây một lần.
+  const faults=new Map();
+  function fault(part,error,who) {
+    const key=part+' '+(error?.stack??error), now=Date.now(), seen=faults.get(key);
+    if (seen && now-seen.at<10_000) { seen.skipped++; return; }
+    if (faults.size>=200) faults.clear();
+    faults.set(key,{at:now,skipped:0});
+    console.error('Lỗi khi chạy '+part+(who?' của '+who:'')+(seen?.skipped?` (lặp thêm ${seen.skipped} lần)`:''),error);
+  }
+  function safely(part,work) {
+    try { return work(); } catch (error) { fault(part,error); }
+  }
   const craneCapture=createCraneCapture({includeDeer:true,includeTiger:true,includeKun:true});
   const healthStore = createPresenceHealth(persistence);
   const heavenSwordLocks = new Map();
@@ -481,10 +494,17 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   let closing;
 
-  server.on('upgrade', async (req, socket, head) => {
-    if (closing || new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
-    const origin = req.headers.origin;
-    if (origin && new URL(origin).host !== req.headers.host) return socket.destroy();
+  function acceptable({url,headers:{origin,host}}) {
+    try { return new URL(url,'http://x').pathname==='/ws' && (!origin || new URL(origin).host===host); }
+    catch { return false; }
+  }
+  server.on('upgrade', (req, socket, head) => {
+    // Mạng của khách có thể đứt trong lúc chờ xác minh tài khoản, khi chưa có ai khác nghe lỗi của kết nối này.
+    socket.on('error',()=>socket.destroy());
+    upgrade(req,socket,head).catch(error=>{ fault('kết nối mới',error); socket.destroy(); });
+  });
+  async function upgrade(req, socket, head) {
+    if (closing || !acceptable(req)) return socket.destroy();
     let profile, stats, health;
     try {
       profile = await identify(req);
@@ -516,7 +536,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         learnedSkills:profile?.learnedSkills ?? [], sword:profile?.sword, swordIntent:0, flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
       if (profile?.accountId != null) {
-        const previous = [...players].find(([old, actor]) => old !== ws && actor.disconnectUntil &&
+        // Mạng chập chờn: cùng một tab nối lại trong bí cảnh trước khi máy chủ biết kết nối cũ đã chết thì nhận lại đúng
+        // nhân vật đang đánh, không về chỗ đã lưu và không để lại một bóng của chính mình.
+        const resumes = actor => actor.dungeonRoom && profile.play && actor.play?.tab === profile.play.tab;
+        const previous = [...players].find(([old, actor]) => old !== ws && (actor.disconnectUntil || resumes(actor)) &&
           actor.accountId === profile.accountId);
         if (previous) {
           const [old, actor] = previous;
@@ -546,6 +569,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.lastReceivedAt = Date.now();
           actor.ws=ws;
           players.set(ws, actor);
+          old.terminate();
           void healthStore.release(health);
         }
         const current = players.get(ws);
@@ -558,7 +582,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (persistence?.social && current.play) void social.field.refresh(current).catch(error=>console.error('party',error));
         if (current.crane) void refreshCranePending(profile.accountId);
       }
-      ws.on('message', async raw => {
+      ws.on('message', raw => { receive(raw).catch(error=>fault('tin nhắn',error,players.get(ws)?.name)); });
+      async function receive(raw) {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
         let input;
@@ -780,7 +805,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             }
             room=openDungeonRoom(run,input.m);
             // A just-saved checkpoint can precede the persistence write on reconnect.
-            const saved=room.ice ? room.ice.restore(room.positions.get(player.accountId)??run.position) : run.position;
+            const last=room.positions.get(player.accountId)??run.position;
+            const saved=room.ice ? room.ice.restore(last) : last;
             const valid=saved && room.canWalk(saved.x,saved.y);
             if (strict(player)) {
               const [x,y]=mapLandings.get(input.m);
@@ -1062,7 +1088,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (input.t === 'cca' && input.m === player.map) castFoundation(player, input, now);
         if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(player, input, now);
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(player, input, now);
-      });
+      }
       ws.isAlive = true;
       ws.on('pong', () => {
         ws.isAlive = true;
@@ -1085,7 +1111,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       });
       ws.on('error', () => ws.terminate());
     });
-  });
+  }
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
   const towerRooms=createTowerRooms({players,send,store:persistence?.tower,resetWorldSkills});
@@ -2640,18 +2666,27 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
 
+  // Bỏ mọi chiêu đang dở của một người, để chiêu hỏng không lặp lại lỗi ở nhịp sau.
+  function dropSkills(player) {
+    safely('thu Hộ Thân Kiếm',()=>endGuardianSword(player));
+    resetDao(player);
+    player.swordArts=player.bossSkills=player.worldBossFlyingSword=player.wolfBattle=undefined;
+    player.moonSword=player.heavenSword=player.swordLunge=null;
+  }
+
   let budgetClock = 0;
-  const timer = setInterval(() => {
+  const timer = setInterval(() => safely('nhịp máy chủ',tick), tickMs);
+  function tick() {
     if ((budgetClock += tickMs) >= 1000) {
       budgetClock = 0;
-      social.field.tick(Date.now());
+      safely('tổ đội',()=>social.field.tick(Date.now()));
       for (const player of players.values()) player.budget = 40;
     }
     const now = Date.now();
-    towerRooms.tick(now);
+    safely('khiêu chiến',()=>towerRooms.tick(now));
     // Wait one sample for movement to bracket the strike, then resolve at its original time.
     const roomPlayers=new Map();
-    for (const [ws,player] of players) {
+    for (const [ws,player] of players) try {
       const room=player.dungeonRoom;
       if (!room) continue;
       if (room.expiresAt<=now) {
@@ -2689,7 +2724,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         advanceIceBatBleed(player.iceBatBleed,now,damage=>hurt(player,damage) && !player.health.deadUntil);
       const lunge=player.swordLunge;
       if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
-    }
+    } catch (error) { fault('bước đi trong bí cảnh',error,player.name); }
     const tickIce=(encounter,members)=>{
       const arena=sharedPveMaps.get(iceVeinMapId).arena;
       const living=members.filter(player=>player.caveMotion && player.state && !player.health.deadUntil);
@@ -2712,9 +2747,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         continue;
       }
       const members=roomPlayers.get(room)??[];
-      // An empty room must also cancel any in-progress channel.
-      room.ice?.channel(members,now);
-      if (members.length) tickIce(room,members);
+      safely('phòng bí cảnh',()=>{
+        // An empty room must also cancel any in-progress channel.
+        room.ice?.channel(members,now);
+        if (members.length) tickIce(room,members);
+      });
       void persistDungeonLoot(room,now);
     }
     for (const [id,room] of retiredDungeonRewards) {
@@ -2730,11 +2767,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const player of players.values()) if (player.map===kheDrillMap && !player.health.deadUntil) advanceKheDrill(player,now);
     const snowVisitors=[...players.values()].filter(player=>player.map===wolfMap && player.accountId!=null && player.state);
     for (const player of snowVisitors) player.wolfBattle??=snowWolf.forPlayer(player);
-    snowWolf.tick(snowVisitors,tickMs/1000,now);
+    safely('Tuyết Lang',()=>snowWolf.tick(snowVisitors,tickMs/1000,now));
     flushWolf(now);
-    hunts.tick(players.values(),now,tickMs/1000);
+    safely('quái ngoài đồng',()=>hunts.tick(players.values(),now,tickMs/1000));
     const defenders=new Map();
-    for(const [socket,player] of players){
+    for(const [socket,player] of players) try {
       if(player.map!==tideId||!player.state||!player.caveMotion||player.disconnectUntil||player.accountId==null)continue;
       if(invasion.expired(now)){
         endGuardianSword(player);
@@ -2750,10 +2787,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const lunge=player.swordLunge;
       if(lunge)sweepSwordLunge(player,now,!lunge.blocked&&now-lunge.at<swordLungeDurationMs);
       defenders.set(player.accountId,player);
-    }
-    invasion.tick(tickMs/1000,now,[...defenders.values()]);
+    } catch (error) { fault('bước đi trong Trấn Uyên',error,player.name); }
+    safely('Trấn Uyên',()=>invasion.tick(tickMs/1000,now,[...defenders.values()]));
     const seaVisitors=[];
-    for (const [ws,player] of players) {
+    for (const [ws,player] of players) try {
       if (player.map===seaMapId && !schedule.open) {
         if (player.travelPermit?.map==='tong-mon') continue;
         // Hết khung giờ: mời mọi người ra khỏi biển Bắc Minh.
@@ -2771,14 +2808,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const lunge=player.swordLunge;
       if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
       if (inWorldBossFight(player)) seaVisitors.push(player);
-    }
-    if (schedule.open) kunEncounter.tick(tickMs/1000,now,seaVisitors);
-    for (const {player,attackerId,amount} of counters) {
+    } catch (error) { fault('bước đi ở Bắc Minh',error,player.name); }
+    if (schedule.open) safely('boss thế giới',()=>kunEncounter.tick(tickMs/1000,now,seaVisitors));
+    for (const {player,attackerId,amount} of counters) try {
       if (attackerId==='wolf') player.wolfBattle?.reflect(amount,now);
       else for (const {key,encounter} of pveEncounters(player)) {
         if (key===attackerId) encounter.hit(player,0,now,{reflected:amount});
       }
-    }
+    } catch (error) { fault('phản đòn',error,player.name); }
     counters.length=0;
     if (now>=kunRankingAt) {
       kunRankingAt=now+1000;
@@ -2798,15 +2835,15 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     const kunSnapshot=kunEncounter.snapshot(now);
     if (now>=kunNextSave) { kunNextSave=now+5000; void persistKun(now); }
-    for (const entry of pendingMelee.splice(0)) {
+    for (const entry of pendingMelee.splice(0)) try {
       const {ws, player, melee} = entry;
       if (!players.has(ws) || player.map !== melee.map) continue;
       if (!arenaImpactReady(player, melee.at, now)) pendingMelee.push(entry);
       else resolveMelee(ws, player, melee, now);
-    }
-    tickSwordDomains(now);
-    tickHeavenBlades(now);
-    tickSwordSweeps(now);
+    } catch (error) { fault('đòn đánh',error,entry.player.name); }
+    safely('kiếm vực',()=>tickSwordDomains(now));
+    safely('Thiên Kiếm',()=>tickHeavenBlades(now));
+    safely('kiếm quét',()=>tickSwordSweeps(now));
     for (const [key,time] of swordArtLocks) if (time<=now) swordArtLocks.delete(key);
     for (const [id,{until}] of reconnectIntent) if (until<=now) reconnectIntent.delete(id);
     for (const [account, time] of heavenSwordLocks) {
@@ -2825,24 +2862,29 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     mountCombat.expire(now);
     pets.expire(now);
     const updated=new Set();
-    for (const [ws, player] of players) {
+    for (const [ws, player] of players) try {
       if (player.disconnectUntil <= now) {
         void disconnect(ws, player.cleanClose);
         continue;
       }
-      if (player.wolfBattle) player.wolfBattle.tick(tickMs/1000,now);
-      tickElements(player,now,center=>explodeElements(player,center,now));
-      const foundationHeal=tickFoundation(player,now);
-      if (foundationHeal>0 && !player.health.deadUntil) player.health.hp=Math.min(player.stats.maxHp,player.health.hp+foundationHeal);
-      tickMoonSword(player,now);
-      tickHeavenSword(player,now);
-      tickSwordArts(player,now);
-      dao.tick(player,now);
-      tickGuardianSword(ws,player,now);
-      tickWorldBossFlyingSword(player,now);
-      if (player.bossSkills) { player.bossNow=now; player.bossSkills.tick(tickMs/1000); }
-      tickMountSupport(player,now);
-      if(strict(player)&&!towerRooms.active(ws)) pets.tick(player,now);
+      try {
+        if (player.wolfBattle) player.wolfBattle.tick(tickMs/1000,now);
+        tickElements(player,now,center=>explodeElements(player,center,now));
+        const foundationHeal=tickFoundation(player,now);
+        if (foundationHeal>0 && !player.health.deadUntil) player.health.hp=Math.min(player.stats.maxHp,player.health.hp+foundationHeal);
+        tickMoonSword(player,now);
+        tickHeavenSword(player,now);
+        tickSwordArts(player,now);
+        dao.tick(player,now);
+        tickGuardianSword(ws,player,now);
+        tickWorldBossFlyingSword(player,now);
+        if (player.bossSkills) { player.bossNow=now; player.bossSkills.tick(tickMs/1000); }
+        tickMountSupport(player,now);
+        if(strict(player)&&!towerRooms.active(ws)) pets.tick(player,now);
+      } catch (error) {
+        fault('chiêu thức',error,player.name);
+        dropSkills(player);
+      }
       const {health}=player;
       if (updated.has(health)) continue;
       updated.add(health);
@@ -2879,12 +2921,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         health.hp=Math.min(player.stats.maxHp,health.hp+player.stats.maxHp*recovery*tickMs/1000);
       }
-    }
+    } catch (error) { fault('hồi máu',error,player.name); }
     healthStore.tick(now);
     void flushCraneLandings(now);
     const byMap = new Map();
     const batsByRoom = new Map();
-    for (const player of players.values()) {
+    for (const player of players.values()) try {
       if (towerRooms.active(player.ws) || !player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(roomKey(player))) byMap.set(roomKey(player), []);
       if (player.craneFlight) {
@@ -2933,6 +2975,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         da:da && dashAge < dashDodgeSeconds ? [da[0],round3(dashAge)] : 0,
         meditating:player.health.meditator?.player === player,
         ngRoots:player.health.meditator?.player === player ? player.spiritRoots?.rootIds : undefined,
+        // Bậc từng hành theo thứ tự ngRoots, để luồng khí của người khác đậm nhạt đúng. Toàn bậc Hạ thì khỏi gửi.
+        ngGrades:player.health.meditator?.player === player && player.spiritRoots?.rootGrades
+          ? player.spiritRoots.rootIds.map(id=>player.spiritRoots.rootGrades[id] ?? 0) : undefined,
         ...elementSnapshot(player,now),
         he:escort,
         ...mountView(player,now),
@@ -2955,12 +3000,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (Number.isFinite(entry.y)) entry.y = Math.round(entry.y*100)/100;
       const {look, lean} = splitPresenceLook(entry);
       byMap.get(roomKey(player)).push({id:player.id, x:entry.x, y:entry.y, full:entry, lean, look:JSON.stringify(look)});
-    }
+    } catch (error) { fault('dáng nhân vật',error,player.name); }
     craneCapture.tick(now);
     const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
     const iceRooms=new Map();
     const iceProgressOf=room=>{ if (!iceRooms.has(room)) iceRooms.set(room,iceTrialProgress(room,now)); return iceRooms.get(room); };
-    for (const [ws, player] of players) {
+    for (const [ws, player] of players) try {
       if (towerRooms.active(ws) || ws.readyState !== ws.OPEN || !player.map) continue;
       if(player.map===tideId&&ws.bufferedAmount>128*1024)continue;
       const others = visibleOthers(player, byMap.get(roomKey(player)) ?? []);
@@ -2996,8 +3041,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));
-    }
-  }, tickMs);
+    } catch (error) { fault('gói gửi',error,player.name); }
+  }
 
   // Nhịp kiểm tra kết nối: kết nối chết lặng (mạng rớt, proxy cắt) bị đóng hẳn để khách nối lại ngay.
   const heartbeat = setInterval(() => {

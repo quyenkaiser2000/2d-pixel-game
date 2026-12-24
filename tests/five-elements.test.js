@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {absorbElementShield,clearElements,duringElementCast,elementHit,elementSnapshot,tickElements} from '../scripts/five-elements.mjs';
-import {syncFiveElements} from '../src/effects/five-elements-fx.js';
+import {drawFiveElementsAura,syncFiveElements} from '../src/effects/five-elements-fx.js';
 import {convergence,fiveElements} from '../src/skills/five-elements.js';
 
 function playerWithRoots(rootIds=fiveElements.map(({id})=>id)) {
@@ -105,4 +105,14 @@ test('Snapshot cũ không phát lại hoa sen sau khi đã vẽ xong',()=>{
   delete actor.ngBurst;
   syncFiveElements(actor,snapshot,3000);
   assert.equal(actor.ngBurst,undefined);
+});
+
+test('Chưa tích đủ năm hành thì không vẽ gì dưới chân',()=>{
+  const touched=[];
+  const ctx=new Proxy({},{get:(_,name)=>(...args)=>touched.push([name,args]),set:(_,name)=>touched.push([name])});
+  const at=(x,y)=>[x,y];
+  for (let ngCount=0;ngCount<=5;ngCount++) for (const front of [false,true]) {
+    drawFiveElementsAura(ctx,{x:10,y:20,hp:50,ngCount,player:{}},at,3,false,front);
+  }
+  assert.deepEqual(touched,[]);
 });

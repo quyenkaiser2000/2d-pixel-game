@@ -1,17 +1,17 @@
 import {createHunt} from './regional-hunts.mjs';
-import {iceGuardianSpecies,icePlan,icePackSpawns,icePackStats} from '../src/maps/dong-bang-mach/pack-rules.js';
+import {icePlan,icePackSpawns,icePackStats} from '../src/maps/dong-bang-mach/pack-rules.js';
 
 const activeRange=620, viewRange=700;
 
 // Quái thường, tinh anh và boss phụ của một lượt Động Băng Mạch. Hạ rồi không hồi sinh trong lượt đó.
-export function createIcePacks({mode=0,size=1,canWalk,hitPlayer,multiplier,onGuardian}) {
+export function createIcePacks({mode=0,size=1,canWalk,hitPlayer,multiplier,onCleared}) {
   const packs=new Map(), units=[], counts=[0,0,0];
   const ranks=['normal','elite','mini'];
   for (const [index,{species,x,y,pack}] of icePackSpawns().entries()) {
     if (!packs.has(pack)) packs.set(pack,new Set());
     const base={...species,...icePackStats(species,mode,size),contribute() {}};
     units.push(Object.assign(createHunt(base,{x,y},{index,slot:index%5},canWalk,
-      ({id,rank})=>{ counts[ranks.indexOf(rank)]++; if (id===iceGuardianSpecies) onGuardian(); },hitPlayer,()=>true,packs.get(pack),multiplier),{rank:ranks.indexOf(species.rank)}));
+      ({rank})=>{ counts[ranks.indexOf(rank)]++; if (counts.reduce((a,b)=>a+b)===units.length) onCleared(); },hitPlayer,()=>true,packs.get(pack),multiplier),{rank:ranks.indexOf(species.rank)}));
   }
   const within=(range,point)=>unit=>{
     const foe=unit.target();
@@ -36,5 +36,5 @@ export function iceTrialProgress({ice,packs,bats,boss,mode,revives,expiresAt,def
   const mobs=packs.dots(), flock=bats.flatMap(bat=>spot(bat.target(),1)), lord=open ? spot(boss.target(),3) : [];
   return {id:icePlan.id,mode,revives,counts:[...packs.counts,slain],crystal,open,cleared:Boolean(defeatedAt),
     remaining:Math.max(0,expiresAt-now),dots:[...mobs,...(open ? [] : flock),...lord],
-    goals:open ? lord : crystal ? flock : mobs.filter(([,,rank])=>rank===2)};
+    goals:open ? lord : crystal ? flock : mobs};
 }

@@ -13,7 +13,7 @@ export function createIcePassage() {
       (Math.hypot(x-iceCheckpoint.x,y-iceCheckpoint.y)<420 || iceStageAt(x,y)>=6)) progress.camp=true;
   }
 
-  // Hạ boss phụ canh mỏ thì phong ấn thứ nhất mở.
+  // Hạ hết quái ở Dược Cốc và Mỏ Hàn Tinh thì phong ấn thứ nhất mở.
   function openMine() { progress.crystal=true; }
 
   function defeat(id) {

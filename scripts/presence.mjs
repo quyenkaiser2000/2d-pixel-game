@@ -233,7 +233,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const damageByRoom=new Map();
     const ice=createIcePassage();
     const encounter={ice,packs:createIcePacks({mode,size,canWalk:ice.canWalk,hitPlayer:huntOptions.hitPlayer,
-      multiplier:huntOptions.playerMultiplier,onGuardian() { ice.openMine(); tell('Phong ấn ở mỏ đã mở · Lên hang dơi!'); }})};
+      multiplier:huntOptions.playerMultiplier,onCleared() { ice.openMine(); tell('Phong ấn ở mỏ đã mở · Lên hang dơi!'); }})};
     encounter.boss=createIceBoss({mode,size,
       onHitPlayer(player,damage,now,_kind,attackId) {
         if (player.safeUntil>now) return 'protected';

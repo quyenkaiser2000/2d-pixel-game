@@ -48,7 +48,6 @@ export function bindTrialProgress(panel,guide){
       get('strong').textContent=plan.name;
       get('p strong').textContent=plan.boss;
       get('p span').textContent=plan.bossArea;
-      clock.hidden=!!plan.untimed;
       rows.forEach((row,i)=>{row.hidden=plan.counts[i]===undefined;});
     }
     const seconds=secondsLeft(data);
@@ -61,20 +60,21 @@ export function bindTrialProgress(panel,guide){
     previous=data;
     // Monster positions change on every snapshot. Redraw only changed goals.
     if(before && data.open===before.open && data.cleared===before.cleared &&
-        data.counts.every((n,i)=>n===before.counts[i]))return;
+        data.crystal===before.crystal && data.counts.every((n,i)=>n===before.counts[i]))return;
 
     const unlocked=data.open || data.cleared;
     goal.textContent=data.cleared?'Đã vượt bí cảnh':data.open?(ice?'Đường tới Hồ Lõi đã mở':'Kết giới đã mở'):ice?iceStep(data):'Phá phong ấn';
     list.hidden=unlocked;
-    // Động Băng Mạch chỉ bắt buộc hạ boss phụ và ba con dơi, nên không cộng dồn cả đàn.
-    total.hidden=unlocked || ice;
+    total.hidden=unlocked;
     boss.hidden=!data.open || data.cleared;
     find.hidden=data.cleared;
     if(unlocked){
       get('[data-find] span').textContent='Tìm thủ lĩnh';
       return;
     }
-    const done=sum(data.counts),required=sum(plan.counts);
+    // Động Băng Mạch có hai chặng: quái mở phong ấn mỏ, rồi ba con dơi mở đường tới Hồ Lõi.
+    const range=ice?(data.crystal?[3,4]:[0,3]):[0,plan.counts.length];
+    const done=sum(data.counts.slice(...range)),required=sum(plan.counts.slice(...range));
     total.textContent=done+'/'+required;
     rows.slice(0,plan.counts.length).forEach((row,i)=>{
       const count=data.counts[i],target=plan.counts[i];
@@ -82,6 +82,6 @@ export function bindTrialProgress(panel,guide){
       row.style.setProperty('--progress',100*count/target+'%');
       row.classList.toggle('complete',count>=target);
     });
-    get('[data-find] span').textContent=ice?'Tìm mục tiêu':'Tìm quái · Còn '+(required-done);
+    get('[data-find] span').textContent=(ice && data.crystal?'Tìm dơi':'Tìm quái')+' · Còn '+(required-done);
   };
 }

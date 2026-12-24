@@ -10,12 +10,16 @@ const frameWidth=336, frameHeight=184, frameBase=175;
 const runFrames=[0,1,2,1];
 const attackTips={swipe:'Quét vuốt · Lùi xa',charge:'Lao húc · Né ngang',leap:'Nhảy bổ · Rời vòng'};
 
-function poseFor({phase,attack,gait},age) {
+// Mức Khó và Cực hạn vận đòn nhanh hơn: lấy thời gian máy chủ báo thay vì con số gốc.
+const windupOf=({phaseAgeMs,windupMs,attack})=>phaseAgeMs+windupMs || iceBoss[attack.kind].windup;
+
+function poseFor(state,age) {
+  const {phase,attack,gait}=state;
   if (phase==='chase' || phase==='charge') return [runFrames[Math.floor(gait/27)%runFrames.length],0];
   if (phase==='pounce') return [1,2];
   if (phase==='windup') {
     if (attack.kind==='leap' || attack.kind==='charge') return [0,2];
-    return [age/iceBoss[attack.kind].windup<.58?0:1,1];
+    return [age/windupOf(state)<.58?0:1,1];
   }
   if (phase==='recovery') {
     if (attack.kind==='leap' && age<380) return [2,2];
@@ -84,7 +88,7 @@ export function createIceBossRenderer(image, motion, reducedEffects, crystals, h
     }
     if (state.phase!=='windup' && state.phase!=='pounce') return;
     const rule=iceBoss[attack.kind];
-    const progress=state.phase==='pounce'?1:clamp(age/rule.windup,0,1);
+    const progress=state.phase==='pounce'?1:clamp(age/windupOf(state),0,1);
     ctx.save();
     const lake=rooms.lake;
     ctx.beginPath();

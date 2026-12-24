@@ -108,17 +108,19 @@ test('Vạn Mộc · both gates drain between snapshots and entrance lamps remai
   assert.equal(clock(open,false,4300),Infinity);
 });
 
-test('Động Băng Mạch · có bảng tiến độ, hàng dơi băng, không đếm giờ',()=>{
+test('Động Băng Mạch · hai chặng: quái mở phong ấn mỏ, dơi mở đường tới Hồ Lõi',()=>{
   const {get,rows,update,panel}=setup();
-  const data={id:'dong-bang-mach',counts:[3,0,0,0],crystal:false,open:false,cleared:false,remaining:9e6,mode:0,revives:5};
+  const data={id:'dong-bang-mach',counts:[3,0,0,0],crystal:false,open:false,cleared:false,remaining:719000,mode:0,revives:5};
   update(data.id,data);
   assert.equal(panel.hidden,false);
-  assert.equal(get('time').hidden,true);
-  assert.equal(get('.trial-goal span').textContent,'Hạ Trấn Mỏ Trư Vương');
+  assert.equal(get('time').textContent,'11:59');
+  assert.deepEqual([get('.trial-goal span').textContent,get('.trial-goal b').textContent],['Phá phong ấn mỏ','3/29']);
+  assert.equal(get('[data-find] span').textContent,'Tìm quái · Còn 26');
   assert.deepEqual(rows.map(r=>[r.hidden,r.querySelector('b').textContent]),[[false,'3/24'],[false,'0/4'],[false,'0/1'],[false,'0/3']]);
-  update(data.id,{...data,counts:[3,0,1,1],crystal:true});
-  assert.equal(get('.trial-goal span').textContent,'Hạ dơi băng');
-  update(data.id,{...data,counts:[3,0,1,3],crystal:true,open:true});
+  update(data.id,{...data,counts:[24,4,1,1],crystal:true});
+  assert.deepEqual([get('.trial-goal span').textContent,get('.trial-goal b').textContent],['Hạ dơi băng','1/3']);
+  assert.equal(get('[data-find] span').textContent,'Tìm dơi · Còn 2');
+  update(data.id,{...data,counts:[24,4,1,3],crystal:true,open:true});
   assert.equal(get('.trial-goal span').textContent,'Đường tới Hồ Lõi đã mở');
   assert.equal(get('p strong').textContent,'Hàn Băng Huyền Thú');
 });

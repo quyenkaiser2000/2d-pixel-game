@@ -30,7 +30,7 @@ function inRange(from,to,radius) {
 
 function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
   const id=iceBatIds[index];
-  const {maxHp,radius}=home;
+  const {maxHp,radius,speed=1,defense=10}=home;
   let state,phaseAt,deadline,diveReadyAt,biteReadyAt,flashAt,generation=0,attack,hitPlayers,sequence=0;
   let stunnedUntil=0, slowUntil=0, slowFraction=0;
   let trackedHealth,route=[],routeGoal,pathSearch,nextSearchAt=0;
@@ -147,7 +147,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     const {x:lx,y:ly}=traceWalk(canFly,x,y,dx*reach,dy*reach);
     const length=Math.hypot(lx-x,ly-y);
     if(length<minDive*.5 || length+halfWidth<distance) return false;
-    beginAttack({kind:'dive',x,y,dx,dy,length,halfWidth,landing:{x:lx,y:ly}},'windup',windupMs,now);
+    beginAttack({kind:'dive',x,y,dx,dy,length,halfWidth,landing:{x:lx,y:ly}},'windup',windupMs/speed,now);
     return true;
   }
 
@@ -156,7 +156,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     const reach=traceWalk(canWalk,x,y,dx*biteRange,dy*biteRange);
     const length=Math.hypot(reach.x-x,reach.y-y);
     beginAttack({kind:'bite',x,y,dx,dy,length,halfAngle:biteHalfAngle,
-      halfWidth:length*Math.sin(biteHalfAngle),landing:{x:reach.x,y:reach.y}},'bite-windup',biteWindupMs,now);
+      halfWidth:length*Math.sin(biteHalfAngle),landing:{x:reach.x,y:reach.y}},'bite-windup',biteWindupMs/speed,now);
   }
 
   function strikeable(player) {
@@ -201,7 +201,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
       strike(player,1.12,now);
     }
     if(progress===1) {
-      phase('recovery',now,recoveryMs);
+      phase('recovery',now,recoveryMs/speed);
       diveReadyAt=now+3500+index*230;
     }
   }
@@ -218,7 +218,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     }
     if(state.phase==='bite') {
       state.lift=23+9*Math.min(1,(now-phaseAt)/biteContactMs);
-      if(now>=deadline) phase('recovery',now,biteRecoveryMs);
+      if(now>=deadline) phase('recovery',now,biteRecoveryMs/speed);
       return;
     }
     if(state.phase==='windup') {
@@ -251,10 +251,10 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);
-    },pierce=>calculateHitDamage(multiplier,player.stats.attack,10*(1-pierce),{
+    },pierce=>calculateHitDamage(multiplier,player.stats.attack,defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:maxHp,direct,opening
     }));
-    applyDamage(player,artifactStrike(player,state,now,damage,10,maxHp),now);
+    applyDamage(player,artifactStrike(player,state,now,damage,defense,maxHp),now);
     return true;
   }
 
@@ -317,8 +317,8 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
   };
 }
 
-export const createIceBatCamp=(onStrike,onDefeat,canRespawn=()=>true,{hp=1,damage=1}={})=>
-  roosts.map((home,index)=>createIceBat({...home,maxHp:Math.round(home.maxHp*hp),attack:home.attack*damage},index,onStrike,onDefeat,canRespawn));
+export const createIceBatCamp=(onStrike,onDefeat,canRespawn=()=>true,{hp=1,damage=1,speed=1,armor=1}={})=>
+  roosts.map((home,index)=>createIceBat({...home,maxHp:Math.round(home.maxHp*hp),attack:home.attack*damage,speed,defense:10*armor},index,onStrike,onDefeat,canRespawn));
 
 export function applyIceBatBleed(previous,damage,now) {
   return {at:now,nextAt:previous?.nextAt ?? now+bleedTickMs,ticks:bleedTicks,

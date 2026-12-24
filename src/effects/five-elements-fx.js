@@ -91,7 +91,8 @@ export function drawFiveElementsAura(g,hero,project,now,reduced,front=false) {
   g.imageSmoothingEnabled=true;
   if (!front) blit(g,sprite('ring'),-33,-15,66,30,.83+.13*Math.sin(time*2.6));
   const smoke=sprite('spirit-smoke');
-  for (const [index,{id}] of fiveElements.entries()) {
+  // Vẽ từ luồng thấp lên luồng cao ở cả hai nửa: chỗ nối bên hông giữ nguyên thứ tự chồng nên không lộ vết cắt.
+  for (const [index,{id}] of [...fiveElements.entries()].reverse()) {
     if (!roots.includes(id)) continue;
     const {height,radius}=meditationOrbits[index], grade=gradeOf(id);
     const angle=.58+time*(1.12+index*.015)+index*tau/5;

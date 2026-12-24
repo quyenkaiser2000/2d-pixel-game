@@ -1,3 +1,4 @@
+import {bossPoses,bossFallMs} from './boss-poses.js';
 import {bossShadow,bossTitle,paintBody,skillTip} from './boss-title.js';
 import {dragonSpell,drawDragon} from './thien-loi/dragon.js';
 import {bossSpell} from './boss-spells.js';
@@ -67,8 +68,6 @@ const palaceFrames={
 // The second row of the original trial boss sheet is Ma Viên.
 const apeFrames=[[21,426,352,332],[399,415,354,347],[754,437,485,317]];
 const bossFrames=palace=>palace?apeFrames:treeFrames;
-// Dáng đi sáu khung, ô 560x460, chân ở (280,420). step: quãng đường trên đất của một khung, để chân không trượt.
-const bossWalks={'van-moc':{file:'van-moc/boss/thu-yeu-di',step:19},'xich-diem':{file:'xich-diem/boss/ma-vien-di',step:25}};
 const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
@@ -99,7 +98,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
-      if (!species || !hunt.hp && !(hunt.downAge<540)) continue;
+      const fall=species && bossPoses[species.area] && species.rank==='boss'?bossFallMs:540;
+      if (!species || !hunt.hp && !(hunt.downAge<fall)) continue;
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
@@ -124,12 +124,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         sheet.src=new URL('../../assets/maps/thien-loi/loi-long.webp',import.meta.url).href;
         images.set('loi-long',sheet);
       }
-      const walk=boss && bossWalks[species.area];
-      if(walk && !images.has(walk.file)){
-        const sheet=new Image();
-        sheet.src=new URL(`../../assets/maps/${walk.file}.webp`,import.meta.url).href;
-        images.set(walk.file,sheet);
-      }
+      const poses=boss && bossPoses[species.area];
+      if(poses)poses.load(images);
       const color=species.color??hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
       const size=Math.round((species.elite?64:existing?46:34)*(species.scale??1));
@@ -137,7 +133,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
-      if (!hunt.hp) ctx.globalAlpha=Math.max(0,1-hunt.downAge/540);
+      if (!hunt.hp) ctx.globalAlpha=fall===540?Math.max(0,1-hunt.downAge/540):Math.min(1,(fall-hunt.downAge)/500);
       const swim=hunt.swimming;
       const dip=swim?Math.round(size*.39+Math.sin(now/310+hunt.x)*1.3):0;
       if(boss)bossShadow(ctx,size*(dragon?.42:.38),hunt.lift);
@@ -232,8 +228,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
             const [hx,hy]=project(hero.x,hero.y);
             if(Math.abs(hx-x)<w*.55 && hy-y>-h)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
           }
-          const sheet=hunt.phase==='chase' && !reduced && images.get(walk.file);
-          if(sheet?.naturalWidth)paintBody(ctx,sheet,[Math.floor(gait.run/walk.step)%6*560,0,560,460,
+          const [name,column]=poses.at(hunt,attack,gait.run,now,reduced), sheet=images.get(name);
+          if(sheet?.naturalWidth)paintBody(ctx,sheet,[column*560,0,560,460,
             -Math.round(280*unit),2-Math.round(420*unit),Math.round(560*unit),Math.round(460*unit)],overlap);
           else paintBody(ctx,image,[...frame,-Math.round(w/2),2-h,w,h],overlap);
         } else {
@@ -263,7 +259,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if(boss){
         const skill=attack && !attack.basic && hunt.phase==='windup';
         bossTitle(ctx,{name:species.name,hp:hunt.hp,maxHp:hunt.maxHp,rage:hunt.hp*2<=hunt.maxHp,light:'#f6ebff',
-          bar:species.color,top:-Math.round(size*(dragon?1:.92))-(dragon?66:44)-Math.round(hunt.lift??0),tip:skill && skillTip(attack)});
+          bar:species.color,top:-Math.round(size*(dragon?1:.92))-(dragon?66:80)-Math.round(hunt.lift??0),tip:skill && skillTip(attack)});
         ctx.restore();
         continue;
       }

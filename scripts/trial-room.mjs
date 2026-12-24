@@ -1,5 +1,6 @@
 import {createHunt} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
+import {bossFallMs} from '../src/maps/boss-poses.js';
 import {trialStats,trialModes,trialSpawns,geography,trialGroups,sealAnnouncement} from '../src/maps/trials.js';
 
 // One instance per admitted run. The boss does not exist in the target registry until the last kill.
@@ -7,7 +8,7 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
   const difficulty=trialModes[room.mode??0];
   const roster=trialSpawns(plan),boss=roster.pop();
   const packs=new Map(),alive=new Map(),counts=[0,0,0],contributors=new Set();
-  let open=false,openedAt=0;
+  let open=false,openedAt=0,fallen;
   const layout=geography(plan.id);
   const canWalk=(x,y)=>layout.canWalk(x,y,open);
   const contribute=p=>contributors.add(Number(p.accountId));
@@ -22,6 +23,7 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
     function defeat(_,key,killer,ids,now){
       if(!alive.delete(key))return;
       if(i===3){
+        fallen=unit;
         room.defeatedAt=now;
         room.attackers=new Set(contributors);
         announce(plan.boss+' đã bị tiêu diệt!');
@@ -58,6 +60,8 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
         dots.push([mob.x,mob.y,i]);
         mobs.push(mob);
       }
+      // Boss vừa gục còn được gửi thêm một lúc để máy khách vẽ cảnh ngã.
+      if(fallen && now-room.defeatedAt<bossFallMs)mobs.push(fallen.snapshot(now));
       return {mobs,progress:{id:plan.id,mode:room.mode,revives:room.revives,counts:[...counts],open,dots,
         cleared:!!room.defeatedAt,openedAge:open?now-openedAt:undefined,remaining:Math.max(0,room.expiresAt-now)}};
     }};

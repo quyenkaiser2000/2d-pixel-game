@@ -1,4 +1,4 @@
-import {traceWalk} from './walk-collision.js';
+import {strikeBlocked} from './walk-collision.js';
 
 function hitDistance(from,target) {
   return Math.max(0,Math.hypot(target.x-from.x,target.y-from.y)-(target.radius??0));
@@ -150,14 +150,12 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     }
     if (targetId!==target.id) cancelWalk();
     targetId=target.id;
-    const distance=Math.hypot(hero.x-target.x,hero.y-target.y);
     const radius=target.radius??0;
     const reach=46;
     const edge=hitDistance(hero,target);
     const {canWalk}=session.world;
     const clear=target.crossWater?(x,y)=>canWalk(x,y)||target.crossWater(x,y):canWalk;
-    const wall=edge>0 && traceWalk(clear,hero.x,hero.y,
-      (target.x-hero.x)*edge/distance,(target.y-hero.y)*edge/distance).blocked;
+    const wall=strikeBlocked(clear,hero,target,radius);
     const crowded=policy && session.nearbyPlayers?.(360);
     if (!wall && !crowded && cast(target,edge)) {
       cancelWalk();
@@ -173,9 +171,11 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     approach={x:target.x,y:target.y,retryAt:now+620};
     const bearing=Math.atan2(hero.y-target.y,hero.x-target.x);
     const approachRadius=radius+reach-12;
-    const point=[0,.65,-.65,1.35,-1.35,Math.PI].map(offset=>({
+    const spots=[0,.65,-.65,1.35,-1.35,Math.PI].map(offset=>({
       x:target.x+Math.cos(bearing+offset)*approachRadius,y:target.y+Math.sin(bearing+offset)*approachRadius
-    })).find(({x,y})=>canWalk(x,y));
+    })).filter(({x,y})=>canWalk(x,y));
+    // Vướng vật chặn thì vòng sang chỗ đánh tới được, không quay lại đúng phía đang vướng.
+    const point=spots.find(spot=>!strikeBlocked(clear,spot,target,radius)) ?? spots[0];
     const token=++revision;
     moving=Boolean(point);
     const reject=()=>{

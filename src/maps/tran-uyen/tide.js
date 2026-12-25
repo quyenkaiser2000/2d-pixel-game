@@ -1,5 +1,6 @@
+import {strikeBlocked} from '../../engine/walk-collision.js';
 import {approaches,core,pedestalContact} from './layout.js';
-import {basics,roster} from './enemies.js';
+import {basics,bodyRadius,roster} from './enemies.js';
 
 const hound='huyet-nga',ghost='nhiep-hon',guard='thiet-giap',general='do-hon',lord='ma-quan';
 export const laneLimit=25;
@@ -82,6 +83,8 @@ function openDistance(m,angle,length,canWalk){
   return d;
 }
 const free=()=>true;
+// Cùng phép xét với lúc người chơi đánh quái: người đánh trúng được nó thì nó cũng đánh trúng được người.
+const canReach=(m,p,canWalk)=>!strikeBlocked(canWalk,p,m,bodyRadius(m.kind));
 const biteReach=40;
 function rush(m,players,damage,canWalk){
   const z=m.zones[0],dx=Math.cos(z.angle),dy=Math.sin(z.angle);
@@ -95,7 +98,7 @@ function rush(m,players,damage,canWalk){
     const point=p.altar?pedestalContact(z):p;
     const d=(point.x-m.x)*dx+(point.y-m.y)*dy;
     if(d< -1e-6||d>step+biteReach)continue;
-    if(openDistance(m,z.angle,d,canWalk)<d)continue;
+    if(!canReach(m,point,canWalk))continue;
     candidates.push([p,d]);
     contact=Math.min(contact,Math.max(0,d-biteReach));
   }
@@ -125,7 +128,10 @@ function prepare(m,target,canWalk){
   const area=(p,r,shape='disk')=>({x:p.x,y:p.y,r,angle,shape});
   switch(m.kind){
     case hound:{
-      const reach=openDistance(m,angle,155,canWalk);
+      const gap=distance(m,target);
+      // Vướng chân cờ thì không lao được, nhưng người đã trong tầm cắn thì vẫn cắn.
+      const bite=gap<=biteReach&&canReach(m,target,canWalk)?gap+1:0;
+      const reach=Math.max(openDistance(m,angle,155,canWalk),bite);
       m.leap=.18;
       m.zones=[area(m,reach,'rush')];
       break;
@@ -278,9 +284,8 @@ function advanceBasic(m,players,damage,canWalk){
     if(a.progress>=.65){
       a.spent=true;
       const aim=p.altar?pedestalContact(m):p;
-      const d=distance(m,aim);
       a.hit=valid&&distance(a,aim)<=spec.radius&&
-        (spec.ranged||openDistance(m,Math.atan2(aim.y-m.y,aim.x-m.x),d,canWalk)>=d);
+        (spec.ranged||canReach(m,aim,canWalk));
       if(a.hit){
         const power=m.kind===lord&&p.mark>0?1.25:1;
         damage(p,Math.round(spec.damage*power),m,'basic');
@@ -333,6 +338,14 @@ export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
     }
   }
   m.zones=[];
+  // Mất dấu người rồi quay lại đường cũ có thể băng qua chân cờ, gốc cây. Ra hẳn khỏi đó
+  // rồi mới đánh tiếp, nếu không sẽ đứng kẹt bên trong.
+  const track=m.track??approaches[m.lane];
+  if(!hold&&m.step<track.length&&!canWalk(m.x,m.y)){
+    m.state='move';
+    advance(m,track,spec.speed*pace,dt);
+    return;
+  }
   const hunting=m.kind===hound&&m.attack>0;
   let target,range=hunting?410:spec.range;
   for(const p of players){
@@ -346,7 +359,7 @@ export function updateEnemy(m,dt,players,damage,hold=false,canWalk=free){
   else if(target||hold)m.state='idle';
   else{
     m.state='move';
-    advance(m,m.track??approaches[m.lane],spec.speed*pace,dt);
+    advance(m,track,spec.speed*pace,dt);
   }
 }
 

@@ -2,9 +2,9 @@ import {tideId,battlefield,gatheringMs,battleMs,resetMs,tideSchedule} from '../s
 import {vietnamTime} from '../src/maps/bac-minh/boss-schedule.js';
 import {scrollRules} from '../src/skills/tuyet-hoc.js';
 import {createTide,slowEnemy,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
-import {roster} from '../src/maps/tran-uyen/enemies.js';
+import {bodyRadius,roster} from '../src/maps/tran-uyen/enemies.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {traceWalk} from '../src/engine/walk-collision.js';
+import {strikeBlocked} from '../src/engine/walk-collision.js';
 import {pveSwordOffense} from './sword-dao.mjs';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
@@ -14,7 +14,7 @@ import {kunHit} from './mount-combat.mjs';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const keyOf=m=>'uyen:'+m.id;
-const radius=m=>Math.round(roster[m.kind].size*.28);
+const radius=m=>bodyRadius(m.kind);
 export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce=()=>{},multiplier=()=>1,wait=gatheringMs,schedule=tideSchedule}){
   // closed: ngoài giờ, hoặc khung giờ này đã đánh xong. gather: tập kết từ đầu khung giờ.
   // ready: hết giờ tập kết mà chưa có ai, người đầu tiên vào là khai chiến.
@@ -160,7 +160,7 @@ export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce
     const key=keyOf(m),r=radius(m),defense=roster[m.kind].boss?36:12;
     function hit(player,power,now,{direct=true,opening=direct,from=player.state,reflected}={}){
       if(!m.hp||owner!==run||status!=='running'||player.map!==tideId||player.health.deadUntil||
-        !from||distance(from,m)>380+r||traceWalk(battlefield.canWalk,from.x,from.y,m.x-from.x,m.y-from.y).blocked)return false;
+        !from||distance(from,m)>380+r||strikeBlocked(battlefield.canWalk,from,m,r))return false;
       const id=Number(player.accountId);
       function apply(amount,at,critical){
         if(!m.hp||owner!==run||status!=='running'||!Number.isFinite(amount)||amount<=0)return;

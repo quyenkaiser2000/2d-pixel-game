@@ -11,6 +11,7 @@ import {kunBranch,kunMountIds} from '../src/characters/kun.js';
 import {kunHit,tickKunRecovery,companion,rememberRide,createMountCombat,absorbCraneShield,mountBoost,pruneEffects,returnMark} from './mount-combat.mjs';
 import {tigerBranch,tigerMountIds} from '../src/characters/tiger.js';
 import {rankWorldBossDamage} from './world-boss.mjs';
+import {dungeonResult,resultMs,resultReady,roomFailed} from './dungeon-result.mjs';
 import {mapLandings,mapLanding,atTravelPoint} from '../src/maps/travel.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {kheTrucCanWalk} from '../src/maps/khe-truc-layout.js';
@@ -276,7 +277,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       onDefeat(now) {
         if (damageByRoom.size) social.news('Các đạo hữu vừa hạ '+iceBoss.name+' trong bí cảnh!');
         for (const [room,damage] of damageByRoom) {
-          if (room.expiresAt<=now || room.defeatedAt) continue;
+          if (room.expiresAt<=now || room.defeatedAt || room.outcome) continue;
           const minimum=Math.min(50,iceBoss.maxHp*.02);
           const qualified=[...damage].filter(([,amount])=>amount>=minimum).map(([id])=>id);
           if (qualified.length) { room.attackers=new Set(qualified);room.defeatedAt=now;tell(iceBoss.name+' đã bị tiêu diệt!'); }
@@ -314,6 +315,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const plan=trialById.get(map);
     const {boss,bats,batPending,ice,packs}=plan?{bats:[]}:createIceEncounter(run.preview===true,run.mode,run.size,message=>tell(message));
     const room={id:run.id,revives:run.revives,mode:run.mode,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
+      map,openedAt:run.enteredAt??Date.now(),roster:new Map(),
       attackers:new Set(),batRewards:[],boss,bats,batPending,ice,packs};
     function tell(message){for(const [ws,p] of players)if(p.dungeonRoom===room)send(ws,{t:'social',lobbyNotice:message});}
     if(plan)room.trial=createTrialRoom(plan,room,run.size??1,huntOptions.hitPlayer,huntOptions.playerMultiplier,tell);
@@ -473,12 +475,21 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       try {
         while (room.batRewards.length) {
           const {bat,encounter,ids,at}=room.batRewards[0];
-          for (const result of await persistence.rewardBatDefeat(room.id,encounter,ids,at) ?? []) deliverLoot(result);
+          for (const result of await persistence.rewardBatDefeat(room.id,encounter,ids,at) ?? []) {
+            deliverLoot(result);
+            room.roster.get(Number(result.accountId))?.loot.push(...result.gifts??[]);
+          }
           room.batRewards.shift();
           room.batPending?.delete(bat);
         }
         if (room.defeatedAt && !room.completed) {
-          if (persistence?.settleIceDungeon) for (const result of await persistence.settleIceDungeon(room.id,[...room.attackers],room.defeatedAt) ?? []) deliverLoot(result);
+          if (persistence?.settleIceDungeon) for (const result of await persistence.settleIceDungeon(room.id,[...room.attackers],room.defeatedAt) ?? []) {
+            deliverLoot(result);
+            const seat=room.roster.get(Number(result.accountId));
+            if (!seat) continue;
+            Object.assign(seat,{chest:result.gifts?'given':'limited',left:result.left,first:result.first});
+            seat.loot.push(...result.gifts??[]);
+          }
           else await persistence?.finishDungeonRun?.(room.id,room.defeatedAt);
           room.completed=true;
         }
@@ -571,6 +582,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           players.set(ws, actor);
           old.terminate();
           void healthStore.release(health);
+          // Trang có thể vừa tải lại: gửi lại bảng kết toán của phòng đang đứng.
+          if (actor.dungeonRoom?.announced) announceResult(actor.dungeonRoom,actor);
         }
         const current = players.get(ws);
         const lock=artifactCooldowns.get(current.accountId);
@@ -640,7 +653,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (health.respawnTo && (input.t === 'map' || input.t === 's')) {
           if (input.m === health.respawnTo.map) health.respawnTo = null;
           else {
-            if (now - (player.respawnSentAt ?? 0) > 1000) sendRespawn(ws, player, now);
+            if (now - (player.respawnSentAt ?? 0) > 1000) sendRespawn(ws, player, now, health.respawnTo);
             return;
           }
         }
@@ -717,11 +730,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               if (input.m!==expected) return deny('Hãy vào lại bản đồ đã lưu trước.');
               if (saved) landing=saved;
             } else {
-              if (health.deadUntil || now-health.lastCombatAt<fieldPeaceMs && !player.dungeonRoom?.defeatedAt) {
+              // Lượt bí cảnh đã kết toán: rời được ngay, kể cả đang gục.
+              if (!player.dungeonRoom?.outcome && (health.deadUntil || now-health.lastCombatAt<fieldPeaceMs && !player.dungeonRoom?.defeatedAt)) {
                 return deny('Hãy rời giao tranh trước khi chuyển bản đồ.');
               }
               const entry=sharedPveMaps.has(from) ? returnPointFor(player) : undefined;
-              if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??entry?.map??(from===seaMapId?'vong-trieu':'tong-mon'))) {
+              if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??entry?.map??(from===seaMapId?'vong-trieu':'tong-mon')) &&
+                  !(player.dungeonRoom?.outcome && input.m===respawnPoint.map)) {
                 return deny('Hãy trở lại bản đồ lúc vào.');
               }
               // Rời biển hoặc bí cảnh: về đúng chỗ đứng lúc vào thay vì điểm xuất hiện của bản đồ.
@@ -782,7 +797,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
                     input.preview===true && input.m===iceVeinMapId) {
                   const id='local-preview:'+player.accountId;
                   run={id,preview:true,enteredAt:now,expiresAt:now+2*60*60*1000};
-                } else run=await persistence?.dungeonRun?.(player.accountId,input.m);
+                } else run=await persistence?.dungeonRun?.(player.accountId,input.m) ?? finishedRun(player,input.m);
               }
             } catch (error) {
               console.error('Không đọc được phòng bí cảnh',error);
@@ -804,6 +819,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               return;
             }
             room=openDungeonRoom(run,input.m);
+            if (!room.roster.has(Number(player.accountId))) room.roster.set(Number(player.accountId),{loot:[]});
             // A just-saved checkpoint can precede the persistence write on reconnect.
             const last=room.positions.get(player.accountId)??run.position;
             const saved=room.ice ? room.ice.restore(last) : last;
@@ -817,7 +833,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           // Only an accepted map exit forfeits the seat. Socket disconnects
           // still save the position and permit reconnecting to the same run.
           const leaving=player.dungeonRoom;
-          if(leaving && !room && !leaving.preview && persistence?.leaveDungeonRun){
+          if(leaving && !room && !leaving.preview && !leaving.outcome && persistence?.leaveDungeonRun){
             player.mapChanging=true;
             try {
               if(leaving.batRewards.length || leaving.defeatedAt && !leaving.completed){
@@ -827,7 +843,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               }
               const closed=await persistence.leaveDungeonRun(leaving.id,player.accountId,now);
               leaving.positions.delete(player.accountId);
-              if(closed)dungeonRooms.delete(leaving.id);
+              leaving.roster.delete(Number(player.accountId));
+              if(closed){
+                // Người cuối cùng tự bỏ: những ai đã bị loại trước đó vẫn được báo lượt này thất bại.
+                concludeRoom(leaving,'wiped',now);
+                announceResult(leaving);
+                dungeonRooms.delete(leaving.id);
+              }
               social.lobby.invalidate(player.accountId);
               if(persistence.social)void social.field.changed(player.accountId).catch(error=>console.error('party refresh',error));
             } catch(error){
@@ -838,6 +860,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             if(players.get(ws)!==player || player.mapRequest!==mapRequest)return;
           } else saveRoomPosition(player);
           if (player.dungeonRoom?.preview) dungeonRooms.delete(player.dungeonRoom.id);
+          if (leaving?.outcome && leaving!==room) {
+            leaving.roster.delete(Number(player.accountId));
+            if (health.deadUntil) revive(player,now);
+          }
           endGuardianSword(player);
           player.dungeonRoom=room;
           player.dungeonEliminated=undefined;
@@ -854,13 +880,23 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.bossSkills = undefined;
           clearElements(player);
           if (player.map===wolfMap) player.wolfBattle=undefined;
+          const kept=returnPointFor(player);
           if (sharedPveMaps.has(input.m) && player.map && player.map!==input.m) {
-            player.returnTravel=player.map;
-            if (player.accountId!=null && !sharedPveMaps.has(player.map)) {
-              returnPoints.set(player.accountId,{map:player.map,
-                ...(player.state && Number.isFinite(player.state.x) && Number.isFinite(player.state.y) && {x:player.state.x,y:player.state.y})});
+            // Gục rồi vào lại cùng lượt, hoặc đi thẳng từ phòng này sang phòng khác: vẫn nhớ chỗ đứng lúc mở bí cảnh.
+            if (kept && (sharedPveMaps.has(player.map) || room && kept.run===room.id)) {
+              kept.run=room?.id;
+              player.returnTravel=kept.map;
+            } else {
+              player.returnTravel=player.map;
+              if (player.accountId!=null && !sharedPveMaps.has(player.map)) {
+                returnPoints.set(player.accountId,{map:player.map,run:room?.id,
+                  ...(player.state && Number.isFinite(player.state.x) && Number.isFinite(player.state.y) && {x:player.state.x,y:player.state.y})});
+              }
             }
-          } else if (!sharedPveMaps.has(input.m) && player.accountId!=null) returnPoints.delete(player.accountId);
+          } else if (!sharedPveMaps.has(input.m) && player.accountId!=null) {
+            const waiting=dungeonRooms.get(kept?.run);
+            if (!waiting || waiting.outcome || !waiting.roster.has(Number(player.accountId))) returnPoints.delete(player.accountId);
+          }
           player.tideSlowUntil=0;
           player.map = input.m;
           const terrain=terrainFor(player);
@@ -887,6 +923,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           stopMeditation(player,now);
           if (travelRequest || strict(player)) reportTravel(landing);
+          if (room?.announced) announceResult(room,player);
         }
         if (input.t === 's' && input.m === player.map) {
           if (strict(player) && ((dungeons.has(player.map) && !player.dungeonRoom) ||
@@ -1341,6 +1378,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function* pveEncounters(player,position=player.state) {
+    if (roomFailed(player.dungeonRoom)) return;
     for (const encounter of hunts.nearby(player.map,position)) yield {key:encounter.key,encounter};
     if (!inWorldBossFight(player,position)) return;
     if(player.map===tideId){
@@ -1632,6 +1670,48 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   // hero back on that spot. Kept by account, like room positions, so it survives a reload.
   const returnPoints=new Map();
   const returnPointFor=player=>player.accountId==null ? undefined : returnPoints.get(player.accountId);
+
+  // Chỗ đứng lúc mở bí cảnh. Không còn nhớ (máy chủ vừa khởi động lại) thì về Tông Môn.
+  function entryPoint(player) {
+    const {map,x,y}=returnPointFor(player)??{};
+    if (!map || sharedPveMaps.has(map) || !mapLandings.has(map)) return {...respawnPoint};
+    if (Number.isFinite(x) && Number.isFinite(y)) return {map,x,y};
+    const [left,top]=mapLandings.get(map);
+    return {map,x:left,y:top};
+  }
+
+  function revive(player,now) {
+    const {health}=player;
+    health.deadUntil=0;
+    health.hp=player.stats.maxHp;
+    health.respawnTo=null;
+    player.safeUntil=now+protectMs;
+    void healthStore.flush(health);
+  }
+
+  // Lượt đã kết toán nhưng người chơi vừa nối lại mạng: cho vào lại phòng để xem bảng và rời đúng chỗ.
+  function finishedRun(player,map) {
+    const room=[...dungeonRooms.values()].find(room=>room.outcome && room.map===map && room.roster.has(Number(player.accountId)) && room.closesAt>Date.now());
+    return room && {id:room.id,mode:room.mode,revives:room.revives,enteredAt:room.openedAt,expiresAt:room.closesAt};
+  }
+
+  function concludeRoom(room,outcome,now) {
+    if (room.outcome) return;
+    // Hạ boss thì phòng vẫn mở tới hết giờ. Thất bại thì còn resultMs để xem kết toán rồi rời.
+    Object.assign(room,{outcome,endedAt:now,closesAt:Math.max(outcome==='cleared'?room.expiresAt:0,now+resultMs)});
+    if (outcome==='cleared') return;
+    // Người đang gục nằm lại trong phòng tới lúc rời, không bị đưa về Tông Môn giữa chừng.
+    for (const player of players.values()) if (player.dungeonRoom===room && player.health.deadUntil>now) player.health.deadUntil=room.closesAt+5000;
+  }
+
+  function announceResult(room,only) {
+    const now=Date.now();
+    for (const [ws,player] of players) {
+      if (only && player!==only) continue;
+      const result=dungeonResult(room,Number(player.accountId),{inside:player.dungeonRoom===room,returnMap:entryPoint(player).map,exact:Number.isFinite(returnPointFor(player)?.x),now});
+      if (result) send(ws,result);
+    }
+  }
 
   function saveRoomPosition(player) {
     const {dungeonRoom,state,health,accountId}=player;
@@ -2686,26 +2766,42 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     safely('khiêu chiến',()=>towerRooms.tick(now));
     // Wait one sample for movement to bracket the strike, then resolve at its original time.
     const roomPlayers=new Map();
+    for (const room of dungeonRooms.values()) {
+      if (room.defeatedAt) concludeRoom(room,'cleared',room.defeatedAt);
+      else if (room.expiresAt<=now) concludeRoom(room,'timeout',now);
+      if (!room.announced && resultReady(room)) {
+        room.announced=true;
+        announceResult(room);
+      }
+    }
     for (const [ws,player] of players) try {
       const room=player.dungeonRoom;
       if (!room) continue;
-      if (room.expiresAt<=now) {
+      if (room.closesAt<=now) {
+        // Hết giờ xem kết toán mà chưa bấm rời: tự về chỗ đứng lúc mở bí cảnh.
+        const to=entryPoint(player);
+        if (player.health.deadUntil) revive(player,now);
         endGuardianSword(player);
         player.dungeonRoom=undefined;
         player.iceBatHit=player.iceBatBleed=undefined;
         clearElements(player);
-        if (strict(player)) player.travelPermit={...respawnPoint};
+        if (strict(player)) player.travelPermit=to;
         else { player.map=null;player.state=null; }
         player.caveMotion=undefined;
-        send(ws,{t:'dungeon-denied',m:player.map});
+        send(ws,{t:'dungeon-denied',m:room.map,to:to.map});
         continue;
       }
       // Deduct one shared revive per death. moveToRespawn saves the re-entry point.
-      if (!room.preview && player.health.deadUntil>now && player.accountId!=null && player.dungeonEliminated!==room.id) {
+      if (!room.preview && !room.outcome && player.health.deadUntil>now && player.accountId!=null && player.dungeonEliminated!==room.id) {
         player.dungeonEliminated=room.id;
         if (room.ice) room.positions.set(player.accountId,room.ice.reentry());
         void Promise.resolve().then(()=>persistence?.eliminateDungeonRun?.(room.id,player.accountId,now)).then(left=>{
-          if (left!=null) room.revives=Math.min(room.revives,left);
+          if (typeof left==='number') room.revives=Math.min(room.revives,left);
+          else if (left) {
+            const seat=room.roster.get(Number(player.accountId));
+            if (seat) seat.out=true;
+            if (left.closed) concludeRoom(room,'wiped',Date.now());
+          }
         }).catch(error=>{
           if (player.dungeonEliminated===room.id) player.dungeonEliminated=undefined;
           console.error('Không ghi nhận người rời bí cảnh',error);
@@ -2736,7 +2832,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       for(const bat of encounter.bats) bat.tick(tickMs/1000,now,camp);
     };
     for (const [id,room] of dungeonRooms) {
-      if (room.expiresAt<=now) {
+      if (room.closesAt<=now) {
         dungeonRooms.delete(id);
         if (!room.preview && (room.batRewards.length || room.defeatedAt && !room.completed)) {
           room.positions.clear();
@@ -2747,7 +2843,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         continue;
       }
       const members=roomPlayers.get(room)??[];
-      safely('phòng bí cảnh',()=>{
+      if (!roomFailed(room)) safely('phòng bí cảnh',()=>{
         // An empty room must also cancel any in-progress channel.
         room.ice?.channel(members,now);
         if (members.length) tickIce(room,members);
@@ -2896,8 +2992,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const rally=health.tideEvent && player.map===tideId && player.caveMotion &&
           !invasion.expired(now) && health.tideEvent===invasion.summary(now).event;
         health.tideEvent=undefined;
-        const destination=rally?rallySpawn:respawnPoint;
-        health.respawnTo=rally?null:{...respawnPoint};
+        // Bí cảnh đã vượt mà đang gục: không vào lại được nữa nên về thẳng chỗ đứng lúc mở bí cảnh.
+        const destination=rally?rallySpawn:player.dungeonRoom?.outcome?entryPoint(player):respawnPoint;
+        health.respawnTo=rally?null:{...destination};
         let accountId;
         for (const [socket, connection] of players) {
           if (connection.health!==health) continue;
@@ -2908,7 +3005,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         // The battlefield is temporary. Preserve the saved overworld return point.
         if (!rally && accountId!=null && persistence?.saveLocation) {
-          void Promise.resolve().then(()=>persistence.saveLocation(accountId,respawnPoint))
+          void Promise.resolve().then(()=>persistence.saveLocation(accountId,destination))
             .catch(error=>console.error('Không lưu được vị trí hồi sinh',error));
         }
         void healthStore.flush(health);

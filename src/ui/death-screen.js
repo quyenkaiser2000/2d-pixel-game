@@ -31,5 +31,9 @@ export function createDeathScreen(world, panel) {
     tick();
     timer = setInterval(tick, 100);
   });
+  // Cả đội thất bại: bảng kết toán thay cho đếm ngược về Tông Môn, khung game vẫn xám tới lúc rời.
+  presence.onDungeonResult(({inside, outcome}) => {
+    if (inside && outcome !== 'cleared') panel.hidden = true;
+  });
   presence.onRespawn(hide);
 }

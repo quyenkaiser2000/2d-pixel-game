@@ -194,6 +194,10 @@ Mỗi bản đồ có nhạc nền riêng. Đánh boss và giao đấu với ng�
 
 Trưởng đội bấm **Mở bí cảnh**. Cả đội, gồm cả trưởng đội, có 10 giây để bấm **Sẵn sàng**. Khi người cuối cùng xác nhận, cả đội tự chuyển bản đồ. Nếu có người bấm **Từ chối** hoặc hết giờ mà chưa đủ người, lượt mở bị hủy. Trưởng đội có thể mở lại. **Vào một mình** và **Vào phòng đội** khi phòng đã mở vẫn vào thẳng.
 
+Khi hạ boss, hết giờ, hoặc cả đội gục hết lượt hồi sinh, mỗi người thấy **bảng kết toán** của riêng mình: bí cảnh, độ khó, thời gian, vật phẩm nhận được, số lượt rương còn lại và lý do nếu không có rương. Không hiện phần của đồng đội. Người đã bị loại trước đó cũng nhận bảng khi lượt kết thúc.
+
+Bấm **Rời bí cảnh** trong bảng thì về đúng chỗ đứng lúc mở bí cảnh và vẫn ở trong đội. Thắng thì có thể đóng bảng để ở lại phòng tới hết giờ. Thất bại thì quái dừng lại, sau 60 giây chưa bấm sẽ tự rời. Chỉ tự ý rời khi lượt chưa xong mới mất đội và trừ một lượt rương.
+
 ## Chạy project
 
 Cài Node.js 22.13 trở lên. Từ thư mục repo, chạy:

@@ -21,7 +21,8 @@ export function createTrialRoom(plan,room,size,hitPlayer,multiplier,announce){
       attacks:base.attacks.map(a=>({...a,windup:Math.round(a.windup/difficulty.speed),recovery:Math.round(a.recovery/difficulty.speed)}))};
     if(!packs.has(pack))packs.set(pack,new Set());
     function defeat(_,key,killer,ids,now){
-      if(!alive.delete(key))return;
+      // Lượt đã kết toán thất bại thì chiêu còn bay không hạ được boss nữa.
+      if(room.outcome && !room.defeatedAt || !alive.delete(key))return;
       if(i===3){
         fallen=unit;
         room.defeatedAt=now;

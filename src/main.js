@@ -130,6 +130,7 @@ import {materialIconUrl} from './ui/loot-icons.js';
 import {storyRefusal, storyScenes} from './story/scenes.js';
 import {lootSources} from './characters/loot-catalog.js';
 import { bindDungeons } from './ui/dungeons.js';
+import { bindDungeonResult } from './ui/dungeon-result.js';
 import { bindWorldBoss } from './ui/world-boss.js';
 import { bindDailyPanel } from './ui/daily-panel.js';
 import { dailyMapName, dailyUnlocked } from './quests/daily-quests.js';
@@ -158,6 +159,7 @@ const artifactSkillButton=document.querySelector('#artifact-skill');
 const showArtifactSlot=bindArtifactSlot(artifactSkillButton);
 const rewards = bindRewardToasts(document.querySelector('#reward-toasts'), view.closest('.game-shell'));
 const mapName = document.querySelector('#hud-map-name');
+const placeName = id => maps.get(id)?.name ?? 'Tông Môn';
 const status = document.querySelector('#combat-status');
 const mapHud = document.querySelector('#hud-navigator');
 const minimapButton = document.querySelector('#minimap-button');
@@ -1096,7 +1098,7 @@ const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || document.querySelector("#dungeon-check").open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || document.querySelector("#dungeon-result").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || document.querySelector("#dungeon-check").open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 // Trang vừa tự tải lại vì game cập nhật: đi tiếp vào bản đồ người chơi đang mở dở.
@@ -1136,7 +1138,9 @@ presence.onRespawn(({m:map,x,y}) => {
   else { initialPosition = {map, x, y}; showMap(map); }
   // Địa chỉ #bản-đồ quyết định nơi vào lại khi F5: phải đổi theo, nếu không sẽ quay về nơi vừa gục.
   rememberMapInUrl(map, true);
-  showStatus(fromDungeon?'Đã về Tông Môn · Mở Bí Cảnh để kiểm tra lượt hồi sinh của đội.':'Đã được truyền tống về Tông Môn');
+  showStatus(fromDungeon && dungeonResult.pending ? 'Đã rời bí cảnh, về '+placeName(map)+'.'
+    : fromDungeon?'Đã về Tông Môn · Mở Bí Cảnh để kiểm tra lượt hồi sinh của đội.':'Đã được truyền tống về Tông Môn');
+  dungeonResult.outside();
 });
 
 const locationNotice=bindLocationNotice(mapName,status,swordNotice);
@@ -3194,14 +3198,18 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 });
 saveProgressNow = accounts.saveNow;
 async function leaveIceDungeon() {
-  if (pendingMap || !dungeons.has(activeMap)) return;
+  if (pendingMap || !dungeons.has(activeMap)) return false;
   const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? defaultMap;
-  if (await showMap(destination)) {
-    dungeonReturnMap=undefined;
-    rememberMapInUrl(destination);
-  }
+  if (!await showMap(destination)) return false;
+  dungeonReturnMap=undefined;
+  rememberMapInUrl(destination);
+  dungeonResult.hide();
+  return true;
 }
 hud.leaveIceDungeon=leaveIceDungeon;
+const dungeonResult=bindDungeonResult({dialog:document.querySelector('#dungeon-result'),openDialog,
+  busy:()=>Boolean(pendingMap) || isDialogOpen(),leave:leaveIceDungeon,mapName:placeName});
+presence.onDungeonResult(dungeonResult.receive);
 async function submitLoot(command) {
   const result=await accounts.forge('loot',command,response=>{
     if (command.action==='crane' || groundByKind(command.action)) {
@@ -3980,14 +3988,16 @@ iceVeinShortcut.addEventListener('click',async()=>{
     dungeonReturnMap=undefined;
   }
 });
-presence.onDungeonDenied(async id=>{
+presence.onDungeonDenied(async (id,to=defaultMap)=>{
   if (activeMap!==id) return;
+  const settled=dungeonResult.pending;
   dungeonAdmission=undefined;
   localDungeonEntry=false;
   worldBossEntry=false;
-  if (await showMap(defaultMap)) {
-    rememberMapInUrl(defaultMap,true);
-    showStatus(id===tideId?'Trấn uyên đã khép lại. Bạn đã về Tông Môn.':id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
+  if (await showMap(to)) {
+    rememberMapInUrl(to,true);
+    dungeonResult.outside();
+    showStatus(settled?'Đã rời bí cảnh, về '+placeName(to)+'.':id===tideId?'Trấn uyên đã khép lại. Bạn đã về Tông Môn.':id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
       : 'Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
   }
 });

@@ -37,7 +37,7 @@ function receiveIntent(value) {
 const socialListeners=new Set();
 const worldListeners = new Set(), hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
-const dungeonDeniedListeners = new Set();
+const dungeonDeniedListeners = new Set(), dungeonResultListeners = new Set();
 const meditationListeners = new Set(), craneFlightListeners=new Set();
 const moonSwordListeners = new Set();
 const heavenSwordListeners = new Set();
@@ -151,10 +151,12 @@ function connect() {
       for (const listener of respawnListeners) listener(data);
       return;
     }
+    // Kết toán bí cảnh gửi cho cả người đã bị loại, đang ở bản đồ khác.
+    if (data.t==='dungeon-result') { for (const listener of dungeonResultListeners) listener(data); return; }
     if (data.m !== mapId) return;
     if (data.t==='crane-flight' || data.t==='crane-support') { for (const listener of craneFlightListeners) listener(data); return; }
     if (data.t==='dungeon-denied') {
-      for (const listener of dungeonDeniedListeners) listener(data.m);
+      for (const listener of dungeonDeniedListeners) listener(data.m,data.to);
       return;
     }
     if (data.t === 'arena-clock') {
@@ -679,6 +681,7 @@ export const presence = {
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
+  onDungeonResult(listener) { dungeonResultListeners.add(listener); return () => dungeonResultListeners.delete(listener); },
   onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
   tide:()=>tideState,

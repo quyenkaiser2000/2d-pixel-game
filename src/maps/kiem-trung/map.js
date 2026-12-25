@@ -6,7 +6,7 @@ import {graphics} from '../../engine/graphics.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {createSealClock,drawSealLocks} from '../trial-seal.js';
-import {mapWidth,mapHeight,local,entry,forest,forge,tomb,lock,gates,spawn,sealY,altar,pool,canWalk,landscape,zoneAt,markers,encounters} from './layout.js';
+import {mapWidth,mapHeight,local,entry,crossing,forest,forge,tomb,lock,gates,spawn,sealY,altar,pool,canWalk,landscape,zoneAt,markers,encounters} from './layout.js';
 import {createGround,overview} from './terrain.js';
 import {drawSpring} from './spring.js';
 import {blade} from './relics.js';
@@ -75,14 +75,15 @@ export function createMap(ctx) {
       const focus=Math.max(0,...focusPoints.map(([x,y])=>
         Math.min(1,(450-Math.hypot(hero.x-x,hero.y-y))/300)));
       const grove=Math.max(0,1-Math.hypot(hero.x-forest[1],hero.y-forest[2])/385);
+      const crossroads=Math.max(0,1-Math.hypot(hero.x-crossing[1],hero.y-crossing[2])/445);
       const shrineFocus=focus*Math.max(0,Math.min(1,(forge[2]+156-hero.y)/156));
-      const scale=zoom({scene:.82-.1*near-.11*focus-.01*shrineFocus-.09*grove,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
+      const scale=zoom({scene:.82-.12*crossroads-.1*near-.11*focus-.01*shrineFocus-.09*grove,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/scale, height=view.height/scale, density=ctx.canvas.width/width;
       // Fit the finial at the default 360-unit viewport. Keep the lower path visible when zoomed in.
       const entrance=Math.max(0,Math.min(1,(hero.y-entry[2]+136)/136))*focus;
 
       const lift=Math.abs(hero.x-lock[1])<650?505:468;
-      const look=.07+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
+      const look=.07+.16*crossroads+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
         +shrineFocus*Math.max(0,Math.min(.24,lift/height-.69));
       const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*look},width,height,mapWidth,mapHeight,density);
       const age=sealClock(room,reduced,performance.now());
@@ -107,7 +108,7 @@ export function createMap(ctx) {
       layers.sort((a,b)=>a.y-b.y);
       let next=0;
       for (const p of scenery) {
-        if (p.y<cy-30) continue;
+        if (p.y<cy-(p.kind==='tip'?84:30)) continue;
         if (p.y>cy+height+tall) break;
         const [w,h]=frameOf(p);
         if (p.x+w<cx || p.x-w>cx+width || p.y-h*1.2>cy+height) continue;

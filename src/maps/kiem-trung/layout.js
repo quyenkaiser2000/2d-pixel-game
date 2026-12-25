@@ -54,6 +54,8 @@ export function onCourt(x,y,pad=0){
   });
 }
 
+export const brokenSword={hilt:[278,-155],tip:[-176,-177],length:211,angle:-.19};
+
 export const roadRadius=48, stairOffset=40, stairRun=37;
 const axes={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 export const flights=plans.map(([x,y,w,h,,,,,exits])=>Array.from(exits,side=>{
@@ -213,11 +215,18 @@ export function encounters() {
 // value cuts corners on the stone bases in the same 2:1 plan as stoneCourse.
 const feet={
   forge:[163,20.5,29.52,-5],tomb:[150,20.5,29.52,-5],guardian:[55,18,18],
-  split:[31,11,9.92],tablet:[42,11,13.44],marker:[14,6,4.48],
+  hilt:[26,12],tablet:[42,11,13.44],marker:[14,6,4.48],
   great:[35,12,15.4],lamp:[18,8,7.92],stele:[28,10.5,12.32,-1],
   censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
 };
 export function footprints(p){
+  if(p.kind==='tip'){
+    const {length,angle}=brokenSword;
+    return Array.from({length:16},(_,i)=>{
+      const d=(i+.5)*length/16;
+      return [p.x-d*Math.cos(angle),p.y-d*Math.sin(angle),11,Math.max(5,17-i*.65)];
+    });
+  }
   if(p.kind==='cord')return [];
   if(p.kind==='gate')return [-1,1].map(s=>[p.x+s*150*p.size,p.y-5*p.size,36*p.size,17.5*p.size,17.28*p.size]);
   const [w,h,cut=0,dy=0]=p.w?[p.w*.105,p.w*.05]:feet[p.kind], k=p.scale??1;
@@ -247,8 +256,8 @@ function plant(solid){
     place(entry,'guardian',340,-41,.86);
     place(entry,'censer',186,100);
     place(entry,'lamp',329,47);
-    place(crossing,'split',308,-148,.82);
-    place(crossing,'lamp',142,-165);
+
+    place(crossing,'lamp',110,-163);
     place(forest,'tablet',145,-210,1.05,d<0?3:1);
     place(forest,'tablet',281,-195,.94,d<0?0:2);
     place(forest,'cord',213,-194);
@@ -269,7 +278,7 @@ function plant(solid){
     for(const index of [1,3]){
       const [x,y]=landing(index,d<0?'w':'e');
       const label=index===1?(d<0?'← Táng Kiếm Cốc':'Tẩy Kiếm Trì →'):(d<0?'← Tây Kiếm Lư':'Đông Kiếm Mộ →');
-      add('marker',x+d*65,y-113,{label});
+      add('marker',x+d*65,y+(index===1?115:-113),{label});
     }
   }
   // Six paired sockets leave the southern stair and the boss telegraphs clear.
@@ -298,10 +307,8 @@ function plant(solid){
 
   grove(entry,'ember',[[-462,-48,201],[-427,114,129]]);
   grove(entry,'ember',[[462,-48,209],[427,114,134]]);
-  grove(crossing,'pine',[[-640,-184,185],[-480,-248,153]]);
-  grove(crossing,'pine',[[320,344,147],[480,312,194]]);
-  blades(crossing,-345,231,9,true,3);
-  stones(crossing,'cairn',[[227,-269,3]]);
+  add('hilt',...local(crossing,...brokenSword.hilt));
+  add('tip',...local(crossing,...brokenSword.tip));
 
   grove(valley,'dead',[[-800,-152,166],[-720,-256,215],[-560,-312,135]]);
   grove(valley,'dead',[[480,400,142],[640,392,208]]);

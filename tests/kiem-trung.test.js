@@ -263,3 +263,21 @@ test('Kiếm Trủng Khẩu: chỉ qua cổng bắc, cặp lư hương và kỳ 
   assert.ok(trees.every(p=>Math.abs(p.x-x)>275+p.w*.7));
   assert.ok(!objects.some(p=>['cairn','sword','great'].includes(p.kind)));
 });
+
+test('Đoạn Kiếm Lộ có một kiếm gãy, hai đèn hướng bắc và lối nam trống',()=>{
+  const [,x,y]=sites[1];
+  const nearby=landscape().props.filter(p=>Math.abs(p.x-x)<420 && Math.abs(p.y-y)<240);
+  const parts=nearby.filter(p=>['tip','hilt'].includes(p.kind));
+  assert.equal(parts.length,2);
+  for(const [kind,side] of [['tip',-1],['hilt',1]]){
+    const part=parts.find(p=>p.kind===kind);
+    assert.ok(part && part.y<y && (part.x-x)*side>0);
+    assert.ok(!canWalk(part.x,part.y,true));
+  }
+  const lamps=nearby.filter(p=>p.kind==='lamp');
+  assert.equal(lamps.length,2);
+  assert.equal(lamps[0].x+lamps[1].x,2*x);
+  assert.equal(lamps[0].y,lamps[1].y);
+  assert.ok(lamps[0].y<y);
+  assert.ok(!landscape().props.some(p=>Math.abs(p.x-x)<246 && p.y>y+137 && p.y<gates[0].y));
+});

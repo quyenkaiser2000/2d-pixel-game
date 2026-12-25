@@ -6,7 +6,8 @@ import {arc,beveled,diamond,outline,wash,TAU} from '../tong-mon/inlay-art.js';
 import {bronze,carve,gold,ink,line,pearl,sample,schist,shape,tint} from '../dong-bang-mach/halls-stone.js';
 import {jewel,mirrored,scroll,stoneCourse} from '../tong-mon/seal-stone-art.js';
 import {carving,footing} from '../thien-loi/qilin-art.js';
-import {blade,relic} from './relics.js';
+import {brokenSword} from './layout.js';
+import {relic} from './relics.js';
 
 const basalt=['#213044','#475467','#121a2d','#354a59','#73919c'];
 const jade='#9effe5';
@@ -119,30 +120,75 @@ function guardian(g,t){
   ellipse(g,pearl,99,53,2.3+sin(t*.9)*.35,1.5);
 }
 
-// Two fractured halves face across the roadway. The split edges glow in unison.
-function split(g,p,t){
-  const upper=p.flip,h=upper?-93:-98;
-  g.save();g.translate(-3,0);g.rotate(.15);
+// Both pieces use the same cross section in blade coordinates.
+const cut=[[-22,0],[-14,-6],[-10,3],[-1,-9],[5,1],[12,-3],[17,6],[22,1]];
+function severed(g,tip,t){
+  const length=brokenSword.length,rng=randomFrom(tip?323:522);
   g.save();
-  if(upper)g.translate(0,75);
-  const seam=[[-54,h-7],[-7,h+4],[1,h-7],[5,h],[54,h-11]];
-  g.beginPath();
-  for(const pt of [...seam,[54,upper?-255:5],[-54,upper?-255:5]])g.lineTo(...pt);
-  g.clip();g.scale(1.68,1);blade(g,0);g.restore();
-  const edge=seam.slice(1,4).map(([x,y])=>[x,y+(upper?75:0)]);
-  line(g,edge,'#e0fff8',2);
-  if(graphics.light)wash(g,0,h+(upper?75:0),30,22,'#4defdec9');
+  if(tip){
+    g.rotate(Math.PI/2+brokenSword.angle);
+    for(let i=0;i<56;i++){
+      const y=i*4,w=34-y*.065+rng()*8;
+      line(g,[[-w,y],[w,y]],'#503d34',6);
+      line(g,[[-w+6,y],[w-6,y]],'#251f27',6);
+      for(const d of [-1,1]){
+        const x=d*(w+rng()*7);
+        ellipse(g,i%3?'#79553b':'#a57a4b',x,y,2+rng()*4,2+rng()*5);
+      }
+    }
+    g.scale(.76,1);
+  }else{
+    wash(g,0,1,55,18,'#080f1bec');
+    for(let i=0;i<18;i++){
+      const a=i*TAU/18;
+      line(g,[[0,0],[Math.cos(a)*(23+rng()*21),Math.sin(a)*14]],'#181f28',3);
+    }
+    g.rotate(.32);
+  }
+  const end=tip?length:-133;
+  const body=[...cut,...(tip?[[17,129],[10,177],[0,length],[-11,177],[-17,129]]:
+    [[26,-98],[33,-119],[19,end],[-19,end],[-33,-119],[-26,-98]])];
+  shape(g,body,'#304359',3);
+  g.save();g.clip();
+  const steel=g.createLinearGradient(-26,0,26,0);
+  for(const [at,c] of [[0,'#577083'],[.13,'#e2f9f6'],[.3,'#83a3ab'],[.49,'#b6d0ce'],[.5,'#314556'],[.81,'#597185'],[1,'#b4d9d9']])steel.addColorStop(at,c);
+  polygon(g,steel,body);
+  for(let i=0;i<125;i++){
+    const x=rng()*46-23,y=rng()*end;
+    pixel(g,x,y,1+rng()*2,1+rng()*6,i%2?'#14273655':'#f6f3d94d');
+  }
+  shape(g,[[0,0],[6,end*.36],[0,end*.89],[-6,end*.36]],'#1b3746',1);
+  line(g,[[0,0],[0,end*.69]],'#82dacf',1.5);
+  for(const d of [-1,1]){
+    line(g,[[d*10,0],[d*13,end*.24],[d*8,end*.41],[d*10,end*.59]],'#846443',2);
+    line(g,[[d*17,0],[d*19,end*.22]],'#dfc389');
+  }
   g.restore();
-  base(g,31,22,0,7,basalt);base(g,27,20,7,11,bronze);base(g,24,19,11,15,basalt);
-  ellipse(g,ink,0,-15,16,4);
-  for(let i=-3;i<=3;i++)diamond(g,i*6,-4,1.5,2,gold);
-  for(let i=0;i<4;i++)diamond(g,-4+i*5,-20-(12*t+i*17)%46,1,2,jade);
+  if(!tip){
+    shape(g,[[-10,-132],[-7,-196],[7,-196],[10,-132]],'#672f2a');
+    for(let j=0;j<8;j++)line(g,[[-7,-145-6*j],[7,-150-6*j]],j%2?gold:'#ad6740',3);
+    mirrored(g,()=>{
+      const wing=[[0,-149],[23,-130],[47,-137],[72,-161],[66,-130],[53,-117],[25,-110],[0,-121]];
+      shape(g,wing,'#243449',3);outline(g,wing,gold,2);
+      line(g,[[11,-130],[31,-120],[50,-125],[65,-144]],'#ba8043',4);
+      line(g,[[12,-133],[31,-124],[50,-129],[65,-146]],pearl,1);
+      jewel(g,40,-127,5,6,jade);
+    });
+    for(const [y,r] of [[-196,13],[-130,22]]){
+      diamond(g,0,y,r+3,r+3,ink);diamond(g,0,y,r,r,gold);
+      diamond(g,0,y,r*.8,r*.8,'#193444');jewel(g,0,y,r*.45,r*.65,jade);
+    }
+  }
+  if(graphics.light)wash(g,0,0,54,37,'#31fadd88');
+  line(g,cut,'#0d464a',9);line(g,cut,'#24ebcf',6);line(g,cut,'#edffff',2);
+  for(let i=0;i<9;i++)diamond(g,38*rng()-19,(tip?-1:1)*(4+((t*9+i*7)%19)),1,2,jade);
+  g.restore();
 }
 
 export function monument(g,p,t,reduced){
   if(p.kind==='marker')marker(g,p.label);
   if(p.kind==='guardian')guardian(g,t);
-  if(p.kind==='split')split(g,p,t);
+  if(p.kind==='hilt'||p.kind==='tip')severed(g,p.kind==='tip',t);
   if(p.kind==='cord')cord(g,0,0);
   if(p.kind==='tablet'){
     tablets[p.variant%4](g,0,0);

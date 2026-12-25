@@ -1,4 +1,4 @@
-import {plans,flights} from './layout.js';
+import {plans,flights,brokenSword} from './layout.js';
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,path,TAU,wash,cloudMark} from '../tong-mon/inlay-art.js';
 import {jewel} from '../tong-mon/seal-stone-art.js';
@@ -207,20 +207,19 @@ function medallion(g,k,r,dy,tone){
 }
 
 // A fissure cuts through the weapon and continues across the surrounding flags.
-function fracture(g,x,y,length,rng,depth=0){
-  for(let j=0;j<length;j++){
-    const d=1-j/length,u=x+5+9*rng(),v=y+(rng()-.37)*14;
-    const w=depth?.5:1.5*d+.7;
-    line(g,[[x,y+1.3],[u,v+1.3]],'#a2b9c58c',w+1.5);
-    line(g,[[x,y],[u,v]],'#09121f',w+1);
-    if(!depth&&j<8)line(g,[[x,y],[u,v]],'#63ddd6bb',1.4*d);
-    if(!depth&&j%4===0)fracture(g,u-8,v+5,3+rng()*5,rng,1);
-    if(!depth&&rng()<.5){
-      const a=rng()*9+4,b=rng()*6;
-      face(g,[[x,v-4],[x+a,v-7],[x+3,v-b-11]],'#435563',ink,.9);
-      line(g,[[x,v-4],[x+3,v-b-11]],'#b7cfd9',.8);
+function fracture(g){
+  const fault=[brokenSword.hilt,[248,-139],[228,-141],[195,-112],[180,-114],[158,-94],
+    [129,-91],[96,-57],[79,-60],[65,-39],[31,-27],[22,-12],[0,0],[-17,17],
+    [-52,23],[-72,47],[-93,43],[-123,67],[-134,66],[-180,105]];
+  for(let i=1;i<fault.length;i++){
+    const [x,y]=fault[i],segment=[fault[i-1],fault[i]],w=6-i*.25;
+    line(g,segment.map(([u,v])=>[u,v+2]),'#afbdbe',w+1);
+    line(g,segment,ink,w+1);
+    if(i<13)line(g,segment,'#56ded4',w*.4);
+    if(i%3===0){
+      const d=i%2?1:-1;
+      line(g,[[x,y],[x+6*d,y+15*d],[x+2*d,y+21*d],[x+12*d,y+32*d]],ink,1.7);
     }
-    x=u;y=v;
   }
 }
 
@@ -366,10 +365,7 @@ export function paintCourt(x,y,w,h,surface=canvas){
     if([0,4,5,6].includes(k))runner(g,k,h,r,dy);
     if(k!==3)channels(g,k,w,r,dy,tone);
     medallion(g,k,r,dy,tone);
-    if(k===1){
-      g.save();path(g,rim(w-7,h-5,cut));g.clip();g.rotate(.27);
-      fracture(g,0,0,22,rng);g.rotate(Math.PI);fracture(g,0,0,23,rng);g.restore();
-    }
+    if(k===1)fracture(g);
     for(let i=0;i<2900;i++){
       const a=rng()*TAU,d=Math.sqrt(rng())*r;
       g.fillStyle=i%4?'#07132429':'#c3d7bf27';

@@ -208,3 +208,36 @@ test('Kiếm Trủng: quét tám cạnh mỗi sân, chỉ mở ở bậc',()=>{
   assert.equal(signs.length,4);
   for(const p of signs)assert.ok(!onCourt(p.x,p.y)&&!canWalk(p.x,p.y));
 });
+
+test('Kiếm Trủng: cụm kiếm, bia và cây chừa bãi giao chiến',()=>{
+  const {props,margin}=landscape();
+  const of=kind=>props.filter(p=>p.kind===kind);
+  const inside=(p,[,x,y,w,h])=>Math.hypot((p.x-x)/w,(p.y-y)/h)<=1;
+  assert.equal(of('great').length,12);
+  assert.ok(of('great').every(p=>inside(p,sites[8])));
+  assert.ok(relics.length<=6);
+  for(const p of of('stele'))assert.ok(inside(p,sites[4])||inside(p,sites[6]));
+  const groups=new Map();
+  for(const p of of('sword')){
+    assert.ok(Number.isFinite(p.cluster));
+    if(!groups.has(p.cluster))groups.set(p.cluster,[]);
+    groups.get(p.cluster).push(p);
+  }
+  for(const group of groups.values()){
+    assert.ok(group.length>=8&&group.length<=20);
+    assert.ok(group.every(p=>p.flip===group[0].flip));
+  }
+  for(const p of props.filter(p=>p.w)){
+    assert.ok(!inside(p,sites[8]));
+    assert.ok(margin[Math.round(p.y/cell)*cols+Math.round(p.x/cell)]<100);
+  }
+  for(const [name,x,y,w,h] of sites){
+    let total=0,free=0;
+    for(let u=x-w;u<=x+w;u+=cell)for(let v=y-h;v<=y+h;v+=cell){
+      if(Math.hypot((u-x)/w,(v-y)/h)>1)continue;
+      total++;
+      if(canWalk(u,v))free++;
+    }
+    assert.ok(free>=total/2,name);
+  }
+});

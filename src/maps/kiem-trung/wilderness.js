@@ -135,6 +135,17 @@ export const relics=[
 function buriedBlade(g,[x,y,angle,height,w,reach],i){
   const rand=randomFrom(662+i),h=height-80;
   g.save();g.translate(x,y);g.rotate(angle);
+  // A jagged fracture in the valley, a half-buried blade at the eastern tomb.
+  if(i===0){
+    const edge=[[-w,-h+38],[-8,-h+52],[2,-h+41],[5,-h+56],[w,-h+49]];
+    line(g,edge,'#f5cd95',4);
+    g.beginPath();
+    for(const [u,v] of [...edge,[w,6],[-w,6]])g.lineTo(u,v);
+    g.clip();
+  }else if(i===4){
+    g.beginPath();g.rect(-reach-20,-height-10,2*reach+40,height+10);g.clip();
+    g.translate(0,height*.5);
+  }
   const metal=(p,c)=>{polygon(g,c,p);outline(g,p,'#171e2a',2);};
   const sweep=[-18,15,-29,6,26,-10][i];
   const steel=['#879297','#7394a1','#83919e','#ab8b75','#78859d','#999799'][i];

@@ -32,6 +32,7 @@ export function drawProp(g,p,time,{cover=0,charge=0,reduced=false}={}){
   g.save();
   if(cover)g.globalAlpha=1-.76*cover;
   if(p.w&&k!=='ember'){
+    if(p.white)g.filter="grayscale(1) brightness(2.3)";
     drawGrove(g,p,time,reduced);
     g.restore();return;
   }

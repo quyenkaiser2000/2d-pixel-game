@@ -1,4 +1,3 @@
-import {randomFrom} from '../../engine/pixels.js';
 import {field} from '../tong-mon/terrain-field.js';
 
 /* Kiếm Trủng: thung lũng chôn kiếm. Từ cổng nam lên bi lâm, hai điện canh mộ ở tây và đông, Vạn Kiếm Đài ở cực bắc.
@@ -161,7 +160,7 @@ export function landscape() {
     shore[k]=(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+(field(x/41,y/29,815)-.5)*22;
   }
   blockCourts(solid);
-  const props=plant({margin,road,shore,solid});
+  const props=plant(solid);
   // Chỉ giữ phần nối được với cổng vào, để lướt hay tìm mục tiêu không rơi vào ngách kín.
   const queue=new Uint32Array(size), seen=new Uint8Array(size);
   let end=0;
@@ -217,8 +216,8 @@ export function footprints(p){
   return [[p.x,p.y+dy*k,w*k,h*k,cut*k]];
 }
 
-function plant({margin,road,shore,solid}){
-  const rng=randomFrom(77120),props=[],units=encounters();
+function plant(solid){
+  const props=[];
   function add(kind,x,y,extra={}){
     const p={kind,x:Math.round(x),y:Math.round(y),flip:false,variant:0,...extra};
     props.push(p);
@@ -264,56 +263,64 @@ function plant({margin,road,shore,solid}){
       add('marker',x+d*65,y-113,{label});
     }
   }
-  for(let i=0;i<12;i++){
-    const a=(i+.5)*Math.PI/6,dx=Math.cos(a)*(altar.rx+156),dy=Math.sin(a)*(altar.ry+112);
-    if(Math.abs(dx)<190&&dy>0)continue;
-    add('great',...local(summit,dx,dy),{variant:i});
+  // Six paired sockets leave the southern stair and the boss telegraphs clear.
+  for(const d of [-1,1]){
+    [[158,-382],[448,-286],[652,-83],[652,102],[468,277],[158,407]].forEach(([x,y],variant)=>
+      add('great',...local(summit,d*x,y),{variant,flip:d>0}));
   }
 
-  // Groves are anchored to their own clearing, never to the viewport.
   function grove(site,kind,points){
     points.forEach(([dx,dy,w],i)=>{
       const [x,y]=local(site,dx,dy);
-      add(kind,x,y,{w,size:w,planY:y,variant:i%3,flip:!!(i%2)});
+      add(kind,x,y,{w,size:w,planY:y,variant:i,flip:!!(i%2),white:site===tomb});
     });
   }
-  grove(entry,'ember',[[-404,-100,194],[411,-94,224],[-388,138,160],[390,147,156]]);
-  grove(forge,'ember',[[-389,-114,203],[394,-87,225],[383,285,161],[-289,258,159]]);
-  grove(tomb,'maple',[[-401,-85,212],[380,-113,199],[-376,280,174],[281,255,162]]);
-  grove(crossing,'pine',[[-282,322,177],[274,315,195],[-388,-141,189],[384,-141,190],[356,265,156],[-470,240,128],[-610,-113,145]]);
-  grove(forest,'pine',[[-442,-254,204],[447,-267,187],[-610,290,155],[621,293,169],[-722,-285,140],[-795,78,154],[640,-305,169],[795,89,142]]);
-  grove(valley,'ember',[[-390,-65,156],[323,280,172],[528,-87,138],[621,291,177]]);
-  grove(valley,'dead',[[-576,-278,185],[-224,-208,185],[563,-221,194],[-298,277,166],[-335,-393,169],[-679,126,161],[706,-147,171]]);
-  grove(spring,'pine',[[-573,-274,160],[452,395,156],[301,-364,155],[675,-190,173]]);
-  grove(spring,'maple',[[116,-431,147],[657,-292,147],[-146,-380,180],[-481,-43,136],[-574,358,171],[-756,-72,171]]);
-  grove(lock,'pine',[[-395,-41,213],[395,-41,197],[-324,131,151],[324,131,146]]);
-  grove(summit,'pine',[[-752,122,190],[750,122,202],[-658,-309,158],[658,-309,174]]);
-
-  // Cap the number of relics independently of the new map area.
-  // Reserve the silhouette above tall pieces as well as the ground at their feet.
-  const clearance={gate:[340,390],great:[72,210],cairn:[105,145],tablet:[66,175],stele:[51,92]};
-  function crowded(x,y,gap){
-    return props.some(p=>{
-      const [width,height]=clearance[p.kind]??[0,0];
-      return Math.abs(p.x-x)<Math.max(gap,p.w*.8||0,width)
-        && Math.abs(p.y-y)<Math.max(gap*.8,p.w||0,p.y>y?height:0);
-    });
+  function stones(site,kind,points){
+    points.forEach(([dx,dy,variant],i)=>add(kind,...local(site,dx,dy),{variant,flip:i%2===1}));
   }
-  function scatter(kind,count,gap,off,guard){
-    for(let n=0,tries=0;n<count&&tries<count*300;tries++){
-      const x=Math.round(rng()*(mapWidth-400)+200),y=Math.round(rng()*(mapHeight-400)+200),k=at(x,y);
-      if(margin[k]<off*.6||road[k]<Math.max(off,roadRadius+46+feet[kind][0])||shore[k]>-off||onCourt(x,y,off+20))continue;
-      if(Math.hypot((x-altar.x)/760,(y-altar.y)/540)<1||Math.hypot((x-pool.x)/459,(y-pool.y)/350)<1)continue;
-      if([forge,tomb].some(([,u,v])=>Math.abs(x-u)<306&&y<v-145&&y>v-556))continue;
-      if(units.some(p=>Math.hypot(p.x-x,(p.y-y)*1.25)<guard))continue;
-      if(crowded(x,y,gap))continue;
-      add(kind,x,y,{flip:rng()<.5,variant:Math.floor(rng()*24)});
-      n++;
+  // Stagger the ranks along a shallow arc. The whole group leans downwind.
+  function blades(site,dx,dy,count,flip,seed){
+    const [x,y]=local(site,dx,dy);
+    for(let i=0;i<count;i++){
+      const u=i-(count-1)/2;
+      add('sword',x+u*23,y+u*u*1.1+(i%3)*15,{variant:(seed+i*7)%18,flip,cluster:x});
     }
   }
-  scatter('great',26,198,125,181);
-  scatter('cairn',26,165,125,160);
-  scatter('stele',42,111,92,101);
-  scatter('sword',150,72,79,103);
+
+  grove(entry,'ember',[[-480,-72,198],[-454,103,137]]);
+  grove(entry,'ember',[[480,-104,218],[459,88,142]]);
+  grove(crossing,'pine',[[-640,-184,185],[-480,-248,153]]);
+  grove(crossing,'pine',[[320,344,147],[480,312,194]]);
+  blades(crossing,-345,231,9,true,3);
+  stones(crossing,'cairn',[[227,-269,3]]);
+
+  grove(valley,'dead',[[-800,-152,166],[-720,-256,215],[-560,-312,135]]);
+  grove(valley,'dead',[[480,400,142],[640,392,208]]);
+  grove(valley,'dead',[[-480,400,181],[-320,432,133],[-160,496,224]]);
+  stones(valley,'cairn',[[-641,48,0],[-348,52,3],[267,-198,2],[608,-134,1]]);
+  blades(valley,-372,159,13,false,4);
+  blades(valley,596,-287,12,true,1);
+  blades(valley,201,298,10,false,7);
+
+  grove(spring,'pine',[[-720,-264,152],[-640,-320,211],[-800,-168,124]]);
+  grove(spring,'pine',[[160,-432,174],[320,-448,214]]);
+  grove(spring,'pine',[[800,-24,206],[880,64,148]]);
+  blades(spring,-578,-71,8,true,9);
+
+  grove(forest,'pine',[[-480,-416,205],[-320,-504,152]]);
+  grove(forest,'pine',[[560,-368,179],[720,-312,134]]);
+  grove(forest,'pine',[[-720,296,157],[-560,360,211]]);
+  stones(forest,'stele',[[-505,-332,0],[-661,-314,3],[-737,-278,1],[483,344,2],[605,356,0],[687,215,1]]);
+  grove(forge,'ember',[[-560,-136,159],[-480,-216,219],[-320,-288,140]]);
+  grove(forge,'ember',[[240,376,178],[400,320,146]]);
+  stones(forge,'cairn',[[-399,131,5]]);
+  blades(forge,-313,229,9,false,8);
+
+  grove(tomb,'dead',[[320,-280,174],[480,-216,221],[560,-126,126]]);
+  grove(tomb,'dead',[[-480,-224,198],[-320,-344,139]]);
+  stones(tomb,'stele',[[332,-52,1],[429,-27,2],[511,21,3],[310,107,0],[405,137,1]]);
+  blades(tomb,-266,212,8,true,5);
+  grove(lock,'pine',[[-400,-104,188],[-490,49,128]]);
+  grove(lock,'pine',[[400,-128,201],[480,24,151]]);
   return props.sort((a,b)=>a.y-b.y);
 }

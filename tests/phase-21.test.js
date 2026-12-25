@@ -84,8 +84,10 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
     for(const id of rootIds) {
       selectCultivationElement(player,id);
       for(let i=1;i<=9;i++) {
-        assert.ok(practiceCultivation(player,1000,true));
-        seconds+=1000;
+        const bar=60*[10,15,25][Math.floor((i-1)/3)];
+        assert.ok(practiceCultivation(player,bar,true));
+        assert.equal(player.cultivation.progress,1);
+        seconds+=bar;
         if(i===9) break;
         brew();
         assert.equal(advanceFromPractice(hero,true,{roll:()=>0}),'advanced');

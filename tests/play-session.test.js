@@ -135,12 +135,12 @@ test('Máy chủ tu mỗi Linh căn cùng tốc độ và giữ nguyên Tu Vi c�
 
   const started = play('start', 1000, 'first', 'login', {rootCount:5, progress:.95});
   assert.equal(started.view.progress, .2);
-  closeTo(play('sync', 3000).view.progress, .2 + 2 / 1000);
+  closeTo(play('sync', 3000).view.progress, .2 + 2 / 600);
   const boost = play('boost', 4000, 'first', 'login', {count:1});
   assert.equal(boost.view.stoneTime, 60);
-  closeTo(boost.view.progress, .2 + 3 / 1000);
+  closeTo(boost.view.progress, .2 + 3 / 600);
   const stopped = play('stop', 14000);
-  closeTo(stopped.view.progress, .2 + 18 / 1000);
+  closeTo(stopped.view.progress, .2 + 18 / 600);
   assert.equal(stopped.view.stoneTime, 50);
 
   const switched = play('select-root', 15000, 'first', 'login', {element:'moc'});
@@ -149,13 +149,13 @@ test('Máy chủ tu mỗi Linh căn cùng tốc độ và giữ nguyên Tu Vi c�
   assert.equal(switched.progress.spiritRoots.primaryId, 'kim');
   play('start', 16000);
   const moc = play('stop', 26000);
-  closeTo(moc.view.progress, .4154321 + 15 / 1000);
+  closeTo(moc.view.progress, .4154321 + 15 / 600);
   assert.equal(moc.view.roots.kim, stopped.view.roots.kim);
 
   const field = settle({map:'tong-mon', x:1700, y:2020}, progress);
   field('claim', 1000);
   assert.equal(field('start', 1000).view.inPool, false);
-  closeTo(field('stop', 11000).view.progress, .2 + 10 / 100000);
+  closeTo(field('stop', 11000).view.progress, .2 + 10 / 60000);
 });
 
 test('Phàm Nhân đa căn dùng tốc độ vận công nhập môn hiện hành', () => {
@@ -181,10 +181,10 @@ test('Phiên vận công cũ chốt thời gian đã qua rồi tiếp tục cùn
   assert.equal(checkpoint.view.active, true);
   assert.equal(checkpoint.view.rootCount, 2);
   const stored = checkpoint.progress.cultivation.initiation.rootProgress;
-  assert.ok(Math.abs(stored.kim - .206) < 1e-12);
+  assert.ok(Math.abs(stored.kim - .21) < 1e-12);
   assert.equal(stored.moc, .41);
   const stopped = play('stop', 12000);
-  assert.ok(Math.abs(stopped.view.progress - (.206 + 5 / 1000)) < 1e-12);
+  assert.ok(Math.abs(stopped.view.progress - (.21 + 5 / 600)) < 1e-12);
   assert.equal(stopped.view.roots.moc, .41);
 });
 
@@ -304,7 +304,7 @@ test('Mở căn mới giữ chủ căn, tầng và Tu Vi hiện có của các c
   const started=play('start',2000);
   assert.equal(started.state.rateRootCount,3);
   const stopped=play('stop',6000);
-  assert.ok(Math.abs(stopped.view.roots.kim-.624)<1e-12);
+  assert.ok(Math.abs(stopped.view.roots.kim-(.62+4/600))<1e-12);
   assert.equal(stopped.view.roots.moc,.47);
   assert.equal(stopped.view.roots.thuy,0);
 });

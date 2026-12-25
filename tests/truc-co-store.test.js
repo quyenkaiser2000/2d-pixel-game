@@ -48,14 +48,18 @@ async function roundTrip(store, t) {
   assert.deepEqual(practiceOf(await read()), practiceOf(before));
 
   assert.equal((await play('start')).view.active, true);
-  // Trình duyệt báo còn mở mỗi 40 giây, máy chủ tự tính 4 giờ vận công.
-  for (let i = 0; i < 4 * 90 - 1; i++) {
+  // Trình duyệt báo còn mở mỗi 40 giây. Dung hợp cần 4 giờ: 3 giờ online thì hết quỹ ngày, giờ cuối tu offline.
+  let view;
+  for (let i = 0; i < 3 * 90; i++) {
     now += 40_000;
-    await play('sync');
+    ({view} = await play('sync'));
   }
-  assert.ok((await play('sync')).view.progress > .99);
-  now += 41_000;
-  const done = await play('sync');
+  assert.deepEqual([view.active, view.poolRemaining, view.poolDone], [false, 0, {element:'hoa', from:0, to:.75}]);
+  assert.equal(practiceOf(await read()).rootProgress.hoa, .75);
+  assert.equal((await play('start')).view.poolClosed, true);
+  now += 2 * 3_600_000;
+  const done = await play('claim');
+  assert.equal(done.view.offlineMs, 3_600_000);
   assert.equal(done.view.fused, 'hoa');
   assert.equal(done.view.active, false);
   assert.equal(done.view.daoCo.fusion, undefined);

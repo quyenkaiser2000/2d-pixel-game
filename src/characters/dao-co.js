@@ -9,7 +9,8 @@ export const daoBarId = 'dao-co';
 export const inFoundation = player => player?.tier?.realmId === 'truc-co';
 
 // Số giờ vận công trong Linh Trì để đầy một thanh.
-export const layerHours = 2;
+// Giờ vận công trong Linh Trì cho mỗi tầng, theo kỳ: Sơ, Trung, Hậu, rồi Đại Viên Mãn lên Giả Đan.
+export const layerHours = Object.freeze([2, 3, 4, 6]);
 // Mở hành càng muộn càng tốn. Kết quả như nhau, chỉ khác công sức.
 export const fusionStages = Object.freeze([
   {label:'Sơ kỳ', fragments:4, pills:6, hours:4},
@@ -17,6 +18,7 @@ export const fusionStages = Object.freeze([
   {label:'Hậu kỳ', fragments:6, pills:10, hours:6},
   {label:'Đại Viên Mãn', fragments:8, pills:12, hours:8}
 ].map(Object.freeze));
+// Sơ kỳ 0, Trung kỳ 1, Hậu kỳ 2, Đại Viên Mãn và Giả Đan 3.
 export const foundationStage = tier => Math.min(fusionStages.length - 1, Math.floor((tier.level - 1) / 3));
 export const fusionPills = Object.freeze({kim:'canh-kim', moc:'at-moc', thuy:'quy-thuy', hoa:'binh-hoa', tho:'mau-tho'});
 

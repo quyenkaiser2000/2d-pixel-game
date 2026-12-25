@@ -1,6 +1,6 @@
 import {getSpiritRoot} from '../characters/spirit-roots.js';
 import {daoBarId, inFoundation} from '../characters/dao-co.js';
-import {quota} from '../characters/offline-retreat.js';
+import {poolQuota, quota} from '../characters/offline-retreat.js';
 
 const storageKey='luyen-kiem:controls-v2';
 const read=()=>{try{return JSON.parse(localStorage.getItem(storageKey))??{};}catch{return {};}};
@@ -122,15 +122,32 @@ export function retreatSummary(player,{ms,away=ms,element,from,to,stop},left) {
     rows:[['Vắng mặt',spanText(away)],['Được tính',spanText(ms)],[bar,`${percent(from)} → ${percent(to)}`]],reason,today,to};
 }
 
+export const poolClosedText='Hôm nay đã tu đủ 3 giờ trong Linh Trì. 0 giờ đặt lại.';
+
+// Vừa dùng hết 3 giờ online trong ngày: lượt vừa rồi tăng từ đâu tới đâu, và còn tu offline được không.
+export function poolSummary(player,{element,from,to},offlineLeft) {
+  const unit=inFoundation(player) && element!==daoBarId ? 'dung hợp' : 'tu vi';
+  return {title:'Hết 3 giờ tu luyện hôm nay',gain:`+${percent(to-from)} ${unit}`,
+    rows:[['Đã tu trong Linh Trì hôm nay',spanText(poolQuota)],[retreatBar(player,element),`${percent(from)} → ${percent(to)}`]],
+    reason:offlineLeft>0 ? `Còn ${spanText(offlineLeft)} tu offline: cứ đứng trong nước Linh Trì rồi thoát game là được tính.` : 'Hôm nay cũng đã dùng hết 60 phút tu offline.',
+    today:'0 giờ đặt lại, có 3 giờ mới.',to};
+}
+
 export function showRetreatReport(player,report,left,openDialog) {
+  openReport(retreatSummary(player,report,left),!report.ms,openDialog);
+}
+export function showPoolReport(player,report,offlineLeft,openDialog) {
+  openReport(poolSummary(player,report,offlineLeft),report.to<=report.from,openDialog);
+}
+
+function openReport({title,gain,rows,reason,today,to},empty,openDialog) {
   document.querySelector('#retreat-report')?.close();
-  const {title,gain,rows,reason,today,to}=retreatSummary(player,report,left);
   const dialog=document.createElement('dialog');
   dialog.id='retreat-report';
   dialog.className='hud-dialog';
   dialog.innerHTML=`<form method="dialog">
     <small>LINH TRÌ · NHẬP ĐỊNH</small><h2>${title}</h2>
-    <strong data-empty="${!report.ms}">${gain}</strong>
+    <strong data-empty="${empty}">${gain}</strong>
     <progress value="${to}" max="1"></progress>
     <dl>${rows.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
     ${reason?`<p>${reason}</p>`:''}

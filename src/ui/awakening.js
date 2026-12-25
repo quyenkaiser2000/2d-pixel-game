@@ -1,6 +1,6 @@
 import {canEnterRetreat} from '../maps/cultivation-retreat.js';
 import {bestPillQuality, pillCount} from '../characters/alchemy.js';
-import { advanceOdds, defaultGrades, allCultivationRootsFull, barSeconds, cultivationBars, foundationChance, cultivationRate, cultivationRootProgress, formatCultivationPercent, practiceAdvancePlan,
+import { advanceOdds, defaultGrades, allCultivationRootsFull, barSeconds, cultivationBars, foundationChance, cultivationRootProgress, fieldSlowdown, formatCultivationPercent, practiceAdvancePlan,
   rootCultivationLevel, separateRootCultivation, stoneDuration } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
 import { falseCoreTier, mortalTier, qiRefiningMaxLevel } from '../characters/cultivation-tiers.js';
@@ -8,18 +8,21 @@ import { getSpiritStones } from '../characters/currency.js';
 import {getSpiritRoot, spiritRootColors} from '../characters/spirit-roots.js';
 import { daoBarId, fusionOf } from '../characters/dao-co.js';
 import { setText } from './hud.js';
-
-const ratePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:5});
+import { spanText } from './phase-two.js';
+import { poolQuota } from '../characters/offline-retreat.js';
 
 const chancePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:0});
 
 function practiceSource(player, pool) {
-  if (!separateRootCultivation(player)) {
-    const hours = barSeconds(player) / 3600;
-    return `${pool ? `${hours} giờ đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn 100 lần, trong Linh Trì ${hours} giờ một thanh`}`;
-  }
-  const rate = pool ? '1% mỗi 10 giây trong Linh Trì' : `${ratePercent.format(cultivationRate(false))}/giây ngoài Linh Trì`;
-  return player.tier === mortalTier ? rate : `${rate} · Mỗi Linh căn tu riêng, lên tầng riêng`;
+  const time = spanText(1000 * barSeconds(player));
+  const rate = pool ? `${time} đầy một thanh trong Linh Trì` : `Ngoài Linh Trì chậm hơn ${fieldSlowdown} lần, trong Linh Trì ${time} một thanh`;
+  return player.tier !== mortalTier && separateRootCultivation(player) ? `${rate} · Mỗi Linh căn tu riêng, lên tầng riêng` : rate;
+}
+
+// Quỹ giờ online trong ngày, dùng chung cho tu vi và dung hợp hành.
+export function poolTimeText(left) {
+  return left > 0 ? `Hôm nay còn ${spanText(left)} / ${spanText(poolQuota)} tu trong Linh Trì`
+    : 'Hôm nay đã tu đủ 3 giờ trong Linh Trì · 0 giờ đặt lại';
 }
 
 // Dòng giải thích tỷ lệ Trúc Cơ: gốc theo số Linh căn, cộng dồn sau thất bại, thưởng Ngũ hành.
@@ -92,7 +95,7 @@ export function bindAwakeningNotice(notice, openRoots, onContinue) {
 }
 
 export function bindQuietSeat(dialog, openDialog, {
-  getHero, isCultivating, inPool, inRetreat, canAdvanceHere, selectElement, toggle, boost, advance, faceHeart
+  getHero, isCultivating, inPool, poolLeft, inRetreat, canAdvanceHere, selectElement, toggle, boost, advance, faceHeart
 }) {
   const field = name => dialog.querySelector(`[data-practice-${name}]`);
   const element = field('element');
@@ -188,9 +191,14 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(field('tier'),player.tier.label);
     setText(field('location'),pool ? 'Trong vùng nước Linh Trì' : inRetreat() ? 'Trên bờ Linh Trì' : 'Ngoài Linh Trì');
     setText(field('source'),practiceSource(player,pool));
+    const left = poolLeft(), spent = left <= 0;
+    field('quota').hidden = !allowed;
+    field('quota').dataset.spent = String(spent);
+    setText(field('quota'),poolTimeText(left));
     const nextTier = plan?.next;
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
       player.tier===falseCoreTier && !fusing ? 'Đã đạt cảnh giới cao nhất hiện tại.'+(player.spiritRoots.rootIds.length<5 ? ' Vẫn có thể dung hợp thêm hành ở trang Đạo Cơ.' : '') :
+      pool && spent && !meditating && !firstTier && progress<1 ? 'Hết giờ tu trong Linh Trì hôm nay.' :
       layer && !ready ? layerState(player, plan, {pool, pills, active, meditating, onFusion}) :
       layer ? `Đủ điều kiện ${plan.falseCore ? 'ngưng Giả Đan' : `lên ${nextTier.label}`}.` :
       ready ? (firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : atMax ? `Đủ điều kiện đột phá ${nextTier.label}.` : `Linh căn ${rootName(plan.element)} đủ điều kiện lên tầng ${nextTier.level}.`) :
@@ -238,7 +246,7 @@ export function bindQuietSeat(dialog, openDialog, {
     stone.disabled = busy || !active || !validCount || progress>=1;
     setText(start, !initiation.learned ? 'Tìm Giáo tập Nội môn' : meditating ? 'Dừng vận công' : 'Vận công');
     start.hidden = ready && !onFusion || introRite || layer && progress===1 && !meditating || player.tier === falseCoreTier && !fusing;
-    start.disabled = busy || (initiation.learned && (!allowed || progress===1 && !meditating));
+    start.disabled = busy || (initiation.learned && (!allowed || progress===1 && !meditating || pool && spent && !meditating));
     setText(next,firstTier ? 'Dùng Nhập Môn Đan' : atMax ? 'Đột phá Trúc Cơ' : plan?.falseCore ? 'Ngưng Giả Đan' : layer ? `Lên ${nextTier.label}` : `Lên tầng ${nextTier?.level ?? ''}`);
     heart.hidden = !plan?.heart || plan.heartCleared;
     heart.disabled = busy || Boolean(meditating);

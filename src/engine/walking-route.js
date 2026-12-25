@@ -262,10 +262,17 @@ export async function findWalkingRoute(world,start,requested,signal,{nearest=fal
   return null;
 }
 
+const stallSeconds=.6, maxRetries=4, retryProgress=40;
+
 export function createAutoRun(world) {
   let search, route=[], cursor=0, manual=false, nearestRoute=false;
+  // Đường bị vướng giữa chừng: chờ một khung hình cho vị trí khớp lại với máy chủ rồi tìm đường tiếp.
+  let resume=false, retries=0, retriedAt, progress;
 
   function cancel(hero) {
+    resume=false;
+    retries=0;
+    retriedAt=progress=hero.runStalled=undefined;
     manual=false;
     search?.abort();
     search=undefined;
@@ -304,7 +311,45 @@ export function createAutoRun(world) {
     return true;
   }
 
+  // Trả về false khi thử mãi không nhích lên được, lúc đó mới thật sự dừng.
+  function blocked(hero) {
+    if(!hero.destination) return false;
+    if(!retriedAt || distance(retriedAt,hero)>retryProgress) retries=0;
+    if(++retries>maxRetries) return false;
+    retriedAt={x:hero.x,y:hero.y};
+    route=[];
+    cursor=0;
+    progress=undefined;
+    resume=hero.runStalled=true;
+    return true;
+  }
+
+  function continueRun(hero) {
+    resume=false;
+    hero.runStalled=undefined;
+    const end=hero.destination, pending=new AbortController();
+    search=pending;
+    void findWalkingRoute(world,{x:hero.x,y:hero.y},end,pending.signal).then(next=>{
+      if(pending.signal.aborted) return;
+      search=undefined;
+      if(!next || next.nearest || hero.hp<=0) return cancel(hero);
+      // Giữ nguyên đối tượng đích: nơi gọi dùng nó để biết vẫn là chuyến đi cũ.
+      route=[...next.slice(0,-1),end];
+    },()=>{ if(!pending.signal.aborted) cancel(hero); });
+  }
+
+  // Đi mãi mà không gần điểm kế tiếp hơn, vì máy chủ đang vướng và kéo lại.
+  function watch(hero,point,seconds) {
+    const gap=distance(hero,point);
+    if(progress?.point!==point || gap<progress.gap-3) progress={point,gap,idle:0};
+    else progress.idle+=Math.min(.05,seconds);
+    if(progress.idle<stallSeconds) return false;
+    if(!blocked(hero)) cancel(hero);
+    return true;
+  }
+
   function target(hero) {
+    if(resume) continueRun(hero);
     while(cursor<route.length && hero.x===route[cursor].x && hero.y===route[cursor].y) cursor++;
     if(cursor===route.length && route.length) cancel(hero);
     return route[cursor];
@@ -316,5 +361,5 @@ export function createAutoRun(world) {
   }
 
   // nearest: the last route ends at the closest reachable place instead of the requested point.
-  return {goTo,cancel,target,ahead,get manual(){return manual;},get nearest(){return nearestRoute;}};
+  return {goTo,cancel,target,ahead,blocked,watch,get manual(){return manual;},get nearest(){return nearestRoute;}};
 }

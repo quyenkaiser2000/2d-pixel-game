@@ -154,7 +154,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       copy.name=player.name;
       const session=createStorySession(copy,{...sessionOptions(),audio,panel,scene,now,art,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
-        onFinish(won,ms,reason,wonBy){ finishStory(won,ms,won?localStory(scene,true):fail(reason),wonBy); }
+        onFinish(won,ms,reason){ finishStory(won,ms,won?localStory(scene,true):fail(reason)); }
       });
       if(snapshot) session.accept(snapshot);
       run?.session.dispose();

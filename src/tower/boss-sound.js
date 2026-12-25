@@ -11,7 +11,7 @@ const calls={
   pack:[147,440],howl:[220,392],ram:[98,196],tremor:[82,55],
   snare:[277,185],veil:[784,587],rake:[880,330],gust:[740,988],
   frost:[988,1320],bond:[523,784],seed:[370,494],bloom:[262,523],
-  haven:[659,1318],thicket:[494,185],sweep:[294,415],plank:[523,392],wrong:[165,87],lure:[392,587]
+  haven:[659,1318],thicket:[494,185],sweep:[294,415],plank:[523,392],lure:[392,587]
 };
 // Tiếng thật đi kèm nốt báo chiêu: loài nào ra đòn nào thì nghe đúng đòn đó.
 const strikes={quake:'boss-slam',ram:'boss-slam',tremor:'boss-slam',leap:'boss-slam',rock:'boss-slam',root:'boss-slam',claw:'boss-swipe',bite:'boss-swipe',
@@ -58,7 +58,7 @@ export function createTowerAudio() {
     for(const event of snapshot.events) {
       if(event.id<=lastEvent) continue;
       lastEvent=event.id;
-      const call=calls[event.type==='wrong'?'wrong':event.skill];
+      const call=calls[event.skill];
       if(!call) continue;
       const [a,b]=call;
       if(event.type==='impact') playCombatCue(strikes[event.skill] ?? 'boss-swipe',{gain:.8});
@@ -72,9 +72,10 @@ export function createTowerAudio() {
       } else if(event.type==='plank') {
         // Then gỗ bật ra: hai tiếng gõ khô.
         for(const [i,pitch] of [a,b].entries()) note(pitch,pitch*.5,.12,.06,now+i*.07,'triangle');
-      } else if(event.type==='wrong') {
-        note(a,b,.6,.08,now,'triangle');
-        note(a*1.06,b*.9,.7,.05,now+.08,'triangle');
+      } else if(event.type==='flood') {
+        // Nước ào qua cửa lạch.
+        playCombatCue(strikes.gust,{gain:.9});
+        note(310,72,1.1,.07,now,'triangle');
       } else if(event.type==='phase' && event.skill==='lure') {
         for(const [i,pitch] of [a,b,b*1.5].entries()) note(pitch,pitch,.7,.045,now+i*.13);
       } else if(event.type==='warning' || event.type==='phase') {

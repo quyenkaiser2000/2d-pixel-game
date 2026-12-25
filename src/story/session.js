@@ -30,7 +30,7 @@ function between(state, seconds, previous) {
   return {...state, elapsed:state.elapsed + dt,
     attacks:state.attacks.map(attack => ({...attack, age:attack.age + dt})),
     enemies:state.enemies.map(enemy => {
-      const before = enemy.moving || state.leaving ? previous?.find(entry => entry.id === enemy.id) : undefined;
+      const before = enemy.moving ? previous?.find(entry => entry.id === enemy.id) : undefined;
       return before ? {...enemy, x:before.x + (enemy.x - before.x) * t, y:before.y + (enemy.y - before.y) * t} : enemy;
     })};
 }
@@ -175,7 +175,7 @@ export function createStorySession(player, options) {
     const state = duel.state();
     events(state);
     if (!send && (state.won || !hero.hp || state.elapsed >= limit)) {
-      return onFinish(state.won, Math.max(1, Math.round(state.elapsed * 1000)), hero.hp ? spec.limitText : spec.lostText, state.wonBy);
+      return onFinish(state.won, Math.max(1, Math.round(state.elapsed * 1000)), hero.hp ? spec.limitText : spec.lostText);
     }
     combat.updateHUD();
     prompt();
@@ -196,8 +196,7 @@ export function createStorySession(player, options) {
     ending = {age:0};
     prompt();
     report(state, 0, true);
-    const farewell = spec.farewell?.[state.wonBy];
-    if (farewell) say(farewell, 9);
+    if (spec.farewell) say(spec.farewell, 9);
   }
   return {...buttons, world:duel.world, frame, start:() => frame(performance.now()), blur,
     accept(snapshot) {

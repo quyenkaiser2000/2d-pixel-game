@@ -9,21 +9,21 @@ import {canWalk, heroStart, speedAt, stageHeight, stageWidth} from './vine-stage
 /* Cảnh riêng của cốt truyện. Mỗi lần vào là một phòng tách khỏi bản đồ chung, máy chủ giữ luật và ghi kết quả.
    Vào được khi: step là bước chính tuyến đang làm, after là việc đã xong. place: đứng gần đây mới vào được.
    Thắng thì ghi bước event, hoặc rơi đồ theo nguồn loot. art: bộ hình của cảnh. seconds: thời hạn.
-   ending: số giây diễn nốt khi thắng. texts: lời trên bảng kết quả, farewell: lời thoại cuối theo cách thắng. */
+   ending: số giây diễn nốt khi thắng. texts: lời trên bảng kết quả, farewell: lời thoại cuối khi thắng. */
 const lake = 'lien-vu';
 const vineWorld = {mapWidth:stageWidth, mapHeight:stageHeight, title:'Bãi rễ Liên Vụ', spawn:heroStart, canWalk, movementSpeedAt:speedAt};
 const pickVine = (enemy, x, y) => enemy.kind === 'vine'
   ? ((x - enemy.x) / 60) ** 2 + ((y - enemy.y + 58) / 70) ** 2 <= 1
   : ((x - enemy.x) / 22) ** 2 + ((y - enemy.y + 20) / 30) ** 2 <= 1;
-const vineStage = (seconds, intro, rescue) => ({practiced}) => ({world:vineWorld, seconds, intro, pick:pickVine,
-  battle:({onDamage}) => createVineBattle({onDamage, rescue, practiced})});
+const vineStage = (seconds, intro, rescue) => ({weakened}) => ({world:vineWorld, seconds, intro, pick:pickVine,
+  battle:({onDamage}) => createVineBattle({onDamage, rescue, weakened})});
 
 export const storyScenes = Object.freeze({
   rescue:{title:'Bãi rễ Liên Vụ', label:'Cứu Mạc Tầm', art:'vine', rescue:true, seconds:300, ending:3.4,
     step:'lake-rescue', event:'rescue', place:{map:lake, ...brokenPost},
     entering:'Đang lội vào bãi rễ…', leaving:'Đang trở ra Liên Vụ Đàm…',
     limitText:'Nước đầm dâng cao, phải lui ra rồi vào lại.', lostText:'Bạn kiệt sức giữa bãi rễ. Mạc Tầm vẫn còn cầm cự được.',
-    farewell:{'mo-lach':'Mạc Tầm: Nó theo nước về ổ rồi. Đỡ ta một tay, ống tre vẫn còn trên cọc.', 'danh-ha':'Mạc Tầm: Rễ lỏng ra rồi… Đỡ ta một tay, ống tre vẫn còn trên cọc.'},
+    farewell:'Mạc Tầm: Rễ lỏng ra rồi… Đỡ ta một tay, ống tre vẫn còn trên cọc.',
     texts:{won:'Đã cứu được Mạc Tầm', lost:'Chưa cứu được Mạc Tầm', keepsake:'Mảnh Ấn Thật',
       story:'Trong ống tre buộc trên cọc lũ là nửa con dấu cũ, vân khuyết còn nguyên góc. Mạc Tầm giấu nó ở đây trước khi rễ siết chân.',
       leaveNote:'Chưa cứu được Mạc Tầm. Vào lại lúc nào cũng được, không mất gì.'},
@@ -56,5 +56,5 @@ export function storyRewards(scene) {
 }
 
 export function createStoryDuel(player, {scene, ...options}) {
-  return createTowerDuel(player, {floor:1, ...options, stage:storyScenes[scene].stage({practiced:chapterDone(player, 'lake-channel')})});
+  return createTowerDuel(player, {floor:1, ...options, stage:storyScenes[scene].stage({weakened:chapterDone(player, 'lake-channel')})});
 }

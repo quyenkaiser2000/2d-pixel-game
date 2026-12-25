@@ -5,7 +5,7 @@ import {drawStunMark} from '../effects/stun-mark.js';
 import {drawCurrent, drawWade, paintLake, scatterLotus} from './lake-ground.js';
 import {drawPatrol, drawRoot, patrolFrames, rootFrames} from './sprites.js';
 import {captive, channelReach, channels, isDry, nest, sandbars} from './vine-stage.js';
-import {plankCount, sweepFront, vineIntro, vineMoves} from './vine-battle.js';
+import {plankCount, sluice, sweepFront, vineIntro, vineMoves} from './vine-battle.js';
 
 const tau = Math.PI * 2;
 const area = {left:-250, top:-60, width:1460, height:800};
@@ -122,9 +122,8 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
     drawCurrent(g, area, time, still, isDry);
     for (const [i, gate] of state.gates.entries()) {
       const {path} = channels[i];
-      if (gate.open) flow(path, clamp((state.elapsed - (gate.since ?? state.elapsed)) / .9 + .25, .25, 1), .95, time, still);
-      else if (gate.flood > 0) flow(path, 1, clamp(gate.flood * 1.6, 0, .95), time, still);
-      else if (gate.planks) flow(path, .1 + .12 * gate.planks / plankCount, .35 + .4 * gate.planks / plankCount, time, still);
+      if (gate.flood > 0) flow(path, clamp((sluice.flow - gate.flood) / sluice.run, .06, 1), clamp(gate.flood * 1.8, 0, .95), time, still);
+      else if (gate.progress) flow(path, .1 + .12 * gate.progress, .35 + .4 * gate.progress, time, still);
     }
     g.drawImage(web, nest.x - 130, nest.y - 75);
     g.save();
@@ -256,7 +255,6 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
   // ---- Thanh Đằng ----
   function bossPose(boss, state, time, ending) {
     if (!boss.hp) return ['nga', Math.min(5, Math.floor((ending ?? 0) * 7))];
-    if (state.leaving) return ['di', Math.floor(time * 11) % 6];
     if (boss.stun > 0) return ['nga', 1 + Math.floor(time * 3) % 2];
     if (boss.changing > 0) return ['troi', 2 + Math.floor(time * 9) % 2];
     const cast = state.attacks.find(a => a.owner === boss.id && !a.secondary && !a.cancelled && a.age < a.windup + (a.travel ?? .3));
@@ -314,7 +312,9 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
 
   function drawGate(gate, i) {
     const {x, y} = channels[i];
-    rootSprite(rootFrames.gate + (gate.open || gate.flood > .02 ? plankCount : gate.planks), x, y - 13, {scale:.94});
+    // Then trôi về dần khi cửa sắp dùng lại được.
+    const missing = gate.rest > 0 ? Math.min(plankCount, Math.ceil(gate.rest / sluice.rest * (plankCount + 1))) : Math.floor(gate.progress * plankCount);
+    rootSprite(rootFrames.gate + missing, x, y - 13, {scale:.94});
   }
 
   // Các vật xếp lớp theo y cùng nhân vật.
@@ -351,7 +351,7 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
       }
       const rise = intro > 0 ? clamp((vineIntro - .5 - intro) / 1.1, 0, 1) : 1;
       if (rise <= 0) continue;
-      const lured = state.wonBy === 'mo-lach', gone = ending !== undefined ? clamp((ending - (lured ? .1 : 1)) / 1.2, 0, 1) : 0;
+      const gone = ending !== undefined ? clamp((ending - 1) / 1.2, 0, 1) : 0;
       list.push({y:enemy.y, draw:() => {
         g.save();
         // Boss đứng phía trước thì mờ đi để vẫn thấy nhân vật.
@@ -379,22 +379,13 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
       if (enemy.kind === 'root' && enemy.hp > 0 && (enemy.hold || enemy.hp < enemy.maxHp)) {
         bar(enemy.x, enemy.y - 62, 34, enemy.hp / enemy.maxHp, '#ffb066');
         if (enemy.hold) label('Chém rễ!', enemy.x, enemy.y - 66, '#ffe0a0', 9);
-      } else if (enemy.boss && enemy.hp && enemy.poise < enemy.guard && !state.leaving) {
+      } else if (enemy.boss && enemy.hp && enemy.poise < enemy.guard) {
         bar(enemy.x, enemy.y - 140, 46, enemy.poise / enemy.guard, '#ffd174');
         if (!enemy.poise) label('Phá thế', enemy.x, enemy.y - 144, '#ffde85', 9);
       }
     }
     state.gates.forEach((gate, i) => {
-      if (gate.open || !gate.busy && !gate.planks) return;
-      const {x, y} = channels[i];
-      for (let k = 0; k < plankCount; k++) {
-        const px = x - 24 + k * 13, done = k < gate.planks;
-        g.fillStyle = '#142026';
-        g.fillRect(px, y - 68, 11, 6);
-        g.fillStyle = done ? '#8be3c1' : '#ffd98a';
-        const part = done ? 1 : k === gate.planks ? gate.progress : 0;
-        if (part) g.fillRect(px + 1, y - 67, 9 * part, 4);
-      }
+      if (gate.busy) bar(channels[i].x, channels[i].y - 67, 48, gate.progress, '#8be3c1');
     });
     if (rescue && !state.won) label('Mạc Tầm', captive.x, captive.y - 58, '#cfe9ff', 8);
   }
@@ -408,28 +399,25 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
         stumps.push({x:event.x, y:event.y, at:event.at});
         if (stumps.length > 5) stumps.shift();
       }
-      if (event.type === 'phase' || event.type === 'wrong') {
+      if (event.type === 'phase') {
         phaseText = event.text;
         phaseUntil = state.elapsed + (event.text.length > 24 ? 3 : 1.6);
       }
     },
     warning(state) {
       const boss = state.enemies[0];
-      if (state.leaving) return 'Nước đã về ổ · Thanh Đằng bỏ đi theo dòng';
       if (state.enemies.some(enemy => enemy.hold)) return 'Bị rễ trói · Chém rễ để thoát';
       if (state.elapsed < phaseUntil) return phaseText;
       if (boss.skill === 'snare') return 'Rễ sáng mắt · Rời vòng, nhảy hoặc lên bãi khô';
       if (boss.skill === 'sweep') return 'Dây co lại · Nhảy lên hoặc lùi ra xa';
-      if (state.rage > 0) return 'Nước tràn sai lạch · Nó ra đòn dồn dập';
       return '';
     },
     // Việc làm được ở chỗ đang đứng: hiện trên nút tương tác.
     prompt(state, hero) {
-      const i = state.gates.findIndex(gate => !gate.open && Math.hypot(gate.x - hero.x, gate.y - hero.y) <= channelReach);
-      if (i < 0 || state.leaving || state.won) return;
-      const gate = state.gates[i];
-      return gate.busy ? {label:`Đứng yên để rút then · ${gate.planks}/${plankCount}`, busy:true}
-        : {label:gate.planks ? `Rút then tiếp · ${gate.planks}/${plankCount}` : channels[i].label};
+      const gate = !state.won && state.gates.find(gate => Math.hypot(gate.x - hero.x, gate.y - hero.y) <= channelReach);
+      if (!gate) return;
+      if (gate.busy) return {label:'Đứng yên để rút then', busy:true};
+      return gate.rest > 0 ? {label:`Nước đang dâng lại · ${Math.ceil(gate.rest)} giây`, busy:true} : {label:'Rút then xả nước'};
     },
     numberLift:event => event.enemyId === 'thanh-dang' ? 112 : 58,
     markRadius:enemy => enemy.kind === 'vine' ? 58 : 21,

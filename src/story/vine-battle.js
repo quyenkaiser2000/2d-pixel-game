@@ -1,6 +1,6 @@
 import {clamp} from '../engine/pixels.js';
 import {drainGuard, guardFor} from '../skills/boss-poise.js';
-import {bossStart, captive, channelReach, channels, isDry, nest} from './vine-stage.js';
+import {bossStart, captive, channelReach, channels, isDry} from './vine-stage.js';
 
 /* Thanh Đằng Yêu Tướng, trấn giữ bãi rễ ở Liên Vụ Đàm.
    Hai đòn, mỗi đòn một dấu báo: rễ sáng mắt là sắp trói, dây co về một bên là sắp quất ngang.
@@ -11,6 +11,10 @@ export const vineMoves = Object.freeze({
   sweep:Object.freeze({name:'Quất Ngang', tip:'Dây co lại: nhảy lên hoặc lùi ra xa.', windup:.98, radius:214, half:1.75, travel:.46, power:1.25, cooldown:7})
 });
 export const holdSeconds = 2.2, rootSeconds = 6, plankCount = 4;
+// Cửa lạch: rút hết then thì nước đổ dọc lòng lạch, cuốn sạch rễ và làm Thanh Đằng choáng. Then đã rút thì nằm ngoài, bị cắt ngang vẫn rút tiếp được.
+export const sluice = Object.freeze({open:1.2, run:.8, flow:2.6, rest:16, reach:100, stun:4.2, force:.06, lure:66});
+// Dẹp xong ổ yêu trùng ở Lạch sen cũ thì rễ mất nguồn nuôi: Thanh Đằng ít máu và ít thế thủ hơn.
+export const starved = .82;
 export const vineIntro = 2.6;
 const walkSpeed = 66, chaseSpeed = 104, squeezeEvery = .7;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -22,18 +26,35 @@ export function sweepFront({side, age, windup}) {
   return side * (-half + 2 * half * clamp((age - windup) / travel, 0, 1));
 }
 
-/* rescue: trận cứu người, có hai cửa lạch và Mạc Tầm. Không có thì là trận đánh lại để kiếm nguyên liệu.
-   practiced: đã làm Lạch sen cũ nên rút then nhanh gấp đôi. */
-export function createVineBattle({onDamage, rescue = true, practiced = false} = {}) {
-  const {hp, attack, defense, rootHp, rootDefense} = vineStats;
+const lanes = channels.map(({path}) => {
+  let length = 0;
+  return path.map(([x, y], i) => ({x, y, at:length += i ? Math.hypot(x - path[i - 1][0], y - path[i - 1][1]) : 0}));
+});
+// Khoảng cách từ một điểm tới đoạn lòng lạch mà nước đã chảy tới, part tính từ 0 tới 1.
+function fromFlow(points, part, x, y) {
+  const front = points.at(-1).at * part;
+  let best = Infinity;
+  for (let i = 1; i < points.length && points[i - 1].at < front; i++) {
+    const a = points[i - 1], b = points[i], dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy;
+    const wet = Math.min(1, (front - a.at) / (b.at - a.at));
+    const t = clamp(((x - a.x) * dx + (y - a.y) * dy) / length, 0, wet);
+    best = Math.min(best, Math.hypot(x - a.x - dx * t, y - a.y - dy * t));
+  }
+  return best;
+}
+
+/* rescue: trận cứu người, có Mạc Tầm đứng bên cọc. Không có thì là trận đánh lại để kiếm nguyên liệu.
+   weakened: đã dẹp ổ yêu trùng ở Lạch sen cũ. */
+export function createVineBattle({onDamage, rescue = true, weakened = false} = {}) {
+  const {attack, defense, rootHp, rootDefense} = vineStats;
+  const hp = Math.round(vineStats.hp * (weakened ? starved : 1));
   const boss = {id:'thanh-dang', name:'Thanh Đằng Yêu Tướng', kind:'vine', ...bossStart, hp, maxHp:hp, boss:true, defense,
     radius:34, phase:1, facing:1, hidden:false, shield:false, moving:false, lift:0, hurt:0, windup:0, skill:'', side:0, bound:0, ...guardFor(hp)};
   const enemies = [boss], attacks = [], events = [];
   const status = {stun:0, root:0, armorBreak:0};
-  const gates = rescue ? channels.map(({id, x, y, right}) => ({id, x, y, right, planks:0, progress:0, flood:0})) : [];
-  const plankSeconds = practiced ? 1 : 2;
+  const gates = channels.map(({id, x, y}) => ({id, x, y, progress:0, flood:0, rest:0}));
   const cooldowns = {snare:1.4, sweep:4.6};
-  let serial = 0, elapsed = 0, won = false, wonBy, wait = .9, cast, holder, squeeze = 0, rage = 0, opening, leaving = false;
+  let serial = 0, elapsed = 0, won = false, wait = .9, cast, holder, squeeze = 0, opening;
   const told = new Set();
 
   function notify(type, enemy, skill, text, point = enemy, extra = {}) {
@@ -58,9 +79,8 @@ export function createVineBattle({onDamage, rescue = true, practiced = false} = 
     status.root = 0;
   }
 
-  function finish(by) {
+  function finish() {
     won = true;
-    wonBy = by;
     release();
     opening = undefined;
     attacks.length = 0;
@@ -88,7 +108,7 @@ export function createVineBattle({onDamage, rescue = true, practiced = false} = 
     if (!enemy.hp) {
       cancel();
       notify('death', enemy, '', '');
-      finish('danh-ha');
+      finish();
     } else if (floor && enemy.hp <= floor) {
       cancel();
       Object.assign(enemy, {phase:2, changing:1.25, moving:false});
@@ -220,18 +240,8 @@ export function createVineBattle({onDamage, rescue = true, practiced = false} = 
   function decide(hero, dt) {
     boss.hurt = Math.max(0, boss.hurt - dt);
     boss.bound = Math.max(0, boss.bound - dt);
-    rage = Math.max(0, rage - dt);
     boss.moving = false;
-    if (leaving) {
-      // Nước đã về ổ: Thanh Đằng bỏ con mồi, trườn theo dòng.
-      boss.changing = 9;
-      boss.facing = -1;
-      if (walk(nest, 150, 30, dt)) finish('mo-lach');
-      return;
-    }
-    // Nước động là nó ra đòn dồn hơn: đang rút then dở thì nhanh hơn một phần ba.
-    const pace = rage > 0 ? 1.7 : gates.some(gate => gate.planks > 0) ? 1.35 : 1;
-    for (const id in cooldowns) cooldowns[id] = Math.max(0, cooldowns[id] - dt * pace);
+    for (const id in cooldowns) cooldowns[id] = Math.max(0, cooldowns[id] - dt);
     if (boss.stun > 0) {
       boss.stun = Math.max(0, boss.stun - dt);
       if (!boss.stun) boss.poise = boss.guard;
@@ -247,56 +257,57 @@ export function createVineBattle({onDamage, rescue = true, practiced = false} = 
     const far = gap(boss, hero), dry = isDry(hero.x, hero.y);
     const skill = !cooldowns.snare && !dry && !holder ? 'snare' : !cooldowns.sweep ? 'sweep' : undefined;
     const reach = skill === 'snare' ? 330 : skill === 'sweep' ? 168 : 122;
-    if (far > reach) {
-      if (wait < .6 && !boss.bound) walk(hero, (far > 300 ? chaseSpeed : walkSpeed) * (rage > 0 ? 1.35 : 1), reach, dt);
+    // Động tới cửa lạch của nó thì nó bò sát lại để chặn, đúng chỗ nước sắp đổ qua.
+    if (opening && !skill) {
+      if (!boss.bound) walk(opening.gate, chaseSpeed, sluice.lure, dt);
+    } else if (far > reach) {
+      if (wait < .6 && !boss.bound) walk(hero, far > 300 ? chaseSpeed : walkSpeed, reach, dt);
     } else if (skill && wait <= 0) prepare(skill, hero);
   }
 
-  // Đứng yên cạnh cửa lạch để rút then. Trúng đòn hoặc bước đi là phải làm lại then đang rút.
+  // Đứng yên cạnh cửa lạch để rút then. Trúng đòn hoặc bước đi thì ngừng tay.
   function gateNear(hero) {
-    return gates.find(gate => !gate.open && gap(gate, hero) <= channelReach);
+    return gates.find(gate => gap(gate, hero) <= channelReach);
   }
   function stopOpening() {
-    if (opening) opening.gate.progress = 0;
+    if (opening) opening.gate.progress = Math.floor(opening.gate.progress * plankCount) / plankCount;
     opening = undefined;
   }
   function interact(hero) {
     const gate = gateNear(hero);
-    if (!gate || won || leaving || !(hero.hp > 0) || opening?.gate === gate) return false;
+    if (!gate || gate.rest > 0 || won || !(hero.hp > 0) || opening?.gate === gate) return false;
     opening = {gate, x:hero.x, y:hero.y};
     return true;
   }
   function pull(hero, dt) {
-    for (const gate of gates) if (gate.flood > 0 && !gate.open) gate.flood = Math.max(0, gate.flood - dt * .3);
     if (!opening) return;
-    const {gate, x, y} = opening;
+    const {gate, x, y} = opening, before = Math.floor(gate.progress * plankCount);
     if (Math.hypot(hero.x - x, hero.y - y) > 4 || hero.dashing || hero.jumpHeight > 0 || status.stun) return stopOpening();
-    gate.progress += dt / plankSeconds;
+    gate.progress = Math.min(1, gate.progress + dt / sluice.open);
+    if (Math.floor(gate.progress * plankCount) > before) notify('plank', boss, 'plank', '', gate);
     if (gate.progress < 1) return;
-    gate.progress = 0;
-    gate.planks++;
-    notify('plank', boss, 'plank', '', gate);
-    if (!gate.right) {
-      // Nước đổ vào chân cọc, rễ quanh Mạc Tầm siết lại rồi dòng xiết đóng luôn cửa.
-      opening = undefined;
-      gate.planks = 0;
-      gate.flood = 1;
-      rage = 7;
-      cooldowns.snare = Math.min(cooldowns.snare, .8);
-      notify('wrong', boss, 'snare', 'Nước tràn vào chân cọc, rễ siết chặt hơn!', gate);
-      told.delete('sai');
-      call('sai', 'Đóng lại! Nước chảy tới đâu rễ bám tới đó. Phải đưa nước về ổ của nó, phía tây bắc!');
-      return;
-    }
-    if (gate.planks < plankCount) return;
-    gate.open = true;
-    gate.since = elapsed;
+    Object.assign(gate, {progress:0, rest:sluice.rest, flood:sluice.flow, caught:false});
     opening = undefined;
-    leaving = true;
-    cancel();
-    release();
-    for (const enemy of enemies) if (!enemy.boss) enemy.left = Math.min(enemy.left, .3);
-    notify('phase', boss, 'lure', 'Nước đã về ổ · Thanh Đằng trườn theo dòng');
+    notify('flood', boss, 'lure', '', gate);
+  }
+  // Nước đi tới đâu, rễ bị cuốn tới đó. Thanh Đằng đứng gần lòng lạch thì mất thế và choáng.
+  function flow(dt) {
+    gates.forEach((gate, i) => {
+      gate.rest = Math.max(0, gate.rest - dt);
+      if (!gate.flood) return;
+      gate.flood = Math.max(0, gate.flood - dt);
+      const part = clamp((sluice.flow - gate.flood) / sluice.run, 0, 1);
+      const swept = target => fromFlow(lanes[i], part, target.x, target.y) <= sluice.reach;
+      for (const enemy of enemies) if (!enemy.boss && enemy.hp > 0 && swept(enemy)) enemy.left = 0;
+      for (const a of attacks) if (a.skill === 'snare' && !a.resolved && swept({x:a.tx, y:a.ty})) a.cancelled = true;
+      if (cast?.cancelled) cancel();
+      if (gate.caught || !boss.hp || boss.changing || !swept(boss)) return;
+      gate.caught = true;
+      cancel();
+      Object.assign(boss, {poise:0, stun:Math.max(boss.stun ?? 0, sluice.stun), moving:false});
+      notify('phase', boss, 'lure', 'Nước xả trúng · Thanh Đằng choáng, đánh ngay!');
+      hit(boss.id, boss.maxHp * sluice.force);
+    });
   }
 
   function update(dt, hero) {
@@ -308,9 +319,10 @@ export function createVineBattle({onDamage, rescue = true, practiced = false} = 
       for (const key of Object.keys(status)) status[key] = Math.max(0, status[key] - step);
       while (events.length && elapsed - events[0].at > .36) events.shift();
       if (elapsed > 1.2) call('chao', 'Đừng lại gần ta! Rễ ở đây bám theo dòng nước. Ra khỏi vòng ngay khi thấy rễ sáng mắt!');
-      if (elapsed > 15 || boss.phase > 1) call('lach', 'Lạch tràn phía bắc chảy về ổ của nó. Rút hết then ở đó, nó sẽ trườn theo nước!');
+      if (elapsed > 14 || boss.phase > 1) call('lach', 'Hai cửa lạch còn dùng được! Kéo nó lại gần rồi rút then, nước xả trúng là nó choáng!');
       decide(hero, step);
       pull(hero, step);
+      flow(step);
       if (holder) {
         squeeze -= step;
         if (squeeze <= 0) {
@@ -336,9 +348,9 @@ export function createVineBattle({onDamage, rescue = true, practiced = false} = 
 
   function snapshot() {
     return {enemies:enemies.map(enemy => ({...enemy})), attacks:attacks.filter(a => !a.cancelled).map(a => ({...a})), elapsed, status:{...status},
-      won, wonBy, events:events.slice(), gates:gates.map(gate => ({...gate, busy:opening?.gate === gate})), rage, leaving};
+      won, events:events.slice(), gates:gates.map(gate => ({...gate, busy:opening?.gate === gate}))};
   }
   return {enemies, attacks, events, status, gates, hit, bind, stun() {}, slow() {}, update, snapshot, interact, gateNear,
     artifactHeal(hero, amount) { notify('heal', hero, 'artifact', '+' + amount, hero, {amount}); },
-    get opening() { return opening; }, get won() { return won; }, get wonBy() { return wonBy; }, get elapsed() { return elapsed; }};
+    get opening() { return opening; }, get won() { return won; }, get elapsed() { return elapsed; }};
 }

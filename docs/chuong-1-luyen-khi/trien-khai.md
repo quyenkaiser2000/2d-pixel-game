@@ -2,7 +2,7 @@
 
 **Vết Nứt Dưới Trận Nguyệt** bắt đầu ở Luyện Khí tầng 1 và khép lại khi người chơi vượt cửa đột phá. Tầng 1–3 là Sơ kỳ, tầng 4–6 là Trung kỳ, tầng 7–10 là Hậu kỳ. Viên Mãn có bài kiểm tra căn cơ riêng. [Cốt truyện và nhiệm vụ](cot-truyen.md) · [Danh mục sinh vật](sinh-vat.md) · [Bản mô phỏng](mo-phong.html)
 
-Chặng Sơ kỳ trong game kết thúc khi Kỷ Tàng giao đầu mối *Lệnh bài dưới tuyết* ở tầng 4. Luồng này dùng hai bản đồ thật, nhật ký nhiệm vụ, ba lần vận công và hệ thống lưu tiến độ. Việc phụ đang có gồm luyện cọc, giúp các NPC trong Tông Môn và tuần tra Rừng Tuyết. Các hồi từ Trung kỳ trở đi có trong thiết kế và bản mô phỏng.
+Chặng Sơ kỳ trong game kết thúc ở tầng 4, từ đó người chơi tự đi tìm cơ duyên. Luồng này dùng hai bản đồ thật, nhật ký nhiệm vụ, ba lần vận công và hệ thống lưu tiến độ. Việc phụ đang có gồm luyện cọc, giúp các NPC trong Tông Môn và tuần tra Rừng Tuyết. Hồi II và III đã có trong game dưới dạng [cơ duyên](cot-truyen.md).
 
 | Nhiệm vụ trong bản chơi | Bãi quái thường | Mục tiêu |
 | --- | --- | --- |
@@ -18,9 +18,9 @@ Các bãi mở khi đã qua nhập môn và đạt Luyện Khí tầng 2. Mỗi 
 | --- | --- | --- |
 | **0 · Duyệt nhịp truyện** | Chơi bản mô phỏng từ lễ thức tỉnh tới Nguyệt Đài. Duyệt các cổng tầng, nhiệm vụ bổ sung và cách đọc đòn. Chốt mã địa điểm giữa người phụ trách map và người dựng NPC, hệ thống. | Đi được đến Viên Mãn theo cả hai đường tìm đan. Người thử chỉ ra tầng, bằng chứng hoặc thử luyện còn thiếu và tìm được việc chuẩn bị tại mỗi cửa. |
 | **1 · Bản chơi tầng 1–3** | Đặt **Lễ thức tỉnh Linh căn** tại Sơn Môn trước bài nhập môn. Sau đó thêm nhật ký, quy tắc nhận và nộp việc, lưu tiến độ. Tận dụng thử luyện Tông Môn, thao tác **E**, chiến đấu với Tuyết Lang và hồ sơ nhân vật hiện có. Dựng các lựa chọn khám phá, tập kiếm và tuần tra. | Nhân vật mới nhận linh căn rồi chơi liền mạch qua ba tầng, xem báo cáo *Băng ngược dòng* và thấy cửa tầng 4. Đổi map hoặc tải lại giữ nguyên kết quả lễ và bước truyện. |
-| **2 · Trung kỳ 4–6** | Triển khai lệnh bài, lần theo mốc lũ, cứu Mạc Tầm, đối chiếu sổ tại Tàng Vân Các và cách vượt Thanh Đằng Yêu Tướng. Thêm việc giữ đường đầm và mở nhánh vật liệu ấn giả ở Xích Phong Sa Mạc. | Có đủ bằng chứng để mở Vọng Triều khi đạt tầng 7. Tiến độ tu luyện có cả đường khám phá lẫn đường giao chiến. Tuyến Sa Mạc, kết quả linh căn và phẩm cấp trang bị đều độc lập với việc mở chặng. |
-| **3 · Hậu kỳ 7–9** | Chia việc báo lũ, đặt đèn, cứu dân, kiểm tra trạm ấn và đóng van nhánh thành các mục có thể nghỉ giữa chặng. Dùng diễn biến bến và chuông ở Vọng Triều làm điểm ráp cảnh, đặt Triều Tịch Xà Quân tại khu van. | Người chơi đưa dân đến nơi an toàn, tìm được ít nhất hai cách tích linh khí trong lúc chuẩn bị trước trận và thấy dân cùng mực nước đổi trạng thái sau khi đóng van. |
-| **4 · Tầng 10 và Viên Mãn** | Ráp đường từ Vọng Triều về Nguyệt Đài, triển khai trận Hàn Nguyệt Trấn Linh và ba trụ khai ấn. Sau trận mở bài ổn định căn cơ. Sau Viên Mãn mở đường công trạng và đường Đan Phòng. | Sau khi giải quyết hạ lưu và vượt bài thử tầng 9, người chơi có thể vận công lên tầng 10. Hai đường đều cấp được Trúc Cơ Đan. Thử đột phá thất bại mất đúng một viên và giữ Viên Mãn, tu vi, nhiệm vụ. Thành công ghi nhận Trúc Cơ tầng 1 và kết chương. |
+| **2 · Cơ duyên Hồi II** | Đã làm: Tuyết Lang Vương, Thanh Đằng Yêu Tướng, dìu Mạc Tầm, kiếm tu ấn giả, hàn khí Trấn Uyên. Không có chuỗi nhiệm vụ hay mốc tầng. | Vào được từ Luyện Khí tầng 1, đánh lại được trừ lần dìu Mạc Tầm. Đồ quý rơi theo tỷ lệ, 2 lượt mỗi ngày. |
+| **3 · Cơ duyên Hồi III** | Đã làm: luận kiếm Tạ Hành, Triều Tịch Xà Quân, Hàn Nguyệt Trấn Linh. | Như Hồi II. Nguyệt Đài mở từ 18 giờ tới 6 giờ sáng, giờ Việt Nam. |
+| **4 · Tầng 10 và Viên Mãn** | Mở bài ổn định căn cơ. Sau Viên Mãn mở đường công trạng và đường Đan Phòng. | Sau khi giải quyết hạ lưu và vượt bài thử tầng 9, người chơi có thể vận công lên tầng 10. Hai đường đều cấp được Trúc Cơ Đan. Thử đột phá thất bại mất đúng một viên và giữ Viên Mãn, tu vi, nhiệm vụ. Thành công ghi nhận Trúc Cơ tầng 1 và kết chương. |
 | **5 · Chơi xuyên chương** | Thử nhân vật mới, hồ sơ hiện hữu và người chơi quay lại sau khi thoát. Cân nguồn linh khí, thời gian di chuyển, kịch bản NPC và phần thưởng. Hoàn thiện tạo hình, hoạt ảnh, âm thanh theo thứ tự xuất hiện khi các trận mẫu đã đứng vững. | Có thể hoàn thành bằng Kiếm Khí, lướt và trang bị chế tạo thông thường. Những trận tinh anh phụ mở thêm lựa chọn săn nguyên liệu. |
 
 ### Bản chơi đầu tiên
@@ -29,7 +29,6 @@ Các bãi mở khi đã qua nhập môn và đạt Luyện Khí tầng 2. Mỗi 
 2. Nối hướng dẫn ba cọc và ba trụ ở Tông Môn với phần nhìn thấy vết lạnh chạy ngược lên ấn. Mở việc khảo sát gần Sơn Môn và Khê Trúc để tích linh khí cho lần lên tầng đầu.
 3. Tầng 2 mở nhiệm vụ sang Rừng Tuyết, hạ Tuyết Lang rồi kiểm tra dấu băng. Ghi rõ tín hiệu lấy đà vồ và khoảng an toàn để lướt. Thua có thể hồi phục và thử lại tại lối vào bãi. [Phiên Rừng Tuyết](../../src/maps/snow-session.js) · [Tuyết Lang](../../src/npcs/snow-wolf.js)
 4. Tầng 3 đối chiếu hướng băng chảy và nộp báo cáo. Trong khoảng chờ tầng 4, cho chọn giúp người Khê Trúc, khảo sát Rừng Tuyết hoặc nhận việc giang hồ. Vận công chuyển linh khí thành tu vi.
-5. Chạy hai trình tự thử cổng *Lệnh bài dưới tuyết*. Một người tích đủ linh khí trước khi nộp báo cáo. Một người nộp báo cáo và vượt thử thách trước khi tích đủ. Khi đã đáp ứng cả hai điều kiện, mỗi người chỉ mở đúng một lượt nhận nhiệm vụ và một lượt nhận thưởng.
 
 ## Dữ liệu nhiệm vụ, NPC và lưu game
 

@@ -13,6 +13,8 @@ export const snowWildSites = [
 ];
 // Vùng nhiệm vụ: các trại chương một và bãi quái mới, khóa theo mã loài.
 export const snowWildCamps = Object.fromEntries(snowWildSites.map(site=>[site.id,{x:site.x,y:site.y,spawns:site.spawns,sites:[site]}]));
+// Phù Ảnh tụ ở bãi giấy phù cháy dở, chỉ có trên máy chủ. Không đánh trước.
+export const sealRuin={id:'phu-anh', name:'Bãi Phù Tàn', x:300, y:1050, spawns:[[258,1036],[342,1028],[292,1090],[352,1082]]};
 export const snowElite={id:'tuyet-dinh-tinh-anh', name:'Khe Hàn Sương', x:1220, y:1045};
 
 function chapterCamp(id,name,x,y,spawns) {
@@ -26,5 +28,8 @@ export const chapterCamps = {
   'suong-bi-tru':chapterCamp('suong-bi-tru','Suối Cạn',1083,586,[[1038,613],[1087,540],[1124,605]])
 };
 
-export const snowClearings=[...Object.values(chapterCamps).flatMap(camp=>camp.sites),snowElite,...snowWildSites];
+// Các khoảng trống có từ lúc gieo rừng. Thêm một chỗ vào đây là cả khu rừng bị gieo lại khác đi,
+// nên bãi mở sau (Bãi Phù Tàn) chỉ đốn cây tại chỗ.
+export const seededClearings=[...Object.values(chapterCamps).flatMap(camp=>camp.sites),snowElite,...snowWildSites];
+export const snowClearings=[...seededClearings,sealRuin];
 export const snowQuestCamps={...chapterCamps,...snowWildCamps};

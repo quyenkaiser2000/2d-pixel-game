@@ -5,6 +5,10 @@ import { awakeningDuration } from './awakening-art.js';
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
 import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
+import {canRoam,moonRisen} from '../../quests/encounters.js';
+import {encounterTalk} from '../../story/scenes.js';
+import {moonGate} from '../../story/moon-stage.js';
+import {relicCounterRange} from '../harvest-sites.js';
 import {orderView} from '../../characters/alchemy-orders.js';
 import {danElder,guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
 import {towerKeeper,towerStatues} from '../../tower/site.js';
@@ -52,8 +56,12 @@ const chapterActions={
   'sect-breath':{guide:'warden', label:'Hỏi cách điều tức', event:'breath',
     text:'Khi hàn khí dội ngược, hãy thả lỏng kinh mạch và giữ hơi thở đều. Giờ ngươi có thể hỏi Thủ các về nét khuyết đã tìm được.'},
   'sect-tablet':{guide:'librarian', label:'Hỏi về lệnh bài tuần tra', event:'tablet',
-    text:'Nét khuyết trên dấu khắc khớp với sổ đội tuần. Để ta chỉ cho ngươi trang sổ có ghi nửa lệnh bài ấy.'}
+    text:'Nét khuyết trên dấu khắc khớp với sổ đội tuần. Dạo này ngoài núi lạ lắm: Lang Vương kéo về gốc tùng bên suối Rừng Tuyết, còn Mạc Tầm của đội tuần đi Liên Vụ Đàm chưa về. Nghe để biết vậy thôi, đường tu của ngươi thì ngươi tự chọn.'}
 };
+
+// Người trong tông giữ một cơ duyên, và cấm chế ở Nguyệt Đài.
+const npcScenes={librarian:{scene:'ledger',label:'Trang sổ trực bị cạo'},warden:{scene:'wind',label:'Hàn khí sau ấn môn'}};
+const moonSeal={id:'moon-seal',label:'Xem khe nứt trên Nguyệt Đài',...moonGate};
 
 const chapterWork={
   escort:{event:'gate-errand',label:'Kiểm tra đường Sơn Môn',
@@ -123,7 +131,7 @@ export function createJourney(state,hero,hud,training,runes) {
   const needsAwakening=()=>hero.player?.spiritRoots?.awakened===false;
   const requiresAwakening=()=>atOpening && needsAwakening();
   const currentChapter=()=>hero.player?.tier ? chapterOneView(hero.player) : undefined;
-  const inReach=npc=>Math.hypot(hero.x-npc.x,hero.y-npc.y)<interactionRadius;
+  const inReach=(npc,range=interactionRadius)=>Math.hypot(hero.x-npc.x,hero.y-npc.y)<range;
   const atStone=()=>inReach(spiritStone);
   const guideTutorial=()=>currentChapter()?.tutorial;
   const teaching=()=>hero.player?.spiritRoots.awakened && !hero.player.cultivation.initiation.learned;
@@ -144,7 +152,7 @@ export function createJourney(state,hero,hud,training,runes) {
     }
     return hud.openQuestDialogue({speaker:npc.name,...guideIdentity[npc.id],portrait:npc.id,kind,text,...details,
       onConfirm:confirm && (()=>{
-        if(hero.hp<=0 || !inReach(npc)) return;
+        if(hero.hp<=0 || !inReach(npc,relicCounterRange)) return;
         confirm();
         update(0);
       })
@@ -259,6 +267,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(gathersAlchemyHerb()) candidates.push(...herbs);
     else if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
     if(!needsAwakening() && (state.warden || sealReady() || currentChapter()?.step==='sect-stability')) candidates.push(seal);
+    if(story && canRoam(hero.player)) candidates.push(moonSeal);
     nearby=undefined;
     let closest=interactionRadius;
     for(const item of candidates) {
@@ -452,7 +461,10 @@ export function createJourney(state,hero,hud,training,runes) {
       else say(retreatRequirement);
     }
     else if(guideIdentity[id]) {
-      interactGuide(nearby,chapterInteraction(story,id));
+      const topics=npcTopics(id);
+      if(topics.length>1 && hud.chooseTopic) hud.chooseTopic(topics,name);
+      else if(topics.length) topics[0].run();
+      else interactGuide(nearby,chapterInteraction(story,id));
     } else if(kind!==undefined) {
       if(gathersAlchemyHerb(nearby)) {
         void hud.gatherAlchemyHerb?.().then(message => {
@@ -466,7 +478,8 @@ export function createJourney(state,hero,hud,training,runes) {
       hud.onChapterProgress?.();
       hud.receiveRewards?.([{label:name, amount:1, tone:'material'}]);
       say('Đã thu '+name);
-    } else if(id==='astrolabe') {
+    } else if(id===moonSeal.id) meet('tran-linh');
+    else if(id==='astrolabe') {
       if(astrolabeProgress===1) astrolabeProgress=0;
       say('Thiên Nghi ghi lại đường đi của các vì sao. Cầu phía đông dẫn đến Tàng Vân Các.');
     } else if(id==='ritual') {
@@ -568,6 +581,21 @@ export function createJourney(state,hero,hud,training,runes) {
     return {x:point.x,y:point.y,radius:point.radius ?? 16};
   }
 
+  const meet=scene=>hud.openQuestDialogue?.(encounterTalk(hero.player,scene,()=>hud.enterStory?.(scene)));
+  // Những chuyện đang có ở người giữ cơ duyên, để bảng chọn của họ liệt kê cạnh các mục khác (Thủ các còn giữ bộ sưu tầm).
+  function npcTopics(id) {
+    const npc=guides.find(guide=>guide.id===id),own=npcScenes[id];
+    if(!npc || !own || hero.hp<=0 || !inReach(npc,relicCounterRange)) return [];
+    const main=chapterAction(story,id),work=workAction(story,id);
+    const enrol=id==='librarian' && !state.library && !requiresAwakening();
+    return [
+      ...(enrol ? [{label:'Ghi danh tại Tàng Vân Các',run:()=>interactGuide(npc)}] : []),
+      ...(main ? [{label:'Nhiệm vụ · '+story.title,run:()=>interactChapter(npc,main,currentChapter())}] : []),
+      ...(work ? [{label:'Việc phụ · '+story.work.find(job=>job.id===work.event).title,run:()=>interactChapter(npc,work,currentChapter())}] : []),
+      ...(canRoam(hero.player) ? [{label:own.label,run:()=>meet(own.scene)}] : [])
+    ];
+  }
+
   function openChapterDialogue(id) {
     if(!hud.openQuestDialogue || hero.hp<=0) return false;
     const current=currentChapter();
@@ -579,7 +607,7 @@ export function createJourney(state,hero,hud,training,runes) {
     return Boolean(action ? interactChapter(npc,action,current) : interactGuide(npc,undefined,current));
   }
 
-  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,chapterWorkProgress,
+  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,npcTopics,chapterWorkProgress,moonOpen:()=>moonRisen(),
     astrolabePhase:()=>astrolabeProgress<1?astrolabeProgress:0,
     touchStone, sealTouchCount:()=>sealTouches, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
 }

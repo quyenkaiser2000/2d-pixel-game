@@ -13,6 +13,7 @@ import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {realmAllows} from '../src/characters/realm.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
 import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {encounterFlags} from '../src/quests/encounter-flags.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
 import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
@@ -225,7 +226,7 @@ function guardSwordBook(base, claim, accountId, notes, swordLocked) {
 }
 
 // Đồ ngoài túi vẫn kiểm theo trạng thái mới (đã cắt), còn cờ và việc chương 1 bắt đầu từ bản đã lưu.
-const serverFlags = new Set(['wolf', 'lesson-craft']);        // chỉ máy chủ ghi (thưởng Tuyết Lang, rèn áo tập)
+const serverFlags = new Set(['wolf', 'lesson-craft', ...encounterFlags]);        // chỉ máy chủ ghi (thưởng Tuyết Lang, rèn áo tập, cơ duyên)
 const legacyFlags = new Set(['stability','pill','first-practice','lesson-target']);
 function replayChapter(base, player, claimed, notes) {
   const saved = restoreChapterOne(base.journeys?.[chapterOneKey]);

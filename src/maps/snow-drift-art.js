@@ -1,7 +1,7 @@
 import {pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {dryCreekEdge,lakeEdge} from './snow-expansion.js';
 import {bankWidth} from './snow-river.js';
-import {snowClearings} from './snow-camp-layout.js';
+import {seededClearings} from './snow-camp-layout.js';
 import {field} from './tong-mon/terrain-field.js';
 import {outline,wash} from './tong-mon/inlay-art.js';
 
@@ -94,7 +94,7 @@ export function paintDrifts(g,{mapWidth,mapHeight,trailDistance,leavesFootprint,
   const rand=randomFrom(76187);
   // Check the whole footprint before painting, including the long tips of
   // each drift. The map uses the same walkable snow mask for footprints.
-  const protectedAreas=[...snowClearings.map(({x,y})=>({x,y,rx:114,ry:80})),
+  const protectedAreas=[...seededClearings.map(({x,y})=>({x,y,rx:114,ry:80})),
     ...objects.filter(o=>o.type==='crag')];
   function clear(x,y,w,h) {
     if(trailDistance(x,y)<26 || !leavesFootprint(x,y)) return false;

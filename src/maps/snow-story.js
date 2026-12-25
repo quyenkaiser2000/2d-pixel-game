@@ -1,6 +1,9 @@
-import {chapterCampProgress, chapterOneView, recordChapterCampDefeat, recordChapterOne} from '../quests/chapter-one.js';
+import {recordChapterCampDefeat} from '../quests/chapter-one.js';
+import {metEncounter} from '../quests/encounters.js';
+import {createStoryMarks} from '../quests/story-marks.js';
+import {encounterTalk} from '../story/scenes.js';
+import {patrolBox} from '../story/wolf-stage.js';
 
-const interactionRadius = 29;
 const mainMarks = {
   'snow-patrol': {event:'bridge', x:293, y:292, label:'Giữ mốc tuần', main:true},
   'snow-ice': {event:'ice', x:177, y:304, label:'Lấy mẫu băng ngược dòng', main:true},
@@ -18,33 +21,15 @@ const workMarks = [
   {event:'snow-bear', x:2150, y:500, label:'Xem vết nanh trước hang'}
 ];
 
-function setText(element, message) {
-  if (element.textContent !== message) element.textContent = message;
-}
-
-export function createSnowStory(world, hero, hud, encounter, canInteract, {serverWolf = false} = {}) {
+export function createSnowStory(world, hero, hud, encounter, canInteract) {
   const {player} = hero;
-  const {journey, journeyZone, journeyObjective, journeySpeech, interactButton, interactLabel} = hud;
-  let speech = '', speechTime = 0;
-  let marks = [], nearby, trackedWork;
 
-  function activeMark(mark) {
-    const camp = chapterCampProgress(player, mark.event);
-    const center = camp && !camp.ready && world.chapterCamps?.[camp.id];
-    if (!center) return mark;
-    const {x, y} = center;
-    return {...mark, x, y, label:`${camp.name} · ${camp.count}/${camp.target}`, requiresCombat:true};
-  }
-
-  function record(event) {
-    const {changed, message} = recordChapterOne(player, event);
-    if (changed && trackedWork === event) trackedWork = undefined;
-    if (message) {
-      speech = message;
-      speechTime = 6;
-    }
-    if (changed) hud.onChapterProgress?.();
-  }
+  const faceWolf = () => hud.openQuestDialogue?.(encounterTalk(player, 'wolf-king', () => hud.enterStory?.('wolf-king')));
+  // Lang Vương nằm giữ gốc tùng. Hộp của đội tuần chỉ còn tới lần đầu hạ được nó.
+  const story = createStoryMarks({hero, hud, canInteract, camps:world.chapterCamps, workMarks, mainMarks,
+    zone:world.snowLocation, idleObjective:'Tuần tra Rừng Tuyết',
+    places:() => [{...patrolBox, label:'Tới gần Tuyết Lang Vương', act:faceWolf, art:metEncounter(player, 'token') ? undefined : 'patrol-box-0', artX:-4, artY:6, guard:{x:-58, y:16}, lift:4}]
+  });
 
   function defeatCampCreature(campId, spawnId) {
     if (!recordChapterCampDefeat(player, campId, spawnId)) return false;
@@ -52,60 +37,5 @@ export function createSnowStory(world, hero, hud, encounter, canInteract, {serve
     return true;
   }
 
-  function update(dt) {
-    let view = chapterOneView(player);
-    speechTime = Math.max(0, speechTime - dt);
-    const goal = mainMarks[view.step];
-    marks = workMarks.filter(({event}) => view.availableWork.includes(event)).map(activeMark);
-    if (goal) marks.unshift(activeMark(goal));
-    const active = view.active || Boolean(goal);
-    if (journey.hidden === active) journey.hidden = !active;
-    nearby = undefined;
-    let distance = interactionRadius;
-    if (active && canInteract()) {
-      for (const mark of marks) {
-        if (mark.requiresCombat) continue;
-        const gap = Math.hypot(hero.x - mark.x, hero.y - mark.y);
-        if (gap >= distance) continue;
-        distance = gap;
-        nearby = mark;
-      }
-    }
-    if (interactButton.hidden === Boolean(nearby)) interactButton.hidden = !nearby;
-    if (nearby) setText(interactLabel, nearby.label);
-    if (!active) return;
-    setText(journeyZone, world.snowLocation(hero.x, hero.y));
-    setText(journeyObjective, view.objective ?? 'Tuần tra Rừng Tuyết');
-    const context = speechTime > 0 ? speech : '';
-    setText(journeySpeech, context);
-    journeySpeech.hidden = !context;
-  }
-
-  function interact() {
-    if (!nearby || !canInteract() || Math.hypot(hero.x - nearby.x, hero.y - nearby.y) >= interactionRadius) return;
-    record(nearby.event);
-    update(0);
-  }
-
-  function chapterDestination(id) {
-    const view=chapterOneView(player);
-    if(id===view.step) trackedWork=undefined;
-    const mark=id===view.step ? mainMarks[id] : view.availableWork.includes(id) &&
-      workMarks.find(({event})=>event===id);
-    if(mark) {
-      if(id!==view.step) trackedWork=id;
-      const target=activeMark(mark);
-      return {x:target.x,y:target.y,radius:target.requiresCombat ? 22 : 14};
-    }
-  }
-
-  function chapterWorkProgress(id) {
-    const camp = chapterCampProgress(player, id);
-    if (!camp) return;
-    const {name, count, target, ready} = camp;
-    return ready ? `${count}/${target} · ${workMarks.find(mark => mark.event === id)?.label}` : `Hạ ${name} · ${count}/${target}`;
-  }
-
-  return {update, interact, chapterDestination, chapterWorkProgress, defeatCampCreature,
-    trackedChapterWork:() => trackedWork, markers:() => marks};
+  return {...story, defeatCampCreature};
 }

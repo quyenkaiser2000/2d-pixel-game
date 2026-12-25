@@ -33,7 +33,6 @@ const actions={
   'flying-sword':'castFlyingSword',dash:'dash',jump:'jump',charge:'beginRiftCharge',cancel:'cancelRiftCharge'
 };
 const arts=['rift-slash','star-vortex','myriad-swords'];
-const seconds=towerTimeLimit/1000;
 
 // The raised hood, neck and wider coils share a single target. Leave the
 // combat radius alone so clicking the silhouette doesn't extend melee reach.
@@ -45,8 +44,9 @@ function pickCobra(x,y) {
 
 // The browser predicts movement and sword animations. In a network room only the
 // server advances the monsters, checks the equipped skills and awards a clear.
+// stage: cảnh truyện riêng, thay sân đấu, đối thủ, thời hạn và cách chọn mục tiêu bằng của cảnh đó.
 export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',
-  input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects,mirror}={}) {
+  input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects,mirror,stage}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
   const guardian=challenge?challenge.order[floor-1]:floor;
@@ -54,19 +54,21 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:mirror?.spawn??towerStart(guardian),
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
-    environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
+    environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false},
+    ...stage?.world};
+  const seconds=stage?.seconds??towerTimeLimit/1000;
   let remote,move=zero,destination,lock,guardUntil=0,chargeAt,lastPacket=-1,clock=0;
   const blocked=new WeakSet();
-  const battle=mirror?.battle??createTowerBattle(guardian,{level:floor,modifier,onDamage});
+  const battle=mirror?.battle??stage?.battle({onDamage})??createTowerBattle(guardian,{level:floor,modifier,onDamage});
   const state=()=>remote??battle;
   // The authoritative clock also drives the cinematic. Do not tick combat,
   // auto, elemental effects or the leaderboard timer until the reveal ends.
-  let intro=mirror?.intro??(guardian===10?kingIntroSeconds:0);
+  let intro=mirror?.intro??stage?.intro??(guardian===10?kingIntroSeconds:0);
   const introLeft=()=>intro;
   const elapsed=()=>state().elapsed;
   const status=()=>state().status;
   const mobile=()=>!status().root && !status().stun;
-  const over=()=>introLeft()>0 || state().won || !hero.hp || elapsed()>=seconds;
+  const over=()=>introLeft()>0 || state().won || state().lost || !hero.hp || elapsed()>=seconds;
   function cancelRun(){destination=undefined;hero.destination=undefined;}
   function axes(){
     if (over() || !mobile()) return zero;
@@ -79,7 +81,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     return {x:x/length,y:y*1.3/length};
   }
   const controlsInput={axes,isBlocked:()=>over() || (input?.isBlocked?.()??false)};
-  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
+  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player,world.movementSpeedAt);
   const {hero}=character;
   hero.direction=mirror?.direction??-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
@@ -235,7 +237,16 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     if (result.cast) hero.artifactCast={...result.cast,at:elapsed(),tx:hero.x,ty:hero.y};
     return result.status==='cast' || result.status==='armed';
   }
-  const buttons={...controls,castSwordArt:perform,castDao:perform,releaseDao:()=>perform('dao-release'),castArtifact};
+  // Việc riêng của cảnh truyện, như rút then cửa lạch. Máy chủ quyết định có làm được không.
+  function interact(){
+    if (over() || !stage || status().stun || !send && !battle.interact) return false;
+    if (send) {
+      packet('interact');
+      return true;
+    }
+    return battle.interact(hero);
+  }
+  const buttons={...controls,castSwordArt:perform,castDao:perform,releaseDao:()=>perform('dao-release'),castArtifact,interact};
   for (const [act,key] of Object.entries(actions)) buttons[key]=aim=>perform(act,aim);
   function receive({x,y,lock:id,act,center,charge,empowered}){
     if (over()) return false;
@@ -244,6 +255,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     if(available().some(e=>e.id===id)) lock=id;
     if(!act) return true;
     if(act==='artifact') return castArtifact();
+    if(act==='interact') return interact();
     if(act==='dao-release') return perform(act);
     if(!Object.hasOwn(actions,act) && !arts.includes(act) && !isDaoSkill(act)) return false;
     if (act==='dash'||act==='jump'||act==='cancel') {
@@ -289,7 +301,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     if(send) settle(dt);
     if(send && clock-lastPacket>=.055) packet();
     const steps=Math.ceil(dt*60);
-    for(let i=0;i<steps && hero.hp>0 && !state().won && elapsed()<seconds;i++){
+    for(let i=0;i<steps && hero.hp>0 && !state().won && !state().lost && elapsed()<seconds;i++){
       const step=Math.min(dt/steps,seconds-elapsed());
       const {x,y}=hero;
       if(pet){
@@ -383,9 +395,10 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const arsenal=()=>Array.from({length:8},(_,i)=>player.skillBook.skillAt(i+1)).concat(mirror?.bonus??[])
     .filter((skill,i,all)=>skill && all.indexOf(skill)===i);
   return {hero,world,combat,effects,arsenal,struck,canCast:skill=>casting.canCast(hero,skill),chargeAge:()=>chargeAt===undefined?0:elapsed()-chargeAt,
-    guarding:()=>elapsed()<guardUntil,artifactReady:()=>Boolean(artifact) && !artifactStatus(artifactState,elementTime()),advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,introLeft,buttons,cancelRun,
+    limit:seconds,guarding:()=>elapsed()<guardUntil,artifactReady:()=>Boolean(artifact) && !artifactStatus(artifactState,elementTime()),advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,introLeft,buttons,cancelRun,
     pick(x,y){
       const hit=available().sort((a,b)=>b.y-a.y).find(e=>{
+        if(stage?.pick) return stage.pick(e,x,y);
         if(e.kind==='alpha' || e.kind==='rhino' || e.kind==='panther') return ((e.x-x)/57)**2+((e.y-43-y)/57)**2<=1;
         if(e.kind==='king') return ((e.x-x)/(e.phase>=3?83:54))**2+((e.y-68-y)/78)**2<=1;
         if(e.kind==='sapling') return ((e.x-x)/35)**2+((e.y-27-y)/36)**2<=1;

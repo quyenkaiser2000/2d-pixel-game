@@ -2,7 +2,12 @@ import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {applyTower,restoreTower,setTowerChampion,towerProfile,weekKey} from '../src/tower/progress.js';
 import {domainTrial,openDomainTrial,tuyetHocJourney,winDomainTrial} from '../src/skills/tuyet-hoc.js';
 import {daoCoOf,heartTrial,winHeartTrial} from '../src/characters/dao-co.js';
+import {chapterOneKey} from '../src/quests/chapter-one.js';
+import {storyRefusal,storyScenes,winStory} from '../src/story/scenes.js';
+import {gainInsight} from '../src/skills/sword-study.js';
+import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {recordDaily} from './daily-store.mjs';
+import {putLoot} from './loot-store.mjs';
 
 export const sqliteTowerSchema=`
   create table if not exists tower_scores (
@@ -58,6 +63,19 @@ export function* settleTower(accountId,saved,command,now) {
     if(type==='heart') return {ok:true,rank:trial.rank,progress:saved.progress,revision:saved.revision};
     winHeartTrial(player,trial.level);
     return {ok:true,rank:trial.rank,daoCo:daoCoOf(player),progress:snapshotPlayer(player,location),revision:saved.revision+1};
+  }
+  // Cơ duyên: dấu đã gặp, đồ rơi và cảm ngộ chỉ được ghi khi phòng trên máy chủ báo thắng.
+  if(type==='story' || type==='story-win') {
+    const {scene,runId}=command,keep={progress:saved.progress,revision:saved.revision};
+    const refusal=storyRefusal(player,scene,type==='story'?now:undefined);
+    if(refusal) return {ok:false,message:refusal,...keep};
+    if(type==='story') return {ok:true,...keep};
+    const {loot,insight:odds}=storyScenes[scene],event=loot+':'+runId;
+    const gifts=yield* putLoot(accountId,event,loot,now);
+    const first=winStory(player,scene),insight=gifts && odds?gainInsight(player,odds):undefined;
+    return {ok:true,first,insight,loot:gifts && {event,gifts:gifts.map(({id,name,count})=>({id,name,count}))},
+      chapter:player.journeys[chapterOneKey],study:player.journeys[comprehensionJourney],
+      ...(first || insight?{progress:snapshotPlayer(player,location),revision:saved.revision+1}:keep)};
   }
   // Truyền thừa Kiếm Vực dùng chung khóa nhân vật và phòng đấu với tháp, không đụng tới bảng xếp hạng.
   if(type==='trial-open' || type==='trial' || type==='trial-win') {

@@ -2769,7 +2769,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const player of snowVisitors) player.wolfBattle??=snowWolf.forPlayer(player);
     safely('Tuyết Lang',()=>snowWolf.tick(snowVisitors,tickMs/1000,now));
     flushWolf(now);
-    safely('quái ngoài đồng',()=>hunts.tick(players.values(),now,tickMs/1000));
+    // Người đang ở phòng riêng (tháp, cảnh truyện) không còn đứng ngoài đồng.
+    safely('quái ngoài đồng',()=>hunts.tick([...players.values()].filter(player=>!towerRooms.active(player.ws)),now,tickMs/1000));
     const defenders=new Map();
     for(const [socket,player] of players) try {
       if(player.map!==tideId||!player.state||!player.caveMotion||player.disconnectUntil||player.accountId==null)continue;

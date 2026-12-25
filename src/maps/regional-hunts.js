@@ -1,6 +1,6 @@
 import {combatSites} from './dung-nham/expedition-layout.js';
 import {icePackSpecies} from './dong-bang-mach/pack-rules.js';
-import {chapterCamps,snowElite,snowWildCamps} from './snow-camp-layout.js';
+import {chapterCamps,sealRuin,snowElite,snowWildCamps} from './snow-camp-layout.js';
 
 const line=(name,reach,width,windup,recovery,extra={})=>({name,shape:'line',reach,width,windup,recovery,...extra});
 const circle=(name,reach,windup,recovery,extra={})=>({name,shape:'circle',reach,windup,recovery,...extra});
@@ -19,6 +19,8 @@ const profiles={
   'thuy-tuc-oa':[circle('Nhảy đập nước',32,720,1040,{aim:74})],
   'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
   'lien-dam-yeu-ngu':[line('Sóng quét',128,24,870,1250),circle('Nước xoáy',42,1000,1380,{aim:104})],
+  'thanh-dang-trung':[circle('Phun nhựa độc',30,740,1020,{aim:78}),line('Húc gai',46,13,600,1000,{charge:30})],
+  'phu-anh':[line('Lá bùa đỏ',104,13,720,1050),circle('Mực loang',52,860,1200)],
   'nguyet-anh-chu':[circle('Phun tơ độc',31,760,1000,{aim:81})],
   'phong-nha-tru':[line('Xé cát',90,16,720,1200,{charge:68})],
   'sa-giap-hat':[line('Chích độc',30,13,485,850)],
@@ -109,12 +111,15 @@ export const huntCamps=new Map([
     wildCamp('bach-vi-thu','Bạch Vĩ Thử','han-nha-thu',30,6,2,{tint:'grayscale(.75) brightness(1.35)',scale:1.1}),
     wildCamp('bang-tam','Băng Tàm','tuyet-dinh-trung',46,8,5,{tint:'hue-rotate(95deg) saturate(1.3) brightness(1.15)',scale:1.05}),
     wildCamp('han-son-tru','Hàn Sơn Trư Vương','suong-bi-tru',165,14,7,{tint:'grayscale(.55) brightness(.78) contrast(1.2)',scale:1.55,leader:true}),
+    // Phù Ảnh lọt ra từ ấn giả: người từ tầng 6 mới có việc ở đây nên không đánh trước. own: có hình riêng, không dùng sprite sheet trại cũ.
+    camp('phu-anh','Phù Ảnh','phu-anh','rung-tuyet',240,24,12,sealRuin.spawns,false,{sites:[sealRuin],level:6,passive:true,shared:true,own:true,scale:1.45,color:'#ffd98a'}),
     camp(snowElite.id,'Tuyết Đinh Tinh Anh','tuyet-dinh-trung','rung-tuyet',119,11,5,[[snowElite.x,snowElite.y]],true)
   ]],
   ['lien-vu',[
     camp('thuy-tuc-oa','Thủy Tức Oa','han-nha-thu','lien-vu',82,13,6,[[1281,1660],[1432,1704]]),
     camp('vu-lan-ngu','Vụ Lân Ngư','tuyet-dinh-trung','lien-vu',108,16,7,[[1170,1530],[1352,1519]]),
     camp('lien-dam-yeu-ngu','Liên Đàm Yêu Ngư','tuyet-dinh-trung','lien-vu',440,24,10,[[1048,1411]],true),
+    camp('thanh-dang-trung','Thanh Đằng Trùng','thanh-dang-trung','lien-vu',150,18,8,[[1262,612],[1338,584],[1404,630],[1318,664]],false,{level:5,scale:1.2}),
     camp('nguyet-anh-chu','Nguyệt Ảnh Chu','tuyet-dinh-trung','lien-vu',680,67,25,[[1960,1280],[2040,1310]])
   ]],
   ['sa-mac',[

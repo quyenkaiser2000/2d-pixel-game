@@ -6,10 +6,13 @@ export const portraits = {
   elder: new URL('../../assets/ui/npc-dialogue/elder.webp', import.meta.url).href,
   herbalist: new URL('../../assets/ui/npc-dialogue/herbalist.webp', import.meta.url).href,
   librarian: new URL('../../assets/ui/npc-dialogue/librarian.webp', import.meta.url).href,
-  warden: new URL('../../assets/ui/npc-dialogue/warden.webp', import.meta.url).href
+  warden: new URL('../../assets/ui/npc-dialogue/warden.webp', import.meta.url).href,
+  patrol: new URL('../../assets/ui/npc-dialogue/patrol.webp', import.meta.url).href,
+  'ta-hanh': new URL('../../assets/ui/npc-dialogue/ta-hanh.webp', import.meta.url).href
 };
 
 const steps = {
+  encounter: {label:'Cơ duyên', action:'Bước vào', objective:'Khí tức', reward:'Có thể được'},
   offer: {label:'Nhiệm vụ mới', action:'Nhận nhiệm vụ'},
   'turn-in': {label:'Báo cáo nhiệm vụ', action:'Hoàn thành'},
   talk: {label:'Hội thoại', action:'Tạm biệt'}
@@ -41,7 +44,8 @@ export function bindQuestDialogue(dialog, openDialog) {
     action?.();
   });
 
-  function writeDetail(row, value) {
+  function writeDetail(row, value, label) {
+    row.querySelector('dt').textContent = label;
     row.hidden = !value;
     row.querySelector('dd').textContent = value ?? '';
   }
@@ -61,8 +65,8 @@ export function bindQuestDialogue(dialog, openDialog) {
     title.textContent = data.title ?? '';
     text.textContent = data.text;
     details.hidden = !data.objective && !data.reward;
-    writeDetail(objective, data.objective);
-    writeDetail(reward, data.reward);
+    writeDetail(objective, data.objective, step.objective ?? 'Mục tiêu');
+    writeDetail(reward, data.reward, step.reward ?? 'Phần thưởng');
     confirm.textContent = data.actionLabel ?? step.action;
     pending = data.onConfirm;
     openDialog(dialog);

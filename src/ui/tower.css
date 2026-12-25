@@ -440,7 +440,8 @@
 .hud-shortcuts #tower-button svg { width:23px }
 
 .game-shell[data-tower-battle] :is(.hud-center,.hud-journey,.hud-boss-ranking,.hud-mount-effects,
-  #hud-shortcuts,#hud-meditate,#hud-cultivation,#interact,#crane-support-button,.controls),
+  #hud-shortcuts,#hud-meditate,#hud-cultivation,#crane-support-button,.controls),
+.game-shell[data-tower-battle]:not([data-tower-battle="story"]) :is(#interact,#journey-speech),
 .game-shell[data-tower-battle] #hud-navigator > :not(.auto-combat-controls),
 body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!important }
 .game-shell[data-tower-battle] #hud-navigator {
@@ -461,6 +462,21 @@ body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!import
 @media (pointer:fine) and (min-aspect-ratio: 5/3) and (min-width: 861px) {
   #interact[data-tower-hint] { left:calc(50% + min(31vw, 46vh)) }
 }
+/* Lời thoại nằm trên hàng chiêu, không che nhân vật đang đánh. */
+@media (orientation:landscape) {
+  .game-shell[data-tower-battle="story"] #journey-speech { top:auto;bottom:112px }
+}
+@media (orientation:landscape) and (pointer:coarse) {
+  .game-shell[data-tower-battle="story"] #journey-speech {
+    bottom:10px;
+    left:41%;
+    width:min(46vw,400px);
+    max-width:none;
+    padding:4px 12px;
+    font-size:12.5px;
+    line-height:1.35;
+  }
+}
 @media (orientation:portrait) {
   .game-shell[data-tower-available] .minimap-tools {
     inset-block-start:0;
@@ -470,6 +486,16 @@ body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!import
   }
   .game-shell[data-tower-battle] .hud-overlay { top:var(--inset) }
   .game-shell[data-tower-battle] .tower-hud { top:185px;width:94% }
+  /* Lời thoại nằm giữa thanh máu và khung hình, không đè lên hàng chiêu. */
+  .game-shell[data-tower-battle="story"] #journey-speech {
+    top:auto;
+    bottom:calc(50% + 24vw);
+    width:calc(100% - 16px);
+    max-width:none;
+    padding:4px 12px;
+    font-size:12.5px;
+    line-height:1.35;
+  }
 }
 @media (orientation:portrait) and (pointer:coarse) {
   .game-shell[data-tower-battle] .tower-hud {

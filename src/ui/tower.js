@@ -7,6 +7,7 @@ import {
   canAttempt,floorRewards,getTower,towerCosmetics,towerFloors,towerMilestones,towerShop,
   towerTimeLimit,towerUnlocked,weeklyChallenge
 } from '../tower/progress.js';
+import {storyScenes} from '../story/scenes.js';
 import {materialIcon} from './loot-icons.js';
 import {createTowerHud,towerClock,towerTime} from './tower-hud.js';
 import {animateTowerPreview} from './tower-preview.js';
@@ -146,9 +147,9 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   status.setAttribute('role','status');
   dialog.append(header,nav,content,status);
   const confirmation=node('dialog','tt-exit');
-  const title=node('h2','','Rời tháp?');
+  const title=node('h2');
   title.id='tt-exit-title';
-  const note=node('p','','Kết quả các tầng đã vượt vẫn được giữ.');
+  const note=node('p');
   note.id='tt-exit-note';
   confirmation.setAttribute('aria-labelledby',title.id);
   confirmation.setAttribute('aria-describedby',note.id);
@@ -538,7 +539,41 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     return body;
   }
 
+  // Kết quả một cơ duyên: phần truyện ở lần thắng đầu, đồ rơi và cảm ngộ.
+  function storyScreen({story,won,reason,ms,loot,insight,first,solo,retry}) {
+    const {title:place,label,texts,back,once}=storyScenes[story];
+    const body=node('section','tt-summary');
+    body.dataset.story=story;
+    if(!won) body.toggleAttribute('data-defeat',true);
+    body.append(node('div','tt-kicker',place+' · '+label),node('h2','',won?texts.won:texts.lost));
+    if(!won) body.append(node('p','',reason??''),node('p','tt-muted','Không mất gì, có thể vào lại ngay.'));
+    else {
+      if(first) body.append(node('p','',texts.story));
+      else body.append(node('time','',towerTime(ms)));
+      const gifts=rewards((loot?.gifts??[]).map(({id,name,count})=>({id,name,amount:count})));
+      if(first) {
+        const keepsake=node('li','tt-keepsake');
+        const picture=new Image(36,36);
+        picture.alt='';
+        picture.src=new URL(`../../assets/ui/ky-vat/${texts.icon}.png`,import.meta.url).href;
+        keepsake.append(picture,node('span','',texts.keepsake),node('b','','Kỷ vật'));
+        gifts.prepend(keepsake);
+      }
+      if(gifts.childElementCount) body.append(gifts);
+      if(insight) body.append(node('p','tt-note',`Cảm ngộ: ${insight.name} · Tâm Đắc ${insight.count}, dễ tham ngộ hơn.`));
+      const note=solo?'Đăng nhập để nhận đồ rơi và cảm ngộ từ trận này.':loot?'Đồ tự vào túi khi trở ra '+back+'.':'Hôm nay đã nhận đủ lượt đồ. Đánh tiếp vẫn được, nhưng không rơi đồ.';
+      body.append(node('p','tt-muted',note));
+    }
+    const done=won && once;
+    const controls=node('div','tt-tools');
+    controls.append(button('Về '+back,leave,done?'tt-primary':''));
+    if(!done) controls.append(button(won?'Đánh lại':'Vào lại',retry,'tt-primary'));
+    body.append(controls);
+    return body;
+  }
+
   function endScreen() {
+    if(outcome.story) return storyScreen(outcome);
     if(outcome.trial) return trialScreen(outcome);
     const {floor,weekly,reason,won,seconds,ms,rewards:items}=outcome;
     const body=node('section','tt-summary');
@@ -574,7 +609,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     stopPreview?.();
     stopPreview=undefined;
     dialog.toggleAttribute('data-result',Boolean(outcome));
-    heading.textContent=outcome?.heart?'Tâm Ma':outcome?.trial?'Truyền Thừa':'Thông Thiên Tháp';
+    heading.textContent=outcome?.story?storyScenes[outcome.story].label:outcome?.heart?'Tâm Ma':outcome?.trial?'Truyền Thừa':'Thông Thiên Tháp';
     nav.hidden=balance.hidden=Boolean(outcome);
     balance.replaceChildren(icon('points'),node('span','',number.format(tower.points)+' điểm'));
     balance.title='Điểm Thông Thiên';
@@ -596,6 +631,8 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
       // Weekly encounters rotate. Keep the actual opponent even if the week changes during the fight.
       const kind=guardianKind(state.enemies.find(enemy=>enemy.boss)?.kind);
       battleBoss=towerBosses.find(boss=>boss.kind===kind);
+      title.textContent=state.title?'Rời trận?':'Rời tháp?';
+      note.textContent=state.leaveNote??(state.title?'Trận này chưa phân thắng bại.':'Kết quả các tầng đã vượt vẫn được giữ.');
       close();
       outcome=undefined;
     }

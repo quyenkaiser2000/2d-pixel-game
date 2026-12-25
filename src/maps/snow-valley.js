@@ -1,6 +1,6 @@
 import {randomFrom} from '../engine/pixels.js';
 import {arrivalLamps,hotSpring, snowPass, trailSigns} from './snow-expansion.js';
-import {snowClearings} from './snow-camp-layout.js';
+import {seededClearings} from './snow-camp-layout.js';
 
 // Horizontal runs describe connected outcrops. Thickness is the footprint
 // on the ground plane, distinct from the height of the visible rock face.
@@ -67,7 +67,7 @@ export function valleyLayout() {
     add('beacon',u,v,6,4);
   }
   const clearings=[
-    ...snowClearings.map(({x,y})=>[x,y,126,96]),[1570,958,184,177],
+    ...seededClearings.map(({x,y})=>[x,y,126,96]),[1570,958,184,177],
     [2020,1160,197,130],[1175,383,102,84],
     [640,480,34,38],[314,413,35,31],[202,290,29,42],[445,328,133,89],
     ...trailSigns.map(({x,y})=>[x,y,39,49])
@@ -86,7 +86,7 @@ export function valleyLayout() {
     ...trailSigns.map(o=>[o.x,o.y,35]),
     ...objects.filter(o=>o.type==='beacon').map(o=>[o.x,o.y,10]),
     // Reserve the projected crown, not just the root, south of each pack.
-    ...snowClearings.map(o=>[o.x,o.y+55,80]),
+    ...seededClearings.map(o=>[o.x,o.y+55,80]),
     [235,292,59],[346,286,51],[660,188,54],[1190,408,68],[445,348,68],[600,93,32]
   ];
   function coversView(x,y,size) {

@@ -7,6 +7,7 @@ import { grantSpiritStones } from '../characters/currency.js';
 import { alchemyMaterials, brewOdds, pillCount } from '../characters/alchemy.js';
 import { canPracticeBar, cultivationRootProgress, practiceAdvancePlan } from '../characters/intro-cultivation.js';
 import { getSpiritRoot } from '../characters/spirit-roots.js';
+import { encounterFlags } from './encounter-flags.js';
 
 export const chapterOneKey = 'chuong-1';
 const sect = 'tong-mon';
@@ -60,7 +61,7 @@ const campIds = Object.keys(camps);
 const spawnsOf = id => camps[id].spawns ?? ['1', '2', '3'];
 const campFlag = (id, spawn) => `camp/${id}/${spawn}`;
 const campByEvent = new Map(campIds.map(id => [camps[id].event, id]));
-const validFlags = [...Object.keys(rewards), guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => spawnsOf(id).map(spawn => campFlag(id, spawn)))];
+const validFlags = [...Object.keys(rewards), ...encounterFlags, guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => spawnsOf(id).map(spawn => campFlag(id, spawn)))];
 const validWork = Object.entries(jobs).flatMap(([id, {min}]) =>
   [1, 2, 3].filter(level => level >= min).map(level => `${id}/${level}`));
 const acceptedKey = work => `accepted/${work}`;
@@ -222,7 +223,7 @@ const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-ret
 const retreatPracticeLesson = {step:'lesson-retreat-practice', title:'Tiến lên Luyện Khí tầng 1', map:retreatMapId,
   objective:'Xuống vùng nước Linh Trì rồi bấm Dùng Nhập Môn Đan trong bảng Tu Vi để lên Luyện Khí tầng 1.'};
 const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objective:'Hoàn thành thử luyện nhập môn tại Tông Môn.'};
-const end = {step:'complete', title:'Đã hoàn thành Luyện Khí Sơ kỳ', map:sect, objective:'Chặng Trung kỳ đang được chuẩn bị. Trong lúc chờ, chọn hoạt động trong Nhật ký và tiếp tục tu luyện.'};
+const end = {step:'complete', title:'Đã hoàn thành Luyện Khí Sơ kỳ', map:sect, objective:'Từ đây đường tu là của bạn, không ai giao việc nữa. Tĩnh tu, luyện đan, hoặc ra ngoài tìm cơ duyên: đại yêu, cấm địa và cao nhân ẩn thân ở khắp nơi, tự lượng sức mà vào.'};
 const stageIcons = {
   awakening:'awakening', 'learn-qi':'scroll', 'lesson-gather-herb':'herbs', 'lesson-brew-pill':'herbs', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
   'snow-patrol':'snow', 'snow-ice':'ice', 'sect-compare':'herbs',

@@ -333,6 +333,15 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   }
 
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
+    suspendForTower() {
+      blur();
+      clearSnowTarget();
+      combat.clearSpiritEffects();
+      combat.resetSkillTimers();
+      hero.ngCount=0;
+      hero.ngBurst=hero.ngBurstId=hero.ngTimerSnapshot=undefined;
+      hero.ngCooldownUntil=hero.ngEffectUntil=hero.ngQiAt=hero.ngQiTicks=undefined;
+    },
     castArtifact:localArtifact ? ()=>localArtifact.activate() : undefined,
     autoTarget, clearAutoTarget, canAutoCombat:()=>true,
     lockedTargetId:()=>enemy.encounter.targeted?'wolf':lockedCamp?.id??pvp.lockedTargetId(),

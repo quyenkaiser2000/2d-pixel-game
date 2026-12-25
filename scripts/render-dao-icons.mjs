@@ -1,6 +1,6 @@
 // Vẽ lại icon đan, Tinh và kim loại Huyền cấp của Trúc Cơ: node scripts/render-dao-icons.mjs
 // Lưới 36×36, phóng 3 lần như các viên đan sẵn có trong assets/ui/alchemy.
-import {writeFileSync} from 'node:fs';
+import {mkdirSync,writeFileSync} from 'node:fs';
 import {encodePng} from './pixel-png.mjs';
 
 const size=36;
@@ -169,6 +169,83 @@ write('tan-quyen-tho-cuong',()=>scroll(hues.tho,()=>{
   line(gold,18,13,18,23); line(gold,15,16,21,16);
 }),'loot');
 
+// Kỷ vật của các cơ duyên, hiện trên bảng kết quả của các trận riêng.
+const bronze=palette('3a2410 7a4c1c b9822f e6bd5a fff0b4');
+write('token',()=>{
+  // Lệnh Bài Khuyết: bài đồng mất góc trên bên phải, hàn khí bám mép gãy.
+  poly((x,y)=>x+y*.6<24?bronze[3]:bronze[2],9,7,20,7,22,12,20,15,25,18,28,17,28,27,23,32,13,32,8,27);
+  poly(bronze[1],11,11,19,11,20,15,18,17,24,21,25,26,21,29,14,29,11,25);
+  line(bronze[3],12,12,18,12); line(bronze[0],14,16,14,25); line(bronze[3],15,16,15,25);
+  line(bronze[3],15,20,20,20); line(bronze[3],20,20,20,26); line(bronze[3],17,26,21,26);
+  poly(bronze[3],16,3,19,3,20,7,15,7); dot(17,5,bronze[0]);
+  for (const [x,y] of [[21,8],[23,12],[21,15],[26,16],[29,18]]) { dot(x,y,0xc4f3ff); dot(x+1,y-1,0x58c4f5); dot(x+1,y,0xeaffff); }
+},'ky-vat');
+write('seal',()=>{
+  // Mảnh Ấn Thật: nửa con dấu ngọc, mặt dưới còn son.
+  const p=hues.jade;
+  poly(p[2],8,13,21,13,19,17,23,20,20,25,8,25);
+  poly(p[3],8,13,21,13,20,16,8,16);
+  poly(p[1],8,22,21,22,20,25,8,25);
+  poly((x)=>x<14?p[4]:p[3],10,6,16,4,19,7,18,13,10,13);
+  poly(p[1],12,8,15,7,16,11,12,11);
+  poly(0xc93a2c,8,26,20,26,19,30,8,30); line(0xff8a6a,9,27,18,27);
+  for (const [x,y] of [[23,15],[25,20],[23,25]]) { dot(x,y,p[4]); dot(x+1,y+1,p[2]); }
+},'ky-vat');
+write('note',()=>{
+  // Lời chứng của Mạc Tầm: mảnh giấy ướt gấp đôi, có dấu tay son.
+  poly((x,y)=>(x*5+y*3)%19<2?paper[2]:paper[3],7,7,26,5,29,28,10,31);
+  poly(paper[2],7,18,28,16,28,18,8,20);
+  for (const [x,n] of [[23,9],[19,11],[15,8]]) for (let i=0;i<n;i++) if (i%4<3) { dot(x,9+i,0x3a2c22); if (i%3===0) dot(x+1,9+i,0x3a2c22); }
+  poly(0xc93a2c,12,23,16,22,18,25,16,28,12,28,11,25); line(0xff9a7c,13,24,15,24); line(0xff9a7c,13,26,16,26);
+},'ky-vat');
+write('ledger',()=>{
+  // Bản Sao Sổ Lệnh: sổ đóng chỉ, gáy bên phải.
+  const cover=palette('0f2438 1d4060 2f6188 5a93b4 b6dcea');
+  poly(paper[2],8,8,28,6,29,30,9,32);
+  poly((x,y)=>x+y<34?cover[2]:cover[1],6,6,26,4,27,28,7,30);
+  line(cover[3],7,7,25,5); line(cover[3],7,8,8,28);
+  for (const y of [8,13,18,23]) line(0xf3dda6,22,y,26,y-.4);
+  line(0xf3dda6,22,6,23,27);
+  poly(paper[3],10,9,16,8.5,17,22,11,22.5); line(paper[0],13,11,13.6,20); line(paper[0],12,13,15,13); line(paper[0],12,17,15,17);
+},'ky-vat');
+write('frost',()=>{
+  // Băng ấn Trấn Uyên: tinh thể lạnh giữa một vòng kinh mạch.
+  const p=hues.azure;
+  for (let a=0;a<Math.PI*2;a+=.04) { const r=13+Math.sin(a*5)*1.2; dot(17.5+Math.cos(a)*r,17.5+Math.sin(a)*r,a%1.05<.7?p[3]:p[1]); dot(17.5+Math.cos(a)*(r-1),17.5+Math.sin(a)*(r-1),p[2]); }
+  for (let i=0;i<6;i++) { const a=i*Math.PI/3+Math.PI/6; const x=17.5+Math.cos(a)*13,y=17.5+Math.sin(a)*13; dot(x,y,gold); dot(x+1,y,gold); dot(x,y+1,amber); dot(x+1,y+1,amber); }
+  poly(p[1],17,7,24,14,22,24,18,28,13,24,11,14);
+  poly(p[3],17,8,17,27,13,23,12,14);
+  poly(p[2],18,8,23,14,21,23,18,27);
+  poly(0xeaffff,17,10,17,20,14,17,14,14);
+},'ky-vat');
+
+write('rubbing',()=>{
+  // Nửa Vân Ấn Chép Tay: tờ giấy in son nửa con dấu, mép xé dọc.
+  poly((x,y)=>(x*5+y*3)%19<2?paper[2]:paper[3],7,6,25,5,23,11,26,16,23,21,26,26,24,31,8,31);
+  line(paper[4],8,7,24,6); line(paper[1],8,31,24,31);
+  poly(0xc93a2c,10,11,23,10,22,13,13,14,13,24,24,24,25,27,10,27);
+  poly(0xc93a2c,16,17,22,16,24,19,16,20); poly(0xc93a2c,16,21,22,21,22,23,16,23);
+  line(0xff9a7c,11,12,21,11); line(0xff9a7c,11,13,11,25);
+},'ky-vat');
+write('bolt',()=>{
+  // Then Sắt Cửa Van: thanh sắt chéo hai đầu bịt đồng, khắc vạch tên.
+  const p=palette('1a2026 38454d 64767d 9db4b8 e6f4ee');
+  poly(p[1],5,25,24,5,30,11,11,31); poly(p[3],6,24,24,6,27,9,9,27); line(p[4],7,24,24,7);
+  poly(bronze[2],4,25,8,21,15,28,11,32); poly(bronze[3],5,25,8,22,12,26,9,29);
+  poly(bronze[2],20,8,25,4,31,10,27,15); poly(bronze[3],21,8,25,5,28,8,24,12);
+  for (const x of [13,16,19]) { line(p[0],x,33-x*1.05,x+4,37-x*1.05); }
+},'ky-vat');
+write('moon-seal',()=>{
+  // Mảnh Nguyệt Ấn: ngọc trắng khuyết hình trăng, cạnh gãy bám băng.
+  const p=hues.azure;
+  for (let y=0;y<36;y++) for (let x=0;x<36;x++) {
+    const d=Math.hypot(x-17,y-18), c=Math.hypot(x-23,y-14);
+    if (d<14 && c>9.5) dot(x,y,d>12.4?p[1]:d>11?0xeaffff:x+y<30?0xdff0ff:x+y<42?0xa9cdf0:0x7ba4d4);
+  }
+  line(0xc93a2c,10,14,10,23); line(0xc93a2c,10,23,18,27); line(0xc93a2c,14,17,14,21); line(0xc93a2c,14,21,20,24);
+  for (const [x,y] of [[15,9],[27,23],[24,25],[17,7]]) { dot(x,y,0xffffff); dot(x+1,y-1,p[3]); dot(x+1,y,p[4]); }
+},'ky-vat');
+
 // Nút Menu của trang Đạo Cơ: đài đá ba bậc viền vàng, năm hạt ngũ hành quanh bậc giữa, lõi linh khí ở trên.
 write('dao-co-shortcut',()=>{
   const stone=palette('1d3440 2f5560 4d7f84 7fb3ae c4e6d6'), core=hues.jade;
@@ -205,5 +282,6 @@ function write(id,draw,folder='alchemy') {
     const c=cells[Math.floor(x/zoom)+Math.floor(y/zoom)*size];
     if (c!==undefined) rgba.set([c>>16,c>>8&255,c&255,255],(x+y*side)*4);
   }
+  if (folder) mkdirSync(new URL(`../assets/ui/${folder}/`,import.meta.url),{recursive:true});
   writeFileSync(new URL(`../assets/ui/${folder && folder+'/'}${id}.png`,import.meta.url),encodePng(side,side,rgba));
 }

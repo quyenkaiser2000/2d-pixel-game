@@ -15,11 +15,15 @@ const noop=()=>{}, limit=towerTimeLimit/1000;
 const project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)];
 const bodyBox={w:300,h:260,x:150,y:190};
 
+/* Vỏ của bóng: tên, sắc nhuộm, màu chữ, sân đấu và lời thua. ground: tự vẽ sân, không có thì dùng sân Thanh Mộc.
+   aura: vẽ thêm dưới chân bóng. */
+const trialFoe={name:'Kiếm Ảnh',title:'Kiếm Vực',tint:'#0b3b46',ink:'#8ff0dc'};
+const heartFoe={name:'Tâm Ma',title:'Tâm Ma',label:'Tâm cảnh',tint:'#4a1030',ink:'#ff9db8'};
 /* Phiên đấu với bóng. Hình bóng là chính nhân vật người chơi, vẽ ra khung phụ rồi nhuộm sắc ngọc,
    nên trang phục, kiếm và mọi dáng ra chiêu đều có sẵn. */
 export function createShadowSession(player,options) {
-  const {ctx,atlases,reducedEffects,audio,panel,rank,heart,send,onFinish,court}=options;
-  const foeName=heart ? 'Tâm Ma' : 'Kiếm Ảnh';
+  const {ctx,atlases,reducedEffects,audio,panel,heart,send,onFinish,court,foe:guise=heart?heartFoe:trialFoe}=options;
+  const {name:foeName}=guise;
   const duel=(send ? createShadowMirror : createShadowTrial)(player,options);
   const {hero,combat,effects,buttons,shadow}=duel;
   const actor=createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{drawSpirit:false});
@@ -45,8 +49,8 @@ export function createShadowSession(player,options) {
     // Giữ nét sáng tối của hình gốc, chỉ thay sắc.
     ink.setTransform(1,0,0,1,0,0);
     ink.globalCompositeOperation='source-atop';
-    ink.globalAlpha=.62;
-    ink.fillStyle=heart ? '#4a1030' : '#0b3b46';
+    ink.globalAlpha=guise.depth ?? .62;
+    ink.fillStyle=guise.tint;
     ink.fillRect(0,0,w,h);
     ink.globalAlpha=1;
     ctx.save();
@@ -117,7 +121,8 @@ export function createShadowSession(player,options) {
     try {
       ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
       ctx.imageSmoothingEnabled=false;
-      drawCourt(ctx,court,time,reduced,'treant');
+      if (guise.ground) guise.ground(ctx,time,reduced);
+      else drawCourt(ctx,court,time,reduced,'treant');
       const appear=intro>0 ? clamp(1-(intro-.7)/1.1,0,1) : 1;
       shadow.combat.drawSwordGround(ctx,project);
       combat.drawSwordGround(ctx,project);
@@ -129,6 +134,7 @@ export function createShadowSession(player,options) {
       ctx.lineWidth=1;
       ctx.stroke();
       ellipse(ctx,'#0c2a3055',foe.x,foe.y,13,5);
+      if (!fade) guise.aura?.(ctx,foe,time,reduced,appear);
       shadow.combat.drawSpiritEffects(ctx,project,'back');
       combat.drawSpiritEffects(ctx,project,'back');
       const shade=()=>{ if (appear*(1-fade)>0) drawShade(appear*(1-fade)); };
@@ -151,7 +157,7 @@ export function createShadowSession(player,options) {
         {local:true,showHealth:true,now:time,reducedEffects:reduced});
       if (!fade && appear===1) {
         const y=foe.y-(shadow.combat.spiritCasterPose()?.nameplateLift ?? foe.jumpHeight ?? 0)-62;
-        label(foeName,foe.x,y,heart ? '#ff9db8' : '#8ff0dc');
+        label(foeName,foe.x,y,guise.ink);
         ctx.fillStyle='#122028'; ctx.fillRect(foe.x-20,y+3,40,4);
         ctx.fillStyle='#ff6a55'; ctx.fillRect(foe.x-19,y+4,Math.ceil(38*clamp(state.enemies[0].hp/state.enemies[0].maxHp,0,1)),2);
       }
@@ -168,7 +174,7 @@ export function createShadowSession(player,options) {
   }
   function hud(state,intro=0,finished=false) {
     const {stun,root}=state.status, foe=state.enemies[0];
-    panel.battle({floor:1,label:heart ? 'Tâm cảnh' : 'Truyền thừa · Bậc '+duel.grade.name,title:heart ? 'Tâm Ma' : 'Kiếm Vực',enemies:[{...foe,name:foeName,boss:true}],attacks:[],
+    panel.battle({floor:1,label:guise.label ?? 'Truyền thừa · Bậc '+duel.grade.name,title:guise.title,leaveNote:guise.leaveNote,enemies:[{...foe,name:foeName,boss:true}],attacks:[],
       remaining:Math.max(0,limit-state.elapsed),finished,
       warning:intro>0 ? foeName+' thức tỉnh…' : stun ? 'Choáng' : root ? 'Trói chân' : ''});
   }
@@ -199,7 +205,7 @@ export function createShadowSession(player,options) {
     const state=duel.state();
     events(state);
     if (!send && (state.won || !hero.hp || state.elapsed>=limit)) {
-      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp ? 'Đã hết 180 giây.' : foeName+' đã thắng.');
+      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp ? guise.limitText ?? 'Đã hết 180 giây.' : guise.lostText ?? foeName+' đã thắng.');
     }
     combat.updateHUD();
     if (skipPaint) return false;

@@ -25,7 +25,27 @@ Sau mỗi trận thắng, chọn **Đấu lại** ở chế độ khách để l
 
 Vào **Cài đặt → Đồ họa → Chiến đấu** để bật/tắt **Rung màn hình** và **Số chiến đấu**. Bấm **Áp dụng** để lưu trên thiết bị. Chỉ báo sát thương màu trắng, bạo kích màu vàng, mất máu màu đỏ và hồi máu màu xanh. Chuỗi trúng đòn ngắt sau 1,6 giây.
 
-Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Nhiệm vụ chỉ có ở Hồi I (nhập môn đến tầng 3). Hồi II và III là cơ duyên, tự tìm tới, không có nhiệm vụ. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+
+### Hồi II và III · Cơ duyên
+
+Đại yêu, cấm địa và cao nhân có sẵn trong thế giới. Từ Luyện Khí tầng 1 đã vào được, bảng gặp gỡ ghi khí tức của đối thủ để tự lượng sức.
+
+| Nơi | Gặp gì | Vừa sức | Có thể được |
+|---|---|---|---|
+| Gốc tùng, Rừng Tuyết | Tuyết Lang Vương | Luyện Khí 4–5 | Yêu Đan, Nanh Tuyết Lang, Hàn Tinh Dược |
+| Bãi rễ, Liên Vụ Đàm | Thanh Đằng Yêu Tướng, đang giữ chân Mạc Tầm | Luyện Khí 5–6 | Liên Tâm Châu, Linh thảo, Hàn Tinh Dược |
+| Bến vắng, Liên Vụ Đàm | Mạc Tầm nhờ dìu qua bến (một lần, sau khi cứu) | Luyện Khí 6 | Linh thảo, Băng Tàm Dịch, Yêu Đan, cảm ngộ võ kỹ |
+| Tàng Vân Các | Kiếm tu ấn giả trong trang sổ bị cạo | Luyện Khí 6 | Linh thảo, cảm ngộ võ kỹ |
+| Ấn môn Trấn Uyên | Năm đợt hàn linh | Luyện Khí 6–7 | Hàn Tinh Dược, Tuyết Liên Tử, Hàn tinh, cảm ngộ võ kỹ |
+| Lầu Canh Tây, Vọng Triều | Luận kiếm với Tạ Hành | Ngang người chơi ở mọi tầng | Lam Triều Sa, cảm ngộ võ kỹ |
+| Cửa van dưới lòng sông Vọng Triều, sau khi rút nước | Triều Tịch Xà Quân | Luyện Khí 8 | Yêu Đan, Trư Vương Đởm, Triều Ngọc, Hải Linh Châu |
+| Nguyệt Đài, 18 giờ–6 giờ sáng (giờ Việt Nam) | Hàn Nguyệt Trấn Linh | Luyện Khí 9 tới Viên Mãn | Hàn tinh, Tuyết Liên Tử, Tơ Nguyệt Ảnh, Nguyệt Hoa Linh Lộ, cảm ngộ võ kỹ |
+
+- Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 2 lượt đồ mỗi ngày, hết lượt vẫn đánh được.
+- **Cảm ngộ võ kỹ** cộng 1 Tâm Đắc cho một bí kíp chưa ngộ, giúp lần tham ngộ sau dễ hơn. Cách này cộng tối đa 3 Tâm Đắc cho mỗi bí kíp.
+- Lần thắng đầu ở mỗi nơi có thêm một kỷ vật và một mảnh truyện.
+- Đây là trận riêng từng người, máy chủ tính kết quả. Thua thì vào lại ngay, không mất gì.
 
 ## Thức tỉnh và tu luyện
 

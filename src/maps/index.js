@@ -16,6 +16,11 @@ const iceVeinAssets = Object.fromEntries(Object.entries({
   iceBoss:'han-bang-huyen-thu', iceBossMotion:'han-bang-huyen-thu-motion',
   iceBossIdle:'boss/huyen-thu-dung', iceBossFall:'boss/huyen-thu-guc', caveBat:'cave-bat'
 }).map(([key,file])=>[key,new URL(`../../assets/maps/dong-bang-mach/${file}.webp`,import.meta.url).href]));
+// Cảnh vật nhiệm vụ Hồi II, dùng chung cho Rừng Tuyết và Liên Vụ Đàm.
+const storyProps = new URL('../../assets/story/props.webp',import.meta.url).href;
+const storyPatrol = new URL('../../assets/story/mac-tam.webp',import.meta.url).href;
+const swordsman = new URL('../../assets/story/ta-hanh.webp',import.meta.url).href;
+const storyRoots = new URL('../../assets/story/bai-re.webp',import.meta.url).href;
 
 export const defaultMap = 'tong-mon';
 
@@ -53,13 +58,14 @@ export const maps = new Map([
     name:'Liên Vụ Đàm',
     highRes:true,
     load:()=>import('./lien-vu/map.js'),
-    assets:{}
+    assets:{storyProps,storyPatrol,storyRoots}
   }],
   ['vong-trieu',{
     name:'Trấn Vọng Triều',
     highRes:true,
     load:()=>import('./vong-trieu/map.js'),
     assets:{
+      swordsman,
       townPeople:new URL('../../assets/npcs/town.webp',import.meta.url).href,
       tideGate:new URL('../../assets/maps/vong-trieu/cong-tran.webp',import.meta.url).href,
       tideHouse:new URL('../../assets/maps/vong-trieu/hoi-thuong.webp',import.meta.url).href,
@@ -88,6 +94,8 @@ export const maps = new Map([
     name: 'Rừng Tuyết',
     load: () => import('./snow-session.js?v=snow-valley'),
     assets: {
+      storyProps,
+      watchWolf: new URL('../../assets/story/tuyet-lang-vuong/canh-giu.webp', import.meta.url).href,
       snowOverview: new URL('../../assets/maps/rung-tuyet/overview.webp', import.meta.url).href,
       ...snowWolfFiles,
       campRat: new URL('../../assets/npcs/snow-camps/han-nha-thu.png', import.meta.url).href,

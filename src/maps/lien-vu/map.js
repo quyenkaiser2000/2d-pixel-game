@@ -8,6 +8,9 @@ import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
 import {createTerrain} from './terrain.js';
+import {drawStoryMark} from '../story-props.js';
+import {storyScenery} from './story-art.js';
+import {createLakeStory} from './story.js';
 
 const dryGround=(x,y)=>!waterAt(x,y) && canWalk(x,y);
 
@@ -49,7 +52,9 @@ export function createMap(ctx,atlases={}) {
   const wildCranes=()=>flockView(presence.me()?.wildCranes,performance.now());
   const drawFish=createConRenderer(ctx,atlases);
   const {art,objects:scenery,drawWater}=createTerrain();
-  const objects=scenery.slice().sort((a,b)=>a.y-b.y);
+  const motion={time:0,still:true};
+  const objects=[...scenery,...storyScenery(atlases,motion)].sort((a,b)=>a.y-b.y);
+  let story;
 
   function createOverview() {
     const width=Math.min(1536,mapWidth),height=Math.round(width*mapHeight/mapWidth);
@@ -88,6 +93,9 @@ export function createMap(ctx,atlases={}) {
       ctx.setTransform(density,0,0,density,-Math.round(left*density),-Math.round(top*density));
       ctx.drawImage(art,sourceX,sourceY,sourceWidth,sourceHeight,sourceX,sourceY,sourceWidth,sourceHeight);
       drawWater(ctx,effects.reducedEffects.matches?0:time,left,top,width,height);
+      motion.time=time;
+      motion.still=reduced;
+      motion.story=story?.scenery();
       effects.drawExposedGround(left,top,width,height);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
       effects.drawWaterRipples();
@@ -139,6 +147,10 @@ export function createMap(ctx,atlases={}) {
         item.draw(ctx);
       }
       if(!heroDrawn) drawHero();
+      for(const mark of story?.markers()??[]) {
+        if(mark.x<left-90 || mark.x>left+width+90 || mark.y<top || mark.y>top+height+90) continue;
+        drawStoryMark(ctx,mark,mark.x,mark.y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);
+      }
       effects.drawCombatMotes();
       effects.drawPowder();
       ctx.restore();
@@ -148,6 +160,13 @@ export function createMap(ctx,atlases={}) {
   return {
     title:'Liên Vụ Đàm',mapWidth,mapHeight,spawn,canWalk,movementSpeedAt,zoneAt,objects,trainingPosts:[],terrainNoise,
     wildCranes,createOverview,createRenderer,leavesFootprint:()=>false,emitsDashDust:dryGround,
+    createActivities({hero},hud) {
+      story=createLakeStory(hero,hud);
+      this.chapterDestination=story.chapterDestination;
+      this.chapterWorkProgress=story.chapterWorkProgress;
+      this.trackedChapterWork=story.trackedChapterWork;
+      return story;
+    },
     environment:{
       palette:{
         cloudLight:['#a7b593','#ced4ac'],cloudShadow:'#697d6e',cloudMid:'#91a38a',

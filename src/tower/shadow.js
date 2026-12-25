@@ -19,12 +19,18 @@ const stride = .085;
 
 const domainSkill = getSkillCatalog('kiem-tu').find(skill=>skill.id==='kiem-vuc');
 
-export function shadowOf(player,rank) {
+// vigor: khí huyết của bóng so với chủ nhân.
+export function shadowOf(player,rank,vigor=1) {
   const {player:copy} = restorePlayer(JSON.parse(JSON.stringify(snapshotPlayer(player))),undefined,{character:playerCharacter(player)});
   if (rank) (copy.journeys ??= {})[tuyetHocJourney] = {'kiem-vuc':rank};
   copy.name = player.name;
   copy.appearance = player.appearance;
   copy.skin = player.skin;
+  if (vigor!==1) {
+    const maxHp = Math.round(player.stats.maxHp*vigor);
+    copy.stats = {...copy.stats,maxHp};
+    copy.hp = maxHp;
+  }
   return copy;
 }
 
@@ -97,8 +103,8 @@ function sharedNotes() {
 
 /* Bản diễn trên trình duyệt khi chơi online. Máy chủ quyết định mọi thứ;
    ở đây người chơi được dự đoán như trong tháp, còn bóng lặp lại đúng những lệnh máy chủ vừa phát. */
-export function createShadowMirror(player,{rank=1,heart=false,now=Date.now(),send,input,ctx,atlases,hud,reducedEffects}={}) {
-  const twin = shadowOf(player,heart ? 0 : rank);
+export function createShadowMirror(player,{rank=1,heart=false,vigor=1,now=Date.now(),send,input,ctx,atlases,hud,reducedEffects}={}) {
+  const twin = shadowOf(player,heart ? 0 : rank,vigor);
   const still = label => {
     const battle = side(label,sharedNotes());
     return battle;
@@ -166,10 +172,11 @@ export function createShadowMirror(player,{rank=1,heart=false,now=Date.now(),sen
   return {...duel,advance,accept,shadow,twin,grade:domainGrade(rank),heart};
 }
 
-export function createShadowTrial(player,{rank=1,heart=false,now=Date.now(),accountId='guest',input,ctx,atlases,hud,reducedEffects,random=Math.random}={}) {
+// force: lực đánh của bóng so với chủ nhân, không ghi thì theo cửa Tâm Ma.
+export function createShadowTrial(player,{rank=1,heart=false,vigor=1,now=Date.now(),accountId='guest',input,ctx,atlases,hud,reducedEffects,random=Math.random,force=heart?heartForce[rank-1]:1}={}) {
   const shared = sharedNotes();
-  const heroSide = side('hero',shared), shadowSide = side('shadow',shared,heart ? heartForce[rank-1] : 1);
-  const twin = shadowOf(player,heart ? 0 : rank);
+  const heroSide = side('hero',shared), shadowSide = side('shadow',shared,force);
+  const twin = shadowOf(player,heart ? 0 : rank,vigor);
   const casts = [];
   let serial = 0;
   const duel = createTowerDuel(player,{floor:1,now,accountId,input,ctx,atlases,hud,reducedEffects,

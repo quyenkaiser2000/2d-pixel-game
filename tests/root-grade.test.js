@@ -101,14 +101,28 @@ test('Bậc chỉ cộng cho chính hành đó, không bao giờ làm yếu đi 
   for (const key of ['healingBonus', 'openingBonus', 'damageReduction', 'qiRecoveryBonus']) near(kim[key], base[key]);
 });
 
-test('Đủ năm hành Thiên mạnh thêm khoảng 15% nhưng năm hành Hạ vẫn hơn bốn hành Thiên', () => {
-  const gear = profile => ({...profile, need:(foe) => foe.stats.maxHp / calculateHitDamage(100, profile.stats.attack, foe.stats.defense,
-    {attackerRoots:profile.spiritRoots, defenderRoots:foe.spiritRoots, direct:true, opening:false})});
-  const low = gear(publicProfile(save(11))), high = gear(publicProfile(save(11, all, {rootGrades:every(4)}))), four = gear(publicProfile(save(11, all.slice(0, 4), {rootGrades:every(4)})));
-  assert.ok(high.power / low.power > 1.10 && high.power / low.power < 1.25, String(high.power / low.power));
-  const edge = low.need(high) / high.need(low);
-  assert.ok(edge > 1.2 && edge < 1.5, String(edge));
-  assert.ok(low.need(four) < four.need(low));
+test('Đủ năm hành Thiên mạnh thêm khoảng 34%, bốn hành Thiên nhỉnh hơn năm hành Hạ, ba hành Thiên thì thua', () => {
+  const need = (from, foe) => foe.stats.maxHp / calculateHitDamage(100, from.stats.attack, foe.stats.defense,
+    {attackerRoots:from.spiritRoots, defenderRoots:foe.spiritRoots, direct:true, opening:false});
+  // Trên 1 là bên thứ nhất hạ đối thủ nhanh hơn.
+  const edge = (a, b) => need(b, a) / need(a, b);
+  const heaven = roots => publicProfile(save(11, roots, {rootGrades:every(4)}));
+  const low = publicProfile(save(11)), high = heaven(all);
+  assert.ok(high.power / low.power > 1.25 && high.power / low.power < 1.45, String(high.power / low.power));
+  assert.ok(edge(high, low) > 1.5 && edge(high, low) < 1.9, String(edge(high, low)));
+  // Thiếu hành nào cũng không bị bỏ quá xa, nhưng mở đủ năm hành luôn là tốt nhất.
+  for (const missing of all) {
+    const four = heaven(all.filter(id => id !== missing));
+    assert.ok(edge(four, low) > .9 && edge(four, low) < 1.35, `${missing} ${edge(four, low)}`);
+    assert.ok(edge(high, four) > 1.2, `${missing} ${edge(high, four)}`);
+  }
+  assert.ok(edge(heaven(all.slice(0, 3)), low) < 1);
+});
+
+test('Mỗi bậc cộng 10% phần riêng: một hành từ Hạ lên Trung ở Trúc Cơ 1 phải thấy rõ trên bảng', () => {
+  const now = playerStats(hero(1)), kim = playerStats(hero(1, all, {rootGrades:{kim:{grade:1}}})), five = playerStats(hero(1, all, {rootGrades:every(1)}));
+  assert.deepEqual([kim.attack - now.attack, kim.maxHp - now.maxHp], [6, 34]);
+  assert.ok(five.attack / now.attack > 1.05 && five.maxHp / now.maxHp > 1.05);
 });
 
 test('Hành mở từ Luyện Khí và hành dung hợp ở Trúc Cơ nâng cùng giá, ra cùng chỉ số', () => {

@@ -1657,6 +1657,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (player.health.meditator?.player === player) endMeditation(player.health,Date.now(),false);
     const release=healthStore.release(player.health);
     if (!player.play) return release;
+    // Mạng chớp: tab đã nối lại bằng kết nối khác rồi kết nối cũ mới bị phát hiện là chết.
+    // Phiên vận công thuộc về tab, nên đóng kết nối cũ không được chốt phiên đang chạy.
+    const {hash,tab}=player.play;
+    if ([...players.values()].some(other=>other.play?.hash===hash && other.play.tab===tab)) return release;
     return Promise.all([release,checkPlay(ws,player,cleanClose?'release':'disconnect')]);
   }
 

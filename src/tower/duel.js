@@ -68,7 +68,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const elapsed=()=>state().elapsed;
   const status=()=>state().status;
   const mobile=()=>!status().root && !status().stun;
-  const over=()=>introLeft()>0 || state().won || !hero.hp || elapsed()>=seconds;
+  const over=()=>introLeft()>0 || state().won || state().lost || !hero.hp || elapsed()>=seconds;
   function cancelRun(){destination=undefined;hero.destination=undefined;}
   function axes(){
     if (over() || !mobile()) return zero;
@@ -239,7 +239,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   // Việc riêng của cảnh truyện, như rút then cửa lạch. Máy chủ quyết định có làm được không.
   function interact(){
-    if (over() || !stage || status().stun) return false;
+    if (over() || !stage || status().stun || !send && !battle.interact) return false;
     if (send) {
       packet('interact');
       return true;
@@ -301,7 +301,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     if(send) settle(dt);
     if(send && clock-lastPacket>=.055) packet();
     const steps=Math.ceil(dt*60);
-    for(let i=0;i<steps && hero.hp>0 && !state().won && elapsed()<seconds;i++){
+    for(let i=0;i<steps && hero.hp>0 && !state().won && !state().lost && elapsed()<seconds;i++){
       const step=Math.min(dt/steps,seconds-elapsed());
       const {x,y}=hero;
       if(pet){

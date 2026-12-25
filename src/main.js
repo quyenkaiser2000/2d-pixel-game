@@ -1097,7 +1097,7 @@ const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
 const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || document.querySelector("#dungeon-check").open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
-  || questDialogue.open || document.querySelector('#story-puzzle')?.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
+  || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 // Trang vừa tự tải lại vì game cập nhật: đi tiếp vào bản đồ người chơi đang mở dở.
 let resumeAfterUpdate=takeResume();
@@ -1854,19 +1854,6 @@ hud.openQuestDialogue = details => {
   game.cancelRun?.();
   if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   return showQuestDialogue(details);
-};
-
-// Câu đố của nhiệm vụ chỉ tải khi mở. Bỏ dở thì không mất gì, nói chuyện lại là làm tiếp được.
-hud.openStoryPuzzle = async (kind, onSolved) => {
-  const session = game;
-  try {
-    const {openStoryPuzzle} = await import('./ui/story-puzzle.js');
-    if (game !== session || !liveHero || liveHero.hp <= 0 || pendingMap || isDialogOpen()) return;
-    openStoryPuzzle(kind, {openDialog, reduced:reducedEffects, onSolved:() => { if (game === session) onSolved(); }});
-  } catch (error) {
-    console.error(error);
-    showStatus('Chưa mở được. Hãy thử lại.');
-  }
 };
 
 // Cảnh riêng của cốt truyện: tách khỏi bản đồ chung, xong thì trở lại đúng chỗ đang đứng.
@@ -3183,8 +3170,9 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 },openDialog,{
   onPlay:applyOnlinePractice,
   // Máy chủ đã cắt phần không hợp lệ khỏi bản lưu: số Linh thạch hiển thị không được cao hơn số thật.
-  onCorrected({currency, skills, materials}) {
+  onCorrected({currency, skills, materials, pills}) {
     if (materials && player) Object.assign(player.cultivation.initiation.alchemy.materials, materials);
+    if (pills && player) Object.assign(player.cultivation.initiation.alchemy.pills, pills);
     if (skills && player?.skillBook.sword.restoreLayout(skills)) {
       clearSkillAim();
       game?.swordActions?.clear();
@@ -4056,6 +4044,9 @@ function initTower(){
       skillCasting.reset(player);
       presence.clearTowerEntryEffects();
       game=session;
+      // Nút nói chuyện của bản đồ vừa rời đi không theo vào trận.
+      hud.interactButton.hidden=true;
+      hud.journeySpeech.hidden=true;
       showPracticePath('sword');
       autoAllowedHere=auto;
       syncAutoButton();

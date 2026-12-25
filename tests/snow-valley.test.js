@@ -18,7 +18,7 @@ const start={x:map.spawn[0],y:map.spawn[1]};
 test('Snow hunting pins identify each separate pack and the lake wolf',()=>{
   const markers=mapMarkers('rung-tuyet',map);
   const pins=markers.filter(p=>p.kind==='hunt' || p.kind==='elite');
-  assert.equal(pins.length,11);
+  assert.equal(pins.length,12);
   const packs=huntCamps.get('rung-tuyet');
   for(const site of snowClearings) {
     const pin=pins.find(p=>p.siteName===site.name);

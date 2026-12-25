@@ -77,20 +77,20 @@ Tầng 4–6. Các dấu hiệu rời rạc dẫn về một vụ mất tích. T
 
 | Mốc | Chính tuyến và điều kiện nhận | Cách chơi và kết quả |
 | --- | --- | --- |
-| **4** | `c1-05-lenh-bai` · **Lệnh bài dưới tuyết**. Đã nộp *Băng ngược dòng* và qua bài mạch tuyết. | Theo ký hiệu của Mạc Tầm tại bờ suối. Nhặt **Lệnh Bài Khuyết** ở hộp tuần tra bị vùi. |
-| **4** | `c1-05b-net-khac` · **Nét khắc ở góc bài**. Có Lệnh Bài Khuyết. | Kỷ Tàng cho dập ấn lên giấy, chỉ ra nét khuyết là dấu nhận đường của đội tuần và giải ký hiệu dẫn tới Liên Vụ Đàm. |
-| **5** | `c1-05c-coc-lu` · **Cọc lũ mất dấu**. Đã nhận bản dập lệnh bài. | Tìm hai cọc lũ còn nguyên và phục dựng vị trí cọc thứ ba từ chiều bè sen trôi. Đánh dấu bãi khô làm đường đưa người bị thương ra ngoài. |
-| **5** | `c1-06-cuu-mac-tam` · **Ống tre trên cọc lũ**. Đã đánh dấu đường lui. | Có thể phá rễ trói và đánh **Thanh Đằng Yêu Tướng**, hoặc mở lạch tràn để dẫn nó về ổ. Thu **Mảnh Ấn Thật** từ ống tre và đưa Mạc Tầm ra bờ. Cả hai đường trả cùng bằng chứng. |
-| **6** | `c1-06b-ve-cac` · **Dìu người qua bến vắng**. Đã giải rễ bãi đầm. | Hộ tống Mạc Tầm theo đường cọc về bến. Chọn lối qua bãi khô hoặc gọi bè cho đoạn nước sâu. Nhận lời chứng và tình trạng an toàn của người tuần. |
-| **6** | `c1-07-doi-ban-so` · **Hai bản sổ cùng một giờ**. Mạc Tầm đã an toàn. | Ghép ấn thật với Lệnh Bài Khuyết. So sổ bị cạo với giờ sao lưu ở Tàng Vân Các. Nhận **Bản Sao Sổ Lệnh** và biết người giữ bản độc lập sống ở Vọng Triều. |
-| **6** | `c1-07b-hoi-tho` · **Một hơi giữa gió lạnh**. Đã nộp kết quả so sổ. | Yến Thạch giao bài giữ nhịp thở khi vượt từ bãi kín gió sang chỗ nhiễm hàn. Qua bài mới đủ sức giữ trận tuyến ở Vọng Triều khi đạt tầng 7. |
+| **4** | `c1-05-lenh-bai` · **Lệnh bài dưới tuyết**. Đã nộp *Băng ngược dòng* và qua bài mạch tuyết. | Tuyết Lang Vương nằm giữ gốc tùng nơi Mạc Tầm chôn hộp tuần tra. Hạ nó trong trận riêng để lấy **Lệnh Bài Khuyết**. |
+| **4** | `c1-05b-net-khac` · **Nét khắc ở góc bài**. Có Lệnh Bài Khuyết. | Hàn khí của Lang Vương phong kín mặt bài. Săn Băng Tàm lấy dịch, luyện **Giải Hàn Đan** ở Đan Phòng rồi giao cho Kỷ Tàng. Nét khắc hiện ra chỉ tới Liên Vụ Đàm. |
+| **5** | `c1-05c-coc-lu` · **Cọc lũ mất dấu**. Đã nhận bản dập lệnh bài. | Yêu thú chiếm ba cọc báo lũ. Hạ lần lượt 3 Thủy Tức Oa, 3 Vụ Lân Ngư và Liên Đàm Yêu Ngư. |
+| **5** | `c1-06-cuu-mac-tam` · **Ống tre trên cọc lũ**. Đã đánh dấu đường lui. | Đánh thắng **Thanh Đằng Yêu Tướng** trong trận riêng. Hai cửa lạch xả nước làm nó choáng, không thay được việc hạ nó. Thu **Mảnh Ấn Thật** từ ống tre và cứu Mạc Tầm. |
+| **6** | `c1-06b-ve-cac` · **Dìu người qua bến vắng**. Đã giải rễ bãi đầm. | Đi cạnh Mạc Tầm qua bến và giữ người bị thương sống qua ba đợt yêu thú chặn đường. Nhận lời chứng của người tuần. |
+| **6** | `c1-07-doi-ban-so` · **Hai bản sổ cùng một giờ**. Mạc Tầm đã an toàn. | Đặt ấn thật lên sổ trực, ấn giả hóa thành một kiếm tu. Đấu tay đôi và đánh tan nó để lộ dòng giao ca bị cạo. Nhận **Bản Sao Sổ Lệnh** và biết người giữ bản độc lập sống ở Vọng Triều. |
+| **6** | `c1-07b-hoi-tho` · **Một hơi giữa gió lạnh**. Đã đánh tan ấn giả. | Yến Thạch hé ấn môn cho hàn khí tràn ra. Trụ lại và đánh tan năm đợt hàn linh để rèn kinh mạch. Qua bài mới đủ sức giữ trận tuyến ở Vọng Triều khi đạt tầng 7. |
 
-**Tuyến phụ.** `c1-p04-tim-lach` **Lạch sen cũ** tìm dấu nước rút và dọn lối cho Bạch Liên Tinh, giúp nhìn thấy cách dẫn dụ Thanh Đằng nhanh hơn. Lối vòng vẫn nhận ra được trong chính tuyến. `c1-p05-vet-sa` **Bột đỏ trên dấu triện** khảo sát Thanh Tuyền, cổng cổ và đài đá ở Xích Phong Sa Mạc. Thắng **Xích Sa Thạch Khôi** giữ kho rồi mang bản dập vật liệu về cho Kỷ Tàng. Thẻ vật liệu này bổ sung lời giải thích về cách Tạ Hành sao ấn.
+**Tuyến phụ.** `c1-p04-tim-lach` **Lạch sen cũ** dẹp ổ Thanh Đằng Trùng ở bắc đầm, làm Thanh Đằng Yêu Tướng yếu đi trong chính tuyến. `c1-p05-vet-sa` **Bột đỏ trên dấu triện** khảo sát Thanh Tuyền, cổng cổ và đài đá ở Xích Phong Sa Mạc. Thắng **Xích Sa Thạch Khôi** giữ kho rồi mang bản dập vật liệu về cho Kỷ Tàng. Thẻ vật liệu này bổ sung lời giải thích về cách Tạ Hành sao ấn.
 
 | Mở | Nhiệm vụ phụ bổ sung | Trải nghiệm và nguồn thưởng |
 | --- | --- | --- |
 | **4 · Sau lệnh bài** | `c1-p17-muc-son` · **Mực son Tàng Vân** | Ghép các mảnh giấy bản lưu theo dấu mực để tìm ba ca tuần đúng giờ. Nhận linh khí và công trạng. |
-| **4 · Sau nhận bản dập** | `c1-p18-hoa-bac` · **Hoa bạc bên suối** | Theo dấu chân Hàn Tinh Tích đứt quãng, tìm chỗ lạnh vừa đủ để hái mẫu hoa. Nhận linh khí và nguyên liệu Hàn Sương. |
+| **4 · Sau nhận bản dập** | `c1-p18-hoa-bac` · **Hoa bạc bên suối** | Hạ Tuyết Đinh Tinh Anh canh hoa ở Khe Hàn Sương rồi hái Ngân Tuyết Hoa. Nhận 3 Tuyết Liên Tử và 2 Hàn Tinh Dược. |
 | **5 · Sau cọc lũ** | `c1-p19-doi-ca-dem` · **Đầm lặng lúc đổi ca** | Dẫn phu đò lúc Âm Vụ Thủy Trĩ rời bụi lau. Nhận linh khí và một đường vòng ghi trên bản đồ. |
 | **5 · Sau cứu Mạc Tầm** | `c1-p20-giac-bo-kho` · **Giữ bờ khô qua sương** | Đặt chướng ngại mềm và giữ bãi thuốc khỏi Lam Tâm Oa. Nhận linh khí và thuốc giải hàn. |
 | **6 · Sau đưa người về** | `c1-p21-bong-con-cat` · **Bóng trên cồn cát** | Dùng dấu cát nhô để phân biệt Hoàng Sa Độn Thú với gió thổi. Dẫn người khảo sát tới trụ đá thấp. Nhận linh khí và nguyên liệu chế tạo. |
@@ -185,7 +185,7 @@ Ba chuỗi ở mỗi tầng cùng tồn tại với nhiệm vụ chính, tuyến
 | **5 · Đã tìm các cọc lũ** | `c1-p48-be-sen` · **Bè sen đi trái gió** · Khảo sát | Thả bè thử ở hai lạch rồi đối chiếu mảnh lá mắc vào cọc. Tìm nhánh nước làm bè trôi ngược gió, đánh dấu đường dẫn dụ quanh bãi rễ. Nhận linh khí và ký hiệu nước đổi chiều. |
 | **5 · Đã tìm chỗ qua bãi lau** | `c1-p49-tui-thuoc` · **Túi thuốc qua bãi lau** · Hộ trợ | Chuyển túi thuốc cho phu đò qua hai cụm Thủy Trĩ. Có thể dừng ở cọc nổi đến lúc đàn rời bụi. Nhận linh khí, linh thảo và tin đường bờ đang mở. |
 | **6 · Đã tới Trấn Uyên sau cứu người** | `c1-p50-hoi-lanh-tru-da` · **Hơi lạnh qua trụ đá** · Thử luyện | Qua hai trụ luân phiên xả hàn, dừng điều tức tại trụ thứ ba và giữ phù trong vùng tĩnh. Nhận linh khí và ký hiệu luồng hơi dùng ở các bài giữ van. |
-| **6 · Đã đối chiếu sổ** | `c1-p51-hai-lop-phu` · **Hai lớp phù văn** · Khảo sát | Dùng góc sáng ở Tàng Vân Các để đọc phần than chì và mực son trên cùng một mẫu. Đặt hai lớp theo thứ tự sao ấn. Nhận linh khí và trang ghi chép bổ sung về ấn giả. |
+| **6 · Đã đối chiếu sổ** | `c1-p51-hai-lop-phu` · **Hai lớp phù văn** · Săn yêu | Hạ năm Phù Ảnh lọt ra Bãi Phù Tàn ở Rừng Tuyết, gom tàn phù về Tàng Vân Các. Nhận nguyên liệu luyện đan và trang ghi chép bổ sung về ấn giả. |
 | **6 · Đã mở tuyến sa mạc** | `c1-p52-cua-cat` · **Dẫn người qua cửa cát** · Hộ trợ | Đưa người khảo sát lần lượt qua cột chắn gió, lối bóng mát và chân vòm khi Xích Sa Hạt rút vào khe. Nhận linh khí và vật liệu Chế tạo. |
 
 ### Hậu kỳ · Giữ bờ, sửa trận

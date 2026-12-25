@@ -471,6 +471,16 @@ body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!import
   }
   .game-shell[data-tower-battle] .hud-overlay { top:var(--inset) }
   .game-shell[data-tower-battle] .tower-hud { top:185px;width:94% }
+  /* Lời thoại nằm giữa thanh máu và khung hình, không đè lên hàng chiêu. */
+  .game-shell[data-tower-battle="story"] #journey-speech {
+    top:auto;
+    bottom:calc(50% + 24vw);
+    width:calc(100% - 16px);
+    max-width:none;
+    padding:4px 12px;
+    font-size:12.5px;
+    line-height:1.35;
+  }
 }
 @media (orientation:portrait) and (pointer:coarse) {
   .game-shell[data-tower-battle] .tower-hud {

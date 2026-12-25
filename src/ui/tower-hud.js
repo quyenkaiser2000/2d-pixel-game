@@ -154,7 +154,7 @@ export function createTowerHud(shell,onExit) {
       const label=state.label??(weekly?'Tuần · ':'')+'Tầng '+floor;
       text(floorLabel,label);
       text(introduction.querySelector('span'),(state.title??'Thanh Mộc Cảnh')+' · '+label);
-      text(introduction.querySelector('b'),bosses.map(enemy=>enemy.name).join(' – ')||towerBosses[floor-1].name);
+      text(introduction.querySelector('b'),state.headline??(bosses.map(enemy=>enemy.name).join(' – ')||towerBosses[floor-1].name));
       introduction.getAnimations().forEach(animation=>{
         animation.currentTime=0;
         animation.play();

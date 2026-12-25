@@ -9,7 +9,7 @@ import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
 import {createTerrain} from './terrain.js';
 import {drawStoryMark} from '../story-props.js';
-import {drawRafts,drawWindPetals,storyScenery} from './story-art.js';
+import {storyScenery} from './story-art.js';
 import {createLakeStory} from './story.js';
 
 const dryGround=(x,y)=>!waterAt(x,y) && canWalk(x,y);
@@ -96,7 +96,6 @@ export function createMap(ctx,atlases={}) {
       motion.time=time;
       motion.still=reduced;
       motion.story=story?.scenery();
-      drawRafts(ctx,time,left,top,width,height,reduced);
       effects.drawExposedGround(left,top,width,height);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
       effects.drawWaterRipples();
@@ -148,7 +147,6 @@ export function createMap(ctx,atlases={}) {
         item.draw(ctx);
       }
       if(!heroDrawn) drawHero();
-      drawWindPetals(ctx,time,left,top,width,height,reduced);
       for(const mark of story?.markers()??[]) {
         if(mark.x<left-90 || mark.x>left+width+90 || mark.y<top || mark.y>top+height+90) continue;
         drawStoryMark(ctx,mark,mark.x,mark.y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);
@@ -167,6 +165,7 @@ export function createMap(ctx,atlases={}) {
       this.chapterDestination=story.chapterDestination;
       this.chapterWorkProgress=story.chapterWorkProgress;
       this.trackedChapterWork=story.trackedChapterWork;
+      this.dispose=story.dispose;
       return story;
     },
     environment:{

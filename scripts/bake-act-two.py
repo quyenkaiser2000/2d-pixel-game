@@ -26,52 +26,6 @@ def cell():
     return Art(CELL, CELL, 1, (AX, AY))
 
 
-def boot_trail():
-    a = cell()
-    # Hàng dấu ủng đi chếch xuống theo dòng suối. Chân trái bị kéo lê nên dài và sâu hơn.
-    for k in range(8):
-        drag = k % 2 == 1
-        x, y = -52 + k * 14 + (-7 if drag else 7), -66 + k * 10 + (7 if drag else -6)
-        if drag:
-            a.ellipse(x - 9, y - 6, 15, 4.6, SHADE, angle=.62, gain=-.7, edge=False)
-        a.ellipse(x, y, 7.4 if drag else 6.6, 4.8 if drag else 4.2, SHADE, angle=.62, gain=-1.1, edge=False)
-        a.ellipse(x - 7, y - 5, 3.4, 3, SHADE, angle=.62, gain=-1, edge=False)
-    for x, y in ((-30, -36), (-6, -18), (24, 2), (28, 6)):
-        a.ellipse(x, y, 2, 1.5, RED, edge=False)
-    return a.image()
-
-
-def bark_marks():
-    a = cell()
-    # Mảng vỏ bị gọt, nằm ngang tầm vai trên thân tùng phía sau.
-    a.plate([(-13, -62), (-5, -72), (9, -70), (14, -56), (12, -30), (3, -20), (-9, -24), (-14, -42)], WOOD, .78, 4, grain=.2, seed=4)
-    for k, y in enumerate((-60, -48, -36)):
-        a.stroke([(-8, y + 3), (9, y - 2)], 1.5, INKED)
-        a.stroke([(-8, y + 5), (9, y)], .7, (238, 205, 150))
-    a.stroke([(9, -38), (3, -45)], 1.5, INKED)
-    a.stroke([(9, -38), (2, -32)], 1.5, INKED)
-    a.outline((40, 24, 22))
-    return a.image()
-
-
-def warning_rope():
-    a = cell()
-    a.limb((-46, -44), (40, -58), 3.6, 2.2, OLD)
-    a.limb((4, -52), (22, -72), 2.2, 1, OLD)
-    a.limb((-24, -47), (-34, -62), 1.8, .9, OLD)
-    last = (-20, -48)
-    for p in ((-16, -36), (-6, -28), (6, -30), (16, -40), (18, -54)):
-        a.limb(last, p, 2, 2, ROPE)
-        last = p
-    for p in ((-16, -36), (-1, -28), (14, -37)):
-        a.ellipse(*p, 4.6, 4.2, ROPE)
-        a.stroke([(p[0] - 3, p[1] - 2), (p[0] + 3, p[1] + 2)], .8, INKED)
-    a.limb((18, -54), (28, -30), 1.6, 1.4, ROPE)
-    a.plate([(24, -32), (33, -30), (31, -14), (27, -18), (22, -13)], RED, .6, 2)
-    a.outline((30, 20, 22))
-    return a.image()
-
-
 def patrol_box(stage):
     a = cell()
     for x, y, rx, ry in ((-34, 2, 20, 8), (36, 1, 22, 9)):
@@ -179,7 +133,7 @@ def stump():
 
 
 # Thứ tự ô khớp với src/maps/story-props.js, chỉ nối thêm ở cuối.
-PROPS = [(boot_trail, ()), (bark_marks, ()), (warning_rope, ()), (patrol_box, (0,)), (patrol_box, (1,)), (patrol_box, (2,)),
+PROPS = [(patrol_box, (0,)), (patrol_box, (1,)), (patrol_box, (2,)),
          (flood_post, (1,)), (flood_post, (2, -.05)), (rock, (3, 54)), (rock, (11, 40)), (rock, (23, 66)), (broken_post, (True,)),
          (broken_post, (False,)), (stump, ())]
 COLUMNS = 6

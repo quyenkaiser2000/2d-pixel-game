@@ -187,7 +187,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     // Quái bí cảnh bị thương nhắm được mọi người đủ gần để đánh nó, không đứng yên chịu đòn.
     const wounded=(trial || field) && state.hp<species.hp;
     const reach=wounded ? leash+strikeMargin : leash;
-    const aggro=wounded ? Math.max(strikeRange,reach) : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
+    const aggro=wounded ? Math.max(strikeRange,reach) : base.passive && state.hp===species.hp ? 0 : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
     const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
     const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro &&

@@ -6,7 +6,8 @@ const tau=Math.PI*2;
 const colors={
   pack:['#331124','#ff5067','#ffdb94'],
   howl:['#540a2a','#ff334b','#ffd794'],
-  snare:['#053a32','#3be58c','#e7ffae']
+  snare:['#053a32','#3be58c','#e7ffae'],
+  frost:['#0a2f5c','#57c4ff','#eafcff']
 };
 
 function ring(g,r,color,width,angle=tau) {
@@ -20,7 +21,7 @@ function ring(g,r,color,width,angle=tau) {
 // Summon circles have a paw seal instead of a damaging red rim.
 function seal(g,a,reduced) {
   const {skill,radius:r,age,windup,duration,resolved}=a;
-  const [dark,bright,tip]=colors[skill];
+  const [dark,bright,tip]=colors[a.tone??skill];
   const pack=skill==='pack',after=age-windup;
   const t=clamp(age/windup,0,1);
   const life=resolved?clamp(1-after/(duration??.37),0,1):1;
@@ -57,7 +58,7 @@ function seal(g,a,reduced) {
 // The damaging patch stays on the ground for every tick. Put only the
 // closest spikes over the actors so the player's silhouette stays readable.
 function thorns(g,a,reduced) {
-  const [dark,bright,tip]=colors[a.skill];
+  const [dark,bright,tip]=colors[a.tone??a.skill];
   const elapsed=a.age-a.windup;
   const rise=reduced?1:clamp(elapsed/.15,0,1)*clamp((a.duration-elapsed)/.24,0,1);
   const pulse=reduced?0:Math.sin(Math.PI*(elapsed%.71)/.71);

@@ -6,6 +6,7 @@ import {learnIntroCultivation, starterStones} from '../../characters/intro-culti
 import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne, rewardText} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
 import {orderView} from '../../characters/alchemy-orders.js';
+import {pillCount} from '../../characters/alchemy.js';
 import {danElder,guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
 import {relicCounterRange} from '../harvest-sites.js';
 import {towerKeeper,towerStatues} from '../../tower/site.js';
@@ -53,9 +54,14 @@ const chapterActions={
   'sect-breath':{guide:'warden', label:'Hỏi cách điều tức', event:'breath',
     text:'Khi hàn khí dội ngược, hãy thả lỏng kinh mạch và giữ hơi thở đều. Giờ ngươi có thể hỏi Thủ các về nét khuyết đã tìm được.'},
   'sect-tablet':{guide:'librarian', label:'Hỏi về lệnh bài tuần tra', event:'tablet',
-    text:'Nét khuyết này khớp với trang sổ ghi nửa lệnh bài của đội tuần. Mạc Tầm xin ra suối Rừng Tuyết tìm nó, tới nay chưa về. Đội tuần đi đâu cũng để lại ký hiệu, ngươi cứ lần theo bờ suối.'},
-  'sect-rubbing':{guide:'librarian', label:'Đưa Lệnh Bài Khuyết', event:'rubbing', puzzle:'rubbing', actionLabel:'Dập ấn lên giấy',
-    text:'Tấm bài này đúng là của đội tuần, nhưng góc khuyết trông lạ lắm. Đặt lên bàn đi, ta lấy giấy và than cho ngươi dập thử.'}
+    text:'Nét khuyết này khớp với trang sổ ghi nửa lệnh bài của đội tuần. Mạc Tầm xin ra suối Rừng Tuyết tìm nó, tới nay chưa về. Người gác suối nói Tuyết Lang Vương vừa kéo đàn tới gốc tùng bên bờ. Mài kiếm cho kỹ rồi hãy ra đó.'},
+  'sect-unseal':{guide:'librarian', label:'Mở Lệnh Bài Khuyết', event:'unseal', pill:'giai-han', actionLabel:'Đưa Giải Hàn Đan',
+    text:'Viên đan này dược khí còn đậm, đủ để ép hàn khí ra khỏi mặt bài. Đưa đây, ta hơ bài trên khói đan rồi xem nét khắc ở góc khuyết.',
+    waiting:'Tấm bài này đúng là của đội tuần, nhưng hàn khí của Lang Vương đã phong kín mặt chữ, chạm tay vào là tê buốt. Phải có Giải Hàn Đan mới mở được. Đan phương ta đã ghi vào Đan Phòng của ngươi, thiếu Băng Tàm Dịch thì tìm ở Bãi Kén Băng.'},
+  'sect-ledger':{guide:'librarian', label:'Mở lại sổ trực', event:'ledger', scene:'ledger', actionLabel:'Bước vào mực cảnh', keepsake:'Bản Sao Sổ Lệnh',
+    text:'Ta vừa đặt Mảnh Ấn Thật lên trang sổ thì mực chảy ngược, con dấu giả đứng dậy thành một kiếm tu. Nó giữ dòng giao ca bị cạo, ta không lại gần được. Ngươi vào trong đó đánh tan nó đi.'},
+  'sect-wind':{guide:'warden', label:'Vào trụ hàn khí', event:'wind', scene:'wind', actionLabel:'Bước qua ấn môn', keepsake:'Hàn khí nhập mạch',
+    text:'Muốn lần tiếp theo dấu kẻ sửa sổ thì phải vào nơi lạnh hơn cả Rừng Tuyết. Ta hé ấn môn cho ngươi năm đợt. Đứng giữa hàn khí mà đánh, để khí lạnh đi hết một vòng kinh mạch.'}
 };
 
 const chapterWork={
@@ -349,12 +355,15 @@ export function createJourney(state,hero,hud,training,runes) {
   function interactChapter(npc,action,view) {
     const {step,title,objective}=view;
     if(action===chapterWork[npc.id]) return interactWork(npc,action,view);
-    const complete=()=>{ if(chapterOneView(hero.player).step===step) completeChapterAction(action.event); };
-    return converse(npc,{kind:'turn-in',title,objective,text:action.text,
-      reward:rewardText(view) || undefined,actionLabel:action.actionLabel ?? 'Hoàn thành'},()=>{
-      // Có câu đố thì giải xong mới ghi nhận.
-      if(action.puzzle && hud.openStoryPuzzle) hud.openStoryPuzzle(action.puzzle,complete);
-      else complete();
+    // Bước cần một viên đan mà chưa có: chỉ nói cách kiếm, chưa nhận.
+    if(action.pill && !pillCount(hero.player,action.pill)) return converse(npc,{title,objective,text:action.waiting});
+    const reward=[action.keepsake,rewardText(view)].filter(Boolean).join(' · ') || undefined;
+    return converse(npc,{kind:action.scene ? 'offer' : 'turn-in',title,objective,text:action.text,
+      reward,actionLabel:action.actionLabel ?? 'Hoàn thành'},()=>{
+      if(chapterOneView(hero.player).step!==step) return;
+      // Trận riêng: thắng trong cảnh mới ghi bước.
+      if(action.scene) hud.enterStory?.(action.scene);
+      else completeChapterAction(action.event);
     });
   }
 

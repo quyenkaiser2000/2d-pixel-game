@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs';
 import {recipesFor,stock} from '../src/ui/material-catalog.js';
 import {describeItem} from '../src/ui/item-detail.js';
 import {materialIconUrl} from '../src/ui/loot-icons.js';
-import {pillRecipes} from '../src/characters/alchemy.js';
+import {commonRecipes} from '../src/characters/alchemy.js';
 import {forgeRecipes} from '../src/characters/equipment.js';
 import {sourcePicture} from '../src/ui/material-guide.js';
 
@@ -21,7 +21,7 @@ test('Tách Hàn Tinh Dược khỏi nguyên liệu rèn cả về kho, hình �
 
 test('Có đủ công thức và ảnh nguyên liệu trong sổ',()=>{
   const rows=recipesFor();
-  for(const item of [...forgeRecipes,...pillRecipes]) assert.ok(rows.some(row=>row.id===item.id),item.id);
+  for(const item of [...forgeRecipes,...commonRecipes]) assert.ok(rows.some(row=>row.id===item.id),item.id);
   for(const key of new Set(rows.flatMap(row=>Object.keys(row.costs)))){
     assert.ok(existsSync(new URL(materialIconUrl(key))),key);
     if(key!=='frost') assert.notEqual(materialIconUrl(key),materialIconUrl('frost'),key);

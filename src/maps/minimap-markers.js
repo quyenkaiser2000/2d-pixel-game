@@ -74,7 +74,7 @@ export function mapMarkers(id,world) {
     for(const camp of huntCamps.get(id)) {
       if(camp.elite) {
         if(world.snowHunts?.elite!==false) add({...snowElite,name:camp.name},'elite',{siteName:snowElite.name,left:true});
-      } else if(world.snowHunts?.regular!==false) {
+      } else if(world.snowHunts?.regular!==false && (!camp.shared || world.snowHunts?.elite!==false)) {
         for(const [index,site] of camp.sites.entries()) add({...site,name:camp.name},'hunt',{
           siteName:site.name,left:site.x<500 || site.x>1900,
           dy:index===0 && camp.id==='tuyet-dinh-trung'?34:0

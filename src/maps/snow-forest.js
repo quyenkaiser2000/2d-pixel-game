@@ -7,7 +7,7 @@ import {paintSnowfield} from './snowfield.js';
 import {paintDrifts} from './snow-drift-art.js';
 import {bankWidth,clearOfRiver,onPassBridge,openWidth,passBridge,riverX} from './snow-river.js';
 import {onPaving,paintCourts} from './snow-court-art.js';
-import {snowQuestCamps} from './snow-camp-layout.js';
+import {sealRuin, snowQuestCamps} from './snow-camp-layout.js';
 import {drawSnowRock} from './snow-boulders.js';
 import {obstacleQuery, placeWildRocks, valleyLayout, springRadius} from './snow-valley.js';
 import {drawSnowScenery, paintValleyFloor} from './snow-valley-art.js';
@@ -281,16 +281,23 @@ export function createMap(ctx, plantBend) {
   function drawBridgeRail(y,scene=ctx,time=0) {
     bridgeDeck.drawRail(scene,bridgeX,y,y<bridgeY,time);
   }
+  // Bãi Phù Tàn mở sau khi rừng đã gieo: bỏ cây đá trong bãi và những tán che khuất bãi.
+  function inRuin(item) {
+    const dx=Math.abs(item.x-sealRuin.x),dy=item.y-sealRuin.y;
+    if((dx/126)**2+(dy/96)**2<1) return true;
+    return item.type==='tree' && dy>-8 && dy-55<item.size*101 && dx<80+item.size*33;
+  }
   placeObjects();
   plantUndergrowth();
-  const blocked=obstacleQuery([...trees,...rocks,...landmarks,...valley.solids],mapWidth,mapHeight);
+  for(let i=objects.length;i--;) if(inRuin(objects[i])) objects.splice(i,1);
+  const blocked=obstacleQuery([...trees.filter(o=>!inRuin(o)),...rocks.filter(o=>!inRuin(o)),...landmarks,...valley.solids],mapWidth,mapHeight);
   if (ctx) {
     paintSnowfield(land,mapWidth,mapHeight,trailDistance);
     paintDrifts(land,{mapWidth,mapHeight,objects:[...objects,...valley.objects],trailDistance,leavesFootprint,riverX});
     drawForestFloor();
     paintHuntGround(land,trailDistance,leavesFootprint);
     paintValleyFloor(land,valley.objects,trailDistance,leavesFootprint,riverX,blocked);
-    for (const tree of trees) drawTreeShadow(tree);
+    for (const tree of trees) if(!inRuin(tree)) drawTreeShadow(tree);
     for (const tree of trees) drawGrass(tree.x + range(-7, 10), tree.y + 2, 26, 20 * tree.size, false);
     for (let i = 0; i < 360; i++) {
       const x = range(8, mapWidth - 8), y = range(8, mapHeight - 8);

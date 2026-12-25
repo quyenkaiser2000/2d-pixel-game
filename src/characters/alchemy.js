@@ -50,8 +50,17 @@ export const pillRecipes = [
   {id:'quy-thuy', name:'Quý Thủy Đan', costs:{herb:6, frost:3, 'tinh-thuy':1}, chance:.6, xp:28, effect:'fusion', element:'thuy', realm:11},
   {id:'binh-hoa', name:'Bính Hỏa Đan', costs:{herb:6, 'tru-dam':1, 'tinh-hoa':1}, chance:.6, xp:28, effect:'fusion', element:'hoa', realm:11},
   {id:'mau-tho', name:'Mậu Thổ Đan', costs:{herb:6, 'bang-tam':2, 'tinh-tho':1}, chance:.6, xp:28, effect:'fusion', element:'tho', realm:11},
+  // Đan nhiệm vụ: chỉ luyện khi đang cần, mỗi lần giữ một viên, không bán và không tính vào nghề.
+  {id:'giai-han', name:'Giải Hàn Đan', costs:{herb:3, 'bang-tam':2}, chance:.8, xp:8, quest:{after:'token', until:'unseal'},
+    description:'Đan nhiệm vụ: ép hàn khí ra khỏi vật bị phong. Đưa cho Thủ các Kỷ Tàng để mở Lệnh Bài Khuyết. Mỗi lần chỉ giữ một viên.'},
   ...formulas
 ];
+export const commonRecipes = pillRecipes.filter(({quest}) => !quest);
+// Mã 'chuong-1' là nhật ký chính tuyến. Đọc thẳng cờ vì nhật ký đã dùng lại các hàm của đan phòng.
+export function questPillOpen(player, {quest}) {
+  const flags = player.journeys?.['chuong-1']?.flags ?? [];
+  return flags.includes(quest.after) && !flags.includes(quest.until);
+}
 const recipe = id => pillRecipes.find(item => item.id === id);
 export const getPillRecipe = recipe;
 
@@ -137,7 +146,7 @@ function restoreGraded(saved) {
 
 export function restoreAlchemy(saved) {
   const materials = Object.fromEntries(Object.keys(alchemyMaterials).map(id => [id, quantity(saved?.materials?.[id])]));
-  const pills = Object.fromEntries(pillRecipes.filter(({id,price}) => id !== foundationPillId && (!price || quantity(saved?.pills?.[id]))).map(({id}) => [id, quantity(saved?.pills?.[id])]));
+  const pills = Object.fromEntries(pillRecipes.filter(({id,price,quest}) => id !== foundationPillId && (!(price || quest) || quantity(saved?.pills?.[id]))).map(({id}) => [id, quantity(saved?.pills?.[id])]));
   return {...restoreOrders(saved?.orders),materials, pills, graded:restoreGraded(saved?.graded), master:restoreMaster(saved?.master), ...restoreFurnaces(saved?.furnaces),
     lastHarvest:quantity(saved?.lastHarvest), ...(saved?.introBrewed === true ? {introBrewed:true} : {})};
 }
@@ -170,7 +179,7 @@ export function alchemistTrial(player, target=alchemistProfile(player).grade+1) 
   const trial=alchemistTrials[target];
   if (!trial) return null;
   const {master}=alchemyOf(player);
-  const passed=pillRecipes.filter(r=>!r.tutorial && !r.price && qualityIndex(master.best?.[r.id])>=trial.quality);
+  const passed=commonRecipes.filter(r=>!r.tutorial && !r.price && qualityIndex(master.best?.[r.id])>=trial.quality);
   const rank=alchemistRanks[target];
   return {...trial,...rank,passed,ready:master.xp>=rank.xp && passed.length>=trial.types};
 }
@@ -291,7 +300,7 @@ export function brewOdds(player, id) {
   if (orders?.buff==='study') effects.xp+=pillEffects.study[orders.grade];
   const bonus=id=>furnace?.id===id ? furnace.bonus/100 : 0;
   const success = Math.min(successCap(item), item.chance + grade * .03 + level * .03 + bonus('bronze') + effects.success/100);
-  const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember') + effects.burst/100);
+  const burst = item.quest ? 0 : Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember') + effects.burst/100);
   const skill = grade + level;
   const cuc = Math.max(0, skill - 5) * .03;
   const thuong = .04 + skill * .035 + bonus('jade') + effects.quality/100;
@@ -335,6 +344,14 @@ export function pillGrades(player, id) {
 export function bestPillQuality(player, id) {
   const grades = pillGrades(player, id);
   return [...pillQualities].reverse().find(({id:quality}) => grades[quality] > 0)?.id;
+}
+
+// Giao một viên đan nhiệm vụ cho người nhận.
+export function handOverPill(player, id) {
+  if (!pillCount(player, id)) return false;
+  takePills(player, id, 1);
+  alchemyOf(player).pills[id]--;
+  return true;
 }
 
 // Mặc định dùng viên tốt nhất trước. Nơi gọi trừ tổng số viên sau khi chọn.
@@ -391,6 +408,7 @@ export function canBrewPill(player, id) {
   const item = recipe(id);
   const {initiation} = player.cultivation;
   if (item?.realm > realmLevel(player.tier)) return false;
+  if (item?.quest && (!questPillOpen(player, item) || pillCount(player, id))) return false;
   if (!item || !initiation.learned || (item.price && !initiation.alchemy.orders?.known.includes(id))) return false;
   const {materials, lastHarvest} = alchemyOf(player);
   if (player.tier === mortalTier && id === 'nhap-mon' && !lastHarvest) return false;

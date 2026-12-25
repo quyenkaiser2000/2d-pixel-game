@@ -25,7 +25,24 @@ Sau mỗi trận thắng, chọn **Đấu lại** ở chế độ khách để l
 
 Vào **Cài đặt → Đồ họa → Chiến đấu** để bật/tắt **Rung màn hình** và **Số chiến đấu**. Bấm **Áp dụng** để lưu trên thiết bị. Chỉ báo sát thương màu trắng, bạo kích màu vàng, mất máu màu đỏ và hồi máu màu xanh. Chuỗi trúng đòn ngắt sau 1,6 giây.
 
-Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có Hồi I (nhập môn đến tầng 3) và Hồi II (tầng 4 đến 6). Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+
+### Hồi II · Sổ trực bị cạo
+
+| Tầng | Nhiệm vụ | Việc phải làm | Thưởng |
+|---|---|---|---|
+| 4 | Lệnh bài dưới tuyết | Hạ Tuyết Lang Vương đang nằm giữ hộp tuần tra | 12 Linh thạch, 4 Linh thảo, 1 Hàn Tinh Dược |
+| 4 | Nét khắc ở góc bài | Luyện Giải Hàn Đan (3 Linh thảo, 2 Băng Tàm Dịch, tỷ lệ thành 80%) giao cho Kỷ Tàng | 10 Linh thạch, 4 Linh thảo |
+| 5 | Cọc lũ mất dấu | Hạ 3 Thủy Tức Oa, 3 Vụ Lân Ngư, rồi Liên Đàm Yêu Ngư ở ba cọc lũ | 12 Linh thạch, 2 Yêu đan Tuyết Lang, 2 Băng Tàm Dịch |
+| 5 | Ống tre trên cọc lũ | Hạ Thanh Đằng Yêu Tướng. Cửa lạch xả nước làm nó choáng | 25 Linh thạch, 8 Linh thảo, 4 Yêu đan Tuyết Lang, 2 Hàn Tinh Dược, 2 Băng Tàm Dịch |
+| 6 | Dìu người qua bến vắng | Giữ Mạc Tầm sống qua ba đợt yêu thú | 20 Linh thạch, 4 Linh thảo, 2 Yêu đan Tuyết Lang, 2 Băng Tàm Dịch |
+| 6 | Hai bản sổ cùng một giờ | Đấu tay đôi với kiếm tu ấn giả | 15 Linh thạch, 4 Linh thảo, 1 Hàn Tinh Dược |
+| 6 | Một hơi giữa gió lạnh | Đánh tan năm đợt hàn linh trước khi hàn khí ngấm đầy kinh mạch | 15 Linh thạch, 2 Yêu đan Tuyết Lang, 1 Hàn Tinh Dược, 1 Băng Tàm Dịch |
+| Phụ 4 | Hoa bạc bên suối | Hạ Tuyết Đinh Tinh Anh ở Khe Hàn Sương, hái Ngân Tuyết Hoa | 15 Linh thạch, 3 Tuyết Liên Tử, 2 Hàn Tinh Dược |
+| Phụ 5 | Lạch sen cũ | Hạ 6 Thanh Đằng Trùng. Xong việc này Thanh Đằng Yêu Tướng yếu đi | 15 Linh thạch, 3 Băng Tàm Dịch |
+| Phụ 6 | Hai lớp phù văn | Hạ 5 Phù Ảnh ở Bãi Phù Tàn, gom tàn phù | 18 Linh thạch, 6 Linh thảo, 2 Yêu đan Tuyết Lang |
+
+Lang Vương, Thanh Đằng, hộ tống, kiếm tu ấn giả và hàn khí là trận riêng từng người, máy chủ tính kết quả. Thua thì vào lại ngay, không mất gì. Bốn bầy yêu thú còn lại ở bản đồ chung.
 
 ## Thức tỉnh và tu luyện
 

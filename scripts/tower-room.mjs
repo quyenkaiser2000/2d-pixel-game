@@ -4,7 +4,7 @@ import {createTowerDuel} from '../src/tower/duel.js';
 import {towerTimeLimit,weekKey} from '../src/tower/progress.js';
 import {towerKeeper} from '../src/tower/site.js';
 import {createShadowTrial} from '../src/tower/shadow.js';
-import {createStoryDuel,storyScenes} from '../src/story/scenes.js';
+import {createStoryDuel,storyFailure,storyScenes} from '../src/story/scenes.js';
 import {playerCharacter} from '../src/characters/player.js';
 import {fieldPeaceMs} from '../src/characters/field-supplies.js';
 import {relicCounter} from '../src/maps/harvest-sites.js';
@@ -152,11 +152,11 @@ export function createTowerRooms({players,send,store,resetWorldSkills,createTria
         if(dt>3) {void finish(ws,room,now,'Kết nối bị gián đoạn. Hãy thử lại.');continue;}
         duel.advance(dt);
         const story=storyScenes[room.scene];
-        if(duel.state().won || !duel.hero.hp || duel.elapsed()>=secondsOf(duel)) {
+        if(duel.state().won || duel.state().lost || !duel.hero.hp || duel.elapsed()>=secondsOf(duel)) {
           // Deliver the decisive hit (including HP and lotus effects) before
           // settling rewards. Never skip this frame due to backpressure.
           send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
-          void finish(ws,room,now,duel.state().won?'':duel.hero.hp?story?.limitText??'Đã hết 180 giây.':story?.lostText??'Bạn đã bị đánh bại.');
+          void finish(ws,room,now,duel.state().won?'':story?storyFailure(story,duel.hero,duel.state()):duel.hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
         } else if(ws.bufferedAmount<65536) send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
       }catch(error){
         console.error('Lỗi phòng Thông Thiên Tháp',error);

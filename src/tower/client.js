@@ -10,10 +10,13 @@ import {domainGrades,openDomainTrial,tuyetHocJourney,winDomainTrial,domainTrial}
 import {daoCoOf,heartTrial,winHeartTrial} from '../characters/dao-co.js';
 import {chapterOneKey} from '../quests/chapter-one.js';
 import {createStorySession,loadStoryArt} from '../story/session.js';
+import {drawLedgerCourt,drawSealAura} from '../story/ledger-court.js';
 import {storyRefusal,storyScenes,winStory} from '../story/scenes.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
+const ledgerFoe=({title,label,limitText,lostText,texts,foe})=>({name:foe.name,title,label,limitText,lostText,leaveNote:texts.leaveNote,
+  tint:'#15131c',depth:.8,ink:'#ff9a84',ground:drawLedgerCourt,aura:drawSealAura});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
   mapTransition,returnMapName,onTrialChange,onStory}){
   let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;
@@ -152,10 +155,12 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       const {runId,now,snapshot}=accepted;
       const {player:copy}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       copy.name=player.name;
-      const session=createStorySession(copy,{...sessionOptions(),audio,panel,scene,now,art,
+      const setup={...sessionOptions(),audio,panel,now,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
-        onFinish(won,ms,reason){ finishStory(won,ms,won?localStory(scene,true):fail(reason)); }
-      });
+        onFinish(won,ms,reason){ finishStory(won,ms,won?localStory(scene,true):fail(reason)); }};
+      // Cảnh đấu tay đôi với kiếm tu dùng phiên đấu bóng, các cảnh khác dùng phiên cốt truyện.
+      const session=spec.foe?createShadowSession(copy,{...setup,rank:1,heart:true,force:spec.foe.force(copy),vigor:spec.foe.vigor(copy),foe:ledgerFoe(spec)})
+        :createStorySession(copy,{...setup,scene,art});
       if(snapshot) session.accept(snapshot);
       run?.session.dispose();
       run={runId,story:scene,session};

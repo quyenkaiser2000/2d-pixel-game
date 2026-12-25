@@ -1,5 +1,5 @@
 // Keys use the server reward namespace. Only the medicine store has the alchemy: prefix.
-import {alchemyMaterials,pillRecipes,furnaces,furnaceInfo} from '../characters/alchemy.js';
+import {alchemyMaterials,pillRecipes,questPillOpen,furnaces,furnaceInfo} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {forgeRecipes} from '../characters/equipment.js';
@@ -29,7 +29,7 @@ export function recipesFor(player){
   function add(page,item,costs,action,min=0,extra={}) {
     rows.push({page,id:item.id,name:item.name,costs,action,min:Math.max(min,featureLevels[page]??0),...extra});
   }
-  for(const item of pillRecipes) add('alchemy',item,convert(item.costs,true),'Luyện',item.realm??(item.id==='truc-co'?featureLevels['foundation-pill']:0),
+  for(const item of pillRecipes) if(!item.quest||player&&questPillOpen(player,item)) add('alchemy',item,convert(item.costs,true),'Luyện',item.realm??(item.id==='truc-co'?featureLevels['foundation-pill']:0),
     {hint:item.price&&!player?.cultivation?.initiation?.alchemy?.orders?.known?.includes(item.id)?'Cần học đan phương':''});
   for(const item of fieldSupplies) add('alchemy',item,convert(item.costs),'Luyện');
   for(const item of smithSupplies) if(item.costs) add('smith',item,item.costs,'Chế',featureLevels.enhancement);

@@ -124,9 +124,10 @@ export function insideThreat(action,point) {
   return Math.hypot(point.x-x-t*dx,point.y-y-t*dy)<=radius;
 }
 
-export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}={}) {
+// foe: cảnh truyện mượn bộ chiêu của một thủ vệ nhưng có tên, chỉ số và chỗ đứng riêng. stats xếp như floorStats.
+export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent,foe}={}) {
   const boss=towerBosses[floor-1];
-  const [health,attack,defense]=floorStats[level-1];
+  const [health,attack,defense]=foe?.stats??floorStats[level-1];
   const enemies=[],attacks=[],events=[];
   const status={stun:0,root:0,armorBreak:0};
   const ai=new Map();
@@ -162,7 +163,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     spawn('ivory','Bạch Xà',724,267,.47,2.3);
   } else if(boss.kind==='wolf') spawn(boss.kind,boss.name,345,282,1,1);
   else if(boss.kind==='king') spawn(boss.kind,boss.name,366,369,1,1);
-  else spawn(boss.kind,boss.name,358,320,1,1);
+  else spawn(boss.kind,foe?.name??boss.name,...foe?.at??[358,320],1,1);
 
   function heal(enemy,ratio,cap=1) {
     const amount=Math.min(Math.round(enemy.maxHp*ratio),Math.ceil(enemy.maxHp*cap)-enemy.hp);
@@ -540,7 +541,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       }
       case 'pack': {
         const other=enemies.find(e=>e.kind==='cub' && e.hp);
-        const cub=spawn('cub','Huyết Nha Lang',tx,ty,.063,a.secondary?.87:.6,false);
+        const cub=spawn('cub',foe?.cub??'Huyết Nha Lang',tx,ty,.063,a.secondary?.87:.6,false);
         ai.get(cub).flank=other?-ai.get(other).flank:ty>=hero.y?1:-1;
         break;
       }

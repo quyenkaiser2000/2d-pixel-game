@@ -91,6 +91,41 @@ function paintBar(g, bar, seed) {
   }
 }
 
+// Dải bãi dài liền mạch: at(x) là giữa bãi, half là nửa bề rộng.
+function paintBank(g, {at, half, from, to}, seed) {
+  const random = randomFrom(9100 + seed * 71);
+  const edge = (x, side) => half * (1 + .09 * Math.sin(x / 47 + side * 2 + seed) + .05 * Math.sin(x / 19 + side) + .03 * Math.sin(x / 9 + side * 3));
+  const across = [];
+  for (let x = from; x <= to; x += 10) across.push(x);
+  for (const [grow, color] of [[15, '#a9cdbb3d'], [8, '#48644f'], [3, '#6f7450'], [-5, '#958a5e'], [-15, '#ad9e6f'], [-34, '#bdae7f']]) {
+    polygon(g, color, [...across.map(x => [x, at(x) - edge(x, -1) - grow]), ...across.toReversed().map(x => [x, at(x) + edge(x, 1) + grow])]);
+  }
+  const spot = pad => {
+    const x = from + random() * (to - from), side = random() < .5 ? -1 : 1;
+    return [x, at(x) + side * random() * (edge(x, side) - pad)];
+  };
+  // Lối mòn giữa bãi, nơi đội tuần hay đi.
+  for (let i = 0; i < (to - from) / 5; i++) {
+    const x = from + random() * (to - from);
+    ellipse(g, '#a3946324', x, at(x) + (random() - .5) * 34, 14 + random() * 16, 5 + random() * 5);
+  }
+  for (let i = 0; i < (to - from) * 3; i++) {
+    const [x, y] = spot(4);
+    pixel(g, x, y, 1 + random() * 3, 1, ['#d9cb9a', '#8b7d52', '#7e8355', '#cbbb88'][i & 3]);
+  }
+  for (let i = 0; i < (to - from) / 17; i++) {
+    const [px, py] = spot(12), w = 2 + random() * 3;
+    ellipse(g, '#5c5a41', px, py + 1, w, w * .55);
+    ellipse(g, '#8f957f', px, py, w, w * .55);
+    ellipse(g, '#c3c7ad', px - w * .25, py - w * .15, w * .4, w * .2);
+  }
+  // Cỏ mọc theo mép trên, thưa ở mép dưới.
+  for (let x = from, i = 0; x < to; x += 11 + random() * 26, i++) {
+    drawShorePlants(g, x, at(x) - edge(x, -1) + 1, .45 + random() * .32, seed * 100 + i);
+    if (random() < .3) drawShorePlants(g, x + 6, at(x) + edge(x, 1) + 2, .4 + random() * .2, seed * 100 + i + 500);
+  }
+}
+
 function line(g, points, width, color) {
   g.beginPath();
   for (const [x, y] of points) g.lineTo(x, y);
@@ -118,9 +153,9 @@ function paintChannel(g, path, seed) {
   }
 }
 
-/* area: vùng vẽ theo tọa độ cảnh. sandbars: bãi khô. channels: lòng lạch [{path, width}]. deeps: hố sâu.
+/* area: vùng vẽ theo tọa độ cảnh. sandbars: bãi khô. bank: dải bãi liền thay cho hình từng bãi. channels: lòng lạch [{path, width}]. deeps: hố sâu.
    lotus: [x, y, cỡ] từng khóm sen, before(g): nét vẽ dưới đáy nước, trước bãi khô. Trả về ảnh nền hai điểm ảnh cho một điểm bản đồ. */
-export function paintLake({lotus = [], channels = [], deeps = [], before, ...area}) {
+export function paintLake({lotus = [], channels = [], deeps = [], bank, before, ...area}) {
   const {left, top, width, height, sandbars} = area;
   const sheet = canvas(width * density, height * density), g = sheet.getContext('2d');
   g.scale(density, density);
@@ -131,7 +166,8 @@ export function paintLake({lotus = [], channels = [], deeps = [], before, ...are
   g.lineCap = g.lineJoin = 'round';
   before?.(g);
   channels.forEach(({path, trench = true}, i) => { if (trench) paintChannel(g, path, i); });
-  sandbars.forEach((bar, i) => paintBar(g, bar, i + 1));
+  if (bank) paintBank(g, bank, 3);
+  else sandbars.forEach((bar, i) => paintBar(g, bar, i + 1));
   lotus.forEach(([x, y, size = 1], i) => drawLotus(g, x, y, size, 700 + i * 31));
   return sheet;
 }

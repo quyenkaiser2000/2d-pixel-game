@@ -12,9 +12,10 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {realmAllows} from '../src/characters/realm.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
-import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterClue, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordHuntFlag, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {sceneEvents} from '../src/quests/act-two.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
+import {handOverPill} from '../src/characters/alchemy.js';
 import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
 import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
@@ -139,23 +140,26 @@ export function guardProgress(saved, incoming, accountId, {swordLocked = false} 
   const result = snapshotPlayer(player, location);
   base.journeys[chapterOneKey] = player.journeys[chapterOneKey];
   result.skills = guardSwordBook(base, incoming?.skills, accountId, notes, swordLocked);
-  return {progress:result, notes, gifts:replayed.gifts};
+  return {progress:result, notes, gifts:replayed.gifts, handed:replayed.handed};
 }
 
-// Nguyên liệu luyện đan chỉ lấy theo bản máy chủ giữ, nên quà nhiệm vụ phải cộng sau khi đã giữ lại kho cũ.
-export function grantChapterGifts(progress, gifts) {
-  if (!gifts || !Object.keys(gifts).length) return progress;
+// Kho đan phòng chỉ lấy theo bản máy chủ giữ, nên quà nhiệm vụ và viên đan đã giao phải tính sau khi giữ lại kho cũ.
+export function settleChapterStock(progress, {gifts, handed} = {}) {
+  if (!handed?.length && !Object.keys(gifts ?? {}).length) return progress;
   const {cultivation} = progress, {initiation} = cultivation;
-  const materials = {...initiation?.alchemy?.materials};
-  for (const [id, count] of Object.entries(gifts)) materials[id] = (materials[id] ?? 0) + count;
-  return {...progress, cultivation:{...cultivation, initiation:{...initiation, alchemy:{...initiation?.alchemy, materials}}}};
+  const alchemy = {...initiation?.alchemy, materials:{...initiation?.alchemy?.materials}, pills:{...initiation?.alchemy?.pills}, graded:{...initiation?.alchemy?.graded}};
+  for (const [id, count] of Object.entries(gifts ?? {})) alchemy.materials[id] = (alchemy.materials[id] ?? 0) + count;
+  const player = {cultivation:{...cultivation, initiation:{...initiation, alchemy}}};
+  for (const id of handed ?? []) handOverPill(player, id);
+  return {...progress, cultivation:player.cultivation};
 }
 
-export function progressCorrections({progress, notes, gifts}, stored) {
+export function progressCorrections({progress, notes, gifts, handed}, stored) {
   const corrected = notes.length ? {currency:{linhThach:progress.currency.linhThach}} : {};
   if (notes.some(note => note.startsWith('bo-chieu:'))) corrected.skills = progress.skills;
   // Vừa cộng quà nhiệm vụ: trả kho nguyên liệu đã ghi để màn hình khớp với máy chủ.
   if (stored && Object.keys(gifts ?? {}).length) corrected.materials = stored.cultivation.initiation.alchemy.materials;
+  if (stored && handed?.length) corrected.pills = stored.cultivation.initiation.alchemy.pills;
   return Object.keys(corrected).length ? {corrected} : {};
 }
 
@@ -249,9 +253,12 @@ function replayChapter(base, player, claimed, notes) {
   const flags = wanted.flags.filter(flag => !saved.flags.includes(flag));
   const work = wanted.work.filter(key => !saved.work.includes(key));
   const savedAccepted = new Set(saved.work.filter(key => key.startsWith('accepted/')));
-  const gifts = {};
+  const gifts = {}, handed = [];
+  // Trình duyệt đã tự trừ đan vừa giao; chỉ tin số đan máy chủ đang giữ. Kho này được thay bằng bản máy chủ khi ghi.
+  player.cultivation.initiation.alchemy = structuredClone(base.cultivation.initiation.alchemy);
   const finish = event => {
     const result = recordChapterOne(player, event);
+    if (result.handed) handed.push(result.handed);
     for (const [id, count] of Object.entries(result.gifts ?? {})) gifts[id] = (gifts[id] ?? 0) + count;
     return result.changed;
   };
@@ -267,9 +274,8 @@ function replayChapter(base, player, claimed, notes) {
       } else if (flag.startsWith('camp/')) {
         const [, id, spawn] = flag.split('/');
         ok = recordChapterCampDefeat(player, id, spawn);
-      } else if (flag.startsWith('clue/')) {
-        const [, step, id] = flag.split('/');
-        ok = recordChapterClue(player, step, id).changed;
+      } else if (flag.startsWith('hunt/')) {
+        ok = recordHuntFlag(player, flag);
       } else if (isMainEvent(flag)) {
         // Chính tuyến: chỉ nhận đúng bước hiện tại, thưởng Linh thạch tính qua hàm ghi nhận của game.
         ok = finish(flag);
@@ -293,7 +299,7 @@ function replayChapter(base, player, claimed, notes) {
   if (flags.length || work.length) notes.push('nhiem-vu:' + [...flags, ...work].join(','));
   const reward = player.currency.linhThach;
   player.currency.linhThach = stones;
-  return {stones:reward, gifts};
+  return {stones:reward, gifts, handed};
 }
 function isSectJob(player, id) {
   return chapterOneView(player).work.find(job => job.id === id)?.map === 'tong-mon';

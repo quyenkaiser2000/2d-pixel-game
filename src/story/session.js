@@ -8,29 +8,40 @@ import {drawNameplate} from '../characters/nameplate.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {drawConvergence} from '../effects/five-elements-fx.js';
 import {drawWade} from './lake-ground.js';
-import {createStoryDuel, storyScenes} from './scenes.js';
+import {createStoryDuel, storyFailure, storyScenes} from './scenes.js';
 import {createVineView} from './vine-view.js';
+import {createWolfView} from './wolf-view.js';
+import {createEscortView, createWindView} from './beast-view.js';
 
 const noop = () => {};
 const project = (x, y, z = 0) => [Math.round(x), Math.round(y - z)];
 const asset = path => new URL(`../../assets/${path}.webp`, import.meta.url).href;
 const packetSeconds = .066;
 const boss = name => asset('story/thanh-dang/' + name);
+const wolf = name => asset('story/tuyet-lang-vuong/' + name);
+const beast = name => new URL(`../../assets/npcs/regional-hunts/${name}.png`, import.meta.url).href;
+const beasts = (...names) => Object.fromEntries(names.map(name => [name, beast(name)]));
 const files = {
   vine:{storyProps:asset('story/props'), stage:asset('story/bai-re'), macTam:asset('story/mac-tam'),
-    dung:boss('dung'), di:boss('di'), troi:boss('troi'), quat:boss('quat'), nga:boss('nga')}
+    dung:boss('dung'), di:boss('di'), troi:boss('troi'), quat:boss('quat'), nga:boss('nga')},
+  wolf:{storyProps:asset('story/props'), side:wolf('guardian'), turns:wolf('directions'), stride:wolf('stride'), idle:wolf('idle'), attacks:wolf('attacks'), pack:wolf('pack')},
+  escort:{macTam:asset('story/mac-tam'), ...beasts('thuy-tuc-oa', 'vu-lan-ngu', 'thanh-dang-trung', 'trung-chua')},
+  wind:{court:asset('tower/bach-vien/san-tuyet'), ...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
+  ledger:{}
 };
-const views = {vine:createVineView};
+const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView};
 
 export const loadStoryArt = scene => loadAtlases(files[storyScenes[scene].art]);
 
 // Giữa hai gói tin: đòn tiếp tục chạy và boss bước đều, không giật theo nhịp máy chủ.
 function between(state, seconds, previous) {
   const dt = clamp(seconds, 0, .1), t = Math.min(1, dt / packetSeconds);
+  const walked = state.ward?.moving && previous?.ward;
   return {...state, elapsed:state.elapsed + dt,
+    ...(walked && {ward:{...state.ward, x:walked.x + (state.ward.x - walked.x) * t, y:walked.y + (state.ward.y - walked.y) * t}}),
     attacks:state.attacks.map(attack => ({...attack, age:attack.age + dt})),
     enemies:state.enemies.map(enemy => {
-      const before = enemy.moving ? previous?.find(entry => entry.id === enemy.id) : undefined;
+      const before = enemy.moving ? previous?.enemies.find(entry => entry.id === enemy.id) : undefined;
       return before ? {...enemy, x:before.x + (enemy.x - before.x) * t, y:before.y + (enemy.y - before.y) * t} : enemy;
     })};
 }
@@ -85,7 +96,7 @@ export function createStorySession(player, options) {
   function draw(time) {
     const still = reducedEffects.matches, intro = duel.introLeft(), finished = Boolean(ending || finalFrame);
     let state = duel.state();
-    if (send && !finished) state = between(state, time - receivedAt, previous);
+    if (send && !finished) state = view.between ? view.between(state, time - receivedAt, previous?.enemies) : between(state, time - receivedAt, previous);
     if (ending) state = {...state, elapsed:state.elapsed + ending.age};
     const {width, height} = ctx.canvas;
     density = Math.max(width / 1160, height / 780, Math.min(width / 936, height / 449));
@@ -121,7 +132,8 @@ export function createStorySession(player, options) {
       if (casting) drawArtifactSkill(ctx, {...cast, x:hero.x, y:hero.y, age:castAge}, still, 'air');
       effects.drawCombatMotes();
       effects.drawPowder();
-      if (intro <= 0 && !finished) view.drawAbove(state, label);
+      if (intro <= 0 && !finished) view.drawAbove(state, label, still);
+      view.weather?.(time, still);
       const lift = combat.spiritCasterPose()?.nameplateLift ?? hero.jumpHeight ?? 0;
       drawNameplate(ctx, {name:player.name, skin:player.skin, hp:hero.hp, maxHp:player.stats.maxHp}, hero.x, hero.y - lift,
         {local:true, showHealth:true, now:time, reducedEffects:still});
@@ -133,11 +145,15 @@ export function createStorySession(player, options) {
       }
       ctx.globalAlpha = 1;
     } finally { ctx.restore(); }
-    if (!finished) report(state, intro);
+    if (!finished) {
+      view.overlay?.(width, height, state);
+      report(state, intro);
+    }
   }
   function report(state, intro = 0, finished = false) {
     const {stun, root} = state.status;
-    panel.battle({floor:1, label:spec.label, title:spec.title, leaveNote:spec.texts.leaveNote, enemies:state.enemies, attacks:[], remaining:Math.max(0, limit - state.elapsed), finished,
+    panel.battle({floor:1, label:view.waveLabel?.(state) ?? spec.label, title:spec.title, headline:view.waveLabel ? state.wave.name || spec.label : undefined, leaveNote:spec.texts.leaveNote,
+      enemies:view.meters?.(state) ?? state.enemies.map(enemy => ({...enemy, kind:'story'})), attacks:[], remaining:Math.max(0, limit - state.elapsed), finished,
       warning:intro > 0 ? '' : view.warning(state) || (stun ? 'Choáng' : root ? 'Trói chân' : '')});
   }
   // Nút tương tác chỉ hiện khi đứng đúng chỗ làm được việc.
@@ -174,8 +190,8 @@ export function createStorySession(player, options) {
     duel.advance(Math.min(send ? .1 : .25, dt));
     const state = duel.state();
     events(state);
-    if (!send && (state.won || !hero.hp || state.elapsed >= limit)) {
-      return onFinish(state.won, Math.max(1, Math.round(state.elapsed * 1000)), hero.hp ? spec.limitText : spec.lostText);
+    if (!send && (state.won || state.lost || !hero.hp || state.elapsed >= limit)) {
+      return onFinish(state.won, Math.max(1, Math.round(state.elapsed * 1000)), storyFailure(spec, hero, state));
     }
     combat.updateHUD();
     prompt();
@@ -201,7 +217,7 @@ export function createStorySession(player, options) {
   return {...buttons, world:duel.world, frame, start:() => frame(performance.now()), blur,
     accept(snapshot) {
       receivedAt = performance.now() / 1000;
-      previous = duel.state().enemies;
+      previous = duel.state();
       duel.accept(snapshot);
       if (snapshot.won) win();
     },

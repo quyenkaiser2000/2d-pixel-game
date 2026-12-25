@@ -109,7 +109,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       const species=huntSpecies.get(hunt.species);
       const fall=species && bossPoses[species.area] && species.rank==='boss'?bossFallMs:540;
       if (!species || !hunt.hp && !(hunt.downAge<fall)) continue;
-      const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite || species.area===iceVeinMapId;
+      const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite && !species.own || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
       const palace=species.area==='xich-diem';

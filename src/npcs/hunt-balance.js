@@ -4,7 +4,7 @@ const levelByMap={'rung-tuyet':1,'khe-truc':2,'lien-vu':4,'sa-mac':5,'dung-nham'
 
 // Use the local tier, not the strongest visitor. Keep authored first encounters intact.
 export function huntStats(base,kills,index) {
-  const level=base.suggestedTier?9:levelByMap[base.area]??1;
+  const level=base.suggestedTier?9:base.level??levelByMap[base.area]??1;
   const stats=qiRefiningTiers[level-1].stats;
   const mutant=!base.elite && kills>0 && (kills+index)%3===0;
   if (!mutant) return {...base,level,mutant};

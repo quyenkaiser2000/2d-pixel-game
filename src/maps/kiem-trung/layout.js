@@ -5,7 +5,7 @@ import {field} from '../tong-mon/terrain-field.js';
 export const mapWidth=7200, mapHeight=5760, cell=8, cols=mapWidth/cell+1, rows=mapHeight/cell+1;
 // Only survey points scale. Keep building dimensions and offsets in world pixels.
 const point=(x,y)=>[x*1.5,y*1.5];
-export const spawn=point(2400,3496), sealY=1176*1.5;
+export const spawn=point(2400,3496);
 export const altar={x:3600,y:960,rx:470,ry:292};
 export const pool={x:5844,y:3984,rx:420,ry:230};
 export const ROCK=0, LAND=1, ROAD=2, WATER=3;
@@ -25,9 +25,10 @@ export const [entry,crossing,valley,spring,forest,forge,tomb,lock,summit]=sites;
 export const local=([,x,y],dx=0,dy=0)=>[x+dx,y+dy];
 export const gates=[
   {x:entry[1],y:entry[2]-173,size:1,sealed:false},
-  // Keep the lintel south of the altar steps. The seal spans the passage behind it.
-  {x:lock[1],y:lock[2]-174,size:1.18,sealed:true}
+  // Keep the lintel south of the altar steps. The seal meets the front of both plinths.
+  {x:lock[1],y:lock[2]-158,size:1.18,sealed:true}
 ];
+export const sealY=gates[1].y+4;
 // Điểm dẫn đường của Tẩy Kiếm Trì nằm trên đường phía nam hồ, không ở giữa nước.
 export const markers=sites.map(([name,x,y])=>({name,x,y:name==='Tẩy Kiếm Trì'?pool.y+400:y,kind:'site'}));
 export function zoneAt(x,y) {
@@ -170,6 +171,14 @@ export function landscape() {
     if(Math.abs(tx)<440&&ty>0&&ty<1050){
       const shoulder=224-Math.abs(tx)+field(x/86,y/63,513)*44;
       m=Math.max(m,Math.min(shoulder,1010-ty,ty+32));
+    }
+    // The gorge meets both plinths and opens into the forecourt below.
+    const offset=Math.abs(x-gates[1].x),dy=y-sealY;
+    if(offset<1200&&dy>-486&&dy<600){
+      const width=dy<0?149+Math.max(0,-dy-16)*.23+Math.max(0,-dy-273)*4:
+        149+Math.min(194,Math.max(0,dy-12)*2.9)+Math.max(0,dy-310)*2.8;
+      const striation=(field(x/58,y/70,68)-.5)*39*Math.min(1,Math.abs(dy)/60);
+      m=Math.min(m,width+striation-offset);
     }
     // Pinch the northern pass into the two gate piers. Keep a clear landing
     // between the piers and the north stair.
@@ -317,8 +326,7 @@ function plant(solid,road,margin){
     }
     place(forest,'cord',230,-210);
     place(forest,'lamp',218,123);
-    place(lock,'lamp',283,-99);
-    place(lock,'lamp',184,183);
+    place(lock,'lamp',198,-61);
     place(tomb,'lamp',190,294);
     place(tomb,'censer',122,294);
     for(let i=0;i<4;i++)add('sentinel',avenue[0]+d*141,avenue[1]+149+i*141,{flip:d>0,variant:i});
@@ -386,7 +394,5 @@ function plant(solid,road,margin){
     add('sword',mound.x+dx,y,{variant:i*2,flip:true,cluster:mound.x});
   }
 
-  grove(lock,'pine',[[-400,-104,188],[-490,49,128]]);
-  grove(lock,'pine',[[400,-128,201],[480,24,151]]);
   return props.sort((a,b)=>a.y-b.y);
 }

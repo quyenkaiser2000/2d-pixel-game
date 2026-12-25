@@ -4,7 +4,7 @@ import {outline,wash} from '../tong-mon/inlay-art.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {paintAltar} from './altar.js';
 import {paintSpring} from './spring.js';
-import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,lock,pool,paths,roadRadius,fork} from './layout.js';
+import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,lock,sealY,pool,paths,roadRadius,fork} from './layout.js';
 
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const lower=(p,h)=>p.map(([x,y])=>[x,y+h]);
@@ -105,6 +105,21 @@ function causeway(g,visible){
       if(j%6===0){
         const [u,v]=at(.5,.91*side);
         ellipse(g,'#303747',u,v-3,4,4);ellipse(g,'#dfb674',u,v-3,2.5,2.5);
+      }
+    }
+  }
+  // Sloping retaining courses taper toward the foot of the altar.
+  const top=altar.y+346,bottom=sealY-54;
+  if(visible(altar.x,(top+bottom)/2,90,270)){
+    for(const side of [-1,1]){
+      const at=(y,d)=>[altar.x+side*(roadRadius+d),y];
+      for(let i=0;i<18;i++){
+        const y=top+(bottom-top)*i/18,end=y+(bottom-top)/18;
+        const w=12+14*i/18;
+        polygon(g,'#222d42',[at(y,0),at(y,w),at(end,w+1),at(end,0)]);
+        polygon(g,i%2?'#546076':'#606d80',[at(y,0),at(y,9),at(end-2,9),at(end-2,0)]);
+        line(g,[at(y,0),at(end,0)],'#bbc3c9',2);
+        line(g,[at(y,9),at(y,w)],'#78859a',1.5);
       }
     }
   }
@@ -255,6 +270,10 @@ export function details(g,left,top,span){
   relics.forEach((blade,i)=>{
     if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i===0?0:i+1);
   });
+  for(const [dx,dy,angle,h,w] of [[-395,-28,-.29,159,11],[-453,98,.17,142,8],[399,64,.23,168,10],[465,-56,-.19,130,8]]){
+    const x=lock[1]+dx,y=lock[2]+dy;
+    if(visible(x,y-65,110,118))buriedBlade(g,[x,y,angle,h,w,31],3);
+  }
   causeway(g,visible);
   if(visible(tomb[1],tomb[2]-484,300,200))paintMound(g);
   if(visible(altar.x,altar.y,565,360))paintAltar(g);

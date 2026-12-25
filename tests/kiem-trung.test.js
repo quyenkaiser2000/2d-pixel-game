@@ -41,7 +41,7 @@ test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm
 });
 
 test('Kiếm Trủng: nới khoảng cách, giữ nguyên cỡ đài và cổng, mở rộng hồ',()=>{
-  assert.deepEqual([mapWidth,mapHeight,...spawn,sealY],[7200,5760,3600,5244,1764]);
+  assert.deepEqual([mapWidth,mapHeight,...spawn,sealY],[7200,5760,3600,5244,gates[1].y+4]);
   assert.deepEqual(altar,{x:3600,y:960,rx:470,ry:292});
   assert.deepEqual(pool,{x:5844,y:3984,rx:420,ry:230});
   assert.equal(sites.length,9);
@@ -67,7 +67,9 @@ test('Kiếm Trủng: chân vật chắn đường đúng vị trí, tim đườ
     for(const [x,y,w] of footprints(p)){
       assert.equal(canWalk(x,y),false,p.kind);
       assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>=w+roadRadius+40,p.kind);
-      if(!(p.kind==="lamp"&&Math.abs(p.x-plans[3][0])===218&&p.y===plans[3][1]+123)&&p.kind!=='gate'&&!(p.kind==='censer'&&p.y>spawn[1]))assert.ok(!onCourt(x,y),p.kind);
+      const courtLamp=p.kind==='lamp'&&[[6,198,-37],[3,218,123]].some(([i,dx,dy])=>
+        Math.abs(p.x-plans[i][0])===dx&&p.y===plans[i][1]+dy);
+      if(!courtLamp&&p.kind!=='gate'&&!(p.kind==='censer'&&p.y>spawn[1]))assert.ok(!onCourt(x,y),p.kind);
     }
   }
   for(const route of paths)for(let i=1;i<route.length;i++){
@@ -375,4 +377,24 @@ test('Đông Kiếm Mộ có thần đạo thẳng, hai hàng tượng và lan c
   row.forEach((p,i)=>assert.equal(p.y,row[0].y+i*step));
   for(let v=y+h;v<=row.at(-1).y;v+=4)for(let u=-48;u<=48;u+=4)assert.ok(canWalk(x+u,v));
   assert.ok(!canWalk(x,y-460));
+});
+
+test('Khóa Kiếm Môn chỉ mở giữa hai trụ, bảy kiếm rời theo cặp trong 1500 ms',async()=>{
+  const {release}=await import('../src/maps/kiem-trung/map.js');
+  const {x,y}=gates[1],{props}=landscape();
+  for(let u=0;u<=mapWidth;u++){
+    if(canWalk(u,sealY,true))assert.ok(Math.abs(u-x)<=145);
+    assert.ok(!canWalk(u,sealY-1,false));
+  }
+  for(let v=altar.y+350;v<=plans[6][1];v+=2)assert.ok(canWalk(x,v,true));
+  const area=props.filter(p=>Math.abs(p.x-x)<510&&p.y>=y&&p.y<y+405);
+  assert.equal(area.filter(p=>p.kind==='lamp').length,2);
+  assert.ok(area.every(p=>['lamp','gate'].includes(p.kind)));
+  for(let i=0;i<=3;i++){
+    assert.equal(release(170*i,i),0);
+    assert.ok(release(170*i+1,i)>0);
+    assert.equal(release(810,i),release(810,-i));
+    assert.equal(release(1500,i),1);
+  }
+  assert.ok(release(1499,3)<1);
 });

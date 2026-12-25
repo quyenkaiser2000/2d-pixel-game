@@ -14,18 +14,37 @@ import {castLockDuration,castMoveRate,dashAttackWindow,meleeMoveRate} from '../s
 
 const idle={x:0,y:0};
 const inputTimeout=240;
+// Tự đi theo đường đã báo thì mạng khựng một nhịp vẫn đi tiếp, để không tụt lại sau màn hình.
+const routeTimeout=600;
 const jumpDuration=.48;
 const finitePair=value=>Array.isArray(value) && value.length===2 && value.every(Number.isFinite);
 
+// Màn hình đi trước máy chủ một nhịp mạng nên có thể đã qua khúc rẽ mà ở đây chưa tới.
+// Giữ các điểm rẽ đó, nếu không nhân vật đi tắt thẳng vào góc rồi mắc lại.
+function turnsBefore(held,asked){
+  let first,tail;
+  for(let node=held;node;node=node.next){
+    if(node.x===asked.x && node.y===asked.y){
+      if(!tail) return asked;
+      tail.next=asked;
+      return first;
+    }
+    const copy={x:node.x,y:node.y};
+    if(tail) tail.next=copy; else first=copy;
+    tail=copy;
+  }
+  return asked;
+}
+
 export function createPveMotion(player,{canWalk,origin,now}) {
-  let axes=idle, waypoint, activeUntil=now, last=now, dash, jump, nextDash=0, nextJump=0, staminaDelay=0;
+  let axes=idle, waypoint, paused, activeUntil=now, last=now, dash, jump, nextDash=0, nextJump=0, staminaDelay=0;
   let melee, mounted, sequence=0, acknowledgment;
   const autoRun={
     target(hero){
       while(waypoint && waypoint.x===hero.x && waypoint.y===hero.y) waypoint=waypoint.next;
       return waypoint;
     },
-    cancel(){waypoint=undefined;}
+    cancel(){waypoint=paused=undefined;}
   };
   const terrain={canWalk,resolveStep:sharedPveMaps.get(player.map)?.resolveStep};
   const character=createSwordsman([origin.x,origin.y],terrain,()=>false,{axes:()=>axes},
@@ -76,7 +95,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
   function advance(now) {
     let time=last;
     last=Math.max(last,now);
-    const limit=Math.min(now,time+inputTimeout+66);
+    const limit=Math.min(now,time+(waypoint?routeTimeout:inputTimeout)+66);
     while (time<limit) {
       const end=Math.min(limit,time+1000/60);
       const dt=(end-time)/1000;
@@ -84,12 +103,13 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       if (time>=staminaDelay) hero.stamina=Math.min(player.stats.maxStamina,hero.stamina+20*dt);
       if (player.health.deadUntil || player.stunUntil>time || player.knockdownUntil>time) {
         axes=idle;
-        waypoint=dash=jump=mounted=melee=undefined;
+        waypoint=paused=dash=jump=mounted=melee=undefined;
         hero.stride=0;
         continue;
       }
       if (time>activeUntil) {
         axes=idle;
+        paused=waypoint??paused;
         waypoint=undefined;
       }
       const lunge=player.swordLunge;
@@ -135,17 +155,21 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     acknowledgment=[sequence,hero.x,hero.y];
     axes=finitePair(sample.move) ? {x:Math.max(-1,Math.min(1,sample.move[0])),y:Math.max(-1,Math.min(1,sample.move[1]))} : idle;
     const to=sample.to;
+    const held=waypoint??paused;
+    paused=undefined;
     waypoint=(!axes.x && !axes.y && finitePair(to) && canWalk(...to)) ? {x:to[0],y:to[1]} : undefined;
+    const asked=waypoint;
+    if(asked) waypoint=turnsBefore(held,asked);
     // Only queue destinations. Each segment still uses server time and collision checks.
-    if(waypoint && Array.isArray(sample.ahead)){
-      let tail=waypoint;
+    if(asked && Array.isArray(sample.ahead)){
+      let tail=asked;
       for(const pair of sample.ahead.slice(0,3)){
         if(!finitePair(pair) || !canWalk(...pair)) break;
         tail.next={x:pair[0],y:pair[1]};
         tail=tail.next;
       }
     }
-    activeUntil=now+inputTimeout;
+    activeUntil=now+(waypoint?routeTimeout:inputTimeout);
     mounted=!dash && !jump && !player.swordLunge && !sample.f && canInterrupt(now) && !player.health.meditator && isMounted(sample.mt)
       ? sample.mt : undefined;
     return true;
@@ -169,7 +193,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       nextDash=now+580;
     } else return false;
     axes=idle;
-    waypoint=mounted=melee=undefined;
+    waypoint=paused=mounted=melee=undefined;
     return true;
   }
 
@@ -185,7 +209,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     advance(now);
     Object.assign(hero,{x,y,stride:0,mounted:undefined});
     axes=idle;
-    waypoint=dash=jump=mounted=melee=undefined;
+    waypoint=paused=dash=jump=mounted=melee=undefined;
     activeUntil=now;
     acknowledgment=undefined;
     return true;
@@ -207,5 +231,5 @@ export function createPveMotion(player,{canWalk,origin,now}) {
 
   return {input,action,advance,snapshot,relocate,recoverStamina,recoverSwordStamina,stamina:()=>hero.stamina,ack:()=>acknowledgment,
     beginMelee,canInterrupt,
-    resetSequence(){ sequence=0; acknowledgment=undefined; axes=idle; waypoint=undefined; }};
+    resetSequence(){ sequence=0; acknowledgment=undefined; axes=idle; waypoint=paused=undefined; }};
 }

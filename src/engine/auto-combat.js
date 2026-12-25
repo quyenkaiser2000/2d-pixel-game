@@ -1,13 +1,28 @@
-import {traceWalk} from './walk-collision.js';
+import {strikeBlocked} from './walk-collision.js';
 
 function hitDistance(from,target) {
   return Math.max(0,Math.hypot(target.x-from.x,target.y-from.y)-(target.radius??0));
 }
 
+// Chỗ đứng để đánh: trước hết là vòng quen thuộc quanh mục tiêu, gần phía mình nhất trước.
+// Quái dưới hồ hay sát vách có thể không còn chỗ nào trên vòng đó, khi ấy dò thêm dọc bờ.
+export function strikeSpots(hero,target,reach,canWalk,clear=canWalk) {
+  const radius=target.radius??0, bearing=Math.atan2(hero.y-target.y,hero.x-target.x);
+  const at=(offset,gap)=>({x:target.x+Math.cos(bearing+offset)*(radius+gap),y:target.y+Math.sin(bearing+offset)*(radius+gap)});
+  const open=spot=>canWalk(spot.x,spot.y) && !strikeBlocked(clear,spot,target,radius);
+  const ring=[0,.65,-.65,1.35,-1.35,Math.PI].map(offset=>at(offset,reach-12)).filter(open);
+  if (ring.length) return ring;
+  const shore=[];
+  for (const gap of [reach-10,reach-22,reach-34]) for (let i=0;i<24;i++) shore.push(at(i*Math.PI/12,gap));
+  return shore.filter(open).sort((a,b)=>Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y));
+}
+
+// excluded: một id hoặc một nhóm id đang không tới được.
 export function chooseAutoTarget(hero,targets,preferred,excluded,policy) {
+  const skipped=id=>excluded instanceof Set ? excluded.has(id) : id===excluded;
   let nearest, distance=Infinity;
   for (const target of targets) {
-    if (target.ko || target.hp<=0 || target.protected || target.id===excluded) continue;
+    if (target.ko || target.hp<=0 || target.protected || skipped(target.id)) continue;
     if (policy && (target.playerTarget || Math.hypot(target.x-policy.x,target.y-policy.y)>policy.radius)) continue;
     if (target.id===preferred) return target;
     let range=hitDistance(hero,target);
@@ -21,6 +36,8 @@ export function chooseAutoTarget(hero,targets,preferred,excluded,policy) {
   return nearest;
 }
 
+const unreachableMs=1800, spotTries=4, spotStride=2;
+
 // Auto is switched on and off only by the Auto button. Everything else (a skill, a click,
 // manual movement, travel, a dialog, a hidden tab, a map change) only pauses it for a
 // while; it resumes by itself as soon as fighting is possible again.
@@ -30,7 +47,9 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     if (resting) current?.stopMeditation?.();
     resting=false;
   }
-  let enabled=false, current, targetId, unreachable, blockedUntil=0, next=0, approach, moving=false, revision=0;
+  // Các mục tiêu vừa không tới được, kèm lúc được thử lại.
+  const unreachable=new Map();
+  let enabled=false, current, targetId, next=0, approach, moving=false, revision=0;
   let ownDestination, holdUntil=0, holdRequest=0, retarget=false;
 
   function cancelWalk() {
@@ -52,7 +71,8 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
       cancelWalk();
       current?.clearAutoTarget?.();
       enabled=false;
-      current=targetId=unreachable=undefined;
+      current=targetId=undefined;
+      unreachable.clear();
       paint(false);
       return false;
     }
@@ -88,7 +108,8 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
       stopRest();
       current=session;
       policy=getPolicy(session);
-      targetId=unreachable=undefined;
+      targetId=undefined;
+      unreachable.clear();
     }
     if (hero?.destination && hero.destination!==ownDestination) {
       if (moving) { revision++; forgetWalk(); }
@@ -105,7 +126,8 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     }
     if (now<next) return;
     next=now+170;
-    const target=session.autoTarget(targetId,now<blockedUntil?unreachable:undefined,policy);
+    for (const [id,until] of unreachable) if (now>=until) unreachable.delete(id);
+    const target=session.autoTarget(targetId,unreachable.size?new Set(unreachable.keys()):undefined,policy);
     if (policy?.heal) {
       const fraction=hero.hp/hero.player.stats.maxHp;
       if (resting && !hero.meditating) resting=false;
@@ -150,14 +172,12 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     }
     if (targetId!==target.id) cancelWalk();
     targetId=target.id;
-    const distance=Math.hypot(hero.x-target.x,hero.y-target.y);
     const radius=target.radius??0;
     const reach=46;
     const edge=hitDistance(hero,target);
     const {canWalk}=session.world;
     const clear=target.crossWater?(x,y)=>canWalk(x,y)||target.crossWater(x,y):canWalk;
-    const wall=edge>0 && traceWalk(clear,hero.x,hero.y,
-      (target.x-hero.x)*edge/distance,(target.y-hero.y)*edge/distance).blocked;
+    const wall=strikeBlocked(clear,hero,target,radius);
     const crowded=policy && session.nearbyPlayers?.(360);
     if (!wall && !crowded && cast(target,edge)) {
       cancelWalk();
@@ -171,24 +191,26 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     if (approach && now<approach.retryAt && Math.hypot(target.x-approach.x,target.y-approach.y)<38) return;
     if (approach && hero.destination && Math.hypot(target.x-approach.x,target.y-approach.y)<26) return;
     approach={x:target.x,y:target.y,retryAt:now+620};
-    const bearing=Math.atan2(hero.y-target.y,hero.x-target.x);
-    const approachRadius=radius+reach-12;
-    const point=[0,.65,-.65,1.35,-1.35,Math.PI].map(offset=>({
-      x:target.x+Math.cos(bearing+offset)*approachRadius,y:target.y+Math.sin(bearing+offset)*approachRadius
-    })).find(({x,y})=>canWalk(x,y));
+    // Vướng vật chặn thì vòng sang chỗ đánh tới được, không quay lại đúng phía đang vướng.
+    const spots=strikeSpots(hero,target,reach,canWalk,clear);
     const token=++revision;
-    moving=Boolean(point);
+    moving=Boolean(spots.length);
     const reject=()=>{
       if (token!==revision) return;
       moving=false;
-      unreachable=target.id;
-      blockedUntil=now+1800;
+      unreachable.set(target.id,now+unreachableMs);
     };
-    if (!point) reject();
-    else void session.goTo(point.x,point.y,{arrivalRadius:7}).then(found=>{
-      if (!found) reject();
-      else if (token===revision) ownDestination=hero.destination;
-    },reject);
+    // Chỗ đầu tiên có thể nằm trên mỏm đất không có lối vào, nên thử thêm vài chỗ khác.
+    const walk=index=>{
+      if (token!==revision) return;
+      const spot=spots[index];
+      if (!spot || index>=spotTries*spotStride) return reject();
+      void session.goTo(spot.x,spot.y,{arrivalRadius:7}).then(found=>{
+        if (!found) walk(index+spotStride);
+        else if (token===revision) ownDestination=hero.destination;
+      },reject);
+    };
+    walk(0);
   }
 
   return {toggle,interrupt,tick,get resting(){return resting;},get active(){ return enabled; }};

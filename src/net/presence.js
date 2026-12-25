@@ -520,6 +520,14 @@ export const presence = {
       pendingPull=undefined;
     }
     if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
+      // Tự đi bị vướng: về đúng chỗ máy chủ đang giữ rồi mới tìm đường tiếp, để hai bên cùng xuất phát.
+      if (hero.runStalled && me?.caveMotion) {
+        const [,x,y]=me.caveMotion;
+        if (canWalk(x,y)) {
+          Object.assign(hero,{x,y});
+          cavePrediction.reset();
+        }
+      }
       cavePrediction.acknowledge(me?.caveMotion);
       cavePrediction.correct(hero,canWalk,dt,Boolean(hero.destination));
     }

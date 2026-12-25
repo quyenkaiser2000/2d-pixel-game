@@ -10,6 +10,15 @@ export function traceWalk(canWalk, x, y, dx, dy, stepSize = 2.5) {
   return {x,y,blocked:false};
 }
 
+// Đòn đánh có bị vật chặn không, xét tới mép người mục tiêu chứ không tới tâm. Hai bên đã chạm nhau
+// thì chân cờ hay gốc cây không chắn được, nếu không cả hai đứng sát nhau mà mãi không ai trúng ai.
+export function strikeBlocked(canWalk, from, to, radius = 0) {
+  const dx = to.x - from.x, dy = to.y - from.y, distance = Math.hypot(dx, dy);
+  if (distance <= radius) return false;
+  const reach = 1 - radius / distance;
+  return traceWalk(canWalk, from.x, from.y, dx * reach, dy * reach).blocked;
+}
+
 // A network step can include a turn along an obstacle between two updates.
 export function clearAxisTurn(canWalk, previous, dx, dy) {
   for (const xFirst of [true, false]) {

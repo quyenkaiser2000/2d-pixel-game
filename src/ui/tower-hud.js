@@ -129,7 +129,11 @@ export function createTowerHud(shell,onExit) {
       return;
     }
     const {floor,weekly,remaining,enemies}=state;
-    text(exit,state.title?'Rời trận':'Rời tháp');
+    const leaving=state.title?'Rời trận':'Rời tháp';
+    if(exit.textContent!==leaving) {
+      exit.textContent=leaving;
+      exit.setAttribute('aria-label',leaving);
+    }
     hud.toggleAttribute('data-finished',!!state.finished);
     const bosses=enemies.filter(enemy=>enemy.boss);
     const lead=bosses[0];

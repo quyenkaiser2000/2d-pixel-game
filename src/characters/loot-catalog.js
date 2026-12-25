@@ -145,6 +145,11 @@ export const lootSources=Object.freeze({
     guaranteed:[reward('xich-sa-thach','Xích Sa Thạch',4),reward('linh-thach','Linh Thạch',15)],
     foundation:foundation('tinh-tho','Mậu Thổ Tinh',[3],[50]),scroll:scroll('tan-quyen-tho-cuong','Tàn Quyển Thổ Cương',[35]),
     bonus:[huyen('sa-giap-hach','Sa Giáp Hạch'),fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  // Trận đánh lại trong cảnh riêng ở Liên Vụ Đàm, chỉ tính cho người đánh.
+  'thanh-dang-yeu-tuong':{name:'Thanh Đằng Yêu Tướng',limit:2,
+    guaranteed:[reward('thanh-lien-tu','Thanh Liên Tử',3),reward('linh-thach','Linh Thạch',10)],
+    bonus:[chance(60,reward('alchemy:herb','Linh thảo',4)),huyen('lien-tam-chau','Liên Tâm Châu'),chance(40,reward('alchemy:frost','Hàn Tinh Dược',2)),
+      fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('linh-thach','Linh Thạch',15)],

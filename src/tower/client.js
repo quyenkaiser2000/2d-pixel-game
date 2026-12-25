@@ -8,16 +8,21 @@ import {createTowerSession} from './arena.js';
 import {createShadowSession} from './shadow-session.js';
 import {domainGrades,openDomainTrial,tuyetHocJourney,winDomainTrial,domainTrial} from '../skills/tuyet-hoc.js';
 import {daoCoOf,heartTrial,winHeartTrial} from '../characters/dao-co.js';
+import {chapterOneKey} from '../quests/chapter-one.js';
+import {createStorySession,loadStoryArt} from '../story/session.js';
+import {storyRefusal,storyScenes,winStory} from '../story/scenes.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
-  mapTransition,returnMapName,onTrialChange}){
+  mapTransition,returnMapName,onTrialChange,onStory}){
   let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;
+  // Đồ rơi trong cảnh truyện: nhận vào túi sau khi đã trở ra bản đồ.
+  let found=[];
   const requests=new Map();
   const panel=createTowerPanel({player,openDialog,onRefresh:refresh,onStart:start,onAction:action,onExit:exit});
   function request(command){
-    if(!online) return Promise.resolve(/^(trial|heart)/.test(command.type)?localTrial(command):applyTower(player,command));
+    if(!online) return Promise.resolve(command.type==='story'?localStory(command.scene):/^(trial|heart)/.test(command.type)?localTrial(command):applyTower(player,command));
     const request=++serial;
     return new Promise(resolve=>{
       const complete=result=>{
@@ -41,6 +46,22 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     if(type==='trial-win') return winDomainTrial(player,rank)?{ok:true}:fail('Trận truyền thừa này không còn hiệu lực.');
     const trial=domainTrial(player);
     return trial?.ready && trial.rank===rank?{ok:true}:fail('Chưa đủ điều kiện vào truyền thừa.');
+  }
+  // Chơi một mình: tự ghi bước nhiệm vụ. Trận đánh lại chỉ rơi đồ khi có tài khoản.
+  function localStory(scene,won=false){
+    const refusal=storyRefusal(player,scene);
+    if(refusal) return fail(refusal);
+    return won && storyScenes[scene].event?{ok:true,...winStory(player,scene)}:{ok:true};
+  }
+  function applyStory({ok,chapter,stones,materials,revision,loot}){
+    if(!ok) return;
+    if(online && chapter){
+      (player.journeys??={})[chapterOneKey]=chapter;
+      player.currency.linhThach=stones;
+      Object.assign(player.cultivation.initiation.alchemy.materials,materials);
+      accounts.acceptTower(revision);
+    } else if(!online) saveGuest();
+    if(loot?.gifts.length) found.push(loot);
   }
   function applyTrial(result,opened){
     if(!result.ok) return result;
@@ -115,6 +136,59 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       }});
     });
   }
+  // Cảnh riêng của cốt truyện: cùng phòng và cùng đường truyền với tháp, chỉ khác luật và hình.
+  async function startStory(scene){
+    const spec=storyScenes[scene];
+    if(run && !run.settled) return fail('Đang khiêu chiến.');
+    const covered=mapTransition.startTimed(spec.title,spec.entering);
+    const audio=createTowerAudio();
+    let accepted;
+    try{
+      audio.start();
+      const art=await loadStoryArt(scene);
+      await covered;
+      accepted=await guarded(()=>request({type:'story',scene}));
+      if(!accepted.ok) return accepted;
+      const {runId,now,snapshot}=accepted;
+      const {player:copy}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
+      copy.name=player.name;
+      const session=createStorySession(copy,{...sessionOptions(),audio,panel,scene,now,art,
+        send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
+        onFinish(won,ms,reason,wonBy){ finishStory(won,ms,won?localStory(scene,true):fail(reason),wonBy); }
+      });
+      if(snapshot) session.accept(snapshot);
+      run?.session.dispose();
+      run={runId,story:scene,session};
+      panel.close();
+      enter(session,{auto:false,title:spec.title,mode:'story'});
+      session.start();
+      return accepted;
+    }catch(error){
+      console.error(error);
+      if(online && accepted?.runId) presence.sendTower({t:'tower-input',runId:accepted.runId,leave:true});
+      return fail('Chưa vào được. Hãy thử lại.');
+    }finally{
+      if(!accepted?.ok) audio.dispose();
+      mapTransition.finish(Boolean(accepted?.ok));
+    }
+  }
+  function finishStory(won,ms,data){
+    if(!run || run.finished || leaving) return;
+    const {story:scene}=run;
+    run.finished=true;
+    if(won) applyStory(data);
+    const passed=won && data.ok;
+    run.session.finish(passed,()=>{
+      run.settled=true;
+      showStory(scene,{won:passed,ms,reason:data.message,loot:data.loot});
+    });
+  }
+  function showStory(scene,outcome){
+    panel.result({...outcome,story:scene,solo:!online,retry(){
+      panel.close();
+      void startStory(scene).then(reply=>{ if(!reply.ok) showStory(scene,{won:false,reason:reply.message}); });
+    }});
+  }
   function apply(result,write=false){
     if(result.board) player.towerBoard=result.board;
     if(online){
@@ -146,14 +220,17 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   async function exit(){
     if(!run || leaving || (run.finished && !run.settled)) return;
     leaving=true;
-    const covered=mapTransition.startTimed(returnMapName(),run.heart?'Đang rời tâm cảnh…':run.trial?'Đang rời truyền thừa…':'Đang rời Thông Thiên Tháp…');
+    const covered=mapTransition.startTimed(returnMapName(),run.story?storyScenes[run.story].leaving:
+      run.heart?'Đang rời tâm cảnh…':run.trial?'Đang rời truyền thừa…':'Đang rời Thông Thiên Tháp…');
     try{
       if(online && !run.settled) presence.sendTower({t:'tower-input',runId:run.runId,leave:true});
       run.session.dispose();
       panel.close();
       await covered;
+      const {story}=run;
       run=undefined;
       leave();
+      if(story) onStory?.(found.splice(0));
     }finally{
       leaving=false;
       mapTransition.finish(true);
@@ -161,6 +238,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   }
   function result(won,ms,data){
     if(run?.trial) return finishTrial(won,ms,data);
+    if(run?.story) return finishStory(won,ms,data);
     if(!run || run.finished || leaving) return;
     const {floor,weekly}=run;
     run.finished=true;
@@ -250,7 +328,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   let nextRefresh=0;
   return {
     get active(){return Boolean(run);},
-    isOpen:()=>leaving || panel.isOpen(),previewingGuardian:panel.previewingGuardian,exit,openTrial,startTrial,
+    isOpen:()=>leaving || panel.isOpen(),previewingGuardian:panel.previewingGuardian,exit,openTrial,startTrial,startStory,
     update(){
       const now=Date.now();
       if(now<nextRefresh || now-lastUpdate<60000 || run || writing || viewing) return;

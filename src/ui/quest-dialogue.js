@@ -6,7 +6,8 @@ export const portraits = {
   elder: new URL('../../assets/ui/npc-dialogue/elder.webp', import.meta.url).href,
   herbalist: new URL('../../assets/ui/npc-dialogue/herbalist.webp', import.meta.url).href,
   librarian: new URL('../../assets/ui/npc-dialogue/librarian.webp', import.meta.url).href,
-  warden: new URL('../../assets/ui/npc-dialogue/warden.webp', import.meta.url).href
+  warden: new URL('../../assets/ui/npc-dialogue/warden.webp', import.meta.url).href,
+  patrol: new URL('../../assets/ui/npc-dialogue/patrol.webp', import.meta.url).href
 };
 
 const steps = {

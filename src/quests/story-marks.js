@@ -4,13 +4,14 @@ import {chapterCampProgress, chapterClues, chapterOneView, recordChapterClue, re
 // mainMarks: theo mã bước chính tuyến. workMarks: danh sách việc phụ. Mỗi điểm có thể thêm
 //   clues: vị trí từng dấu vết phải xem trước, decoys: chỗ đoán sai kèm lời nhắc,
 //   lookout: nơi dẫn đường tới khi người chơi phải tự đoán, act: việc riêng thay cho ghi bước ngay.
+// places: hàm trả về các điểm luôn có trên bản đồ theo tình trạng hồ sơ (người đứng đó, lối vào cảnh riêng).
 export const interactionRadius = 29;
 
 function setText(element, message) {
   if (element.textContent !== message) element.textContent = message;
 }
 
-export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, mainMarks, workMarks = [], camps}) {
+export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, mainMarks, workMarks = [], camps, places = () => []}) {
   const {player} = hero;
   const {journey, journeyZone, journeyObjective, journeySpeech, interactButton, interactLabel} = hud;
   let speech = '', speechTime = 0;
@@ -39,7 +40,8 @@ export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, m
   function openMarks(view) {
     const goal = mainMarks[view.step];
     return [...(goal ? marksOf(view.step, goal) : []),
-      ...workMarks.filter(({event}) => view.availableWork.includes(event)).flatMap(mark => marksOf(mark.event, mark))];
+      ...workMarks.filter(({event}) => view.availableWork.includes(event)).flatMap(mark => marksOf(mark.event, mark)),
+      ...places(view)];
   }
 
   function settle({changed, message}, event) {

@@ -1,7 +1,8 @@
 import {canvas, ellipse, polygon, randomFrom} from '../../engine/pixels.js';
 import {drawStoryProp} from '../story-props.js';
 import {drawLotus} from './foliage.js';
-import {brokenPost, floodPosts, northStump, raftLane, riverRocks} from './story-layout.js';
+import {drawPatrol, drawRoot, patrolFrames, rootFrames} from '../../story/sprites.js';
+import {brokenPost, floodPosts, northStump, patrolSpot, raftLane, riverRocks, vineArches} from './story-layout.js';
 
 const waterLight = '#b9dcd3', waterShade = '#1f5058';
 const raftWidth = 128, raftHeight = 76, raftDensity = 2;
@@ -107,8 +108,8 @@ export function drawWindPetals(g, time, left, top, width, height, still) {
   g.globalAlpha = 1;
 }
 
-// Các vật dựng sẵn trên hồ, xếp lớp theo y cùng cây và nhân vật.
-export function storyScenery(sheet, motion) {
+// Các vật dựng sẵn trên hồ, xếp lớp theo y cùng cây và nhân vật. motion.story: nhiệm vụ đã tới đâu.
+export function storyScenery({storyProps:sheet, storyPatrol, storyRoots}, motion) {
   const item = (x, y, h, draw) => ({x, y, w:60, h, draw:g => draw(g, motion.time, motion.still)});
   return [
     ...Object.values(floodPosts).map(({x, y, art}, index) => item(x, y, 84, (g, time, still) => {
@@ -116,7 +117,18 @@ export function storyScenery(sheet, motion) {
       drawCloth(g, x + 3, y - 63, time + index, still);
     })),
     ...riverRocks.map(({x, y, art}, index) => item(x, y, 60, (g, time, still) => standInWater(g, sheet, art, x, y, 27, time, index * .3, still))),
-    item(brokenPost.x, brokenPost.y, 46, (g, time, still) => standInWater(g, sheet, 'broken-post-tube', brokenPost.x, brokenPost.y, 13, time, .7, still)),
+    item(brokenPost.x, brokenPost.y, 46, (g, time, still) =>
+      standInWater(g, sheet, motion.story?.rescued ? 'broken-post' : 'broken-post-tube', brokenPost.x, brokenPost.y, 13, time, .7, still)),
+    ...vineArches.map(({x, y, kind}, index) => item(x, y, 90, (g, time, still) => {
+      if (!motion.story?.roots) return;
+      drawRoot(g, storyRoots, rootFrames.arch + kind, x, y, {scale:.9, flip:index === 1});
+      ripple(g, x, y + 1, 26, time, index * .3, still);
+    })),
+    item(patrolSpot.x, patrolSpot.y, 60, (g, time, still) => {
+      if (!motion.story?.waiting) return;
+      drawPatrol(g, storyPatrol, patrolFrames.standing + (still ? 0 : Math.floor(time * 1.4) % 2), patrolSpot.x, patrolSpot.y);
+      ripple(g, patrolSpot.x, patrolSpot.y + 1, 13, time, .1, still);
+    }),
     item(northStump.x, northStump.y, 40, (g, time, still) => standInWater(g, sheet, 'stump', northStump.x, northStump.y, 19, time, .2, still))
   ];
 }

@@ -18,6 +18,8 @@ const iceVeinAssets = Object.fromEntries(Object.entries({
 }).map(([key,file])=>[key,new URL(`../../assets/maps/dong-bang-mach/${file}.webp`,import.meta.url).href]));
 // Cảnh vật nhiệm vụ Hồi II, dùng chung cho Rừng Tuyết và Liên Vụ Đàm.
 const storyProps = new URL('../../assets/story/props.webp',import.meta.url).href;
+const storyPatrol = new URL('../../assets/story/mac-tam.webp',import.meta.url).href;
+const storyRoots = new URL('../../assets/story/bai-re.webp',import.meta.url).href;
 
 export const defaultMap = 'tong-mon';
 
@@ -55,7 +57,7 @@ export const maps = new Map([
     name:'Liên Vụ Đàm',
     highRes:true,
     load:()=>import('./lien-vu/map.js'),
-    assets:{storyProps}
+    assets:{storyProps,storyPatrol,storyRoots}
   }],
   ['vong-trieu',{
     name:'Trấn Vọng Triều',

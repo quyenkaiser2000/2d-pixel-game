@@ -53,7 +53,7 @@ export function createMap(ctx,atlases={}) {
   const drawFish=createConRenderer(ctx,atlases);
   const {art,objects:scenery,drawWater}=createTerrain();
   const motion={time:0,still:true};
-  const objects=[...scenery,...storyScenery(atlases.storyProps,motion)].sort((a,b)=>a.y-b.y);
+  const objects=[...scenery,...storyScenery(atlases,motion)].sort((a,b)=>a.y-b.y);
   let story;
 
   function createOverview() {
@@ -95,6 +95,7 @@ export function createMap(ctx,atlases={}) {
       drawWater(ctx,effects.reducedEffects.matches?0:time,left,top,width,height);
       motion.time=time;
       motion.still=reduced;
+      motion.story=story?.scenery();
       drawRafts(ctx,time,left,top,width,height,reduced);
       effects.drawExposedGround(left,top,width,height);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);

@@ -130,6 +130,7 @@ export function bindGuide(config){
   document.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key))activate(e);},true);
   refresh();setInterval(()=>{if(pins.length)refresh();},400);
 }
+const vineLoot='thanh-dang-yeu-tuong';
 const dungeonBySource={'ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach'};
 function frame(path,size,position='left top',filter='none'){
   const sprite=el('i',null,'mg-sprite');
@@ -151,6 +152,7 @@ export function sourcePicture(row,key,site){
     url='npcs/regional-hunts/'+sheet+'.png';
   }else if(key==='tuyet-lang')return frame('npcs/tuyet-lang/tuyet-lang.png','200% 200%');
   else if(key==='kun-boss')url='ui/world-boss/kun.webp';
+  else if(key===vineLoot)return frame('story/thanh-dang/dung.webp','750% 100%','1.9% 0');
   else if(dungeons.has(dungeonBySource[key]??key))url=dungeons.get(dungeonBySource[key]??key).banner;
   else if(key==='tower')url='ui/loot/tan-trang-kiem-pho.png';
   else if(key==='checkin'||key==='daily')url='ui/daily/'+key+'.png';
@@ -198,6 +200,7 @@ export function renderGuide(body,info,player){
       action={page:'dungeon',id:dungeon};text='Bí cảnh';minimum=dungeons.get(dungeon).level??5;
     }else if(camp||key==='tuyet-lang')action={page:'hunt',id:key};
     else if(site)action={page:'site',id:site};
+    else if(key===vineLoot){action={page:'story',id:'hunt'};minimum=5;}
     else if(key==='kun-boss'){action={page:'boss'};minimum=7;text='Xem Boss';}
     else if(key==='tower'){action={page:'tower',shop:label.includes('Cửa hàng')};minimum=3;text='Đến Tháp';}
     else if(key==='daily'||key==='checkin'){action={page:key};minimum=2;text='Mở';}

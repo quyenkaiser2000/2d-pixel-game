@@ -5,11 +5,12 @@ const forest = 'rung-tuyet';
 const lake = 'lien-vu';
 
 // Linh thạch và nguyên liệu luyện đan thưởng một lần cho mỗi bước chính tuyến.
-export const actTwoRewards = {token:12, rubbing:10, posts:12};
+export const actTwoRewards = {token:12, rubbing:10, posts:12, rescue:25};
 export const actTwoGifts = {
   token:{herb:4, frost:1},
   rubbing:{herb:4},
-  posts:{core:2, 'bang-tam':2}
+  posts:{core:2, 'bang-tam':2},
+  rescue:{herb:8, core:4, frost:2, 'bang-tam':2}
 };
 
 export const actTwoSteps = {
@@ -18,8 +19,13 @@ export const actTwoSteps = {
   rubbing:{step:'sect-rubbing', event:'rubbing', title:'Nét khắc ở góc bài', map:sect, icon:'scroll',
     objective:'Đưa Lệnh Bài Khuyết cho Thủ các Kỷ Tàng ở Tàng Vân Các để dập ấn và đọc nét khắc ở góc khuyết.'},
   posts:{step:'lake-posts', event:'posts', title:'Cọc lũ mất dấu', map:lake, icon:'ice',
-    objective:'Đến Liên Vụ Đàm tìm ba cọc báo lũ của đội tuần.'}
+    objective:'Đến Liên Vụ Đàm tìm ba cọc báo lũ của đội tuần.'},
+  rescue:{step:'lake-rescue', event:'rescue', title:'Ống tre trên cọc lũ', map:lake, icon:'ice',
+    objective:'Mạc Tầm bị rễ giữ chân bên cọc lũ gãy ở Liên Vụ Đàm. Lội vào bãi rễ cứu người: đánh tan Thanh Đằng Yêu Tướng, hoặc mở lạch nước dụ nó về ổ.'}
 };
+
+// Bước hoàn thành trong cảnh riêng: chỉ ghi khi thắng cảnh đó, máy chủ giữ kết quả.
+export const sceneEvents = ['rescue'];
 
 // Bước phải xem đủ dấu vết trước khi chốt. `ordered`: dấu sau chỉ hiện khi đã xem dấu trước.
 // `objective` là cách tìm dấu đó, `found` là lời báo khi xem xong, `last` là việc cuối khi đã đủ dấu.

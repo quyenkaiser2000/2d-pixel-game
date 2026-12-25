@@ -127,6 +127,7 @@ import {bindItemWorkspace} from './ui/item-workspace.js';
 import {kheDrillHarvest,nearbyItemPoints,nearTideExchange,tideExchange,relicCounter,isNearItemPoint,relicCounterRange} from './maps/harvest-sites.js';
 import {huntCamps,huntLeash,huntSpecies} from './maps/regional-hunts.js';
 import {materialIconUrl} from './ui/loot-icons.js';
+import {storyRefusal, storyScenes} from './story/scenes.js';
 import {lootSources} from './characters/loot-catalog.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
@@ -1807,7 +1808,7 @@ const input = createInput(hud, {
     game?.toggleMeditation();
   },
   target: () => { autoCombat.interrupt({retarget:true}); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
-  interact: () => { if (!tower?.active && !pendingMap && !tryLootInteract()) game?.interact?.(); },
+  interact: interactHere,
   cancelMovement: () => {
     if (practicePath==='sword') game?.clearInputs?.();
     autoCombat.interrupt();
@@ -1830,6 +1831,12 @@ function openDialog(dialog) {
   input.clear();
   game?.blur();
   dialog.showModal();
+}
+
+// Trong trận riêng chỉ có việc của trận đó, còn ở bản đồ chung thì ưu tiên nhặt đồ gần chân.
+function interactHere() {
+  if (tower?.active) game?.interact?.();
+  else if (!pendingMap && !tryLootInteract()) game?.interact?.();
 }
 
 // Vào nơi có quái hoặc được PK thì tải sẵn tiếng boss và nhạc trận, lúc đánh khỏi chờ.
@@ -1860,6 +1867,16 @@ hud.openStoryPuzzle = async (kind, onSolved) => {
     console.error(error);
     showStatus('Chưa mở được. Hãy thử lại.');
   }
+};
+
+// Cảnh riêng của cốt truyện: tách khỏi bản đồ chung, xong thì trở lại đúng chỗ đang đứng.
+hud.enterStory = async scene => {
+  if (!tower || tower.active || pendingMap || isDialogOpen() || !liveHero?.hp) return;
+  autoCombat.interrupt();
+  game.cancelRun();
+  game.stopMeditation();
+  const result = await tower.startStory(scene);
+  if (!result.ok) showStatus(result.message);
 };
 
 function persistProgress() {
@@ -2382,7 +2399,7 @@ retryEncounter.addEventListener('click', () => {
   retryEncounter.blur();
 });
 hud.interactButton.addEventListener('click', () => {
-  if (!tower?.active && !pendingMap && !tryLootInteract()) game?.interact?.();
+  interactHere();
   hud.interactButton.blur();
 });
 
@@ -3589,7 +3606,7 @@ function showItemInteraction() {
 async function goToMaterial({page,id,shop,...options}){
   if(!liveHero||pendingMap||!liveHero.hp||playBlocked||tower?.active)return;
   const destination=page==='smith'?'enhancement':page==='refine'?'craft':page;
-  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','spirit-roots','tower','market','site','hunt','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
+  if(!['enhancement','craft','alchemy','artifacts','flightGear','mounts','furnace','spirit-roots','tower','market','site','hunt','story','dungeon','boss','daily','checkin','exchange'].includes(destination))return;
   closeItemDetail();
   for(const dialog of [featureDialog,quietSeatDialog,alchemistDialog,itemDialog])if(dialog.open)dialog.close();
   itemWorkspace.close();
@@ -3602,6 +3619,9 @@ async function goToMaterial({page,id,shop,...options}){
       if(camp)return guideToItemPoint({map:camp.area??camp.map,name:camp.name},camp);
       return;
     }
+    case 'story':
+      if(storyRefusal(player,id))return showStatus('Cần hoàn thành nhiệm vụ Ống tre trên cọc lũ trước.');
+      return guideToItemPoint({...storyScenes[id].place,name:storyScenes[id].title});
     case 'tower':
       if(activeMap!==defaultMap&&!await travelToMap(defaultMap))return;
       return approachTower({...towerKeeper,shop});
@@ -4019,7 +4039,11 @@ function initTower(){
       showNextForgeNews();
     },
     onTrialChange:()=>updateSwordBook(true),
-    enter(session,{auto=true,title='Thanh Mộc Cảnh'}={}){
+    onStory(found){
+      hud.onChapterProgress();
+      for(const {event,gifts} of found) queueLootClaim(event,gifts,'trận đánh lại');
+    },
+    enter(session,{auto=true,title='Thanh Mộc Cảnh',mode=''}={}){
       autoCombat.interrupt();
       input.clear();
       game.cancelRun();
@@ -4035,7 +4059,7 @@ function initTower(){
       showPracticePath('sword');
       autoAllowedHere=auto;
       syncAutoButton();
-      shell.setAttribute('data-tower-battle','');
+      shell.setAttribute('data-tower-battle',mode);
       locationNotice.arrive(title);
       resetFrameSampling();
     },

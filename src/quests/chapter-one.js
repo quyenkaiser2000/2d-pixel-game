@@ -221,7 +221,8 @@ export const mainPath = Object.freeze([
   actTwoSteps.token,
   actTwoSteps.rubbing,
   reachLevel(5),
-  actTwoSteps.posts
+  actTwoSteps.posts,
+  actTwoSteps.rescue
 ]);
 const mainEvents = new Set(mainPath.filter(step => !step.complete).map(step => step.event));
 export const isMainEvent = event => mainEvents.has(event);
@@ -377,6 +378,12 @@ export function chapterClues(player, step) {
   const target = trail.list.length, count = target - left.length;
   return {label:trail.label, count, target, ready:!left.length, next:trail.ordered ? left.slice(0, 1) : left,
     objective:left.length ? `${trail.label} ${count}/${target} · ${trail.ordered ? left[0].objective : trail.objective}` : trail.last};
+}
+
+// Đã xong bước chính tuyến hoặc việc phụ này chưa.
+export function chapterDone(player, id) {
+  const {flags, work} = chapterState(player);
+  return flags.includes(id) || work.some(key => key.startsWith(`${id}/`));
 }
 
 export function recordChapterClue(player, step, id) {

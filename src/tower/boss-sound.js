@@ -11,11 +11,11 @@ const calls={
   pack:[147,440],howl:[220,392],ram:[98,196],tremor:[82,55],
   snare:[277,185],veil:[784,587],rake:[880,330],gust:[740,988],
   frost:[988,1320],bond:[523,784],seed:[370,494],bloom:[262,523],
-  haven:[659,1318],thicket:[494,185]
+  haven:[659,1318],thicket:[494,185],sweep:[294,415],plank:[523,392],wrong:[165,87],lure:[392,587]
 };
 // Tiếng thật đi kèm nốt báo chiêu: loài nào ra đòn nào thì nghe đúng đòn đó.
 const strikes={quake:'boss-slam',ram:'boss-slam',tremor:'boss-slam',leap:'boss-slam',rock:'boss-slam',root:'boss-slam',claw:'boss-swipe',bite:'boss-swipe',
-  rake:'boss-swipe',rush:'boss-swipe',spit:'boss-poison',venom:'boss-poison',frost:'boss-ice',gust:'boss-water',veil:'boss-water',bloom:'boss-fire'};
+  rake:'boss-swipe',rush:'boss-swipe',sweep:'boss-swipe',snare:'boss-slam',spit:'boss-poison',venom:'boss-poison',frost:'boss-ice',gust:'boss-water',veil:'boss-water',bloom:'boss-fire'};
 
 export function createTowerAudio() {
   let lastEvent=0,previousTime=0,audio;
@@ -58,7 +58,7 @@ export function createTowerAudio() {
     for(const event of snapshot.events) {
       if(event.id<=lastEvent) continue;
       lastEvent=event.id;
-      const call=calls[event.skill];
+      const call=calls[event.type==='wrong'?'wrong':event.skill];
       if(!call) continue;
       const [a,b]=call;
       if(event.type==='impact') playCombatCue(strikes[event.skill] ?? 'boss-swipe',{gain:.8});
@@ -69,6 +69,14 @@ export function createTowerAudio() {
         for(const pitch of [220,330,440]) note(pitch,65,.8,.043,now+1);
       } else if(event.type==='phase' && event.skill==='mend') {
         note(784,196,.25,.051,now,'triangle');
+      } else if(event.type==='plank') {
+        // Then gỗ bật ra: hai tiếng gõ khô.
+        for(const [i,pitch] of [a,b].entries()) note(pitch,pitch*.5,.12,.06,now+i*.07,'triangle');
+      } else if(event.type==='wrong') {
+        note(a,b,.6,.08,now,'triangle');
+        note(a*1.06,b*.9,.7,.05,now+.08,'triangle');
+      } else if(event.type==='phase' && event.skill==='lure') {
+        for(const [i,pitch] of [a,b,b*1.5].entries()) note(pitch,pitch,.7,.045,now+i*.13);
       } else if(event.type==='warning' || event.type==='phase') {
         if(event.skill==='pack' || event.skill==='howl') {
           note(a*.8,b,.78,.046,now,'triangle');

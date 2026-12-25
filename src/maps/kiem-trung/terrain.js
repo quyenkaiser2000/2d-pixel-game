@@ -30,11 +30,12 @@ function height(x,y,d){
   const lip=fracture(x/11,y/9,137)-.5;
   const rough=flank*51+crack*15+lip*5;
   // Three successive scarps in the first 126 pixels, then receding folds.
-  const mass=Math.min(d*1.72,126+fold*68);
+  const crown=unit((altar.y+530-y)/300)*unit((1200-Math.abs(x-altar.x))/340);
+  const mass=Math.min(d*(1.72+crown),126+fold*68+crown*160);
   const raw=mass+rough*unit(d/38);
   const pitch=46+field(x/171,y/216,587)*9;
   const band=raw/pitch,level=Math.floor(band),t=band-level;
-  return clamp(pitch*(level+.16*t+.84*unit((t-.26)/.13))+rough*.17,0,rise);
+  return clamp(pitch*(level+.16*t+.84*unit((t-.26)/.13))+rough*.17,0,200+crown*160);
 }
 
 // Sample the surface in plan space and fill its front-facing spans in depth
@@ -70,7 +71,7 @@ function projectRock(left,top,n,{distance,north}){
 
 // Like Xích Diễm, project in world coordinates. Extend the margin's zero
 // contour into the unsurveyed interior instead of using its -900 sentinel.
-const step=4,rise=200;
+const step=4,rise=360;
 let relief;
 function ridgeField(bank){
   if(relief)return relief;
@@ -161,6 +162,10 @@ export function paintTile(left,top,surface=canvas) {
       r=43+rise+traffic*30-moss*15+hot*2+violet*22;
       gr=60+rise+traffic*21+moss*24-hot*27-violet*2-cold*6;
       b=76+rise+traffic*12-moss*13-hot*39+violet*10+cold*10;
+      if(y<altar.y+560&&Math.abs(x-altar.x)<1100){
+        const stone=rise+Math.floor(fracture(x/44,y/36,94)*5)*4-9;
+        r=54+stone;gr=61+stone;b=75+stone;
+      }
       const arid=unit((1.17-Math.hypot((x-valley[1])/930,(y-valley[2])/580)+.09*(large-.5))*5);
       const loam=rise+traffic*12+Math.floor(lichen*5)*4-10;
       r+=(83+loam-r)*arid;gr+=(72+loam-gr)*arid;b+=(68+loam-b)*arid;

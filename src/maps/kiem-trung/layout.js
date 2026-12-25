@@ -7,6 +7,7 @@ export const mapWidth=7200, mapHeight=5760, cell=8, cols=mapWidth/cell+1, rows=m
 const point=(x,y)=>[x*1.5,y*1.5];
 export const spawn=point(2400,3496);
 export const altar={x:3600,y:960,rx:470,ry:292};
+export const throne={x:altar.x,y:altar.y-332,half:142,depth:34};
 export const pool={x:5844,y:3984,rx:420,ry:230};
 export const ROCK=0, LAND=1, ROAD=2, WATER=3;
 
@@ -167,6 +168,13 @@ export function landscape() {
     }
     m=Math.max(m,147-road[k]);
     m+=(field(x/190,y/120,811)-.5)*118+(field(x/52,y/38,812)-.5)*40+(field(x/17,y/13,813)-.5)*12;
+    const ax=Math.abs(x-altar.x),ay=y-altar.y;
+    if(ax<1200&&ay<520){
+      const rock=(field(ax/85,y/64,162)-.5)*64;
+      const wall=Math.min(744-ax,433+ay-.00037*ax*ax)+rock;
+      m=Math.min(m,wall+Math.max(0,ay-320)*2);
+      m=Math.max(m,Math.min(660-ax,385+ay-.00035*ax*ax,280-ay));
+    }
     const tx=x-tomb[1],ty=y-tomb[2];
     if(Math.abs(tx)<440&&ty>0&&ty<1050){
       const shoulder=224-Math.abs(tx)+field(x/86,y/63,513)*44;
@@ -246,7 +254,7 @@ export function encounters() {
     if (guard) units.push({rank:'elite',type:0,x,y:y-72,pack});
   });
   [forge,tomb].forEach(([,x,y],i)=>units.push({rank:'mini',type:0,x,y,pack:40+i}));
-  units.push({rank:'boss',type:0,x:altar.x,y:altar.y,pack:50});
+  units.push({rank:'boss',type:0,x:throne.x,y:throne.y+65,pack:50});
   return units;
 }
 
@@ -269,6 +277,8 @@ export function footprints(p){
       return [p.x-d*Math.cos(angle),p.y-d*Math.sin(angle),11,Math.max(5,17-i*.65)];
     });
   }
+  if(p.kind==='throne')return [[p.x,p.y,throne.half,throne.depth,36]];
+  if(p.pillar)return [[p.x,p.y,24,11,9]];
   if(p.fallen)return [[p.x,p.y,39,14]];
   if(p.kind==='cord')return [];
   if(p.kind==='gate')return [-1,1].map(s=>[p.x+s*150*p.size,p.y-5*p.size,36*p.size,17.5*p.size,17.28*p.size]);
@@ -338,17 +348,17 @@ function plant(solid,road,margin){
     add('censer',plans[2][0]+d*127,plans[2][1]-174);
     add('lamp',plans[2][0]+520,plans[2][1]+53+d*128);
 
-    place(summit,'lamp',533,-159);
-    place(summit,'lamp',304,318);
+    for(const dy of [-210,220])add('lamp',...local(summit,d*276,dy),{pillar:true});
     for(const index of [1,3]){
       const [x,y]=landing(index,d<0?'w':'e');
       const label=index===1?(d<0?'← Táng Kiếm Cốc':'Tẩy Kiếm Trì →'):(d<0?'← Tây Kiếm Lư':'Đông Kiếm Mộ →');
       add('marker',x+d*65,y+(index===1?115:-113),{label});
     }
   }
-  // Six paired sockets leave the southern stair and the boss telegraphs clear.
+  add('throne',throne.x,throne.y);
   for(const d of [-1,1]){
-    [[158,-382],[448,-286],[652,-83],[652,102],[468,277],[158,407]].forEach(([x,y],variant)=>
+    // The sockets follow the outer faces of the dodecagonal stair.
+    [[247,-303],[417,-242],[526,-126],[571,0],[564,136]].forEach(([x,y],variant)=>
       add('great',...local(summit,d*x,y),{variant,flip:d>0}));
   }
 

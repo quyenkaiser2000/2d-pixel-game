@@ -7,7 +7,7 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,throne,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
 import {frameOf,covers} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
@@ -214,7 +214,7 @@ test('Kiếm Trủng: cụm kiếm, bia và cây chừa bãi giao chiến',()=>{
   const {props,margin}=landscape();
   const of=kind=>props.filter(p=>p.kind===kind);
   const inside=(p,[,x,y,w,h])=>Math.hypot((p.x-x)/w,(p.y-y)/h)<=1;
-  assert.equal(of('great').length,12);
+  assert.equal(of('great').length,10);
   assert.ok(of('great').every(p=>inside(p,sites[8])));
   assert.ok(relics.length<=6);
   for(const p of of('stele'))assert.ok(inside(p,sites[4])||inside(p,sites[6]));
@@ -397,4 +397,38 @@ test('Khóa Kiếm Môn chỉ mở giữa hai trụ, bảy kiếm rời theo c�
     assert.equal(release(1500,i),1);
   }
   assert.ok(release(1499,3)<1);
+});
+
+test('Vạn Kiếm Đài có năm cặp kiếm cách chân bậc 30 px và lối nam thoáng',()=>{
+  const {props}=landscape(), swords=props.filter(p=>p.kind==='great');
+  assert.equal(swords.length,10);
+  assert.equal(props.filter(p=>p.pillar).length,4);
+  const boss=encounters().find(p=>p.rank==='boss');
+  assert.equal(boss.x,throne.x);
+  assert.ok(boss.y>throne.y+throne.depth && boss.y<altar.y);
+  assert.ok(canWalk(boss.x,boss.y,true));
+  assert.ok(!canWalk(throne.x,throne.y,true));
+  for(const p of swords){
+    assert.ok(swords.some(q=>q!==p&&q.x+p.x===2*altar.x&&q.y===p.y));
+    const [[cx,cy,w,h,cut]]=footprints(p);
+    const x=Math.abs(cx-altar.x), y=cy-altar.y;
+    assert.ok(y<=0||x>altar.rx);
+    // Project the chamfered base onto the normals of the outermost stair faces.
+    const gaps=[-90,-60,-30,0,30,60,90].map(deg=>{
+      const a=deg*Math.PI/180, u=Math.cos(a), v=Math.sin(a)*altar.rx/altar.ry;
+      const edge=524*Math.cos(Math.PI/12)+(deg<0?36:45)*Math.sin(a);
+      const support=w*u+h*Math.abs(v)-cut*Math.min(u,Math.abs(v)/2);
+      return (x*u+y*v-edge-support)/Math.hypot(u,v);
+    });
+    assert.ok(Math.abs(Math.max(...gaps)-30)<1,JSON.stringify([x,y,Math.max(...gaps)]));
+  }
+});
+
+test('Kiếm Tọa chỉ tích lửa khi Vạn Kiếm Khôi còn sống và máu từ 50% trở xuống',async()=>{
+  const {bossCharge}=await import('../src/maps/kiem-trung/map.js');
+  const boss={species:'kiem-trung-boss-0',maxHp:100,hp:50};
+  for(const hp of [100,51,50,1,0])
+    assert.equal(bossCharge({open:true},[{...boss,hp}]),+(hp>0&&hp<=50));
+  assert.equal(bossCharge({open:true,cleared:true},[boss]),0);
+  assert.equal(bossCharge({open:true},[]),0);
 });

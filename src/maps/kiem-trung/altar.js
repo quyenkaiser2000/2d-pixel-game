@@ -3,7 +3,7 @@ import {graphics} from '../../engine/graphics.js';
 import {arc,contour,diamond,outline,TAU,wash} from '../tong-mon/inlay-art.js';
 import {altar} from './layout.js';
 
-// The twelve sword bearings also locate the carved stairs, the bosses in
+// The twelve inlaid sword bearings also locate the carved stairs, the bosses in
 // the bronze band and the seams where the ten standing relics feed the seal.
 const pitch=altar.ry/altar.rx,step=TAU/12;
 const ink='#0b1424',gold='#b58853',lit='#e8c68b',pearl='#ccfff0',teal='#56d5c5';

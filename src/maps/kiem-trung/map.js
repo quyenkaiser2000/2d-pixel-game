@@ -71,6 +71,10 @@ export function drawSeal(g,time,age){
   g.restore();
 }
 
+export function bossCharge(room,hunts){
+  return room?.open&&!room.cleared&&hunts.some(m=>m.species==='kiem-trung-boss-0'&&m.hp>0&&2*m.hp<=m.maxHp)?1:0;
+}
+
 export function createMap(ctx) {
   const current=()=>{ const trial=presence.trial(); return trial?.id==='kiem-trung'?trial:undefined; };
   const {props}=landscape(), ground=createGround();
@@ -98,11 +102,11 @@ export function createMap(ctx) {
       const entrance=Math.max(0,Math.min(1,(hero.y-entry[2]+136)/136))*focus;
 
       const lift=hero.x>tomb[1]-564?570:Math.abs(hero.x-lock[1])<650?529:468;
-      const look=.07+.24*lake-.07*cemetery+.16*crossroads+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
+      const look=.07+.24*lake-.07*cemetery+.16*crossroads+.13*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
         +shrineFocus*Math.max(0,Math.min(.255,lift/height-.69));
       const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*look},width,height,mapWidth,mapHeight,density);
       const age=sealClock(room,reduced,performance.now());
-      charge+=((room?.open && !room.cleared?1:0)-charge)*Math.min(1,dt*2);
+      charge+=(bossCharge(room,presence.hunts())-charge)*(reduced?1:-Math.expm1(-dt*2.4));
       ctx.save();
       ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));

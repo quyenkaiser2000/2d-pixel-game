@@ -1,3 +1,4 @@
+import {drawThrone,drawPillar,tether} from './sword-throne.js';
 import {tools,drawTool} from './smithy.js';
 import {graphics} from '../../engine/graphics.js';
 import {drawArchitecture} from './architecture.js';
@@ -9,10 +10,10 @@ import {wash} from '../tong-mon/inlay-art.js';
 
 export const stage=props=>props.map(p=>({...p}));
 
-const sizes={sentinel:[96,132],weaponStand:[152,112],anvil:[118,82],brazier:[80,126],coal:[120,80],trough:[118,106],ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
+const sizes={throne:[410,326],sentinel:[96,132],weaponStand:[152,112],anvil:[118,82],brazier:[80,126],coal:[120,80],trough:[118,106],ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
   sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[108,184],marker:[124,59],
   rack:[152,86],grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
-export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];
+export const frameOf=p=>p.pillar?[60,124]:sizes[p.kind]??[p.w*1.3,p.w*1.2];
 const scale=p=>p.kind==='gate'?p.size:p.scale??1;
 const architecture=new Set(['gate','forge','tomb']);
 const ancient=new Set(['stele','lamp','sword','cairn','great']);
@@ -46,6 +47,8 @@ export function drawProp(g,p,time,{cover=0,charge=0,reduced=false}={}){
   }
   g.translate(p.x,p.y);
   g.scale(scale(p),scale(p));
+  if(k==='throne'){drawThrone(g,time,charge);g.restore();return;}
+  if(p.pillar){drawPillar(g);g.translate(0,-31);}
   if(p.flip&&k!=='tablet'&&k!=='stele')g.scale(-1,1);
   if(architecture.has(k))drawArchitecture(g,p,time,reduced);
   else if(k==='ember')drawEmberTree(g,p,time,reduced);
@@ -57,6 +60,13 @@ export function drawProp(g,p,time,{cover=0,charge=0,reduced=false}={}){
     if(tools[k])drawTool(g,p,time,reduced);
     else if(ancient.has(k))relic(g,k,p.variant);
     else monument(g,p,time,reduced);
+    if(k==='great'){
+      g.save();if(p.flip)g.scale(-1,1);tether(g,p);g.restore();
+      g.save();g.globalAlpha*=charge;
+      g.rotate([0,.066,.112,.09,.04][p.variant]);
+      wash(g,0,-147,56,92,'#ff6813cc');
+      g.fillStyle='#ffb144';g.fillRect(-1,-150,3,110);g.restore();
+    }
     if(graphics.light&&(k==='great'||k==='lamp')){
       const beat=1+.14*Math.sin(time*3+p.x)+.07*Math.sin(time*7+p.y);
       g.globalCompositeOperation='lighter';
@@ -65,7 +75,7 @@ export function drawProp(g,p,time,{cover=0,charge=0,reduced=false}={}){
         wash(g,9,-155,34*beat,35*beat,'#52bfce3b');
         if(charge){
           g.globalAlpha*=charge*beat*.56;
-          wash(g,6,-94,38,142,'#4dfde0a9');
+          wash(g,6,-94,38,142,'#ff702ca9');
         }
       }
     }

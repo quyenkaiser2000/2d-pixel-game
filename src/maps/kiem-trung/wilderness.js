@@ -238,6 +238,18 @@ export function details(g,left,top,span){
       const k=Math.round(y/cell)*cols+Math.round(x/cell);
       const colors=Math.hypot((x-valley[1])/930,(y-valley[2])/580)<1.08?straw:heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
       if(margin[k]>71&&visible(x,y,71,53)&&road[k]>78&&shore[k]<-10){
+        if(y<altar.y+560&&Math.abs(x-altar.x)<1100){
+          const seam=[[x,y]];
+          for(let n=1;n<6;n++)seam.push([x+n*6+rand()*10,y+n*3+rand()*9]);
+          line(g,lower(seam,2),"#85909a55",2);line(g,seam,"#181e2e",2);
+          if(rand()<.32){
+            g.save();g.translate(x,y);g.rotate(rand()*3);
+            polygon(g,"#242534",[[-15,3],[-8,-4],[18,-3],[13,4]]);
+            polygon(g,"#97847c",[[-14,2],[-8,-3],[17,-2],[10,0]]);
+            line(g,[[-10,1],[13,-1]],"#d2b48d",1);g.restore();
+          }
+          continue;
+        }
         const patch=field(x/110,y/65,85);
         if(Math.hypot(x-forge[1],(y-forge[2]+34)*1.15)<390+rand()*140){
           if(!onCourt(x,y,36)){

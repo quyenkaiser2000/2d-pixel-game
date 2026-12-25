@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
   <link rel="stylesheet" href="./src/ui/alchemist.css">
   <link rel="stylesheet" href="./src/ui/tran-uyen.css">
+  <link rel="stylesheet" href="./src/ui/dungeon-result.css">
   <link rel="stylesheet" href="./src/ui/material-guide.css">
   <link rel="stylesheet" href="./src/ui/material-grade.css">
   <link rel="stylesheet" href="./src/ui/jade-hud.css">
@@ -624,6 +625,18 @@
   <section id="ty-notice" hidden aria-live="polite">
     <strong></strong><span></span><button class="ty-join" hidden>Tham chiến</button>
   </section>
+  <dialog id="dungeon-result" class="hud-dialog" aria-labelledby="dungeon-result-title">
+    <header class="hud-dialog-heading"><h2 id="dungeon-result-title"></h2><button type="button" class="hud-dialog-close" aria-label="Đóng">×</button></header>
+    <section>
+      <p data-reason></p>
+      <dl></dl>
+      <h3>Bạn nhận được</h3>
+      <ul></ul>
+      <p data-empty></p>
+      <div data-notes></div>
+    </section>
+    <footer><p data-exit></p><time></time><button type="button" data-leave autofocus></button></footer>
+  </dialog>
   <dialog id="ty-result" class="hud-dialog" aria-labelledby="ty-result-title">
     <header class="hud-dialog-heading"><h2 id="ty-result-title"></h2><button class="hud-dialog-close" aria-label="Đóng" autofocus>×</button></header>
     <p></p>

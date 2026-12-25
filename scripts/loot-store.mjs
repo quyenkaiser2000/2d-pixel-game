@@ -224,7 +224,7 @@ export function* settleIceDungeon(runId,ids,now,localAdminId) {
   const results=[],source=trial?run.dungeon_id:'ice-boss',event='clear:'+runId,base=lootSources[source];
   for (const accountId of yield* dungeonRecipients(runId,ids)) {
     const used=yield* usedChests(accountId,now);
-    let gifts=null;
+    let gifts=null, first=false;
     if (accountId===localAdminId || used<dailyChests) {
       const [prior]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',accountId,run.dungeon_id,mode);
       const table={...base,
@@ -232,10 +232,12 @@ export function* settleIceDungeon(runId,ids,now,localAdminId) {
         bonus:base.bonus.map(g=>({...g,odds:g.odds*(trial?trialModes[mode].rare:config.rare)}))};
       gifts=yield* putLoot(accountId,event,source,now,runId,{table,mode});
       if (!gifts) continue;
+      first=!prior;
       if (!prior) yield query('insert into @dungeon_clears (account_id,dungeon_id,mode) values (?,?,?)',accountId,run.dungeon_id,mode);
       if(accountId!==localAdminId)yield* consumeChest(accountId,now,used);
     }
-    results.push({accountId,source,event,gifts});
+    // Số rương còn lại trong ngày và thưởng lần đầu, để bảng kết toán nói rõ.
+    results.push({accountId,source,event,gifts,first,left:Math.max(0,dailyChests-used-(gifts && accountId!==localAdminId?1:0))});
   }
   yield* finishDungeonRun(runId,now);
   return results;

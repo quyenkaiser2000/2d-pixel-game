@@ -124,26 +124,24 @@ export function* eliminateDungeonRun(runId,accountId,now=Date.now(),localAdminId
     yield query('update @dungeon_run_members set x=null,y=null where run_id=? and account_id=?',runId,accountId);
     return rules.revives-1;
   }
-  yield* releaseSeat(runId,accountId,now);
+  return {closed:yield* releaseSeat(runId,accountId,now)};
 }
 
 // The party lock precedes the run lock, as in reservation and party changes.
-// A disconnect never calls this path. A settled boss has already paid out.
+// A disconnect never calls this path. Lượt đã kết toán (thắng hoặc thua) thì rời phòng không mất đội
+// và không trừ lượt rương: chỉ tự ý bỏ giữa chừng mới rời đội.
 export function* leaveDungeonRun(runId,accountId,now=Date.now(),localAdminId){
   const [party]=yield query(`select p.id,p.leader_id from @parties p
     where p.id=(select party_id from @dungeon_runs where id=?)
     and p.id=(select party_id from @party_members where account_id=?) @lock`,runId,accountId);
   const [run]=yield query('select completed_at,expires_at from @dungeon_runs where id=? @lock',runId);
-  if(!run || Number(run.expires_at)<=now)return false;
+  if(!run || run.completed_at!=null || Number(run.expires_at)<=now)return false;
   const [seat]=yield query(`select 1 as seated from @dungeon_run_members
     where run_id=? and account_id=? and entered_at is not null and eliminated_at is null`,runId,accountId);
   if(!seat)return false;
-  let closed=false;
-  if(run.completed_at==null){
-    closed=yield* releaseSeat(runId,accountId,now);
-    const used=yield* usedChests(accountId,now);
-    if(accountId!==localAdminId && used<dailyChests)yield* consumeChest(accountId,now,used);
-  }
+  const closed=yield* releaseSeat(runId,accountId,now);
+  const used=yield* usedChests(accountId,now);
+  if(accountId!==localAdminId && used<dailyChests)yield* consumeChest(accountId,now,used);
   if(!party)return closed;
   // Do not detach a member who has already joined a newer run.
   const [other]=yield query(`select id from @dungeon_runs where party_id=? and id<>?

@@ -1,0 +1,57 @@
+#dungeon-result {
+  --ink:#ffe3a7;
+  width:min(520px,94vw); height:fit-content; max-height:94dvh;
+  color:#d6e5dd; font:15px/1.4 var(--ui-font);
+}
+#dungeon-result[data-tone=loss] {--ink:#ffac92}
+#dungeon-result[open] {display:flex;flex-direction:column}
+#dungeon-result [hidden] {display:none}
+/* Danh sách dài thì phần giữa tự cuộn, nút rời luôn nằm trong tầm mắt. */
+#dungeon-result section {flex:1 1 auto;min-height:0;overflow-y:auto}
+#dungeon-result :is(.hud-dialog-heading,footer) {flex:none}
+#dungeon-result .hud-dialog-heading {
+  min-height:96px; padding:12px 14px; align-items:end;
+  background:linear-gradient(0deg,#0b1a24f2,#0b1a2470 70%,#0b1a2433),var(--dungeon-art) center 35%/cover;
+  border:1px solid #897650;
+}
+#dungeon-result[data-tone=loss] .hud-dialog-heading {
+  background:linear-gradient(0deg,#1d1216f2,#1d121690 70%,#1d121655),var(--dungeon-art) center 35%/cover;
+}
+#dungeon-result h2 {margin:0;color:var(--ink);text-shadow:0 2px 3px #000}
+#dungeon-result .hud-dialog-heading {position:relative}
+#dungeon-result .hud-dialog-close {position:absolute;top:8px;right:8px;margin:0}
+#dungeon-result [data-reason] {margin:10px 0 0;color:var(--ink);font-weight:700}
+#dungeon-result dl {display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:6px;margin:10px 0 0}
+#dungeon-result dl div {background:#19343c;padding:6px 10px;min-width:0}
+#dungeon-result dt {font-size:12px;color:#a8cfc8}
+#dungeon-result dd {margin:0;color:#fff0c9;font-weight:700}
+#dungeon-result h3 {margin:14px 0 6px;color:#ffe0a1;font-size:16px}
+#dungeon-result ul {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#dungeon-result li {display:flex;align-items:center;gap:9px;padding:5px 9px 5px 5px;background:#0b202ae3;border:1px solid #506969;min-width:0}
+#dungeon-result li img {width:36px;height:36px;object-fit:contain;image-rendering:pixelated;background:#132f39;border:1px solid #92815d;flex:none}
+#dungeon-result li span {flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
+#dungeon-result li b {color:#91ffcd;white-space:nowrap}
+#dungeon-result [data-empty] {margin:0;padding:10px 12px;background:#0b202ae3;border:1px solid #506969}
+#dungeon-result [data-notes] p {margin:7px 0 0;color:#c4d6cb;font-size:14px}
+#dungeon-result footer {display:grid;justify-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #887452;text-align:center}
+#dungeon-result footer p {margin:0;font-size:14px;text-wrap:balance}
+#dungeon-result footer p:empty {display:none}
+#dungeon-result time {color:#ffd9a0;font-size:14px}
+#dungeon-result [data-leave] {
+  min-width:190px; padding:11px 22px; cursor:pointer; font:700 16px var(--ui-font); color:#33261c;
+  background:linear-gradient(#ffe6ae,#d3a461); border:1px solid #fff0c9; border-radius:3px;
+}
+#dungeon-result [data-leave]:disabled {opacity:.6;cursor:wait}
+@media (max-width:520px) {
+  #dungeon-result ul {grid-template-columns:1fr}
+  #dungeon-result dl {grid-template-columns:1fr 1fr}
+  #dungeon-result dl div:first-child {grid-column:1/-1}
+}
+@media (max-height:480px) {
+  #dungeon-result {width:min(720px,94vw);font-size:13px}
+  #dungeon-result .hud-dialog-heading {min-height:52px;padding:6px 12px}
+  #dungeon-result ul {grid-template-columns:1fr 1fr 1fr}
+  #dungeon-result li img {width:28px;height:28px}
+  #dungeon-result footer {grid-template-columns:1fr auto;justify-items:start;align-items:center;text-align:left;margin-top:6px;padding-top:6px;gap:2px 14px}
+  #dungeon-result [data-leave] {grid-area:1/2/span 2;min-width:150px;padding:8px 16px;font-size:14px}
+}

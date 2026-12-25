@@ -23,6 +23,7 @@ import {isStaleCodeError, staleCodeMessage} from './ui/stale-code.js';
 import {canAutoReload, newerBuildAvailable, reloadInto, takeResume} from './net/build-check.js';
 import {bindDungeonFollow} from './ui/dungeon-follow.js';
 import {createAutoCombat} from './engine/auto-combat.js';
+import {createPracticeKeeper} from './engine/practice-keeper.js';
 import {bindAlchemist} from './ui/alchemist.js';
 import {handleOrder} from './characters/alchemy-service.js';
 import {nearDanElder} from './maps/tong-mon/layout.js';
@@ -204,7 +205,8 @@ featureDialog.addEventListener('close', () => {
     awakeningNotice.querySelector('[data-awakening-view]').focus();
   }
 });
-let onlineRootLayers, onlinePractice, wasEligible=false, resumingPractice=false, playBlocked=false, checkingFull=false;
+const practiceKeeper=createPracticeKeeper(action=>void accounts.play(action));
+let onlineRootLayers, onlinePractice, resumingPractice=false, playBlocked=false, checkingFull=false;
 
 function projectOnlinePractice() {
   if (!player || !onlinePractice?.view.active) return;
@@ -233,12 +235,28 @@ function growFusion() {
   refreshHeroHud();
 }
 
-let lastRetreat;
+let lastRetreat, retreatWaiting=false, retreatTimer;
+// Bảng tu offline chờ bảng khác đóng rồi mới hiện, không chen ngang.
+function reportRetreat() {
+  clearTimeout(retreatTimer);
+  if (!retreatWaiting) return;
+  if (!liveHero || !game || pendingMap || document.hidden || isDialogOpen()) {
+    retreatTimer=setTimeout(reportRetreat,800);
+    return;
+  }
+  retreatWaiting=false;
+  showRetreatReport(player,lastRetreat,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
+}
+
 function applyOnlinePractice(view) {
-  if (view?.offline?.ms) lastRetreat=view.offline;
   if (!view) return;
   const wasPracticing = onlinePractice?.view.active;
   onlinePractice={view,at:performance.now()};
+  // Lúc vào game luôn báo. Đang chơi mà mạng chớp vài giây thì thôi, vắng từ một phút mới báo.
+  if (view.offline && (!game || view.offline.away>=60_000)) {
+    lastRetreat=view.offline;
+    if (game) { retreatWaiting=true; reportRetreat(); }
+  }
   if (!player) return;
   const {cultivation}=player;
   if (view.spiritRoots && (view.spiritRoots.primaryId !== player.spiritRoots.primaryId ||
@@ -283,12 +301,7 @@ function applyOnlinePractice(view) {
 
 function syncOnlinePractice() {
   if (!onlineAccount || !game || pendingMap || resumingPractice) return;
-  const eligible=isCultivating() && player.cultivation.progress < 1;
-  if (eligible!==wasEligible) {
-    wasEligible=eligible;
-    if (eligible && !onlinePractice?.view.active) void accounts.play('start');
-    else if (!eligible) void accounts.play('stop');
-  }
+  practiceKeeper.tick(performance.now(),isCultivating() && player.cultivation.progress < 1,Boolean(onlinePractice?.view.active));
   projectOnlinePractice();
 }
 
@@ -326,7 +339,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
       game.stopMeditation();
       liveHero.cultivationIntent = false;
       if (onlineAccount) {
-        wasEligible = false;
+        practiceKeeper.forget();
         await accounts.play('stop');
       } else persistProgress();
       return;
@@ -1117,6 +1130,7 @@ function showNextForgeNews() {
     showNextForgeNews();
   }, 6000);
 }
+presence.onReconnect(practiceKeeper.reconnected);
 presence.onForge(news => {
   if (forgeNewsQueue.length >= 8) forgeNewsQueue.shift();
   forgeNewsQueue.push(news);
@@ -1220,7 +1234,7 @@ function showHero(hero, combatPower, noticeOptions) {
     setText(document.querySelector('#realm-next'),level===maxRealmLevel ? 'Đã đạt giới hạn phiên bản' :
       (level<9 ? 'LK'+(level+1)+' · ' : level===9 ? 'Viên Mãn · ' : '')+milestones[level+1]);
     setText(document.querySelector('#realm-offline'),level>0 && canCultivateTier(player) ?
-      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat.ms/1000)+' giây. ' : '')+
+      (lastRetreat?.ms ? 'Đã nhập định offline '+Math.round(lastRetreat.ms/1000)+' giây. ' : '')+
       'Offline còn '+clock+' · 60 phút/ngày, đặt lại 0h Việt Nam. Thoát khi đang vận công ở Linh Trì để tu ở tốc độ cơ bản. Dừng khi đầy, không dùng đá.' : '');
   }
   showPowerNotice(combatPower, noticeOptions);
@@ -2687,8 +2701,8 @@ async function showMap(id, route) {
     setChapterRouteNotice(issue);
     return false;
   }
-  if (onlineAccount && game && id!==activeMap && (wasEligible || onlinePractice?.view.active)) {
-    wasEligible=false;
+  if (onlineAccount && game && id!==activeMap && (practiceKeeper.practicing || onlinePractice?.view.active)) {
+    practiceKeeper.forget();
     void accounts.play('stop');
   }
   if (id === pendingMap) return;
@@ -2998,6 +3012,8 @@ function tick(now, simulationOnly = false) {
       // Apply server corrections and keep the shared state current while the tab is hidden.
       if (moving && hidden) game.network?.(now, (now-previousHiddenTick)/1000);
     }
+    // Tab ẩn vẫn giữ phiên vận công với máy chủ.
+    if (hidden) syncOnlinePractice();
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
       if (onlineAccount && player && applyWolfReward(player, presence.wolfReward())) {
@@ -4088,7 +4104,7 @@ accounts.init().then(async ({account, offline}) => {
     if (retreat) {
       settleFusion(player);
       savePlayerData('journey',player,{...guest,...snapshotPlayer(player)});
-      if (retreat.ms) lastRetreat=retreat;
+      lastRetreat=retreat;
     }
   } else if (account) {
     onlineAccount = account;
@@ -4158,12 +4174,13 @@ accounts.init().then(async ({account, offline}) => {
       await showMapFromHash();
       if (game.toggleMeditation()) {
         liveHero.cultivationIntent = true;
-        wasEligible = false;
+        practiceKeeper.forget();
       } else await accounts.play('stop');
     } finally { resumingPractice=false; }
   } else await showMapFromHash();
   rewards.scan(player);
-  if (lastRetreat && liveHero) showRetreatReport(player,lastRetreat,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
+  retreatWaiting=Boolean(lastRetreat);
+  reportRetreat();
   if (onlineAccount) void itemWorkspace.refresh();
 }).catch(error => {
   console.error(error);

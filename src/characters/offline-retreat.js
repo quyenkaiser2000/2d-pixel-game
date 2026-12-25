@@ -18,11 +18,18 @@ export function leavePool(player,at) {
   return true;
 }
 
-// Như settleRetreat, kèm thanh nào đã nhận và nhận từ đâu tới đâu, để bảng báo ghi đúng số của máy chủ.
+// Như settleRetreat, kèm mọi số để bảng báo ghi đúng số của máy chủ, kể cả khi không nhận được gì:
+// vắng bao lâu, tính được bao lâu, thanh nào, từ đâu tới đâu, và vì sao không tính đủ.
+// stop: 'quota' hết 60 phút trong ngày, 'full' đã đầy, 'changed' đã đổi Linh căn, không có là tính đủ.
 export function claimRetreat(player,now) {
   const {element}=player.cultivation.initiation, from=player.cultivation.progress;
+  const record=player.journeys?.realm?.retreat;
+  const away=Math.max(0,now-record?.since), changed=record?.element!==element;
   const ms=settleRetreat(player,now);
-  return ms===undefined ? undefined : {ms,element,from,to:player.cultivation.progress};
+  if (ms===undefined) return;
+  const to=player.cultivation.progress;
+  const stop=changed ? 'changed' : to>=1 ? 'full' : ms<away ? 'quota' : undefined;
+  return {ms,away,element,from,to,...(stop && {stop})};
 }
 
 export function settleRetreat(player,now) {

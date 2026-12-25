@@ -10,8 +10,8 @@ import {fusionQuote, settleFusion, startFusion} from '../src/characters/dao-fusi
 import {foundationComparison} from '../src/characters/dao-preview.js';
 import {awakenConvergence} from '../src/characters/spirit-roots.js';
 import {milestoneLevels, milestones, realmLevel, realmLevelOf} from '../src/characters/realm.js';
-import {claimRetreat, settleRetreat, leavePool} from '../src/characters/offline-retreat.js';
-import {retreatBar} from '../src/ui/phase-two.js';
+import {claimRetreat, settleRetreat, leavePool, remaining} from '../src/characters/offline-retreat.js';
+import {retreatBar, retreatSummary, spanText} from '../src/ui/phase-two.js';
 import {applyPlayAction} from '../scripts/play-session.mjs';
 import {canCultivateTier} from '../src/quests/chapter-one.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
@@ -311,6 +311,56 @@ test('Bảng Tu luyện offline ghi đúng phần nhận: Đạo Cơ 20%, 60 ph�
   assert.equal(report.to, player.cultivation.progress);
   assert.equal(retreatBar(player, report.element), player.tier.label);
   assert.equal(claimRetreat(player, start + 6 * 3600000), undefined);
+});
+
+test('Bảng tu offline luôn có, kể cả hết giờ: nói rõ vắng bao lâu, tính bao lâu, từ bao nhiêu lên bao nhiêu', () => {
+  const {player} = foundation(4);
+  const start = Date.UTC(2026, 11, 20, 2), hour = 3600000;
+  const set = value => { player.cultivation.progress = player.cultivation.initiation.rootProgress['dao-co'] = value; };
+  set(.2223);
+  // Lần đầu trong ngày: vắng 5 giờ, chỉ tính 60 phút.
+  leavePool(player, start);
+  const first = claimRetreat(player, start + 5 * hour);
+  assert.deepEqual([first.ms, first.away, first.stop], [hour, 5 * hour, 'quota']);
+  let view = retreatSummary(player, first, remaining(player, start + 5 * hour));
+  assert.equal(view.title, 'Tu offline đã nhận');
+  assert.equal(view.gain, '+50% tu vi');
+  assert.equal(view.change, '22,23% → 72,23%');
+  assert.deepEqual(view.rows.slice(0, 2), [['Vắng mặt', '5 giờ'], ['Được tính', '1 giờ']]);
+  assert.equal(view.today, 'Hôm nay đã dùng hết 60 phút tu offline. Đặt lại lúc 0 giờ.');
+  // Lần sau cùng ngày: không còn phút nào nhưng vẫn phải có bảng.
+  leavePool(player, start + 6 * hour);
+  const spent = claimRetreat(player, start + 8 * hour);
+  assert.deepEqual([spent.ms, spent.away, spent.stop, spent.from === spent.to], [0, 2 * hour, 'quota', true]);
+  view = retreatSummary(player, spent, remaining(player, start + 8 * hour));
+  assert.equal(view.title, 'Hết giờ tu offline');
+  assert.equal(view.gain, '+0% tu vi');
+  assert.equal(view.change, '72,23% → 72,23%');
+  assert.equal(view.today, 'Hôm nay đã dùng hết 60 phút tu offline nên lần này không được tính. Đặt lại lúc 0 giờ.');
+  // Còn giờ và về sớm: tính đủ, báo còn bao nhiêu phút.
+  const next = start + 24 * hour;
+  set(.1);
+  leavePool(player, next);
+  const short = claimRetreat(player, next + 12 * 60000 + 30000);
+  assert.equal(short.stop, undefined);
+  view = retreatSummary(player, short, remaining(player, next + 12 * 60000 + 30000));
+  assert.equal(view.reason, '');
+  assert.equal(view.today, 'Hôm nay đã dùng 12 phút 30 giây, còn 47 phút 30 giây tu offline.');
+  // Đầy giữa chừng.
+  set(.9);
+  leavePool(player, next + hour);
+  assert.equal(claimRetreat(player, next + 3 * hour).stop, 'full');
+  assert.deepEqual([spanText(0), spanText(59000), spanText(3661000), spanText(120000)], ['0 giây', '59 giây', '1 giờ 1 phút', '2 phút']);
+});
+
+test('Máy chủ gửi cả lần tu offline nhận được 0 để màn hình báo', () => {
+  const {player} = foundation(4), start = Date.UTC(2026, 11, 20, 2);
+  player.cultivation.progress = player.cultivation.initiation.rootProgress['dao-co'] = .5;
+  leavePool(player, start);
+  player.journeys.realm.retreat.used = 3600000;
+  const {view} = applyPlayAction(undefined, {progress:snapshotPlayer(player, {map:'tieu-vu', x:640, y:450})},
+    {action:'claim', now:start + 3600000, tab:'t', hash:'h'});
+  assert.deepEqual([view.offline.ms, view.offline.away, view.offline.stop, view.offlineRemaining], [0, 3600000, 'quota', 0]);
 });
 
 test('Dung hợp xong lúc offline: bảng ghi thanh dung hợp, không lấy số của thanh Đạo Cơ', () => {

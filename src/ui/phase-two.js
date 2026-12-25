@@ -1,5 +1,6 @@
 import {getSpiritRoot} from '../characters/spirit-roots.js';
 import {daoBarId, inFoundation} from '../characters/dao-co.js';
+import {quota} from '../characters/offline-retreat.js';
 
 const storageKey='luyen-kiem:controls-v2';
 const read=()=>{try{return JSON.parse(localStorage.getItem(storageKey))??{};}catch{return {};}};
@@ -100,21 +101,40 @@ export function retreatBar(player,element) {
   return inFoundation(player) ? 'Dung hợp hành '+name : 'Linh căn '+name;
 }
 
-export function showRetreatReport(player,{ms,element,from,to},left,openDialog) {
+const percent=n=>(100*n).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%';
+export function spanText(ms) {
+  const total=Math.floor(ms/1000), hours=Math.floor(total/3600), minutes=Math.floor(total/60)%60, seconds=total%60;
+  return [hours && hours+' giờ', minutes && minutes+' phút', !hours && (seconds || !minutes) && seconds+' giây'].filter(Boolean).join(' ');
+}
+
+// Nội dung bảng tu offline. Hết giờ hay không nhận được gì vẫn nói rõ lý do và con số.
+export function retreatSummary(player,{ms,away=ms,element,from,to,stop},left) {
+  const fusing=inFoundation(player) && element!==daoBarId, unit=fusing?'dung hợp':'tu vi', bar=retreatBar(player,element);
+  const spent=quota-left;
+  const today=left>0 ? `Hôm nay đã dùng ${spanText(spent)}, còn ${spanText(left)} tu offline.`
+    : `Hôm nay đã dùng hết 60 phút tu offline${ms ? '' : ' nên lần này không được tính'}. Đặt lại lúc 0 giờ.`;
+  const reason=stop==='full' ? (fusing ? 'Dung hợp đã xong. Hành này đã nhập vào Đạo Cơ.' : 'Đã đầy tu vi. Mở Tu Vi để kiểm tra điều kiện tiến tầng.')
+    : stop==='changed' ? 'Thanh tu vi đang chọn đã đổi so với lúc thoát nên không được tính.'
+    : stop==='quota' && ms ? 'Phần còn lại không được tính vì mỗi ngày chỉ có 60 phút.'
+    : '';
+  return {title:ms ? 'Tu offline đã nhận' : stop==='quota' ? 'Hết giờ tu offline' : 'Tu offline không được tính',
+    gain:`+${percent(to-from)} ${unit}`, change:`${percent(from)} → ${percent(to)}`,
+    rows:[['Vắng mặt',spanText(away)],['Được tính',spanText(ms)],[bar,`${percent(from)} → ${percent(to)}`]],reason,today,to};
+}
+
+export function showRetreatReport(player,report,left,openDialog) {
+  document.querySelector('#retreat-report')?.close();
+  const {title,gain,rows,reason,today,to}=retreatSummary(player,report,left);
   const dialog=document.createElement('dialog');
   dialog.id='retreat-report';
   dialog.className='hud-dialog';
-  const duration=ms=>Math.floor(ms/60000)+' phút '+Math.floor(ms/1000)%60+' giây';
-  const percent=n=>(100*n).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%';
-  const full=!(to<1);
-  const fusing=inFoundation(player) && element!==daoBarId;
   dialog.innerHTML=`<form method="dialog">
-    <small>LINH TRÌ · NHẬP ĐỊNH</small><h2>Tu luyện offline</h2>
-    <p>${retreatBar(player,element)} · ${duration(ms)}</p>
-    <strong>+${percent(to-from)} ${fusing?'dung hợp':'tu vi'}</strong>
+    <small>LINH TRÌ · NHẬP ĐỊNH</small><h2>${title}</h2>
+    <strong data-empty="${!report.ms}">${gain}</strong>
     <progress value="${to}" max="1"></progress>
-    <p>${percent(from)} → ${percent(to)}</p>
-    <p>${full?(fusing?'Dung hợp đã xong. Hành này đã nhập vào Đạo Cơ.':'Đã đầy tu vi. Mở Tu Vi để kiểm tra điều kiện tiến tầng.')+'<br>':''}Thời gian còn lại hôm nay ${duration(left)}</p>
+    <dl>${rows.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    ${reason?`<p>${reason}</p>`:''}
+    <p>${today}</p>
     <button class="appearance-equip" autofocus>Tiếp tục</button></form>`;
   document.body.append(dialog);
   dialog.onclose=()=>dialog.remove();

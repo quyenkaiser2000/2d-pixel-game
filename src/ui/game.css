@@ -1321,4 +1321,9 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #retreat-report h2 {margin:5px 0;color:#fbd08a}
 #retreat-report strong {display:block;color:#91ffcd;font-size:22px}
 #retreat-report progress {width:88%;height:10px;accent-color:#52c49f}
-#retreat-report p {margin:9px 0;line-height:1.35}
+#retreat-report p {margin:9px 0;line-height:1.35;text-wrap:balance}
+#retreat-report strong[data-empty=true] {color:#d6c7a2}
+#retreat-report dl {margin:10px 0;display:grid;gap:1px}
+#retreat-report dl div {display:flex;justify-content:space-between;gap:12px;padding:6px 4px;border-bottom:1px solid #2c494a}
+#retreat-report dt {color:#a8cfc8}
+#retreat-report dd {margin:0;color:#fff0c9;font-weight:700;text-align:right}

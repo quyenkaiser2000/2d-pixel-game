@@ -71,7 +71,7 @@ Chỉ khi trang bị Pháp Khí, nhân vật mới bay qua sông Rừng Tuyết,
 
 **Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Luyện Khí là lúc mở thêm Linh căn dễ nhất. Lên Trúc Cơ vẫn mở được nhưng tốn hơn, xem [Trúc Cơ và Đạo Cơ](#trúc-cơ-và-đạo-cơ).
 
-**Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
+**Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại và luôn hiện bảng báo: vắng mặt bao lâu, được tính bao lâu, tu vi từ bao nhiêu lên bao nhiêu, hôm nay còn bao nhiêu phút. Hết giờ hay không nhận được gì cũng báo kèm lý do. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
 
 **Săn quái** cho tài nguyên, không cộng tu vi. Quái vùng biến dị cho gấp đôi số lượng vật phẩm rơi. Bốn cấp Tuyết Lang lần lượt cho ×1, ×2, ×3 và ×5. Với Lang Vương, mỗi người gây từ 10% máu tối đa nhận một phần đầy đủ. Nếu không ai đạt ngưỡng, người đóng góp cao nhất nhận thưởng. Ba cấp thấp vẫn tính theo đòn kết liễu. Giới hạn online của cả chuỗi là 12 lần nhận mỗi giờ.
 

@@ -38,6 +38,8 @@ const socialListeners=new Set();
 const worldListeners = new Set(), hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
 const dungeonDeniedListeners = new Set();
+const reconnectListeners = new Set();
+let connectedBefore = false;
 const meditationListeners = new Set(), craneFlightListeners=new Set();
 const moonSwordListeners = new Set();
 const heavenSwordListeners = new Set();
@@ -56,6 +58,8 @@ let meditationRequest = 0;
 let playIdentity, playState, playBlocked;
 // Bấm thiền lúc đang nối lại máy chủ: giữ yêu cầu chờ tối đa vài giây rồi gửi, không báo lỗi ngay.
 const meditationGraceMs = 5000;
+// Mất kết nối lúc đang thiền: giữ tư thế chừng này rồi mới thôi, đủ cho mạng chập chờn hay máy chủ cập nhật.
+const meditationResumeMs = 10 * 60_000;
 let pendingMeditation = null;          // {request, active, timer}
 let resumeMeditation = null;           // {timer, request?} khi mất kết nối giữa lúc đang thiền
 let trialState,tideState;
@@ -100,6 +104,8 @@ function connect() {
     if (pendingTravel) socket.send(JSON.stringify(pendingTravel.packet));
     else if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
     if (kunRankingView) socket.send(JSON.stringify({t:'kun-ranking',view:kunRankingView}));
+    if (connectedBefore) for (const listener of reconnectListeners) listener();
+    connectedBefore=true;
   });
   socket.addEventListener('message', event => {
     let data;
@@ -346,7 +352,7 @@ function connect() {
       resumeMeditation = {timer:setTimeout(() => {
         resumeMeditation = null;
         for (const listener of meditationListeners) listener(false, null);
-      }, meditationGraceMs)};
+      }, meditationResumeMs)};
     }
     if (event.code===4001 || event.code===4002) {
       closed=true;
@@ -678,6 +684,7 @@ export const presence = {
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onWorld(listener) { worldListeners.add(listener); return () => worldListeners.delete(listener); },
   onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
+  onReconnect(listener) { reconnectListeners.add(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },
   onHeavenBlade(listener) { heavenBladeListeners.add(listener); return () => heavenBladeListeners.delete(listener); },

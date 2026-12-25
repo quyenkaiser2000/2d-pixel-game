@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./src/ui/graphics.css">
   <link rel="stylesheet" href="./src/ui/chapter-journal.css">
   <link rel="stylesheet" href="./src/ui/quest-dialogue.css">
+  <link rel="stylesheet" href="./src/ui/story-puzzle.css">
   <link rel="stylesheet" href="./src/ui/awakening.css">
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
   <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
@@ -244,7 +245,6 @@
           </section>
         </div>
         <p id="journey-route-status" role="status" hidden></p>
-        <p id="journey-speech" aria-live="polite" hidden></p>
       </section>
     </div>
     <div class="hud-center">
@@ -504,6 +504,7 @@
     <kbd data-key-for="interact" aria-hidden="true">E</kbd>
     <span id="interact-label"></span>
   </button>
+  <p id="journey-speech" class="story-line" role="status" hidden></p>
   <div id="crane-capture" class="crane-capture" hidden>
     <strong id="crane-capture-label" role="status"></strong>
     <progress aria-labelledby="crane-capture-label" value="0"></progress>

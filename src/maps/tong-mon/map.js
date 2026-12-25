@@ -813,6 +813,7 @@ export function createMap(ctx,atlases) {
     touchSpiritStone:(x,y)=>journey?.touchStone(x,y),
     chapterDestination:id=>journey?.chapterDestination?.(id),
     openChapterDialogue:id=>journey?.openChapterDialogue?.(id),
+    npcTopics:id=>journey?.npcTopics(id) ?? [],
     trackedChapterWork:()=>journey?.trackedChapterWork?.(),
     chapterWorkProgress:id=>journey?.chapterWorkProgress(id),
     minimapMarkers:sectMarkers,

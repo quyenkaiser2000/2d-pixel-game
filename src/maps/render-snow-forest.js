@@ -23,6 +23,7 @@ import {drawWaterfallFlow} from './snow-glacier.js';
 import {createSnowAtmosphere} from './snow-atmosphere.js';
 import {mountZoomTarget} from './mount-camera.js';
 import {createViewZoom} from '../engine/view-zoom.js';
+import {drawStoryMark,drawStoryProp} from './story-props.js';
 
 export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects,
   renderPixel, project, storyMarks = () => [], camps, manualZoom=()=>1) {
@@ -324,24 +325,10 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
   }
 
-  function drawStoryMark(mark) {
+  function drawMark(mark) {
     const [x,y]=project(mark.x,mark.y);
-    const light=mark.main ? '#f6d393' : '#addfd0';
-    ellipse(ctx,'#34454f83',x,y+1,9,4);
-    ellipse(ctx,light,x,y,6,2);
-    polygon(ctx,'#263847',[[x,y-23],[x+7,y-16],[x,y-8],[x-7,y-16]]);
-    polygon(ctx,light,[[x,y-21],[x+5,y-16],[x,y-10],[x-5,y-16]]);
-    pixel(ctx,x-1,y-17,2,3,'#445057');
-    if (!mark.main || Math.hypot(hero.x-mark.x,hero.y-mark.y)<30) return;
-    ctx.save();
-    ctx.font=gameFont(8);
-    ctx.textAlign='center';
-    const width=Math.ceil(ctx.measureText(mark.label).width)+12;
-    pixel(ctx,x-width/2,y-37,width,12,'#24343e');
-    pixel(ctx,x-width/2,y-37,width,1,'#9f875f');
-    ctx.fillStyle='#f9e6ba';
-    ctx.fillText(mark.label,x,y-28);
-    ctx.restore();
+    if (mark.art) drawStoryProp(ctx,campAtlases.storyProps,mark.art,x+(mark.artX ?? 0),y+(mark.artY ?? 0));
+    drawStoryMark(ctx,mark,x,y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);
   }
 
   const random=randomFrom(76302);
@@ -527,7 +514,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     if (scout) activeLayers.push({y:scout.y,draw:()=>scout.draw(ctx)});
     for (const mark of storyMarks()) {
       if (mark.x>=cx-60 && mark.x<=cx+width+60 && mark.y>=cy && mark.y<=cy+height+40) {
-        activeLayers.push({y:mark.y, draw:()=>drawStoryMark(mark)});
+        activeLayers.push({y:mark.y, draw:()=>drawMark(mark)});
       }
     }
     if (wolf.x>=cx-43 && wolf.x<=cx+width+43 && wolf.y>=cy-10 && wolf.y<=cy+height+45) {

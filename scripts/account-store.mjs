@@ -8,7 +8,7 @@ import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {artifacts,flightGear,restoreArtifacts,restoreFlightGear} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, newRootActions, ownsPlay, progressActions, protectCultivation} from './play-session.mjs';
-import {guardProgress, progressCorrections} from './progress-guard.mjs';
+import {grantChapterGifts, guardProgress, progressCorrections} from './progress-guard.mjs';
 import {domainTitle,titleEarned,tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
@@ -746,8 +746,9 @@ export async function openAccountStore(file, legacyFile, trialName) {
           // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
           const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id, {swordLocked});
           if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
-          writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-          return {status:200, revision:revision + 1, ...progressCorrections(guarded)};
+          const next = trusted && !tab ? updated : grantChapterGifts(protectCultivation(saved, guarded.progress), guarded.gifts);
+          writeProgress(account.id, revision + 1, next);
+          return {status:200, revision:revision + 1, ...progressCorrections(guarded, next)};
         });
       },
       close:() => db.close()

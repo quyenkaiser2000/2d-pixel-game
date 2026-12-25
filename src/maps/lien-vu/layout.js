@@ -1,3 +1,5 @@
+import {storySolids} from './story-layout.js';
+
 export const mapWidth=2600;
 export const mapHeight=1940;
 export const spawn=[1310,1848];
@@ -116,10 +118,10 @@ export function movementSpeedAt(x,y) {
 export function canWalk(x,y,flight=false) {
   if(x<16 || x>mapWidth-16 || y>mapHeight-14 || y<cliffFootAt(x)+4) return false;
   if(x>pavilionAnchor[0]-51 && x<pavilionAnchor[0]+51 && y>pavilionAnchor[1]-39 && y<pavilionAnchor[1]-4) return false;
-  return flight===true || !trees.some(tree=>{
+  return flight===true || !(trees.some(tree=>{
     const dx=(x-tree.x)*.75,dy=y-tree.y;
     return dx*dx+dy*dy<(9*tree.scale)**2;
-  });
+  }) || storySolids.some(rock=>((x-rock.x)/rock.rx)**2+((y-rock.y)/rock.ry)**2<1));
 }
 
 export function zoneAt(x,y) {

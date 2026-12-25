@@ -1,5 +1,5 @@
 import { maps } from '../maps/index.js';
-import { chapterOneView } from '../quests/chapter-one.js';
+import { chapterOneView, rewardText } from '../quests/chapter-one.js';
 import { setText } from './hud.js';
 
 export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, onTrainingAction}) {
@@ -53,8 +53,9 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
     const detail = body.querySelector('.chapter-card-detail');
     const badge = body.querySelector('.chapter-card-state');
     const reward = body.querySelector('.chapter-card-reward');
-    reward.hidden = !quest.reward || quest.done;
-    if (!reward.hidden) setText(reward, `+${quest.reward} Linh thạch`);
+    const gain = quest.done ? '' : rewardText(quest);
+    reward.hidden = !gain;
+    if (gain) setText(reward, gain);
 
     setText(heading, quest.title);
     setText(badge, state);

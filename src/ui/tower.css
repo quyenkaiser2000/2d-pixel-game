@@ -440,7 +440,7 @@
 .hud-shortcuts #tower-button svg { width:23px }
 
 .game-shell[data-tower-battle] :is(.hud-center,.hud-journey,.hud-boss-ranking,.hud-mount-effects,
-  #hud-shortcuts,#hud-meditate,#hud-cultivation,#interact,#crane-support-button,.controls),
+  #hud-shortcuts,#hud-meditate,#hud-cultivation,#interact,#journey-speech,#crane-support-button,.controls),
 .game-shell[data-tower-battle] #hud-navigator > :not(.auto-combat-controls),
 body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!important }
 .game-shell[data-tower-battle] #hud-navigator {

@@ -5,7 +5,7 @@ import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardTideScrolls,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, newRootActions, ownsPlay, progressActions, protectCultivation} from './play-session.mjs';
-import {guardProgress, progressCorrections} from './progress-guard.mjs';
+import {grantChapterGifts, guardProgress, progressCorrections} from './progress-guard.mjs';
 import {readTower,settleTower} from './tower-store.mjs';
 import {socialQuery} from './social.mjs';
 import {applyDaily,dailyView,recordPlayDaily} from './daily-store.mjs';
@@ -383,8 +383,9 @@ export function openPostgresAccountStore(db) {
         // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
         const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id, {swordLocked});
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
-        await writeProgress(q, account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-        return {status:200, revision:revision + 1, ...progressCorrections(guarded)};
+        const next = trusted && !tab ? updated : grantChapterGifts(protectCultivation(saved, guarded.progress), guarded.gifts);
+        await writeProgress(q, account.id, revision + 1, next);
+        return {status:200, revision:revision + 1, ...progressCorrections(guarded, next)};
       });
     },
     importAccount:record => db.transaction(async q => {

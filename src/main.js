@@ -1096,7 +1096,7 @@ const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
 const isDialogOpen = () => !!document.querySelector('dialog.item-detail[open]') || document.querySelector("#ty-result").open || document.querySelector("#tide-dialog").open || alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || document.querySelector("#dungeon-check").open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
-  || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
+  || questDialogue.open || document.querySelector('#story-puzzle')?.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 // Trang vừa tự tải lại vì game cập nhật: đi tiếp vào bản đồ người chơi đang mở dở.
 let resumeAfterUpdate=takeResume();
@@ -1847,6 +1847,19 @@ hud.openQuestDialogue = details => {
   game.cancelRun?.();
   if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   return showQuestDialogue(details);
+};
+
+// Câu đố của nhiệm vụ chỉ tải khi mở. Bỏ dở thì không mất gì, nói chuyện lại là làm tiếp được.
+hud.openStoryPuzzle = async (kind, onSolved) => {
+  const session = game;
+  try {
+    const {openStoryPuzzle} = await import('./ui/story-puzzle.js');
+    if (game !== session || !liveHero || liveHero.hp <= 0 || pendingMap || isDialogOpen()) return;
+    openStoryPuzzle(kind, {openDialog, reduced:reducedEffects, onSolved:() => { if (game === session) onSolved(); }});
+  } catch (error) {
+    console.error(error);
+    showStatus('Chưa mở được. Hãy thử lại.');
+  }
 };
 
 function persistProgress() {
@@ -2845,6 +2858,7 @@ async function showMap(id, route) {
       else if(materials.parentElement!==hud.journey.parentElement)hud.journey.after(materials);
     }
     if (!nextGame.interact) hud.interactButton.hidden = true;
+    hud.journeySpeech.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
     for (const button of switcher.children) {
       button.setAttribute('aria-pressed', String(button.dataset.map === id));
@@ -3152,7 +3166,8 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 },openDialog,{
   onPlay:applyOnlinePractice,
   // Máy chủ đã cắt phần không hợp lệ khỏi bản lưu: số Linh thạch hiển thị không được cao hơn số thật.
-  onCorrected({currency, skills}) {
+  onCorrected({currency, skills, materials}) {
+    if (materials && player) Object.assign(player.cultivation.initiation.alchemy.materials, materials);
     if (skills && player?.skillBook.sword.restoreLayout(skills)) {
       clearSkillAim();
       game?.swordActions?.clear();
@@ -3288,14 +3303,17 @@ async function enterTrial() {
   const result=await tower.startTrial(trial.rank);
   if (!result.ok) hud.showStatus(result.message);
 }
-// Thủ các giữ cả hai việc: truyền thừa và bộ sưu tầm di vật.
-function talkToLibrarian() {
+// Thủ các giữ nhiều việc: nhiệm vụ đang tới lượt, truyền thừa và bộ sưu tầm di vật.
+function librarianChoices() {
   const trial=trialReady();
-  if (!trial) return itemWorkspace.open('relics');
-  itemWorkspace.chooseInteraction([
-    {label:'Vào truyền thừa Kiếm Vực · Bậc '+trial.name, run:()=>void enterTrial()},
-    {label:'Sưu tầm di vật', run:()=>itemWorkspace.open('relics')}
-  ],'Thủ các Kỷ Tàng');
+  return [...(game?.world.npcTopics?.('librarian') ?? []),
+    ...(trial ? [{label:'Vào truyền thừa Kiếm Vực · Bậc '+trial.name, run:()=>void enterTrial()}] : []),
+    {label:'Sưu tầm di vật', run:()=>itemWorkspace.open('relics')}];
+}
+function talkToLibrarian() {
+  const choices=librarianChoices();
+  if (choices.length===1) choices[0].run();
+  else itemWorkspace.chooseInteraction(choices,'Thủ các Kỷ Tàng');
 }
 // Bấm vào Thủ các: đang ở xa thì đi tới rồi mới mở bảng chọn.
 function clickLibrarian(point) {
@@ -3311,7 +3329,7 @@ function clickLibrarian(point) {
 
 function itemPointLabel(site) {
   if (site===tideExchange) return 'Đổi thưởng Bắc Minh';
-  if (site===relicCounter) return trialReady() ? 'Truyền thừa · Sưu tầm di vật' : 'Sưu tầm di vật';
+  if (site===relicCounter) return librarianChoices().length>1 ? 'Nói chuyện với Kỷ Tàng' : 'Sưu tầm di vật';
   return craneInteractionLabels[site.id]??site.name;
 }
 

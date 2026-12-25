@@ -3,10 +3,11 @@ import { bagFreeSlots } from '../../characters/equipment.js';
 import {directionFromVector} from '../../characters/directions.js';
 import { awakeningDuration } from './awakening-art.js';
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
-import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
+import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne, rewardText} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
 import {orderView} from '../../characters/alchemy-orders.js';
 import {danElder,guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
+import {relicCounterRange} from '../harvest-sites.js';
 import {towerKeeper,towerStatues} from '../../tower/site.js';
 import {sealContact as seal} from './island-layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
@@ -52,7 +53,9 @@ const chapterActions={
   'sect-breath':{guide:'warden', label:'Hỏi cách điều tức', event:'breath',
     text:'Khi hàn khí dội ngược, hãy thả lỏng kinh mạch và giữ hơi thở đều. Giờ ngươi có thể hỏi Thủ các về nét khuyết đã tìm được.'},
   'sect-tablet':{guide:'librarian', label:'Hỏi về lệnh bài tuần tra', event:'tablet',
-    text:'Nét khuyết trên dấu khắc khớp với sổ đội tuần. Để ta chỉ cho ngươi trang sổ có ghi nửa lệnh bài ấy.'}
+    text:'Nét khuyết này khớp với trang sổ ghi nửa lệnh bài của đội tuần. Mạc Tầm xin ra suối Rừng Tuyết tìm nó, tới nay chưa về. Đội tuần đi đâu cũng để lại ký hiệu, ngươi cứ lần theo bờ suối.'},
+  'sect-rubbing':{guide:'librarian', label:'Đưa Lệnh Bài Khuyết', event:'rubbing', puzzle:'rubbing', actionLabel:'Dập ấn lên giấy',
+    text:'Tấm bài này đúng là của đội tuần, nhưng góc khuyết trông lạ lắm. Đặt lên bàn đi, ta lấy giấy và than cho ngươi dập thử.'}
 };
 
 const chapterWork={
@@ -123,7 +126,7 @@ export function createJourney(state,hero,hud,training,runes) {
   const needsAwakening=()=>hero.player?.spiritRoots?.awakened===false;
   const requiresAwakening=()=>atOpening && needsAwakening();
   const currentChapter=()=>hero.player?.tier ? chapterOneView(hero.player) : undefined;
-  const inReach=npc=>Math.hypot(hero.x-npc.x,hero.y-npc.y)<interactionRadius;
+  const inReach=(npc,range=interactionRadius)=>Math.hypot(hero.x-npc.x,hero.y-npc.y)<range;
   const atStone=()=>inReach(spiritStone);
   const guideTutorial=()=>currentChapter()?.tutorial;
   const teaching=()=>hero.player?.spiritRoots.awakened && !hero.player.cultivation.initiation.learned;
@@ -144,7 +147,7 @@ export function createJourney(state,hero,hud,training,runes) {
     }
     return hud.openQuestDialogue({speaker:npc.name,...guideIdentity[npc.id],portrait:npc.id,kind,text,...details,
       onConfirm:confirm && (()=>{
-        if(hero.hp<=0 || !inReach(npc)) return;
+        if(hero.hp<=0 || !inReach(npc,relicCounterRange)) return;
         confirm();
         update(0);
       })
@@ -312,12 +315,12 @@ export function createJourney(state,hero,hud,training,runes) {
       } else say('Chém trúng cả ba cọc trong sân rồi trở lại nhận Linh thạch.');
       return;
     }
-    const {title,objective,reward}=view.work.find(work=>work.id===event);
+    const work=view.work.find(({id})=>id===event), {title,objective}=work;
     const accepted=view.acceptedWork.includes(event);
     const tierId=hero.player.tier.id;
-    const rewardText='+'+reward+' Linh thạch';
+    const reward=rewardText(work);
     if(!accepted || (swordDrill && !practice)) {
-      return converse(npc,{kind:'offer',title,text:offer,objective,reward:rewardText,
+      return converse(npc,{kind:'offer',title,text:offer,objective,reward,
         actionLabel:accepted?'Bắt đầu bài luyện':'Nhận nhiệm vụ'},()=>{
         if(hero.player.tier.id!==tierId) return;
         if(!accepted) {
@@ -332,7 +335,7 @@ export function createJourney(state,hero,hud,training,runes) {
     } else if(swordDrill && practiceCount()<3) {
       return converse(npc,{title,text:'Đã chém trúng '+practiceCount()+'/3 cọc. Quay lại sân kiếm và thử những cọc còn thiếu.',objective});
     } else {
-      return converse(npc,{kind:'turn-in',title,text:turnIn,objective,reward:rewardText,actionLabel:'Hoàn thành'},()=>{
+      return converse(npc,{kind:'turn-in',title,text:turnIn,objective,reward,actionLabel:'Hoàn thành'},()=>{
         if(hero.player.tier.id!==tierId || !chapterOneView(hero.player).acceptedWork.includes(event)) return;
         if(swordDrill) {
           if(!practice || practiceCount()!==3) return;
@@ -344,11 +347,14 @@ export function createJourney(state,hero,hud,training,runes) {
   }
 
   function interactChapter(npc,action,view) {
-    const {step,title,objective,reward}=view;
+    const {step,title,objective}=view;
     if(action===chapterWork[npc.id]) return interactWork(npc,action,view);
+    const complete=()=>{ if(chapterOneView(hero.player).step===step) completeChapterAction(action.event); };
     return converse(npc,{kind:'turn-in',title,objective,text:action.text,
-      reward:reward ? `+${reward} Linh thạch` : undefined,actionLabel:'Hoàn thành'},()=>{
-      if(chapterOneView(hero.player).step===step) completeChapterAction(action.event);
+      reward:rewardText(view) || undefined,actionLabel:action.actionLabel ?? 'Hoàn thành'},()=>{
+      // Có câu đố thì giải xong mới ghi nhận.
+      if(action.puzzle && hud.openStoryPuzzle) hud.openStoryPuzzle(action.puzzle,complete);
+      else complete();
     });
   }
 
@@ -568,6 +574,19 @@ export function createJourney(state,hero,hud,training,runes) {
     return {x:point.x,y:point.y,radius:point.radius ?? 16};
   }
 
+  // Các việc đang chờ ở một nhân vật, để bảng chọn của họ liệt kê cạnh các mục khác (Thủ các còn giữ bộ sưu tầm).
+  function npcTopics(id) {
+    const npc=guides.find(guide=>guide.id===id);
+    if(!npc || hero.hp<=0 || !inReach(npc,relicCounterRange)) return [];
+    const main=chapterAction(story,id), work=workAction(story,id);
+    const enrol=id==='librarian' && !state.library && !requiresAwakening();
+    return [
+      ...(enrol ? [{label:'Ghi danh tại Tàng Vân Các',run:()=>interactGuide(npc)}] : []),
+      ...(main ? [{label:'Nhiệm vụ · '+story.title,run:()=>interactChapter(npc,main,currentChapter())}] : []),
+      ...(work ? [{label:'Việc phụ · '+story.work.find(job=>job.id===work.event).title,run:()=>interactChapter(npc,work,currentChapter())}] : [])
+    ];
+  }
+
   function openChapterDialogue(id) {
     if(!hud.openQuestDialogue || hero.hp<=0) return false;
     const current=currentChapter();
@@ -579,7 +598,7 @@ export function createJourney(state,hero,hud,training,runes) {
     return Boolean(action ? interactChapter(npc,action,current) : interactGuide(npc,undefined,current));
   }
 
-  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,chapterWorkProgress,
+  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,npcTopics,chapterWorkProgress,
     astrolabePhase:()=>astrolabeProgress<1?astrolabeProgress:0,
     touchStone, sealTouchCount:()=>sealTouches, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
 }

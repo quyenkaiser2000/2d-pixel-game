@@ -125,10 +125,12 @@ test('Lên tầng trước hay làm truyện trước đều mở đúng bước
   assert.equal(featureUnlocked(ahead, 'mounts'), true);
 
   const done = guidedPlayer(4, mainPath.filter(step => !step.complete).map(step => step.event), ['gate-errand/1']);
-  assert.equal(chapterOneView(done).step, 'complete');
+  assert.equal(chapterOneView(done).step, 'cultivate-5');      // Hồi II cần lên tầng mới đi tiếp
   assert.ok(featureUnlocked(done,'mounts'));
   assert.ok(!featureUnlocked(done,'dungeons'));
   assert.ok(!featureUnlocked(done,'world-boss'));
+  setLevel(done, 6);
+  assert.equal(chapterOneView(done).step, 'complete');
   const journal = chapterOneView(done, {journal:true});
   assert.ok(journal.stages.filter(stage => mainPath.some(step => step.step === stage.id)).every(stage => stage.done));
 });

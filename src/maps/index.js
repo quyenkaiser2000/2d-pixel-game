@@ -16,6 +16,8 @@ const iceVeinAssets = Object.fromEntries(Object.entries({
   iceBoss:'han-bang-huyen-thu', iceBossMotion:'han-bang-huyen-thu-motion',
   iceBossIdle:'boss/huyen-thu-dung', iceBossFall:'boss/huyen-thu-guc', caveBat:'cave-bat'
 }).map(([key,file])=>[key,new URL(`../../assets/maps/dong-bang-mach/${file}.webp`,import.meta.url).href]));
+// Cảnh vật nhiệm vụ Hồi II, dùng chung cho Rừng Tuyết và Liên Vụ Đàm.
+const storyProps = new URL('../../assets/story/props.webp',import.meta.url).href;
 
 export const defaultMap = 'tong-mon';
 
@@ -53,7 +55,7 @@ export const maps = new Map([
     name:'Liên Vụ Đàm',
     highRes:true,
     load:()=>import('./lien-vu/map.js'),
-    assets:{}
+    assets:{storyProps}
   }],
   ['vong-trieu',{
     name:'Trấn Vọng Triều',
@@ -88,6 +90,7 @@ export const maps = new Map([
     name: 'Rừng Tuyết',
     load: () => import('./snow-session.js?v=snow-valley'),
     assets: {
+      storyProps,
       snowOverview: new URL('../../assets/maps/rung-tuyet/overview.webp', import.meta.url).href,
       ...snowWolfFiles,
       campRat: new URL('../../assets/npcs/snow-camps/han-nha-thu.png', import.meta.url).href,

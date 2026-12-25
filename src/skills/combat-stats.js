@@ -57,10 +57,13 @@ const referenceCombo = rawCombo(reference);
 const referenceHealth = effectiveHealth(reference);
 const referenceDashes = dashCapacity(reference);
 
-export function calculateCombatPower(stats) {
+// roots là hồ sơ Linh căn của nhân vật. Nội tại Công Văn và Thủ Văn tăng sát thương, giảm đòn nhận vào
+// y như trong calculateHitDamage, nên cũng tính vào chiến lực.
+export function calculateCombatPower(stats, roots) {
+  const {damage = 0, reduction = 0} = roots?.daoModifiers ?? {};
   // Chân khí is reserved for skills that spend it. The basic combo is free.
-  const offense = rawCombo(stats) / referenceCombo;
-  const survival = effectiveHealth(stats) / referenceHealth;
+  const offense = rawCombo(stats) * (1 + damage) / referenceCombo;
+  const survival = effectiveHealth(stats) / (1 - reduction) / referenceHealth;
   const mobility = dashCapacity(stats) / referenceDashes;
   return Math.round(55 * offense + 35 * survival + 10 * mobility);
 }

@@ -136,7 +136,7 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 Tiến tầng cần **Ngưng Nguyên Đan** đúng kỳ (Sơ, Trung, Hậu). Ba lần tiến tầng trong mỗi kỳ tốn lần lượt 1, 2 và 3 viên, nên bước qua kỳ mới tốn nhất. Từ Đại Viên Mãn lên Giả Đan cần 1 **Kết Nguyên Đan**. Thất bại vẫn mất đan, lần sau được cộng 5% tỷ lệ.
 
-**Đạo Cơ** tách riêng với tu vi, thay vai trò của Linh căn và có trang riêng ở **Menu → Đạo Cơ**. Phẩm của Đạo Cơ theo số hành đã nhập: 1 đến 5 hành là Hạ, Trung, Thượng, Cực và Thiên phẩm. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Khắc Đạo Văn và dung hợp hành mới đều làm ở trang này. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh.
+**Đạo Cơ** tách riêng với tu vi, thay vai trò của Linh căn và có trang riêng ở **Menu → Đạo Cơ**. Phẩm của Đạo Cơ theo số hành đã nhập: 1 đến 5 hành là Hạ, Trung, Thượng, Cực và Thiên phẩm. Mỗi hành cộng 20% chỉ số như ở Luyện Khí. Khắc Đạo Văn và dung hợp hành mới đều làm ở trang này. Mỗi tầng được khắc một **Đạo Văn** (Công, Thủ hoặc Linh). Đủ 3, 6, 9 đường cùng loại thì mở nội tại: Công tăng sát thương, Thủ giảm sát thương nhận vào, Linh hồi Chân khí nhanh hơn và hồi Máu khi giao tranh. Nội tại của Công và Thủ được tính vào lực chiến.
 
 Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần một hành. Giá chốt theo kỳ lúc bắt đầu. Thanh dung hợp đầy tới đâu thì hành góp sức tới đó, đầy thì bằng người mở từ Luyện Khí.
 
@@ -151,12 +151,12 @@ Hành còn thiếu vẫn mở được bằng cách **dung hợp**, mỗi lần 
 
 | Lên bậc | Mở từ | Tinh cùng hành | Mảnh Linh Căn | Tỷ lệ | Lực chiến khi đủ 5 hành |
 | --- | --- | --- | --- | --- | --- |
-| Trung | Tầng 1 | 3 | 0 | 80% | khoảng +3% |
-| Thượng | Tầng 4 | 6 | 1 | 65% | khoảng +7% |
-| Cực | Tầng 7 | 10 | 2 | 50% | khoảng +11% |
-| Thiên | Đại Viên Mãn | 15 | 3 | 35% | khoảng +15% |
+| Trung | Tầng 1 | 3 | 0 | 80% | khoảng +7% |
+| Thượng | Tầng 4 | 6 | 1 | 65% | khoảng +14% |
+| Cực | Tầng 7 | 10 | 2 | 50% | khoảng +23% |
+| Thiên | Đại Viên Mãn | 15 | 3 | 35% | khoảng +34% |
 
-Mỗi bậc cộng 5% phần chỉ số riêng và 2,5% thiên phú của chính hành đó. Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau được cộng 10% tỷ lệ. Giữa hai người cùng trang bị, đủ năm hành Thiên lợi hơn năm hành Hạ khoảng 1,3 lần, còn năm hành Hạ vẫn hơn bốn hành Thiên. Khi ngồi thiền, luồng khí của hành nào đậm và dày theo bậc của hành đó, người chơi khác cũng thấy.
+Mỗi bậc cộng 10% phần chỉ số riêng và 2,5% thiên phú của chính hành đó. Hỏng thì mất nguyên liệu, bậc giữ nguyên và lần sau được cộng 10% tỷ lệ. Giữa hai người cùng trang bị, đủ năm hành Thiên lợi hơn năm hành Hạ khoảng 1,7 lần. Bốn hành Thiên nhỉnh hơn năm hành Hạ, còn ba hành Thiên thì vẫn thua. Khi ngồi thiền, luồng khí của hành nào đậm và dày theo bậc của hành đó, người chơi khác cũng thấy.
 
 Đan của từng hành luyện từ **Tinh** cùng hành. Tinh, Lôi Tủy, quặng Huyền cấp và Tàn Quyển chỉ rơi cho người đã Trúc Cơ. Mỗi món quay riêng, tỷ lệ ghi theo Thường / Khó / Cực hạn.
 

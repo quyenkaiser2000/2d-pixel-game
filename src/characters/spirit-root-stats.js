@@ -21,8 +21,8 @@ export const rootStatWeights = Object.freeze({
 export const realmStatShare = .8;
 export const rootStatShare = .2;
 export const convergenceFoundationBonus = .1;
-// Mỗi bậc Linh căn cộng thêm 5% phần riêng của chính hành đó, bậc Thiên là +20%.
-export const rootGradeStatBonus = .05;
+// Mỗi bậc Linh căn cộng thêm 10% phần riêng của chính hành đó, bậc Thiên là +40%.
+export const rootGradeStatBonus = .1;
 
 const statsOf = tier => tier.stats;
 

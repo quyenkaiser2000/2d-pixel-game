@@ -462,6 +462,21 @@ body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!import
 @media (pointer:fine) and (min-aspect-ratio: 5/3) and (min-width: 861px) {
   #interact[data-tower-hint] { left:calc(50% + min(31vw, 46vh)) }
 }
+/* Lời thoại nằm trên hàng chiêu, không che nhân vật đang đánh. */
+@media (orientation:landscape) {
+  .game-shell[data-tower-battle="story"] #journey-speech { top:auto;bottom:112px }
+}
+@media (orientation:landscape) and (pointer:coarse) {
+  .game-shell[data-tower-battle="story"] #journey-speech {
+    bottom:10px;
+    left:41%;
+    width:min(46vw,400px);
+    max-width:none;
+    padding:4px 12px;
+    font-size:12.5px;
+    line-height:1.35;
+  }
+}
 @media (orientation:portrait) {
   .game-shell[data-tower-available] .minimap-tools {
     inset-block-start:0;

@@ -3,7 +3,7 @@ import {ingredient} from './material-catalog.js';
 import {inspect,pinButton} from './material-guide.js';
 import {ordersPage} from './alchemy-orders.js';
 import {skillTree,specialties} from './alchemy-study.js';
-import {alchemyStudy, activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, commonRecipes, pillQualities,
+import {alchemyStudy, activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
   qualityLabel, recipeMastery, successCap, alchemyMaterials, alchemyMaterialSources, effectText} from '../characters/alchemy.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 
@@ -15,7 +15,7 @@ const unlocked=p=>p.cultivation.initiation.learned && canStartAlchemyTraining(p)
 
 function overview(p,profile) {
   const {grade,label,xp,next,nextLabel}=profile;
-  const list=commonRecipes.map(r=>recipeMastery(p,r.id));
+  const list=pillRecipes.map(r=>recipeMastery(p,r.id));
   const floor=alchemistRanks[grade].xp;
   const trial=alchemistTrial(p);
   const study=alchemyStudy(p);
@@ -44,7 +44,7 @@ function overview(p,profile) {
 
 function recipes(p) {
   return `<h3>Thành thạo đan phương</h3><p>Chọn một đan phương để xem tỷ lệ, công dụng và nguồn nguyên liệu.</p>`+
-    commonRecipes.map(r=>{
+    pillRecipes.map(r=>{
       const m=recipeMastery(p,r.id), odds=brewOdds(p,r.id);
       return `<details name="dan-recipe"><summary>${icon(r.id)}<b>${r.name}</b>
         <span>${m.label}<small>${m.brews}${m.next?'/'+m.next:''} mẻ</small></span></summary>
@@ -72,7 +72,7 @@ function exams(p,{grade,xp},selected,busy) {
     ${bar(xp,exam.xp)}
     ${done?'<p>Đã đạt phẩm cấp này.</p>':`
       ${row('Tự luyện đan từ '+pillQualities[exam.quality].label+' trở lên',exam.passed.length+' / '+exam.types+' loại')}
-      <div class="dan-pills">${commonRecipes.filter(r=>!r.tutorial && !r.price).map(r=>
+      <div class="dan-pills">${pillRecipes.filter(r=>!r.tutorial && !r.price).map(r=>
         `<span class="${exam.passed.includes(r)?'passed':''}">${icon(r.id)}${r.name.replace('Luyện Khí Đan · ','')}${exam.passed.includes(r)?' ✓':''}</span>`).join('')}</div>
       <p>Tính từ khi có khảo hạch. Không trừ đan hoặc kinh nghiệm.</p>`}
     ${row('Mỗi lần thăng phẩm','+3% luyện thành · +2,5% bạo đan')}

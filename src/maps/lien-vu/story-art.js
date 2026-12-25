@@ -56,7 +56,6 @@ export function storyScenery({storyProps:sheet, storyPatrol, storyRoots}, motion
     item(brokenPost.x, brokenPost.y, 46, (g, time, still) =>
       standInWater(g, sheet, motion.story?.rescued ? 'broken-post' : 'broken-post-tube', brokenPost.x, brokenPost.y, 13, time, .7, still)),
     ...vineArches.map(({x, y, kind}, index) => item(x, y, 90, (g, time, still) => {
-      if (!motion.story?.roots) return;
       drawRoot(g, storyRoots, rootFrames.arch + kind, x, y, {scale:.9, flip:index === 1});
       ripple(g, x, y + 1, 26, time, index * .3, still);
     })),

@@ -1856,7 +1856,8 @@ hud.openQuestDialogue = details => {
   return showQuestDialogue(details);
 };
 
-// Cảnh riêng của cốt truyện: tách khỏi bản đồ chung, xong thì trở lại đúng chỗ đang đứng.
+// Trận riêng của một cơ duyên: tách khỏi bản đồ chung, xong thì trở lại đúng chỗ đang đứng.
+hud.chooseTopic = (topics, name) => itemWorkspace.chooseInteraction(topics, name);
 hud.enterStory = async scene => {
   if (!tower || tower.active || pendingMap || isDialogOpen() || !liveHero?.hp) return;
   autoCombat.interrupt();
@@ -3170,9 +3171,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 },openDialog,{
   onPlay:applyOnlinePractice,
   // Máy chủ đã cắt phần không hợp lệ khỏi bản lưu: số Linh thạch hiển thị không được cao hơn số thật.
-  onCorrected({currency, skills, materials, pills}) {
-    if (materials && player) Object.assign(player.cultivation.initiation.alchemy.materials, materials);
-    if (pills && player) Object.assign(player.cultivation.initiation.alchemy.pills, pills);
+  onCorrected({currency, skills}) {
     if (skills && player?.skillBook.sword.restoreLayout(skills)) {
       clearSkillAim();
       game?.swordActions?.clear();
@@ -3308,7 +3307,7 @@ async function enterTrial() {
   const result=await tower.startTrial(trial.rank);
   if (!result.ok) hud.showStatus(result.message);
 }
-// Thủ các giữ nhiều việc: nhiệm vụ đang tới lượt, truyền thừa và bộ sưu tầm di vật.
+// Thủ các giữ nhiều việc: nhiệm vụ đang tới lượt, mực cảnh trong sổ trực, truyền thừa và bộ sưu tầm di vật.
 function librarianChoices() {
   const trial=trialReady();
   return [...(game?.world.npcTopics?.('librarian') ?? []),
@@ -3608,7 +3607,7 @@ async function goToMaterial({page,id,shop,...options}){
       return;
     }
     case 'story':
-      if(storyRefusal(player,id))return showStatus('Cần hoàn thành nhiệm vụ Ống tre trên cọc lũ trước.');
+      if(storyRefusal(player,id))return showStatus(storyRefusal(player,id));
       return guideToItemPoint({...storyScenes[id].place,name:storyScenes[id].title});
     case 'tower':
       if(activeMap!==defaultMap&&!await travelToMap(defaultMap))return;
@@ -4029,7 +4028,7 @@ function initTower(){
     onTrialChange:()=>updateSwordBook(true),
     onStory(found){
       hud.onChapterProgress();
-      for(const {event,gifts} of found) queueLootClaim(event,gifts,'trận đánh lại');
+      for(const {event,gifts} of found) queueLootClaim(event,gifts,'cơ duyên');
     },
     enter(session,{auto=true,title='Thanh Mộc Cảnh',mode=''}={}){
       autoCombat.interrupt();

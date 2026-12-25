@@ -25,24 +25,27 @@ Sau mỗi trận thắng, chọn **Đấu lại** ở chế độ khách để l
 
 Vào **Cài đặt → Đồ họa → Chiến đấu** để bật/tắt **Rung màn hình** và **Số chiến đấu**. Bấm **Áp dụng** để lưu trên thiết bị. Chỉ báo sát thương màu trắng, bạo kích màu vàng, mất máu màu đỏ và hồi máu màu xanh. Chuỗi trúng đòn ngắt sau 1,6 giây.
 
-Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có Hồi I (nhập môn đến tầng 3) và Hồi II (tầng 4 đến 6). Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Nhiệm vụ chỉ có ở Hồi I (nhập môn đến tầng 3). Hồi II và III là cơ duyên, tự tìm tới, không có nhiệm vụ. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
 
-### Hồi II · Sổ trực bị cạo
+### Hồi II và III · Cơ duyên
 
-| Tầng | Nhiệm vụ | Việc phải làm | Thưởng |
+Đại yêu, cấm địa và cao nhân có sẵn trong thế giới. Từ Luyện Khí tầng 1 đã vào được, bảng gặp gỡ ghi khí tức của đối thủ để tự lượng sức.
+
+| Nơi | Gặp gì | Vừa sức | Có thể được |
 |---|---|---|---|
-| 4 | Lệnh bài dưới tuyết | Hạ Tuyết Lang Vương đang nằm giữ hộp tuần tra | 12 Linh thạch, 4 Linh thảo, 1 Hàn Tinh Dược |
-| 4 | Nét khắc ở góc bài | Luyện Giải Hàn Đan (3 Linh thảo, 2 Băng Tàm Dịch, tỷ lệ thành 80%) giao cho Kỷ Tàng | 10 Linh thạch, 4 Linh thảo |
-| 5 | Cọc lũ mất dấu | Hạ 3 Thủy Tức Oa, 3 Vụ Lân Ngư, rồi Liên Đàm Yêu Ngư ở ba cọc lũ | 12 Linh thạch, 2 Yêu đan Tuyết Lang, 2 Băng Tàm Dịch |
-| 5 | Ống tre trên cọc lũ | Hạ Thanh Đằng Yêu Tướng. Cửa lạch xả nước làm nó choáng | 25 Linh thạch, 8 Linh thảo, 4 Yêu đan Tuyết Lang, 2 Hàn Tinh Dược, 2 Băng Tàm Dịch |
-| 6 | Dìu người qua bến vắng | Giữ Mạc Tầm sống qua ba đợt yêu thú | 20 Linh thạch, 4 Linh thảo, 2 Yêu đan Tuyết Lang, 2 Băng Tàm Dịch |
-| 6 | Hai bản sổ cùng một giờ | Đấu tay đôi với kiếm tu ấn giả | 15 Linh thạch, 4 Linh thảo, 1 Hàn Tinh Dược |
-| 6 | Một hơi giữa gió lạnh | Đánh tan năm đợt hàn linh trước khi hàn khí ngấm đầy kinh mạch | 15 Linh thạch, 2 Yêu đan Tuyết Lang, 1 Hàn Tinh Dược, 1 Băng Tàm Dịch |
-| Phụ 4 | Hoa bạc bên suối | Hạ Tuyết Đinh Tinh Anh ở Khe Hàn Sương, hái Ngân Tuyết Hoa | 15 Linh thạch, 3 Tuyết Liên Tử, 2 Hàn Tinh Dược |
-| Phụ 5 | Lạch sen cũ | Hạ 6 Thanh Đằng Trùng. Xong việc này Thanh Đằng Yêu Tướng yếu đi | 15 Linh thạch, 3 Băng Tàm Dịch |
-| Phụ 6 | Hai lớp phù văn | Hạ 5 Phù Ảnh ở Bãi Phù Tàn, gom tàn phù | 18 Linh thạch, 6 Linh thảo, 2 Yêu đan Tuyết Lang |
+| Gốc tùng, Rừng Tuyết | Tuyết Lang Vương | Luyện Khí 4–5 | Yêu Đan, Nanh Tuyết Lang, Hàn Tinh Dược |
+| Bãi rễ, Liên Vụ Đàm | Thanh Đằng Yêu Tướng, đang giữ chân Mạc Tầm | Luyện Khí 5–6 | Liên Tâm Châu, Linh thảo, Hàn Tinh Dược |
+| Bến vắng, Liên Vụ Đàm | Mạc Tầm nhờ dìu qua bến (một lần, sau khi cứu) | Luyện Khí 6 | Linh thảo, Băng Tàm Dịch, Yêu Đan, cảm ngộ võ kỹ |
+| Tàng Vân Các | Kiếm tu ấn giả trong trang sổ bị cạo | Luyện Khí 6 | Linh thảo, cảm ngộ võ kỹ |
+| Ấn môn Trấn Uyên | Năm đợt hàn linh | Luyện Khí 6–7 | Hàn Tinh Dược, Tuyết Liên Tử, Hàn tinh, cảm ngộ võ kỹ |
+| Lầu Canh Tây, Vọng Triều | Luận kiếm với Tạ Hành | Ngang người chơi ở mọi tầng | Lam Triều Sa, cảm ngộ võ kỹ |
+| Cửa van dưới lòng sông Vọng Triều, sau khi rút nước | Triều Tịch Xà Quân | Luyện Khí 8 | Yêu Đan, Trư Vương Đởm, Triều Ngọc, Hải Linh Châu |
+| Nguyệt Đài, 18 giờ–6 giờ sáng (giờ Việt Nam) | Hàn Nguyệt Trấn Linh | Luyện Khí 9 tới Viên Mãn | Hàn tinh, Tuyết Liên Tử, Tơ Nguyệt Ảnh, Nguyệt Hoa Linh Lộ, cảm ngộ võ kỹ |
 
-Lang Vương, Thanh Đằng, hộ tống, kiếm tu ấn giả và hàn khí là trận riêng từng người, máy chủ tính kết quả. Thua thì vào lại ngay, không mất gì. Bốn bầy yêu thú còn lại ở bản đồ chung.
+- Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 2 lượt đồ mỗi ngày, hết lượt vẫn đánh được.
+- **Cảm ngộ võ kỹ** cộng 1 Tâm Đắc cho một bí kíp chưa ngộ, giúp lần tham ngộ sau dễ hơn. Cách này cộng tối đa 3 Tâm Đắc cho mỗi bí kíp.
+- Lần thắng đầu ở mỗi nơi có thêm một kỷ vật và một mảnh truyện.
+- Đây là trận riêng từng người, máy chủ tính kết quả. Thua thì vào lại ngay, không mất gì.
 
 ## Thức tỉnh và tu luyện
 

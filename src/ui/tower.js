@@ -7,7 +7,7 @@ import {
   canAttempt,floorRewards,getTower,towerCosmetics,towerFloors,towerMilestones,towerShop,
   towerTimeLimit,towerUnlocked,weeklyChallenge
 } from '../tower/progress.js';
-import {storyRewards,storyScenes} from '../story/scenes.js';
+import {storyScenes} from '../story/scenes.js';
 import {materialIcon} from './loot-icons.js';
 import {createTowerHud,towerClock,towerTime} from './tower-hud.js';
 import {animateTowerPreview} from './tower-preview.js';
@@ -539,30 +539,35 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     return body;
   }
 
-  // Kết quả một cảnh truyện: thưởng của bước nhiệm vụ, hoặc đồ rơi của trận đánh lại.
-  function storyScreen({story,won,reason,ms,loot,solo,retry}) {
-    const {title:place,label,event,texts,back}=storyScenes[story];
+  // Kết quả một cơ duyên: phần truyện ở lần thắng đầu, đồ rơi và cảm ngộ.
+  function storyScreen({story,won,reason,ms,loot,insight,first,solo,retry}) {
+    const {title:place,label,texts,back,once}=storyScenes[story];
     const body=node('section','tt-summary');
     body.dataset.story=story;
     if(!won) body.toggleAttribute('data-defeat',true);
     body.append(node('div','tt-kicker',place+' · '+label),node('h2','',won?texts.won:texts.lost));
-    if(won && !event) body.append(node('time','',towerTime(ms)));
     if(!won) body.append(node('p','',reason??''),node('p','tt-muted','Không mất gì, có thể vào lại ngay.'));
-    else if(event) {
-      const gifts=rewards(storyRewards(story));
-      const keepsake=node('li','tt-keepsake');
-      const picture=new Image(36,36);
-      picture.alt='';
-      picture.src=new URL(`../../assets/ui/ky-vat/${texts.icon}.png`,import.meta.url).href;
-      keepsake.append(picture,node('span','',texts.keepsake),node('b','','Vật nhiệm vụ'));
-      gifts.prepend(keepsake);
-      body.append(node('p','',texts.story),gifts);
-    } else if(solo) body.append(node('p','tt-muted','Đăng nhập để nhận đồ rơi từ trận này.'));
-    else if(!loot) body.append(node('p','tt-muted','Hôm nay đã nhận đủ lượt thưởng. Đánh tiếp vẫn được, nhưng không rơi đồ.'));
-    else body.append(rewards(loot.gifts.map(({id,name,count})=>({id,name,amount:count}))),node('p','tt-muted','Đồ tự vào túi khi trở ra '+back+'.'));
+    else {
+      if(first) body.append(node('p','',texts.story));
+      else body.append(node('time','',towerTime(ms)));
+      const gifts=rewards((loot?.gifts??[]).map(({id,name,count})=>({id,name,amount:count})));
+      if(first) {
+        const keepsake=node('li','tt-keepsake');
+        const picture=new Image(36,36);
+        picture.alt='';
+        picture.src=new URL(`../../assets/ui/ky-vat/${texts.icon}.png`,import.meta.url).href;
+        keepsake.append(picture,node('span','',texts.keepsake),node('b','','Kỷ vật'));
+        gifts.prepend(keepsake);
+      }
+      if(gifts.childElementCount) body.append(gifts);
+      if(insight) body.append(node('p','tt-note',`Cảm ngộ: ${insight.name} · Tâm Đắc ${insight.count}, dễ tham ngộ hơn.`));
+      const note=solo?'Đăng nhập để nhận đồ rơi và cảm ngộ từ trận này.':loot?'Đồ tự vào túi khi trở ra '+back+'.':'Hôm nay đã nhận đủ lượt đồ. Đánh tiếp vẫn được, nhưng không rơi đồ.';
+      body.append(node('p','tt-muted',note));
+    }
+    const done=won && once;
     const controls=node('div','tt-tools');
-    controls.append(button('Về '+back,leave,won && event?'tt-primary':''));
-    if(!won || !event) controls.append(button(won?'Đánh lại':'Vào lại',retry,'tt-primary'));
+    controls.append(button('Về '+back,leave,done?'tt-primary':''));
+    if(!done) controls.append(button(won?'Đánh lại':'Vào lại',retry,'tt-primary'));
     body.append(controls);
     return body;
   }

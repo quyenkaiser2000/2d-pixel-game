@@ -43,42 +43,7 @@ export function drawWatchWolf(g, sheet, x, y, time, still) {
   g.globalAlpha = 1;
 }
 
-// Khóm Ngân Tuyết Hoa mọc giữa băng: lá xanh lam, cánh bạc, nhụy phát sáng.
-const blooms = [[-17, 1, 19, .3], [-6, 3, 30, 1.4], [7, 2, 24, 2.2], [17, 0, 16, 3.1], [1, -4, 14, 4]];
-function petals(g, x, y, size, turn, color, width) {
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2 + turn, px = Math.cos(a), py = Math.sin(a);
-    polygon(g, color, [[x, y], [x + px * size * .55 - py * width, y + (py * size * .55 + px * width) * .8], [x + px * size, y + py * size * .8], [x + px * size * .55 + py * width, y + (py * size * .55 - px * width) * .8]]);
-  }
-}
-export function drawSilverBloom(g, x, y, time, still) {
-  const glow = g.createRadialGradient(x, y - 14, 2, x, y - 14, 44);
-  glow.addColorStop(0, '#7fd4ff80');
-  glow.addColorStop(1, '#7fc4ff00');
-  g.fillStyle = glow;
-  g.fillRect(x - 44, y - 58, 88, 88);
-  ellipse(g, '#1c334c80', x, y + 3, 27, 7);
-  for (const [dx, dy, tall, phase] of blooms) {
-    const sway = still ? 0 : Math.sin(time * 1.4 + phase) * 1.6, top = y + dy - tall, head = x + dx + sway;
-    polygon(g, '#163b4a', [[x + dx - 1.5, y + dy], [x + dx + 1.5, y + dy], [head + 1, top], [head - 1, top]]);
-    polygon(g, '#1f5a66', [[x + dx, y + dy + 1], [x + dx - 11, y + dy - 8], [x + dx - 3, y + dy - 7]]);
-    polygon(g, '#3a8a92', [[x + dx, y + dy + 1], [x + dx + 11, y + dy - 9], [x + dx + 3, y + dy - 8]]);
-    petals(g, head, top, 11, phase, '#24406a', 4.2);
-    petals(g, head, top, 9.6, phase, '#a9c6ea', 3.2);
-    petals(g, head, top - .4, 7, phase, '#f7fbff', 1.9);
-    ellipse(g, '#c98a2c', head, top, 2.5, 2.1);
-    ellipse(g, '#fff0ae', head - .3, top - .5, 1.6, 1.3);
-  }
-  if (still) return;
-  for (let i = 0; i < 5; i++) {
-    const t = (time * .35 + i / 5) % 1;
-    g.globalAlpha = Math.sin(t * Math.PI) * .9;
-    pixel(g, x + Math.sin(i * 2.6 + time * .6) * 22, y - 14 - t * 34, 2, 2, '#e8fbff');
-  }
-  g.globalAlpha = 1;
-}
-
-// Dấu thoi và nhãn trên điểm nhiệm vụ. lift: nâng dấu lên trên đầu vật cao.
+// Dấu thoi và nhãn trên điểm nhiệm vụ và nơi có cơ duyên. lift: nâng dấu lên trên đầu vật cao.
 export function drawStoryMark(g, mark, x, y, near) {
   const light = mark.main ? '#f6d393' : '#addfd0';
   const top = y - (mark.lift ?? 0);

@@ -74,6 +74,8 @@ export const landmarks=[
   {id:'bell',kind:'stele',x:873,y:1078,label:'Khảo sát Chuông Trấn Triều'}
 ];
 
+// Tạ Hành đứng canh nước dưới chân Lầu Canh Tây.
+export const swordsmanSpot={x:334,y:312};
 export const villagers=[
   {kind:'person',x:566,y:468,sprite:'fruit'},{kind:'person',x:936,y:462,sprite:'fish'},
   {kind:'person',x:593,y:554,sprite:'lotus'},{kind:'person',x:900,y:371,sprite:'apprentice'},

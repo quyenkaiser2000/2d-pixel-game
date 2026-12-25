@@ -37,7 +37,7 @@ function groundSheet() {
   return ground = sheet;
 }
 
-export function createWolfView(g, {art, storyProps}) {
+export function createWolfView(g, {art, storyProps, known}) {
   const sheet = groundSheet(), drawWolf = createGuardianRenderer(art);
   let phaseText = '', phaseUntil = 0;
   const frosted = attacks => attacks.map(attack => attack.skill === 'howl' ? {...attack, tone:'frost'} : attack);
@@ -74,7 +74,7 @@ export function createWolfView(g, {art, storyProps}) {
       list.push({y:92, draw:() => drawPine(g, 520, 92, 4, 2)});
       for (const [x, y, size] of rocks) list.push({y, draw:() => drawRock(g, x, y, size)});
       const dug = ending === undefined ? 0 : Math.min(2, Math.max(0, Math.floor((ending - .9) / .7)));
-      list.push({y:patrolMound.y, draw:() => drawStoryProp(g, storyProps, `patrol-box-${dug}`, patrolMound.x, patrolMound.y, {scale:1.15})});
+      if (!known) list.push({y:patrolMound.y, draw:() => drawStoryProp(g, storyProps, `patrol-box-${dug}`, patrolMound.x, patrolMound.y, {scale:1.15})});
       const fade = ending === undefined ? 0 : clamp(ending / 1.3, 0, 1);
       for (const enemy of state.enemies) {
         if (!enemy.hp && !(enemy.boss && fade > 0 && fade < 1)) continue;

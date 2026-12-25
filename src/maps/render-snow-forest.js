@@ -23,7 +23,7 @@ import {drawWaterfallFlow} from './snow-glacier.js';
 import {createSnowAtmosphere} from './snow-atmosphere.js';
 import {mountZoomTarget} from './mount-camera.js';
 import {createViewZoom} from '../engine/view-zoom.js';
-import {drawSilverBloom,drawStoryMark,drawStoryProp,drawWatchWolf} from './story-props.js';
+import {drawStoryMark,drawStoryProp,drawWatchWolf} from './story-props.js';
 
 export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects,
   renderPixel, project, storyMarks = () => [], camps, manualZoom=()=>1) {
@@ -328,7 +328,6 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   function drawMark(mark) {
     const [x,y]=project(mark.x,mark.y);
     if (mark.art) drawStoryProp(ctx,campAtlases.storyProps,mark.art,x+(mark.artX ?? 0),y+(mark.artY ?? 0));
-    if (mark.bloom) drawSilverBloom(ctx,...project(mark.bloom.x,mark.bloom.y),performance.now()/1000,reducedEffects.matches);
     if (mark.guard) drawWatchWolf(ctx,campAtlases.watchWolf,x+mark.guard.x,y+mark.guard.y,performance.now()/1000,reducedEffects.matches);
     drawStoryMark(ctx,mark,x,y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);
   }

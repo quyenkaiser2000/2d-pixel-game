@@ -9,14 +9,18 @@ import {createShadowSession} from './shadow-session.js';
 import {domainGrades,openDomainTrial,tuyetHocJourney,winDomainTrial,domainTrial} from '../skills/tuyet-hoc.js';
 import {daoCoOf,heartTrial,winHeartTrial} from '../characters/dao-co.js';
 import {chapterOneKey} from '../quests/chapter-one.js';
+import {comprehensionJourney} from '../skills/comprehension.js';
 import {createStorySession,loadStoryArt} from '../story/session.js';
+import {drawSwordWill,dykeGround} from '../story/dyke-court.js';
 import {drawLedgerCourt,drawSealAura} from '../story/ledger-court.js';
 import {storyRefusal,storyScenes,winStory} from '../story/scenes.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
-const ledgerFoe=({title,label,limitText,lostText,texts,foe})=>({name:foe.name,title,label,limitText,lostText,leaveNote:texts.leaveNote,
-  tint:'#15131c',depth:.8,ink:'#ff9a84',ground:drawLedgerCourt,aura:drawSealAura});
+// Vỏ của kiếm tu trong từng cảnh đấu tay đôi.
+const duelGuise=(spec,art,{title,label,limitText,lostText,texts,foe}=spec)=>({name:foe.name,title,label,limitText,lostText,leaveNote:texts.leaveNote,
+  ...spec.art==='dyke'?{tint:'#27506b',depth:.5,ink:'#a9dcff',ground:dykeGround(art),aura:drawSwordWill}
+    :{tint:'#15131c',depth:.8,ink:'#ff9a84',ground:drawLedgerCourt,aura:drawSealAura}});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
   mapTransition,returnMapName,onTrialChange,onStory}){
   let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;
@@ -50,18 +54,18 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     const trial=domainTrial(player);
     return trial?.ready && trial.rank===rank?{ok:true}:fail('Chưa đủ điều kiện vào truyền thừa.');
   }
-  // Chơi một mình: tự ghi bước nhiệm vụ. Trận đánh lại chỉ rơi đồ khi có tài khoản.
+  // Chơi một mình: chỉ ghi phần truyện. Đồ rơi và cảm ngộ cần có tài khoản.
   function localStory(scene,won=false){
-    const refusal=storyRefusal(player,scene);
+    const refusal=storyRefusal(player,scene,won?undefined:Date.now());
     if(refusal) return fail(refusal);
-    return won && storyScenes[scene].event?{ok:true,...winStory(player,scene)}:{ok:true};
+    return won?{ok:true,first:winStory(player,scene)}:{ok:true};
   }
-  function applyStory({ok,chapter,stones,materials,revision,loot}){
+  function applyStory({ok,chapter,study,revision,loot}){
     if(!ok) return;
     if(online && chapter){
-      (player.journeys??={})[chapterOneKey]=chapter;
-      player.currency.linhThach=stones;
-      Object.assign(player.cultivation.initiation.alchemy.materials,materials);
+      const journeys=player.journeys??={};
+      journeys[chapterOneKey]=chapter;
+      if(study) journeys[comprehensionJourney]=study;
       accounts.acceptTower(revision);
     } else if(!online) saveGuest();
     if(loot?.gifts.length) found.push(loot);
@@ -139,7 +143,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       }});
     });
   }
-  // Cảnh riêng của cốt truyện: cùng phòng và cùng đường truyền với tháp, chỉ khác luật và hình.
+  // Trận riêng của một cơ duyên: cùng phòng và cùng đường truyền với tháp, chỉ khác luật và hình.
   async function startStory(scene){
     const spec=storyScenes[scene];
     if(run && !run.settled) return fail('Đang khiêu chiến.');
@@ -159,7 +163,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
         onFinish(won,ms,reason){ finishStory(won,ms,won?localStory(scene,true):fail(reason)); }};
       // Cảnh đấu tay đôi với kiếm tu dùng phiên đấu bóng, các cảnh khác dùng phiên cốt truyện.
-      const session=spec.foe?createShadowSession(copy,{...setup,rank:1,heart:true,force:spec.foe.force(copy),vigor:spec.foe.vigor(copy),foe:ledgerFoe(spec)})
+      const session=spec.foe?createShadowSession(copy,{...setup,rank:1,heart:true,force:spec.foe.force(copy),vigor:spec.foe.vigor(copy),foe:duelGuise(spec,art)})
         :createStorySession(copy,{...setup,scene,art});
       if(snapshot) session.accept(snapshot);
       run?.session.dispose();
@@ -185,7 +189,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     const passed=won && data.ok;
     run.session.finish(passed,()=>{
       run.settled=true;
-      showStory(scene,{won:passed,ms,reason:data.message,loot:data.loot});
+      showStory(scene,{won:passed,ms,reason:data.message,loot:data.loot,first:data.first,insight:data.insight});
     });
   }
   function showStory(scene,outcome){

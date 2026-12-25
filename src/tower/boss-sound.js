@@ -5,6 +5,7 @@ import {loadBank,playCombatCue,unlockCombatAudio} from '../effects/combat-sound.
 // Tuned bamboo knocks and breathy fifths. Pitch and interval distinguish
 // attacks; all notes run on the audio clock rather than the frame rate.
 const calls={
+  coil:[196,130],lunge:[370,165],jet:[587,880],tide:[262,523],fist:[110,65],shard:[880,1320],halo:[523,988],charge:[165,330],
   rush:[196,392],bite:[370,165],spit:[587,880],venom:[659,440],
   quake:[110,55],claw:[196,146],leap:[247,494],rock:[196,98],
   root:[330,392],vine:[392,247],mend:[440,659],briar:[523,261],
@@ -14,7 +15,8 @@ const calls={
   haven:[659,1318],thicket:[494,185],sweep:[294,415],plank:[523,392],lure:[392,587]
 };
 // Tiếng thật đi kèm nốt báo chiêu: loài nào ra đòn nào thì nghe đúng đòn đó.
-const strikes={quake:'boss-slam',ram:'boss-slam',tremor:'boss-slam',leap:'boss-slam',rock:'boss-slam',root:'boss-slam',claw:'boss-swipe',bite:'boss-swipe',
+const strikes={coil:'boss-slam',lunge:'boss-swipe',jet:'boss-water',tide:'boss-water',fist:'boss-slam',shard:'boss-ice',halo:'boss-ice',charge:'boss-slam',
+  quake:'boss-slam',ram:'boss-slam',tremor:'boss-slam',leap:'boss-slam',rock:'boss-slam',root:'boss-slam',claw:'boss-swipe',bite:'boss-swipe',
   rake:'boss-swipe',rush:'boss-swipe',sweep:'boss-swipe',snare:'boss-slam',spit:'boss-poison',venom:'boss-poison',frost:'boss-ice',gust:'boss-water',veil:'boss-water',bloom:'boss-fire'};
 
 export function createTowerAudio() {

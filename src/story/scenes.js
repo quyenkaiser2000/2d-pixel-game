@@ -1,8 +1,8 @@
-import {alchemyMaterials} from '../characters/alchemy.js';
-import {actTwoGifts, actTwoRewards} from '../quests/act-two.js';
-import {chapterDone, chapterOneView, recordChapterOne} from '../quests/chapter-one.js';
+import {lootSources} from '../characters/loot-catalog.js';
+import {swordsmanSpot} from '../maps/vong-trieu/layout.js';
 import {brokenPost, patrolSpot, vineGate} from '../maps/lien-vu/story-layout.js';
 import {guides} from '../maps/tong-mon/layout.js';
+import {canRoam, metEncounter, moonHours, moonRisen, recordEncounter} from '../quests/encounters.js';
 import {createTowerDuel} from '../tower/duel.js';
 import {createShadowMirror, createShadowTrial} from '../tower/shadow.js';
 import {createVineBattle, vineIntro} from './vine-battle.js';
@@ -10,29 +10,42 @@ import {canWalk, heroStart, speedAt, stageHeight, stageWidth} from './vine-stage
 import {createWolfBattle, patrolBox, pickWolf, wolfWorld} from './wolf-stage.js';
 import {createEscortBattle, escortWorld} from './escort-stage.js';
 import {createWindBattle, windWorld} from './wind-stage.js';
-import {pickBeast} from './pick.js';
+import {createSerpentBattle, serpentGate, serpentWorld} from './serpent-stage.js';
+import {createMoonBattle, moonGate, moonWorld} from './moon-stage.js';
+import {pickBeast, pickLord} from './pick.js';
 
-/* Cảnh riêng của cốt truyện. Mỗi lần vào là một phòng tách khỏi bản đồ chung, máy chủ giữ luật và ghi kết quả.
-   Vào được khi: step là bước chính tuyến đang làm, after là việc đã xong. place: đứng gần đây mới vào được.
-   Thắng thì ghi bước event, hoặc rơi đồ theo nguồn loot. art: bộ hình của cảnh. seconds: thời hạn, back: tên nơi trở ra.
-   stage: sân và luật của trận. foe: thay cho stage khi đối thủ là một kiếm tu mang hình bóng người chơi.
-   ending: số giây diễn nốt khi thắng. texts: lời trên bảng kết quả, farewell: lời cuối khi thắng.
+/* Cơ duyên: trận riêng ở một nơi có thật trên bản đồ, máy chủ giữ luật và ghi kết quả. Ai cũng vào được, tự lượng sức.
+   place: đứng gần đây mới vào được. need: phải gặp chuyện này trước. once: chỉ xảy ra một lần. night: chỉ lúc trăng lên.
+   flag: dấu ghi ở lần thắng đầu, texts.story và keepsake là phần truyện lộ ra lúc đó.
+   loot: nguồn đồ rơi, insight: phần trăm cảm ngộ võ kỹ, cả hai chỉ tính trong 2 lượt đồ mỗi ngày.
+   meet: lời gặp trên bản đồ, might là khí tức để người chơi tự lượng sức, again là lời gặp từ lần sau.
+   art: bộ hình của cảnh. seconds: thời hạn, back: tên nơi trở ra. stage: sân và luật của trận.
+   foe: thay cho stage khi đối thủ là một kiếm tu mang hình bóng người chơi.
+   ending: số giây diễn nốt khi thắng. farewell: lời cuối ở lần thắng đầu.
    limitText, lostText, fallText: lý do thua khi hết giờ, khi người chơi gục, khi người đi cùng gục. */
-const lake = 'lien-vu', sect = 'tong-mon', forest = 'rung-tuyet';
+const lake = 'lien-vu', sect = 'tong-mon', forest = 'rung-tuyet', town = 'vong-trieu';
 const vineWorld = {mapWidth:stageWidth, mapHeight:stageHeight, title:'Bãi rễ Liên Vụ', spawn:heroStart, canWalk, movementSpeedAt:speedAt};
 const pickVine = (enemy, x, y) => enemy.kind === 'vine'
   ? ((x - enemy.x) / 60) ** 2 + ((y - enemy.y + 58) / 70) ** 2 <= 1
   : ((x - enemy.x) / 22) ** 2 + ((y - enemy.y + 20) / 30) ** 2 <= 1;
-const vineStage = (seconds, intro, rescue) => ({weakened}) => ({world:vineWorld, seconds, intro, pick:pickVine,
-  battle:({onDamage}) => createVineBattle({onDamage, rescue, weakened})});
+const vineStage = (seconds, intro, rescue) => () => ({world:vineWorld, seconds, intro, pick:pickVine,
+  battle:({onDamage}) => createVineBattle({onDamage, rescue})});
+const patrol = {speaker:'Mạc Tầm', role:'Đệ tử tuần tra', portrait:'patrol'};
 const beside = id => { const {x, y} = guides.find(guide => guide.id === id); return {map:sect, x, y}; };
 // Kiếm tu ấn giả mượn dáng người đối diện, nhưng sức chỉ tới mức Luyện Khí: người đã lên cao bị nó đánh nhẹ hơn.
 const sealForce = player => .4 * Math.min(1, 420 / player.stats.maxHp);
 const sealVigor = player => 2.2 * Math.min(1, 620 / player.stats.maxHp) ** .5;
+// Tạ Hành ép tu vi xuống ngang người đối diện nên trận này lúc nào cũng cân sức.
+const duelForce = () => .42;
+const duelVigor = () => 2.4;
 
 export const storyScenes = Object.freeze({
   'wolf-king':{title:'Gốc tùng bên suối', label:'Tuyết Lang Vương', art:'wolf', seconds:240, ending:3,
-    step:'snow-token', event:'token', place:{map:forest, ...patrolBox}, back:'Rừng Tuyết',
+    flag:'token', loot:'tuyet-lang-vuong',
+    meet:{speaker:'Tuyết Lang Vương', role:'Gốc tùng bên suối', might:'Luyện Khí tầng 4–5', action:'Rút kiếm',
+      text:'Tuyết quanh gốc tùng bị giẫm nát, lông trắng vương trên dây báo của một đội tuần. Con sói đầu đàn nằm đè lên chỗ đất mới đắp, thấy bạn thì đứng dậy.',
+      again:'Lang Vương đã quay lại gốc tùng cũ. Nó nhận ra mùi kiếm của bạn, lông gáy dựng lên.'},
+    place:{map:forest, ...patrolBox}, back:'Rừng Tuyết',
     entering:'Đang tiến vào gốc tùng của Lang Vương…', leaving:'Đang trở ra Rừng Tuyết…',
     limitText:'Gió tuyết nổi lên, phải lui ra rồi vào lại.', lostText:'Bạn kiệt sức dưới gốc tùng. Lang Vương vẫn nằm giữ chỗ cũ.',
     farewell:'Dưới lớp tuyết sói nằm là một chiếc hộp gỗ bọc da của đội tuần.',
@@ -40,8 +53,11 @@ export const storyScenes = Object.freeze({
       story:'Trong hộp có nửa tấm lệnh bài khuyết góc trên, phủ kín hàn khí của Lang Vương, và mảnh giấy còn ướt: “Đừng tin con dấu trong sổ trực. Hỏi Kỷ Tàng.”',
       leaveNote:'Chưa lấy được hộp tuần tra. Vào lại lúc nào cũng được, không mất gì.'},
     stage:() => ({world:wolfWorld, seconds:240, intro:1.4, pick:pickWolf, battle:createWolfBattle})},
-  rescue:{title:'Bãi rễ Liên Vụ', label:'Cứu Mạc Tầm', art:'vine', rescue:true, seconds:300, ending:3.4,
-    step:'lake-rescue', event:'rescue', place:{map:lake, ...brokenPost}, back:'Liên Vụ Đàm',
+  rescue:{title:'Bãi rễ Liên Vụ', label:'Thanh Đằng Yêu Tướng', art:'vine', rescue:true, seconds:300, ending:3.4,
+    flag:'rescue', once:true, loot:'thanh-dang-yeu-tuong',
+    meet:{...patrol, role:'Người bị rễ giữ chân', might:'Luyện Khí tầng 5–6', action:'Lội vào bãi rễ',
+      text:'Ai ngoài đó? Đừng bước tới, rễ dưới nước đang giữ chân ta. Con Thanh Đằng này sống nhờ nước đầm, rút then cửa lạch cho cạn nước là nó choáng. Không đủ sức thì đi đi, ta còn cầm cự được.'},
+    place:{map:lake, ...brokenPost}, back:'Liên Vụ Đàm',
     entering:'Đang lội vào bãi rễ…', leaving:'Đang trở ra Liên Vụ Đàm…',
     limitText:'Nước đầm dâng cao, phải lui ra rồi vào lại.', lostText:'Bạn kiệt sức giữa bãi rễ. Mạc Tầm vẫn còn cầm cự được.',
     farewell:'Mạc Tầm: Rễ lỏng ra rồi… Đỡ ta một tay, ống tre vẫn còn trên cọc.',
@@ -49,14 +65,20 @@ export const storyScenes = Object.freeze({
       story:'Trong ống tre buộc trên cọc lũ là nửa con dấu cũ, vân khuyết còn nguyên góc. Mạc Tầm giấu nó ở đây trước khi rễ siết chân.',
       leaveNote:'Chưa cứu được Mạc Tầm. Vào lại lúc nào cũng được, không mất gì.'},
     stage:vineStage(300, vineIntro, true)},
-  hunt:{title:'Bãi rễ Liên Vụ', label:'Đánh lại Thanh Đằng', art:'vine', rescue:false, seconds:240, ending:2.4,
-    after:'rescue', loot:'thanh-dang-yeu-tuong', place:{map:lake, ...vineGate}, back:'Liên Vụ Đàm',
+  hunt:{title:'Bãi rễ Liên Vụ', label:'Thanh Đằng Yêu Tướng', art:'vine', rescue:false, seconds:240, ending:2.4,
+    need:'rescue', loot:'thanh-dang-yeu-tuong',
+    meet:{speaker:'Bãi rễ Liên Vụ', role:'Ổ của Thanh Đằng Yêu Tướng', might:'Luyện Khí tầng 5–6', action:'Lội vào bãi rễ',
+      text:'Rễ đã mọc lại quanh ổ. Lần này không có ai bị giữ, chỉ có bạn và nó.'},
+    place:{map:lake, ...vineGate}, back:'Liên Vụ Đàm',
     entering:'Đang lội vào bãi rễ…', leaving:'Đang trở ra Liên Vụ Đàm…',
     limitText:'Đã hết 4 phút, Thanh Đằng lặn về ổ.', lostText:'Bạn kiệt sức giữa bãi rễ.',
     texts:{won:'Đã hạ Thanh Đằng Yêu Tướng', lost:'Thanh Đằng vẫn trấn bãi rễ', leaveNote:'Rời bây giờ thì trận này không tính.'},
     stage:vineStage(240, 1.2, false)},
   escort:{title:'Bến vắng Liên Vụ', label:'Hộ tống Mạc Tầm', art:'escort', seconds:300, ending:2.6,
-    step:'lake-escort', event:'escort', place:{map:lake, ...patrolSpot}, back:'Liên Vụ Đàm',
+    flag:'escort', need:'rescue', once:true, loot:'mac-tam', insight:50,
+    meet:{...patrol, might:'Luyện Khí tầng 6', action:'Dìu Mạc Tầm đi',
+      text:'Ta đi được rồi, chỉ là còn chậm. Bến vắng phía tây gần đường về nhất, nhưng yêu thú trong đầm đã đánh hơi thấy máu, chắc sẽ chặn ba đợt. Ngươi đi cùng ta một đoạn thì ta truyền lại vài đường kiếm của đội tuần.'},
+    place:{map:lake, ...patrolSpot}, back:'Liên Vụ Đàm',
     entering:'Đang dìu Mạc Tầm qua bến…', leaving:'Đang trở ra Liên Vụ Đàm…',
     limitText:'Trời tối hẳn, phải lui về cọc lũ rồi đi lại.', lostText:'Bạn kiệt sức giữa bến. Mạc Tầm kéo được bạn về lại cọc lũ.',
     fallText:'Mạc Tầm trúng đòn quá nặng, phải lui về cọc lũ nghỉ lấy sức.',
@@ -66,7 +88,11 @@ export const storyScenes = Object.freeze({
       leaveNote:'Mạc Tầm sẽ quay lại nghỉ bên cọc lũ. Vào lại lúc nào cũng được, không mất gì.'},
     stage:() => ({world:escortWorld, seconds:300, intro:1.2, pick:pickBeast, battle:createEscortBattle})},
   ledger:{title:'Mực cảnh sổ trực', label:'Kiếm tu ấn giả', art:'ledger', seconds:180, ending:1.5,
-    step:'sect-ledger', event:'ledger', place:beside('librarian'), back:'Tàng Vân Các',
+    flag:'ledger', loot:'kiem-tu-an-gia', insight:35,
+    meet:{speaker:'Thủ các Kỷ Tàng', role:'Tàng Vân Các', portrait:'librarian', might:'Luyện Khí tầng 6', action:'Bước vào mực cảnh',
+      text:'Trong sổ trực có một trang bị cạo, đêm nào mực cũng chảy ngược, con dấu đứng dậy thành một kiếm tu giữ dòng chữ ấy. Nó nhìn ai thì học kiếm của người đó. Muốn soi lại kiếm lộ của mình thì cứ vào.',
+      again:'Mực lại đọng trên trang cũ. Nó vẫn học theo kiếm của ngươi, vào soi thêm lần nữa cũng tốt.'},
+    place:beside('librarian'), back:'Tàng Vân Các',
     entering:'Mực trong sổ trực loang ra, kéo bạn vào…', leaving:'Đang trở ra Tàng Vân Các…',
     limitText:'Mực đã khô, trang sổ đẩy bạn ra ngoài.', lostText:'Kiếm tu ấn giả đã thắng, trang sổ đẩy bạn ra ngoài.',
     texts:{won:'Ấn giả đã tan', lost:'Ấn giả vẫn còn trong sổ', keepsake:'Bản Sao Sổ Lệnh', icon:'ledger',
@@ -74,40 +100,89 @@ export const storyScenes = Object.freeze({
       leaveNote:'Ấn giả vẫn còn trong sổ. Vào lại lúc nào cũng được, không mất gì.'},
     foe:{name:'Kiếm tu ấn giả', force:sealForce, vigor:sealVigor}},
   wind:{title:'Hàn khí Trấn Uyên', label:'Trụ giữa hàn khí', art:'wind', seconds:270, ending:2.4,
-    step:'sect-wind', event:'wind', place:beside('warden'), back:'Trấn Uyên',
+    flag:'wind', loot:'han-khi-tran-uyen', insight:20,
+    meet:{speaker:'Hộ pháp Yến Thạch', role:'Trấn Uyên', portrait:'warden', might:'Luyện Khí tầng 6–7', action:'Bước qua ấn môn',
+      text:'Sau ấn môn là hàn khí dưới Trấn Uyên. Có người vào để rèn kinh mạch, có người vào rồi phải khiêng ra. Ta hé cửa cho ngươi đúng năm đợt hàn linh, vào hay không tùy ngươi.',
+      again:'Muốn vào chịu lạnh nữa à? Vẫn năm đợt như trước.'},
+    place:beside('warden'), back:'Trấn Uyên',
     entering:'Yến Thạch đang hé ấn môn…', leaving:'Đang trở ra Trấn Uyên…',
     limitText:'Ấn môn phải khép lại, lần này chưa trụ hết.', lostText:'Hàn khí ngấm vào kinh mạch, Yến Thạch đã kéo bạn ra.',
     farewell:'Yến Thạch: Kinh mạch đã chịu được lạnh. Từ nay ngươi vào sâu trong tuyết không cần ai dìu.',
-    texts:{won:'Đã trụ qua hàn khí', lost:'Kinh mạch chưa chịu nổi', keepsake:'Hàn khí nhập mạch', icon:'frost',
+    texts:{won:'Đã trụ qua hàn khí', lost:'Kinh mạch chưa chịu nổi', keepsake:'Băng ấn Trấn Uyên', icon:'frost',
       story:'Năm đợt hàn linh đã tan. Khí lạnh đi một vòng kinh mạch rồi lắng xuống đan điền, hơi thở không còn đứt quãng.',
       leaveNote:'Chưa trụ hết năm đợt. Vào lại lúc nào cũng được, không mất gì.'},
-    stage:() => ({world:windWorld, seconds:270, intro:1.2, pick:pickBeast, battle:createWindBattle})}
+    stage:() => ({world:windWorld, seconds:270, intro:1.2, pick:pickBeast, battle:createWindBattle})},
+  'ta-hanh':{title:'Mặt đập Vọng Triều', label:'Luận kiếm Tạ Hành', art:'dyke', seconds:180, ending:1.5,
+    flag:'ta-hanh', loot:'ta-hanh', insight:45,
+    meet:{speaker:'Tạ Hành', role:'Người canh Lầu Tây', portrait:'ta-hanh', might:'ngang với bạn', action:'Xin luận kiếm',
+      text:'Ngươi nhìn thanh kiếm của ta hơi lâu đấy. Ta chỉ là người canh nước, nhưng tay ngứa cũng nhiều năm rồi. Ta không động thủ với hậu bối, để kiếm ý của ta ép ngang tu vi ngươi, đi vài chiêu xem sao.',
+      again:'Lại tới à? Được, mặt đập còn khô. Kiếm ý của ta vẫn chờ.'},
+    place:{map:town, ...swordsmanSpot}, back:'Trấn Vọng Triều',
+    entering:'Tạ Hành đi trước ra mặt đập…', leaving:'Đang trở về Lầu Canh Tây…',
+    limitText:'Nước lên tới chân đập, Tạ Hành thu kiếm ý về.', lostText:'Kiếm ý dừng cách cổ bạn một tấc. Tạ Hành thu tay.',
+    texts:{won:'Tạ Hành chịu thua một chiêu', lost:'Kiếm ý của Tạ Hành còn đó', keepsake:'Nửa Vân Ấn Chép Tay', icon:'rubbing',
+      story:'Tạ Hành rót trà rồi kể: đêm đập sắp vỡ, ông mở van phụ cứu cả tốp thợ, nước lạnh từ đó chảy ngược về phía Nguyệt Đài. Sợ đội thợ bị tội, ông chép con dấu và cạo một dòng trong sổ trực. “Người trông coi Nguyệt Đài chịu lạnh thay ta tới giờ.”',
+      leaveNote:'Tạ Hành vẫn ở Lầu Canh Tây, lúc nào cũng tới được.'},
+    foe:{name:'Kiếm ý Tạ Hành', force:duelForce, vigor:duelVigor}},
+  'xa-quan':{title:'Cửa van Vọng Triều', label:'Triều Tịch Xà Quân', art:'serpent', seconds:300, ending:3,
+    flag:'xa-quan', loot:'trieu-tich-xa-quan',
+    meet:{speaker:'Cửa van phụ', role:'Đáy sông Vọng Triều', might:'Luyện Khí tầng 8', action:'Bước xuống cửa van',
+      text:'Dưới bậc đá, một cửa van cũ bị kẹt hé. Nước rút từ lâu mà chỗ này vẫn cuộn xoáy, vảy to bằng bàn tay vương trên then sắt. Có thứ gì đó rất dài đang quấn quanh trục van.',
+      again:'Vảy mới lại vương trên then sắt. Xà Quân tìm về mạch nước cũ rồi.'},
+    place:{map:town, ...serpentGate}, back:'lòng sông Vọng Triều',
+    entering:'Nước lạnh kéo bạn qua cửa van…', leaving:'Đang trở lên lòng sông…',
+    limitText:'Nước dâng ngập bệ đá, phải lui lên rồi xuống lại.', lostText:'Bạn kiệt sức, dòng nước đẩy bạn dạt lên bậc đá.',
+    farewell:'Thân rắn tuột khỏi trục van. Cửa van khép lại một nửa, tiếng nước nhỏ dần.',
+    texts:{won:'Đã hạ Triều Tịch Xà Quân', lost:'Xà Quân vẫn giữ cửa van', keepsake:'Then Sắt Cửa Van', icon:'bolt',
+      story:'Mặt trong cửa van khắc tên từng người thợ được cứu đêm đó, dòng cuối chỉ có hai chữ “Tạ Hành”. Van đã khép, nhưng nước lạnh dồn nhiều năm vẫn còn đọng ở đầu kia, dưới chân Nguyệt Đài.',
+      leaveNote:'Xà Quân vẫn quấn quanh trục van. Vào lại lúc nào cũng được, không mất gì.'},
+    stage:() => ({world:serpentWorld, seconds:300, intro:1.4, pick:pickLord, battle:createSerpentBattle})},
+  'tran-linh':{title:'Nguyệt Đài', label:'Hàn Nguyệt Trấn Linh', art:'moon', seconds:360, ending:3.4, night:true,
+    flag:'tran-linh', loot:'han-nguyet-tran-linh', insight:35,
+    meet:{speaker:'Cấm chế Nguyệt Đài', role:'Chỉ hé khi trăng lên', might:'Luyện Khí tầng 9 tới Viên Mãn', action:'Bước vào cấm chế',
+      text:'Trăng vừa chạm mái lầu thì mặt đá nứt ra một khe sáng. Bên trong lạnh hơn cả Rừng Tuyết, có tiếng bước chân rất nặng đi vòng quanh ba trụ ấn, vòng này sang vòng khác.',
+      again:'Khe sáng lại mở. Trấn Linh vẫn đi vòng quanh ba trụ, bước chân đã nhẹ hơn trước.',
+      closed:'Ban ngày mặt đá kín như chưa từng có khe nứt. Cấm chế chỉ hé khi trăng lên, từ '+moonHours.from+' giờ tới '+moonHours.to+' giờ sáng.'},
+    place:{map:sect, ...moonGate}, back:'Nguyệt Đài',
+    entering:'Khe sáng khép lại sau lưng bạn…', leaving:'Đang trở ra dưới trăng…',
+    limitText:'Trăng khuất sau mây, cấm chế đẩy bạn ra ngoài.', lostText:'Hàn khí quật ngã bạn, cấm chế đẩy bạn ra ngoài.',
+    farewell:'Hàn Nguyệt Trấn Linh: Ấm rồi… Hóa ra trăng đêm nay… sáng như vậy…',
+    texts:{won:'Trấn Linh đã tan băng', lost:'Trấn Linh vẫn giữ ba trụ', keepsake:'Mảnh Nguyệt Ấn', icon:'moon-seal',
+      story:'Lớp băng rơi khỏi mặt Trấn Linh. Nó đứng giữ ba trụ ấn suốt những năm nước lạnh chảy ngược, đông cứng mà không rời một bước. Trước khi ngồi xuống nghỉ, nó đặt vào tay bạn mảnh ấn mang đúng vân khuyết trong sổ trực.',
+      leaveNote:'Trấn Linh vẫn đi vòng quanh ba trụ. Vào lại lúc trăng còn trên trời.'},
+    stage:() => ({world:moonWorld, seconds:360, intro:1.6, pick:pickLord, battle:createMoonBattle})}
 });
 
-// Vì sao chưa vào được cảnh, undefined là vào được.
-export function storyRefusal(player, scene) {
+// Vì sao chưa vào được, undefined là vào được. now: chỉ truyền khi thật sự bước vào, để xét giờ trăng.
+export function storyRefusal(player, scene, now) {
   const spec = Object.hasOwn(storyScenes, scene ?? '') && storyScenes[scene];
-  if (!spec) return 'Không tìm thấy cảnh này.';
-  const view = chapterOneView(player);
-  if (spec.step ? !view.main || view.step !== spec.step : !view.active || !chapterDone(player, spec.after)) return 'Chưa tới lúc vào cảnh này.';
+  if (!spec) return 'Không tìm thấy nơi này.';
+  if (!canRoam(player)) return 'Vào Luyện Khí rồi hãy ra ngoài tìm cơ duyên.';
+  if (spec.once && metEncounter(player, spec.flag)) return 'Chuyện ở đây đã xong rồi.';
+  if (spec.need && !metEncounter(player, spec.need)) return 'Bãi rễ đang giữ một người, hãy tới chỗ cọc gãy trước.';
+  if (spec.night && now !== undefined && !moonRisen(now)) return spec.meet.closed;
+}
+
+// Nội dung bảng gặp gỡ trên bản đồ. enter: vào trận.
+export function encounterTalk(player, scene, enter, now = Date.now()) {
+  const {meet:{speaker, role, portrait, text, again, might, action, closed}, night, flag, once, loot} = storyScenes[scene];
+  if (night && !moonRisen(now)) return {speaker, role, portrait, kind:'talk', text:closed};
+  const gifts = lootSources[loot];
+  const rare = [...gifts.bonus, ...gifts.separate ?? []].map(({gift}) => gift.name);
+  return {speaker, role, portrait, kind:'encounter', text:again && metEncounter(player, flag) ? again : text,
+    objective:`${might[0].toUpperCase() + might.slice(1)}. Trận riêng của bạn, thua không mất gì.`,
+    reward:`${[...new Set(rare)].join(', ')}${storyScenes[scene].insight ? ', cảm ngộ võ kỹ' : ''}.${once ? '' : ' Mỗi ngày 2 lượt đồ.'}`,
+    actionLabel:action, onConfirm:enter};
 }
 
 // Lý do thua để hiện trên bảng kết quả.
 export const storyFailure = ({limitText, lostText, fallText}, hero, {lost}) => !hero.hp ? lostText : lost ? fallText : limitText;
 
-// Thắng cảnh có bước nhiệm vụ: ghi bước, cộng Linh thạch và nguyên liệu như mọi bước chính tuyến.
-export const winStory = (player, scene) => recordChapterOne(player, storyScenes[scene].event);
-
-// Thưởng của bước nhiệm vụ gắn với cảnh, cho bảng kết quả.
-export function storyRewards(scene) {
-  const {event} = storyScenes[scene];
-  if (!event) return [];
-  return [{id:'linh-thach', name:'Linh thạch', amount:actTwoRewards[event]},
-    ...Object.entries(actTwoGifts[event] ?? {}).map(([id, amount]) => ({id:'alchemy:' + id, name:alchemyMaterials[id], amount}))];
-}
+// Thắng: ghi dấu lần đầu. Trả về true khi vừa lộ ra phần truyện của nơi này.
+export const winStory = (player, scene) => recordEncounter(player, storyScenes[scene].flag);
 
 export function createStoryDuel(player, {scene, ...options}) {
   const {foe, stage} = storyScenes[scene];
   if (foe) return (options.send ? createShadowMirror : createShadowTrial)(player, {...options, rank:1, heart:true, force:foe.force(player), vigor:foe.vigor(player)});
-  return createTowerDuel(player, {floor:1, ...options, stage:stage({weakened:chapterDone(player, 'lake-channel')})});
+  return createTowerDuel(player, {floor:1, ...options, stage:stage()});
 }

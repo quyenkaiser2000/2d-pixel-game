@@ -1,5 +1,5 @@
 // Vị trí cảnh vật Hồi II trên Liên Vụ Đàm.
-// Ba cọc báo lũ của đội tuần, mỗi cọc bị một bầy yêu thú chiếm.
+// Ba cọc báo lũ của đội tuần.
 export const floodPosts = [
   {x:1362, y:1650, art:'flood-post-1'}, {x:1262, y:1508, art:'flood-post-2'}, {x:1010, y:1380, art:'flood-post-1'}
 ];
@@ -10,7 +10,7 @@ export const riverRocks = [
 ];
 // Mạc Tầm ngồi nghỉ cạnh cọc sau khi được cứu.
 export const patrolSpot = {x:1512, y:1222};
-// Lối lội vào bãi rễ nằm giữa hai vòm rễ, mọc lên khi các cọc lũ đã dọn xong.
+// Lối lội vào bãi rễ nằm giữa hai vòm rễ.
 export const vineGate = {x:1398, y:1268};
 export const vineArches = [{x:1362, y:1262, kind:0}, {x:1436, y:1270, kind:1}, {x:1402, y:1236, kind:2}];
 // Ổ Thanh Đằng Trùng ở Lạch sen cũ: gốc liễu mục và rễ non quanh đó.

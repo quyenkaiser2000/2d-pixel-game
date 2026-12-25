@@ -2,7 +2,7 @@ import {daoTrial} from './sword-dao.js';
 import {getSkillCatalog} from './skill-catalog.js';
 import {domainSkillId, domainTrial} from './tuyet-hoc.js';
 import {foundationManuals, isFoundationSkill} from './foundation-skills.js';
-import {comprehensionChance, comprehensionEarly, entryProfile, manualProfile, rollComprehension, skillPower, skillQiScale} from './comprehension.js';
+import {comprehensionChance, comprehensionEarly, comprehensionInsight, comprehensionJourney, entryProfile, manualProfile, rollComprehension, skillPower, skillQiScale} from './comprehension.js';
 import {cultivationPoints, pointsLabel} from './skill-grades.js';
 
 export const masteryThresholds = Object.freeze([0, 15, 60, 150, 300]);
@@ -206,6 +206,21 @@ export function availableSwordStudies(player) {
     const study = swordStudy(player, id);
     return study?.canLearn || study?.canComprehend;
   }).map(id => (skills.get(id) ?? swordPassives.find(skill => skill.id === id)).name);
+}
+
+// Cảm ngộ sau một trận luận kiếm hay qua cấm địa: thêm một lần Tâm Đắc cho bí kíp chưa ngộ, gần tầm tu vi nhất.
+// most: cơ duyên chỉ đưa tới mức này, phần còn lại phải tự tham ngộ.
+export const encounterInsight = Object.freeze({most:3, ahead:2});
+export function gainInsight(player, odds, roll = Math.random) {
+  if (roll() * 100 >= odds) return;
+  const points = cultivationPoints(player.tier);
+  const open = swordStudyOrder.filter(id => id !== domainSkillId && !manuals[id].profile.entry && !learnedSword(player, id) &&
+    manuals[id].profile.gate <= points + encounterInsight.ahead && comprehensionInsight(player, id) < encounterInsight.most);
+  if (!open.length) return;
+  const id = open[Math.min(open.length - 1, Math.floor(roll() * open.length))];
+  const state = (player.journeys ??= {})[comprehensionJourney] ??= {insight:{}};
+  state.insight = {...state.insight, [id]:(state.insight?.[id] ?? 0) + 1};
+  return {id, name:(skills.get(id) ?? swordPassives.find(skill => skill.id === id)).name, count:state.insight[id]};
 }
 
 function grantSwordSkill(player, id) {

@@ -12,10 +12,9 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {realmAllows} from '../src/characters/realm.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
-import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordHuntFlag, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
-import {sceneEvents} from '../src/quests/act-two.js';
+import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {encounterFlags} from '../src/quests/encounter-flags.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
-import {handOverPill} from '../src/characters/alchemy.js';
 import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
 import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
@@ -95,8 +94,7 @@ export function guardProgress(saved, incoming, accountId, {swordLocked = false} 
   }
 
   // Nhiệm vụ chương 1: máy chủ chạy lại từng bước mới bằng chính hàm kiểm tra của game; bước không hợp lệ bị bỏ.
-  const replayed = replayChapter(base, player, incoming?.journeys?.[chapterOneKey], notes);
-  let reward = replayed.stones;
+  let reward = replayChapter(base, player, incoming?.journeys?.[chapterOneKey], notes);
   // Học Pháp quyết vận công lần đầu được tặng Linh thạch khởi đầu (chỉ một lần, đã thức tỉnh Linh căn).
   if (!base.cultivation.initiation.learned && player.cultivation.initiation.learned && base.spiritRoots.awakened) reward += starterStones;
   // Linh thạch: chỉ tăng bằng thưởng việc mới hoàn thành.
@@ -140,27 +138,14 @@ export function guardProgress(saved, incoming, accountId, {swordLocked = false} 
   const result = snapshotPlayer(player, location);
   base.journeys[chapterOneKey] = player.journeys[chapterOneKey];
   result.skills = guardSwordBook(base, incoming?.skills, accountId, notes, swordLocked);
-  return {progress:result, notes, gifts:replayed.gifts, handed:replayed.handed};
+  return {progress:result, notes};
 }
 
-// Kho đan phòng chỉ lấy theo bản máy chủ giữ, nên quà nhiệm vụ và viên đan đã giao phải tính sau khi giữ lại kho cũ.
-export function settleChapterStock(progress, {gifts, handed} = {}) {
-  if (!handed?.length && !Object.keys(gifts ?? {}).length) return progress;
-  const {cultivation} = progress, {initiation} = cultivation;
-  const alchemy = {...initiation?.alchemy, materials:{...initiation?.alchemy?.materials}, pills:{...initiation?.alchemy?.pills}, graded:{...initiation?.alchemy?.graded}};
-  for (const [id, count] of Object.entries(gifts ?? {})) alchemy.materials[id] = (alchemy.materials[id] ?? 0) + count;
-  const player = {cultivation:{...cultivation, initiation:{...initiation, alchemy}}};
-  for (const id of handed ?? []) handOverPill(player, id);
-  return {...progress, cultivation:player.cultivation};
-}
-
-export function progressCorrections({progress, notes, gifts, handed}, stored) {
-  const corrected = notes.length ? {currency:{linhThach:progress.currency.linhThach}} : {};
+export function progressCorrections({progress, notes}) {
+  if (!notes.length) return {};
+  const corrected = {currency:{linhThach:progress.currency.linhThach}};
   if (notes.some(note => note.startsWith('bo-chieu:'))) corrected.skills = progress.skills;
-  // Vừa cộng quà nhiệm vụ: trả kho nguyên liệu đã ghi để màn hình khớp với máy chủ.
-  if (stored && Object.keys(gifts ?? {}).length) corrected.materials = stored.cultivation.initiation.alchemy.materials;
-  if (stored && handed?.length) corrected.pills = stored.cultivation.initiation.alchemy.pills;
-  return Object.keys(corrected).length ? {corrected} : {};
+  return {corrected};
 }
 
 function guardSwordBook(base, claim, accountId, notes, swordLocked) {
@@ -241,8 +226,7 @@ function guardSwordBook(base, claim, accountId, notes, swordLocked) {
 }
 
 // Đồ ngoài túi vẫn kiểm theo trạng thái mới (đã cắt), còn cờ và việc chương 1 bắt đầu từ bản đã lưu.
-// Chỉ máy chủ ghi: thưởng Tuyết Lang, rèn áo tập và các cảnh riêng của cốt truyện.
-const serverFlags = new Set(['wolf', 'lesson-craft', ...sceneEvents]);
+const serverFlags = new Set(['wolf', 'lesson-craft', ...encounterFlags]);        // chỉ máy chủ ghi (thưởng Tuyết Lang, rèn áo tập, cơ duyên)
 const legacyFlags = new Set(['stability','pill','first-practice','lesson-target']);
 function replayChapter(base, player, claimed, notes) {
   const saved = restoreChapterOne(base.journeys?.[chapterOneKey]);
@@ -253,15 +237,6 @@ function replayChapter(base, player, claimed, notes) {
   const flags = wanted.flags.filter(flag => !saved.flags.includes(flag));
   const work = wanted.work.filter(key => !saved.work.includes(key));
   const savedAccepted = new Set(saved.work.filter(key => key.startsWith('accepted/')));
-  const gifts = {}, handed = [];
-  // Trình duyệt đã tự trừ đan vừa giao; chỉ tin số đan máy chủ đang giữ. Kho này được thay bằng bản máy chủ khi ghi.
-  player.cultivation.initiation.alchemy = structuredClone(base.cultivation.initiation.alchemy);
-  const finish = event => {
-    const result = recordChapterOne(player, event);
-    if (result.handed) handed.push(result.handed);
-    for (const [id, count] of Object.entries(result.gifts ?? {})) gifts[id] = (gifts[id] ?? 0) + count;
-    return result.changed;
-  };
   let finished = 0;
   for (let progress = true; progress;) {
     progress = false;
@@ -274,11 +249,9 @@ function replayChapter(base, player, claimed, notes) {
       } else if (flag.startsWith('camp/')) {
         const [, id, spawn] = flag.split('/');
         ok = recordChapterCampDefeat(player, id, spawn);
-      } else if (flag.startsWith('hunt/')) {
-        ok = recordHuntFlag(player, flag);
       } else if (isMainEvent(flag)) {
         // Chính tuyến: chỉ nhận đúng bước hiện tại, thưởng Linh thạch tính qua hàm ghi nhận của game.
-        ok = finish(flag);
+        ok = recordChapterOne(player, flag).changed;
       } else if (legacyFlags.has(flag)) { state.flags.push(flag); ok = true; }
       if (ok) { flags.splice(flags.indexOf(flag), 1); progress = true; }
     }
@@ -290,7 +263,7 @@ function replayChapter(base, player, claimed, notes) {
       else if (!finished) {
         // Nhận việc và làm xong trong cùng một lần lưu (trình duyệt lưu mỗi 2,5 giây): nhận hộ rồi mới ghi hoàn thành.
         if (isSectJob(player, id) && !savedAccepted.has('accepted/' + key)) acceptChapterWork(player, id);
-        ok = finish(id) && player.journeys[chapterOneKey].work.includes(key);
+        ok = recordChapterOne(player, id).changed && player.journeys[chapterOneKey].work.includes(key);
         if (ok) finished++;
       }
       if (ok) { work.splice(work.indexOf(key), 1); progress = true; }
@@ -299,7 +272,7 @@ function replayChapter(base, player, claimed, notes) {
   if (flags.length || work.length) notes.push('nhiem-vu:' + [...flags, ...work].join(','));
   const reward = player.currency.linhThach;
   player.currency.linhThach = stones;
-  return {stones:reward, gifts, handed};
+  return reward;
 }
 function isSectJob(player, id) {
   return chapterOneView(player).work.find(job => job.id === id)?.map === 'tong-mon';

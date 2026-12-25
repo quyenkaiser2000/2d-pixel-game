@@ -3,19 +3,18 @@ import test from 'node:test';
 import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {huntCamps} from '../src/maps/regional-hunts.js';
-import {chapterOneKey, chapterOneView, mainPath} from '../src/quests/chapter-one.js';
 import {beastKinds, beastMoves, coldRules, createBeastBattle, markSeconds} from '../src/story/beast-battle.js';
 import {createEscortBattle, escortRules, escortWorld, laneAt} from '../src/story/escort-stage.js';
-import {createStoryDuel, storyFailure, storyRefusal, storyRewards, storyScenes, winStory} from '../src/story/scenes.js';
+import {createStoryDuel, storyFailure, storyScenes} from '../src/story/scenes.js';
+import {createLordBattle, lordThreatHits, surfaceStun} from '../src/story/lord-battle.js';
+import {createMoonBattle, moonMoves, moonPillars, moonWorld} from '../src/story/moon-stage.js';
+import {createSerpentBattle, serpentMoves, serpentWorld} from '../src/story/serpent-stage.js';
 import {createWindBattle, windCenter, windWorld} from '../src/story/wind-stage.js';
 import {createWolfBattle, wolfFoe, wolfWorld} from '../src/story/wolf-stage.js';
 
-function storyPlayer(step, tier = 'luyen-khi-6', work = []) {
-  const at = mainPath.findIndex(entry => entry.step === step);
-  const done = mainPath.slice(0, at).filter(entry => !entry.complete).map(entry => entry.event);
+function storyPlayer(tier = 'luyen-khi-6') {
   return restorePlayer({tier, spiritRoots:{awakened:true, rootIds:['kim', 'moc'], primaryId:'kim'},
-    cultivation:{progress:0, initiation:{learned:true, practiced:true, element:'kim'}},
-    journeys:{'tong-mon':{sealed:true}, [chapterOneKey]:{flags:done, work:['gate-errand/1', ...work]}}}).player;
+    cultivation:{progress:0, initiation:{learned:true, practiced:true, element:'kim'}}}).player;
 }
 const hero = (x, y, extra) => ({x, y, hp:300, jumpHeight:0, ...extra});
 const run = (battle, who, seconds, each) => {
@@ -28,26 +27,6 @@ const clear = battle => { for (const enemy of battle.enemies) battle.hit(enemy.i
 const single = (mobs, options) => createBeastBattle({waves:[{name:'Một đợt', mobs}], attack:40, center:{x:400, y:300},
   bounds:{left:0, right:800, top:0, bottom:600}, ...options});
 
-test('Mỗi cảnh riêng chỉ vào được đúng lúc và thắng thì ghi đúng bước', () => {
-  const next = {'wolf-king':'sect-unseal', rescue:'cultivate-6', escort:'sect-ledger', ledger:'sect-wind', wind:undefined};
-  for (const [id, spec] of Object.entries(storyScenes)) {
-    for (const key of ['title', 'label', 'art', 'back', 'entering', 'leaving', 'limitText', 'lostText']) assert.ok(spec[key], `${id}.${key}`);
-    for (const key of ['won', 'lost', 'leaveNote']) assert.ok(spec.texts[key], `${id}.${key}`);
-    if (!spec.step) continue;
-    const player = storyPlayer(spec.step, id === 'wolf-king' ? 'luyen-khi-4' : id === 'rescue' ? 'luyen-khi-5' : 'luyen-khi-6');
-    assert.equal(storyRefusal(player, id), undefined, id);
-    for (const other of Object.keys(storyScenes)) if (storyScenes[other].step && other !== id) assert.ok(storyRefusal(player, other), `${id} → ${other}`);
-    const stones = player.currency.linhThach;
-    assert.equal(winStory(player, id).changed, true);
-    assert.equal(player.currency.linhThach - stones, storyRewards(id)[0].amount);
-    if (next[id]) assert.equal(chapterOneView(player).step, next[id]);
-    assert.ok(storyRefusal(player, id), id);
-  }
-  assert.ok(storyRefusal(storyPlayer('lake-rescue', 'luyen-khi-5'), 'hunt'));
-  assert.equal(storyRefusal(storyPlayer('lake-escort'), 'hunt'), undefined);
-  assert.ok(storyRefusal(storyPlayer('lake-escort'), 'constructor'));
-});
-
 test('Lý do thua nói đúng chuyện vừa xảy ra', () => {
   const {escort} = storyScenes;
   assert.equal(storyFailure(escort, {hp:0}, {}), escort.lostText);
@@ -56,7 +35,7 @@ test('Lý do thua nói đúng chuyện vừa xảy ra', () => {
 });
 
 test('Sân của các trận riêng: chỗ đứng và chỗ yêu thú trồi lên đều đi được', () => {
-  for (const world of [wolfWorld, escortWorld, windWorld]) assert.ok(world.canWalk(...world.spawn), world.title);
+  for (const world of [wolfWorld, escortWorld, windWorld, serpentWorld, moonWorld]) assert.ok(world.canWalk(...world.spawn), world.title);
   assert.ok(wolfWorld.canWalk(...wolfFoe.at));
   for (let x = 160; x <= 1420; x += 20) assert.ok(escortWorld.canWalk(x, laneAt(x)), `${x}`);
   assert.ok(windWorld.canWalk(windCenter.x, windCenter.y));
@@ -166,7 +145,7 @@ test('Hàn khí: tăng dần, hạ hàn linh thì tan bớt, đầy thì mất k
 });
 
 test('Kiếm tu ấn giả: khí huyết dày hơn chủ nhân, sức đánh nhẹ dần với người đã lên cao', () => {
-  const player = storyPlayer('sect-ledger'), strong = storyPlayer('sect-ledger', 'truc-co-3');
+  const player = storyPlayer(), strong = storyPlayer('truc-co-3');
   const {force, vigor} = storyScenes.ledger.foe;
   assert.ok(force(player) > force(strong));
   assert.ok(force(player) * player.stats.attack < player.stats.attack / 2);
@@ -175,11 +154,6 @@ test('Kiếm tu ấn giả: khí huyết dày hơn chủ nhân, sức đánh nh�
   const [foe] = duel.state().enemies;
   assert.equal(foe.maxHp, Math.round(player.stats.maxHp * vigor(player)));
   assert.equal(duel.state().won, false);
-});
-
-test('Dẹp xong ổ trùng thì Thanh Đằng Yêu Tướng vào trận với ít khí huyết hơn', () => {
-  const boss = work => Math.max(...createStoryDuel(storyPlayer('lake-rescue', 'luyen-khi-5', work), {scene:'rescue', now:0}).state().enemies.map(({maxHp}) => maxHp));
-  assert.ok(boss(['lake-channel/5']) < boss([]));
 });
 
 test('Phù Ảnh không tự lao vào người đi ngang, bị đánh mới đánh lại', () => {
@@ -197,4 +171,69 @@ test('Phù Ảnh không tự lao vào người đi ngang, bị đánh mới đá
   let angry = false;
   for (let i = 0; i < 40 && !angry; i++) { wait(.1); angry = ghost.snapshot(now).phase !== 'idle'; }
   assert.ok(angry);
+});
+
+test('Đại yêu: đòn nào cũng báo trước, ra khỏi dấu thì không trúng', () => {
+  for (const moves of [serpentMoves, moonMoves]) for (const [id, move] of Object.entries(moves)) assert.ok(move.windup >= .8 && move.tip, id);
+  for (const create of [createSerpentBattle, createMoonBattle]) {
+    const hits = [], battle = create({onDamage:raw => { hits.push(raw); return raw; }});
+    const who = hero(480, 420);
+    // Luôn bước tới chỗ không có dấu nào phủ lên.
+    run(battle, who, 60, () => {
+      const danger = point => battle.attacks.some(a => !a.resolved && !a.cancelled && (a.travel ? lordThreatHits({...a, radius:a.radius + 14}, point) : lordThreatHits({...a, radius:a.radius + 8, inner:(a.inner ?? 0) - 8}, point)));
+      if (!danger(who)) return;
+      for (let r = 20; r < 330; r += 20) for (let a = 0; a < 16; a++) {
+        const point = {x:Math.max(150, Math.min(810, who.x + Math.cos(a) * r)), y:Math.max(150, Math.min(520, who.y + Math.sin(a) * r))};
+        if (!danger(point)) return void Object.assign(who, point);
+      }
+    });
+    assert.deepEqual(hits, []);
+    const still = hero(480, 420);
+    run(battle, still, 30, () => !hits.length);
+    assert.ok(hits.length);
+  }
+});
+
+test('Đại yêu: nhảy tránh được đòn quét, vành nguyệt luân thì áp sát là an toàn', () => {
+  const zone = {shape:'ring', tx:0, ty:0, radius:236, inner:84};
+  assert.equal(lordThreatHits(zone, {x:40, y:0}), false);
+  assert.equal(lordThreatHits(zone, {x:150, y:0}), true);
+  assert.equal(lordThreatHits(zone, {x:260, y:0}), false);
+  const hits = [], lord = {id:'thu', name:'Thử', x:0, y:0, hp:1000, attack:10, defense:0, radius:20, speed:0};
+  const battle = createLordBattle({lord, moves:{quet:{shape:'slam', windup:.8, radius:90, power:1, rest:1, low:true}}, phases:[{from:1, moves:['quet']}],
+    bounds:{left:-300, right:300, top:-300, bottom:300}, onDamage:raw => { hits.push(raw); return raw; }});
+  run(battle, hero(30, 0, {jumpHeight:20}), 8);
+  assert.deepEqual(hits, []);
+  run(battle, hero(30, 0), 4);
+  assert.ok(hits.length);
+});
+
+test('Xà Quân: lặn xuống thì phải hạ hết rắn con, trồi lên là choáng; không cú đánh nào nhảy qua pha', () => {
+  const battle = createSerpentBattle({onDamage:() => 0}), [boss] = battle.enemies, who = hero(480, 420);
+  assert.ok(battle.hit(boss.id, 999999) < boss.maxHp);
+  assert.equal(boss.hidden, true);
+  assert.equal(battle.hit(boss.id, 500), 0);
+  const low = boss.hp;
+  run(battle, who, 6);
+  assert.ok(boss.hp > low, 'rắn con nuôi máu');
+  assert.ok(boss.hp <= boss.maxHp * .64);
+  for (const enemy of battle.enemies.slice(1)) battle.hit(enemy.id, 9999);
+  assert.equal(boss.hidden, false);
+  assert.equal(boss.stun, surfaceStun);
+  battle.hit(boss.id, 999999);
+  assert.equal(boss.phase, 3);
+  for (const enemy of battle.enemies.slice(1)) battle.hit(enemy.id, 9999);
+  battle.hit(boss.id, 999999);
+  assert.equal(battle.won, true);
+});
+
+test('Trấn Linh: ba trụ ứng với ba pha, pha sau thêm nguyệt luân và hàn quang', () => {
+  const battle = createMoonBattle({onDamage:() => 0}), [boss] = battle.enemies, who = hero(480, 420), seen = [new Set(), new Set(), new Set()];
+  for (let phase = 1; phase <= moonPillars.length; phase++) {
+    assert.equal(boss.phase, phase);
+    run(battle, who, 40, () => { if (boss.skill) seen[phase - 1].add(boss.skill); });
+    battle.hit(boss.id, 999999);
+  }
+  assert.ok(!seen[0].has('halo') && seen[1].has('halo') && !seen[1].has('frost') && seen[2].has('frost'));
+  assert.equal(battle.won, true);
 });

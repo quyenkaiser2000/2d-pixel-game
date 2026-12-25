@@ -165,7 +165,6 @@ export function createMap(ctx,atlases={}) {
       this.chapterDestination=story.chapterDestination;
       this.chapterWorkProgress=story.chapterWorkProgress;
       this.trackedChapterWork=story.trackedChapterWork;
-      this.dispose=story.dispose;
       return story;
     },
     environment:{

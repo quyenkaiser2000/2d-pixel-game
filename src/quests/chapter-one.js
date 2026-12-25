@@ -4,20 +4,16 @@ import { getEquipmentItem, previewEquipment } from '../characters/equipment.js';
 import { retreatMapId } from '../maps/tieu-vu/layout.js';
 import { armorDefenseLesson, channelRootLesson, forgeLessons, initiationLessons, initiationLessonIds, mapYardLesson, trainingForgeRecipe } from './initiation-lessons.js';
 import { grantSpiritStones } from '../characters/currency.js';
-import { alchemyMaterials, brewOdds, getPillRecipe, handOverPill, pillCount } from '../characters/alchemy.js';
+import { alchemyMaterials, brewOdds, pillCount } from '../characters/alchemy.js';
 import { canPracticeBar, cultivationRootProgress, practiceAdvancePlan } from '../characters/intro-cultivation.js';
 import { getSpiritRoot } from '../characters/spirit-roots.js';
-import { actTwoGifts, actTwoRewards, actTwoSteps, huntTasks } from './act-two.js';
+import { encounterFlags } from './encounter-flags.js';
 
 export const chapterOneKey = 'chuong-1';
 const sect = 'tong-mon';
 const forest = 'rung-tuyet';
-const lake = 'lien-vu';
 const rewards = {drill:2, bridge:5, wolf:8, ice:6, compare:6, camp:7, report:9, breath:8, tablet:10, stability:0, pill:0,
-  'guide-skills':3, 'guide-collection':2, 'guide-hunts':3, 'guide-enhance':3, 'guide-tower':3, 'guide-mounts':3, 'guide-dungeons':4, 'guide-world-boss':4,
-  ...actTwoRewards};
-// Nguyên liệu luyện đan tặng kèm Linh thạch, theo mã bước chính tuyến hoặc mã việc phụ.
-const gifts = actTwoGifts;
+  'guide-skills':3, 'guide-collection':2, 'guide-hunts':3, 'guide-enhance':3, 'guide-tower':3, 'guide-mounts':3, 'guide-dungeons':4, 'guide-world-boss':4};
 // Hồ sơ bắt đầu nhập môn từ bản có hướng dẫn mở dần tính năng. Hồ sơ cũ không có cờ này nên giữ mọi tính năng đang mở.
 export const guidedStartFlag = 'guided-start';
 const jobs = {
@@ -51,14 +47,7 @@ const jobs = {
   'snow-silk': {title:'Kén băng ven đường tuần', map:forest, contact:'Bãi Kén Băng', min:2, icon:'ice', once:true, stones:15,
     objective:'Gỡ kén băng chắn đường tuần ở Bãi Kén Băng.'},
   'snow-bear': {title:'Vết nanh trên Vọng Tuyết Lĩnh', map:forest, contact:'Hang Trư Vương', min:3, icon:'snow', once:true, stones:20,
-    objective:'Kiểm tra vết nanh trước Hang Trư Vương để báo về Tông Môn.'},
-  // Việc phụ Hồi II.
-  'snow-silver': {title:'Hoa bạc bên suối', map:forest, contact:'Khe Hàn Sương', min:4, icon:'herbs', once:true, stones:15,
-    objective:'Hái Ngân Tuyết Hoa ở Khe Hàn Sương về luyện đan.'},
-  'lake-channel': {title:'Lạch sen cũ', map:lake, contact:'Lạch sen cũ', min:5, after:'posts', icon:'ice', once:true, stones:15,
-    objective:'Dẹp ổ Thanh Đằng Trùng ở Lạch sen cũ. Mất ổ trùng nuôi rễ, Thanh Đằng Yêu Tướng sẽ yếu đi.'},
-  'seal-layers': {title:'Hai lớp phù văn', map:forest, contact:'Bãi Phù Tàn', min:6, after:'ledger', icon:'scroll', once:true, stones:18,
-    objective:'Săn Phù Ảnh lọt ra từ ấn giả, thu tàn phù về cho Tàng Vân Các.'}
+    objective:'Kiểm tra vết nanh trước Hang Trư Vương để báo về Tông Môn.'}
 };
 
 // Việc phụ cần hạ quái: spawns là số thứ tự quái ở bãi được tính (bãi chương một luôn đứng đầu).
@@ -72,17 +61,9 @@ const campIds = Object.keys(camps);
 const spawnsOf = id => camps[id].spawns ?? ['1', '2', '3'];
 const campFlag = (id, spawn) => `camp/${id}/${spawn}`;
 const campByEvent = new Map(campIds.map(id => [camps[id].event, id]));
-const huntFlag = (task, species, number) => `hunt/${task}/${species}/${number}`;
-const huntFlags = Object.entries(huntTasks).flatMap(([task, {list}]) =>
-  list.flatMap(({species, count}) => Array.from({length:count}, (_, i) => huntFlag(task, species, i + 1))));
-const validFlags = [...Object.keys(rewards), guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target',
-  ...campIds.flatMap(id => spawnsOf(id).map(spawn => campFlag(id, spawn))), ...huntFlags];
-// Việc của Sơ kỳ làm lại được ở mỗi tầng 1–3. Việc từ tầng 4 trở lên chỉ có một lần, ghi theo tầng mở việc.
-const earlyLevels = 3;
-const jobLevel = (player, id) => jobs[id].min > earlyLevels ? jobs[id].min : levelOf(player);
-const workKey = (player, id) => `${id}/${jobLevel(player, id)}`;
+const validFlags = [...Object.keys(rewards), ...encounterFlags, guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => spawnsOf(id).map(spawn => campFlag(id, spawn)))];
 const validWork = Object.entries(jobs).flatMap(([id, {min}]) =>
-  (min > earlyLevels ? [min] : [1, 2, 3].filter(level => level >= min)).map(level => `${id}/${level}`));
+  [1, 2, 3].filter(level => level >= min).map(level => `${id}/${level}`));
 const acceptedKey = work => `accepted/${work}`;
 const validWorkRecords = [...validWork, ...validWork.map(acceptedKey)];
 // Chuyến săn đầu tiên ở bãi mới thưởng cố định, việc lặp lại theo tầng.
@@ -120,9 +101,9 @@ const tasks = [
   {step:'sect-breath', event:'breath', title:'Một vòng qua mạch tuyết', map:sect,
     objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh.',
     done:'Yến Thạch chỉ cách giữ khí tức ổn định. Hãy hỏi Thủ các về dấu khuyết trong sổ đội tuần.'},
-  {step:'sect-tablet', event:'tablet', title:'Nét khuyết trong sổ tuần', map:sect,
+  {step:'sect-tablet', event:'tablet', title:'Lệnh bài dưới tuyết', map:sect,
     objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các để nhận đầu mối.',
-    done:'Kỷ Tàng chỉ nét khuyết trong sổ đội tuần. Mạc Tầm đã đi dọc suối Rừng Tuyết để tìm nửa lệnh bài.'}
+    done:'Kỷ Tàng chỉ nét khuyết trong sổ đội tuần. Đã nhận đầu mối Lệnh bài dưới tuyết.'}
 ];
 tasks.push(
   {step:'sect-stability',event:'stability',title:'Ổn định căn cơ',map:sect,
@@ -182,19 +163,6 @@ export function cultivationGuide(player, level) {
     control:'#hud-shortcuts [data-hud-page="alchemy"]', page:'alchemy'};
 }
 
-// Bước cần một viên đan nhiệm vụ: còn thiếu nguyên liệu gì, luyện ở đâu, có đan rồi thì mang cho ai.
-function unsealGuide(player) {
-  const {pill, objective} = actTwoSteps.unseal;
-  if (pillCount(player, pill) > 0) return {objective};
-  const item = getPillRecipe(pill), {materials} = player.cultivation.initiation.alchemy;
-  const lacking = Object.entries(item.costs).filter(([id, need]) => (materials[id] ?? 0) < need);
-  const brew = {control:'#hud-shortcuts [data-hud-page="alchemy"]', page:'alchemy'};
-  const seal = `Hàn khí của Lang Vương phong kín Lệnh Bài, phải có ${item.name} mới mở được.`;
-  if (!lacking.length) return {...brew, objective:`${seal} Đã đủ nguyên liệu: mở Đan Phòng luyện ${item.name}, tỷ lệ thành ${Math.round(brewOdds(player, pill).success * 100)}%.`};
-  const shopping = lacking.map(([id, need]) => `${alchemyMaterials[id]} ${materials[id] ?? 0}/${need}: ${materialSources[id]}`).join('. ');
-  return {...brew, objective:`${seal} Còn thiếu ${shopping}.`};
-}
-
 // Chính tuyến sau nhập môn. Mỗi bước tự ghi điều kiện, không suy ra từ vị trí trong danh sách.
 // `unlocks`: tính năng mở khi bước này trở thành bước hiện tại, để người chơi dùng được ngay lúc được dạy.
 // `control`: nút cần bấm ở bước "mở bảng"; bấm đúng nút là hoàn thành bước.
@@ -238,17 +206,7 @@ export const mainPath = Object.freeze([
   storyTask('sect-breath', {objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh. Từ Luyện Khí 1 có thể dùng Mảnh Linh căn để thức tỉnh thêm Linh căn trong bảng Linh căn.',
     unlocks:['root-unlock']}),
   reachLevel(4),
-  storyTask('sect-tablet', {objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các, hỏi về nét khuyết Mạc Tầm để lại ở trạm tuần.'}),
-  // Hồi II · Sổ trực bị cạo. Hồ sơ đã xong bước trên tự nối tiếp từ đây.
-  actTwoSteps.token,
-  {...actTwoSteps.unseal, describe:unsealGuide},
-  reachLevel(5),
-  actTwoSteps.posts,
-  actTwoSteps.rescue,
-  reachLevel(6),
-  actTwoSteps.escort,
-  actTwoSteps.ledger,
-  actTwoSteps.wind
+  storyTask('sect-tablet', {objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các để nhận đầu mối Lệnh bài dưới tuyết.'})
 ]);
 const mainEvents = new Set(mainPath.filter(step => !step.complete).map(step => step.event));
 export const isMainEvent = event => mainEvents.has(event);
@@ -265,7 +223,7 @@ const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-ret
 const retreatPracticeLesson = {step:'lesson-retreat-practice', title:'Tiến lên Luyện Khí tầng 1', map:retreatMapId,
   objective:'Xuống vùng nước Linh Trì rồi bấm Dùng Nhập Môn Đan trong bảng Tu Vi để lên Luyện Khí tầng 1.'};
 const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objective:'Hoàn thành thử luyện nhập môn tại Tông Môn.'};
-const end = {step:'complete', title:'Đã làm hết chính tuyến hiện có', map:sect, objective:'Nửa ấn thật đã về Tàng Vân Các, nhưng kẻ cạo sổ vẫn còn trong tông. Trong lúc chờ manh mối mới, chọn hoạt động trong Nhật ký và tiếp tục tu luyện.'};
+const end = {step:'complete', title:'Đã hoàn thành Luyện Khí Sơ kỳ', map:sect, objective:'Từ đây đường tu là của bạn, không ai giao việc nữa. Tĩnh tu, luyện đan, hoặc ra ngoài tìm cơ duyên: đại yêu, cấm địa và cao nhân ẩn thân ở khắp nơi, tự lượng sức mà vào.'};
 const stageIcons = {
   awakening:'awakening', 'learn-qi':'scroll', 'lesson-gather-herb':'herbs', 'lesson-brew-pill':'herbs', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
   'snow-patrol':'snow', 'snow-ice':'ice', 'sect-compare':'herbs',
@@ -395,57 +353,7 @@ export function chapterCampProgress(player, event) {
   return {id, name, area, count, target, ready:count === target};
 }
 
-// Tiến độ chuyến săn của một bước chính tuyến hoặc việc phụ. current: bầy đang phải hạ, done: loài đã hạ xong.
-export function chapterHunt(player, task) {
-  const spec = Object.hasOwn(huntTasks, task ?? '') && huntTasks[task];
-  if (!spec) return;
-  const {flags} = chapterState(player);
-  const list = spec.list.map(entry => ({...entry, killed:Array.from({length:entry.count}, (_, i) => flags.includes(huntFlag(task, entry.species, i + 1))).filter(Boolean).length}));
-  const current = list.find(({killed, count}) => killed < count);
-  return {auto:Boolean(spec.auto), ready:!current, current, done:list.filter(entry => entry !== current && entry.killed === entry.count).map(({species}) => species),
-    count:list.reduce((sum, {killed}) => sum + killed, 0), target:list.reduce((sum, {count}) => sum + count, 0)};
-}
-
-// Đã xong bước chính tuyến hoặc việc phụ này chưa.
-export function chapterDone(player, id) {
-  const {flags, work} = chapterState(player);
-  return flags.includes(id) || work.some(key => key.startsWith(`${id}/`));
-}
-
-const openTasks = view => view.active ? [...(view.main ? [view.step] : []), ...view.availableWork] : [];
-const eventOf = task => mainPath.find(({step}) => step === task)?.event ?? task;
-
-// Con kế tiếp trong chuyến săn của một nhiệm vụ đang mở. Máy chủ dùng để kiểm lại từng con trong bản lưu.
-export function recordHuntFlag(player, flag) {
-  const [, task] = flag.split('/');
-  const current = openTasks(chapterOneView(player)).includes(task) && chapterHunt(player, task)?.current;
-  if (!current || flag !== huntFlag(task, current.species, current.killed + 1)) return false;
-  ((player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne()).flags.push(flag);
-  return true;
-}
-
-// Hạ một con yêu thú: tính cho mọi nhiệm vụ đang mở có bầy đó. finished: các nhiệm vụ vừa đủ số và tự hoàn thành.
-export function recordChapterHunt(player, species) {
-  const finished = [];
-  let changed = false, message;
-  for (const task of openTasks(chapterOneView(player))) {
-    const current = chapterHunt(player, task)?.current;
-    if (current?.species !== species || !recordHuntFlag(player, huntFlag(task, species, current.killed + 1))) continue;
-    changed = true;
-    if (current.killed + 1 === current.count) message = current.cleared;
-    const {auto, ready} = chapterHunt(player, task);
-    if (auto && ready) finished.push(eventOf(task));
-  }
-  return {changed, finished, message};
-}
-
-function currentObjective(player, {step, event, objective}) {
-  const hunt = chapterHunt(player, step) ?? chapterHunt(player, event);
-  if (hunt && !hunt.ready) {
-    const {name, place, killed, count} = hunt.current;
-    const after = hunt.auto || step ? '' : ` Sau đó ${objective.charAt(0).toLowerCase()}${objective.slice(1)}`;
-    return `Hạ ${name} ${place} · ${killed}/${count}.${after}`;
-  }
+function currentObjective(player, {event, objective}) {
   const camp = chapterCampProgress(player, event);
   if (!camp) return objective;
   if (camp.ready) return `Đã hạ ${camp.name} · ${camp.count}/${camp.target}. ${objective}`;
@@ -478,20 +386,20 @@ export function chapterOneView(player, {journal = false} = {}) {
   const task = tutorial || mainStep || end;
   const availableWork = active && featureUnlocked(player, 'errands') ? Object.keys(jobs).filter(id => {
     const job = jobs[id];
-    if (cultivationLevel(player) < job.min || (job.after && !state.flags.includes(job.after)) || state.work.includes(workKey(player, id))) return false;
+    if (level < job.min || state.work.includes(`${id}/${level}`)) return false;
     return !job.once || !state.work.some(key => key.startsWith(`${id}/`));
   }) : [];
-  const acceptedWork = availableWork.filter(id => state.work.includes(acceptedKey(workKey(player, id))));
+  const acceptedWork = availableWork.filter(id => state.work.includes(acceptedKey(`${id}/${level}`)));
   const objective = task === start && journey?.shownStone ? 'Đến Đá Thử Linh ở quảng trường Thiên Môn Phong. Chạm vào đá để thức tỉnh Linh Căn.' : currentObjective(player, task);
   const guide = mainStep?.describe?.(player) ?? {};
   const view = {step:task.step, title:task.title, objective:guide.objective ?? objective, targetMap:task.map, page:guide.page ?? task.page,
-    control:guide.control ?? task.control, main:Boolean(mainStep), hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], gifts:gifts[task.event], active, tutorial, availableWork, acceptedWork,
+    control:guide.control ?? task.control, main:Boolean(mainStep), hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], active, tutorial, availableWork, acceptedWork,
     work:availableWork.map(id => ({id,...jobs[id],objective:currentObjective(player, {event:id,objective:jobs[id].objective}),
-      accepted:acceptedWork.includes(id),reward:workReward(level, id),gifts:gifts[id]}))
+      accepted:acceptedWork.includes(id),reward:workReward(level, id)}))
   };
   if (!journal) return view;
   const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, ...mainPath].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
-    objective:stage === task ? guide.objective ?? objective : stage.objective,icon:stage.icon ?? stageIcons[stage.step],reward:rewards[stage.event],gifts:gifts[stage.event],
+    objective:stage === task ? guide.objective ?? objective : stage.objective,icon:stage.icon ?? stageIcons[stage.step],reward:rewards[stage.event],
     done:stage === start ? awakened : stage === guidance ? initiation.learned :
       stage === retreatEntranceLesson ? !mortal || completed(stage) : stage === retreatPracticeLesson ? !mortal : stage === intro ? Boolean(journey?.sealed) :
       mainPath.includes(stage) ? !mortal && mainStepDone(player, stage) : completed(stage), current:stage === task}));
@@ -518,7 +426,7 @@ export function acceptChapterWork(player, id) {
   const view = chapterOneView(player);
   if (jobs[id]?.map !== sect || !view.availableWork.includes(id) || view.acceptedWork.includes(id)) return {changed:false};
   const state = player.journeys[chapterOneKey] ??= restoreChapterOne();
-  state.work.push(acceptedKey(workKey(player, id)));
+  state.work.push(acceptedKey(`${id}/${levelOf(player)}`));
   return {changed:true, message:`Đã nhận ${jobs[id].title}.`};
 }
 
@@ -532,29 +440,15 @@ export function recordChapterOne(player, event) {
   if (camp && !camp.ready) {
     return {changed:false, message:`Cần hạ đủ ${camp.name} trước khi kiểm tra dấu vết (${camp.count}/${camp.target}).`};
   }
-  if (chapterHunt(player, event)?.ready === false) return {changed:false, message:currentObjective(player, {event, objective:job.objective})};
   const journeys = player.journeys ??= {};
   const state = journeys[chapterOneKey] ??= restoreChapterOne();
-  const key = workKey(player, event);
+  const key = `${event}/${levelOf(player)}`;
   state.work = state.work.filter(entry => entry !== acceptedKey(key));
   state.work.push(key);
-  return finish(player, job.title, workReward(levelOf(player), event), gifts[event]);
-}
-
-const joinWords = words => words.length > 1 ? `${words.slice(0, -1).join(', ')} và ${words.at(-1)}` : words.join('');
-export function giftText(given) {
-  return Object.entries(given ?? {}).map(([id, count]) => `${count} ${alchemyMaterials[id]}`);
-}
-export const rewardText = ({reward, gifts:given}) =>
-  [...(reward ? [`+${reward} Linh thạch`] : []), ...giftText(given)].join(' · ');
-
-function finish(player, title, stones, given) {
-  const earned = stones && grantSpiritStones(player, stones) ? stones : 0;
-  const {materials} = player.cultivation.initiation.alchemy;
-  for (const [id, count] of Object.entries(given ?? {})) materials[id] = (materials[id] ?? 0) + count;
-  const list = [...(earned ? [`${earned} Linh thạch`] : []), ...giftText(given)];
-  const message = `Đã hoàn thành ${title}.`;
-  return {changed:true, message:list.length ? `${message} Nhận ${joinWords(list)}.` : message, ...(given && {gifts:given})};
+  const amount = workReward(levelOf(player), event);
+  const earned = grantSpiritStones(player, amount) ? amount : 0;
+  const message = `Đã hoàn thành ${job.title}.`;
+  return {changed:true, message:earned ? `${message} Nhận ${earned} Linh thạch.` : message};
 }
 
 function recordMainStep(player, view, event) {
@@ -562,11 +456,11 @@ function recordMainStep(player, view, event) {
   if (!view.main || view.step !== step.step) return {changed:false};
   const state = (player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne();
   if (state.flags.includes(event)) return {changed:false};
-  if (chapterHunt(player, step.step)?.ready === false) return {changed:false, message:currentObjective(player, step)};
-  // Đan nhiệm vụ giao cho người nhận, máy chủ trừ lại đúng viên này trong kho của nó.
-  if (step.pill && !handOverPill(player, step.pill)) return {changed:false, message:`Cần một viên ${getPillRecipe(step.pill).name}.`};
   state.flags.push(event);
-  return {...finish(player, step.title, rewards[event] ?? 0, gifts[event]), ...(step.pill && {handed:step.pill})};
+  const amount = rewards[event] ?? 0;
+  const earned = amount && grantSpiritStones(player, amount) ? amount : 0;
+  const message = `Đã hoàn thành ${step.title}.`;
+  return {changed:true, message:earned ? `${message} Nhận ${earned} Linh thạch.` : message};
 }
 
 // Bước "mở bảng": bấm đúng nút được dạy là hoàn thành.

@@ -1,3 +1,5 @@
+import {moonGate} from '../../story/moon-stage.js';
+import {drawMoonSeal} from './moon-seal.js';
 import {createTransitArray} from './transit-array.js';
 import {graphics} from '../../engine/graphics.js';
 import {drawMountainGateLight,drawMountainLamp} from './gate-art.js';
@@ -739,6 +741,8 @@ export function createMap(ctx,atlases) {
           drawSceneryShadow(item,sky);
         }
       }
+      if(Math.abs(moonGate.x-cx-width/2)<width/2+60 && Math.abs(moonGate.y-cy-height/2)<height/2+60)
+        drawMoonSeal(ctx,moonGate,journey?.moonOpen(),time,effects.reducedEffects.matches);
       effects.drawExposedGround(cx,cy,width,height);
       effects.drawWaterRipples();
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);

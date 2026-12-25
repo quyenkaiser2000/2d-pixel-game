@@ -13,8 +13,6 @@ export const vineMoves = Object.freeze({
 export const holdSeconds = 2.2, rootSeconds = 6, plankCount = 4;
 // Cửa lạch: rút hết then thì nước đổ dọc lòng lạch, cuốn sạch rễ và làm Thanh Đằng choáng. Then đã rút thì nằm ngoài, bị cắt ngang vẫn rút tiếp được.
 export const sluice = Object.freeze({open:1.2, run:.8, flow:2.6, rest:16, reach:100, stun:4.2, force:.06, lure:66});
-// Dẹp xong ổ yêu trùng ở Lạch sen cũ thì rễ mất nguồn nuôi: Thanh Đằng ít máu và ít thế thủ hơn.
-export const starved = .82;
 export const vineIntro = 2.6;
 const walkSpeed = 66, chaseSpeed = 104, squeezeEvery = .7;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -44,10 +42,9 @@ function fromFlow(points, part, x, y) {
 }
 
 /* rescue: trận cứu người, có Mạc Tầm đứng bên cọc. Không có thì là trận đánh lại để kiếm nguyên liệu.
-   weakened: đã dẹp ổ yêu trùng ở Lạch sen cũ. */
-export function createVineBattle({onDamage, rescue = true, weakened = false} = {}) {
-  const {attack, defense, rootHp, rootDefense} = vineStats;
-  const hp = Math.round(vineStats.hp * (weakened ? starved : 1));
+ */
+export function createVineBattle({onDamage, rescue = true} = {}) {
+  const {hp, attack, defense, rootHp, rootDefense} = vineStats;
   const boss = {id:'thanh-dang', name:'Thanh Đằng Yêu Tướng', kind:'vine', ...bossStart, hp, maxHp:hp, boss:true, defense,
     radius:34, phase:1, facing:1, hidden:false, shield:false, moving:false, lift:0, hurt:0, windup:0, skill:'', side:0, bound:0, ...guardFor(hp)};
   const enemies = [boss], attacks = [], events = [];

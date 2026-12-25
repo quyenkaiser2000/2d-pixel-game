@@ -8,9 +8,11 @@ import {drawNameplate} from '../characters/nameplate.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {drawConvergence} from '../effects/five-elements-fx.js';
 import {drawWade} from './lake-ground.js';
+import {metEncounter} from '../quests/encounters.js';
 import {createStoryDuel, storyFailure, storyScenes} from './scenes.js';
 import {createVineView} from './vine-view.js';
 import {createWolfView} from './wolf-view.js';
+import {createMoonView, createSerpentView} from './lord-view.js';
 import {createEscortView, createWindView} from './beast-view.js';
 
 const noop = () => {};
@@ -21,15 +23,17 @@ const boss = name => asset('story/thanh-dang/' + name);
 const wolf = name => asset('story/tuyet-lang-vuong/' + name);
 const beast = name => new URL(`../../assets/npcs/regional-hunts/${name}.png`, import.meta.url).href;
 const beasts = (...names) => Object.fromEntries(names.map(name => [name, beast(name)]));
+const lords = (...names) => Object.fromEntries(names.map(name => [name, asset('story/' + name)]));
 const files = {
   vine:{storyProps:asset('story/props'), stage:asset('story/bai-re'), macTam:asset('story/mac-tam'),
     dung:boss('dung'), di:boss('di'), troi:boss('troi'), quat:boss('quat'), nga:boss('nga')},
   wolf:{storyProps:asset('story/props'), side:wolf('guardian'), turns:wolf('directions'), stride:wolf('stride'), idle:wolf('idle'), attacks:wolf('attacks'), pack:wolf('pack')},
   escort:{macTam:asset('story/mac-tam'), ...beasts('thuy-tuc-oa', 'vu-lan-ngu', 'thanh-dang-trung', 'trung-chua')},
   wind:{court:asset('tower/bach-vien/san-tuyet'), ...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
-  ledger:{}
+  ledger:{}, dyke:{swordsman:asset('story/ta-hanh')},
+  serpent:lords('xa-quan', 'thuy-am-xa'), moon:lords('tran-linh')
 };
-const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView};
+const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView, serpent:createSerpentView, moon:createMoonView};
 
 export const loadStoryArt = scene => loadAtlases(files[storyScenes[scene].art]);
 
@@ -46,7 +50,7 @@ function between(state, seconds, previous) {
     })};
 }
 
-/* Phiên của một cảnh cốt truyện: giữ nhân vật, số sát thương, lời thoại, nút tương tác và lúc kết thúc.
+/* Phiên của một cơ duyên: giữ nhân vật, số sát thương, lời thoại, nút tương tác và lúc kết thúc.
    Phần vẽ riêng của từng cảnh nằm ở view. */
 export function createStorySession(player, options) {
   const {ctx, atlases, reducedEffects, audio, panel, hud, scene, art, send, onFinish} = options;
@@ -54,7 +58,8 @@ export function createStorySession(player, options) {
   const duel = createStoryDuel(player, options);
   const {hero, combat, effects, buttons, limit} = duel;
   const actor = createSwordsmanRenderer(ctx, atlases, hero, combat, effects);
-  const view = views[spec.art](ctx, {art, storyProps:art.storyProps}, spec);
+  const known = metEncounter(player, spec.flag ?? spec.need);
+  const view = views[spec.art](ctx, {art, storyProps:art.storyProps, known}, spec);
   const {left, top, width:wide, height:tall} = view.bounds;
   const {journeySpeech, interactButton, interactLabel} = hud;
   const numbers = [];
@@ -100,7 +105,7 @@ export function createStorySession(player, options) {
     if (ending) state = {...state, elapsed:state.elapsed + ending.age};
     const {width, height} = ctx.canvas;
     density = Math.max(width / 1160, height / 780, Math.min(width / 936, height / 449));
-    ({cx, cy} = centeredView(hero, width / density, height / density, left + wide, top + tall, density, top, left));
+    ({cx, cy} = centeredView({...hero, y:hero.y - (view.lead ?? 0)}, width / density, height / density, left + wide, top + tall, density, top, left));
     ctx.save();
     try {
       ctx.setTransform(density, 0, 0, density, -cx * density, -cy * density);
@@ -212,7 +217,7 @@ export function createStorySession(player, options) {
     ending = {age:0};
     prompt();
     report(state, 0, true);
-    if (spec.farewell) say(spec.farewell, 9);
+    if (spec.farewell && !known) say(spec.farewell, 9);
   }
   return {...buttons, world:duel.world, frame, start:() => frame(performance.now()), blur,
     accept(snapshot) {

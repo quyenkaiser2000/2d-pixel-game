@@ -1,4 +1,4 @@
-import {commonRecipes,pillGrades,pillQualities} from '../src/characters/alchemy.js';
+import {pillGrades,pillRecipes,pillQualities} from '../src/characters/alchemy.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises';
@@ -227,7 +227,7 @@ for (const pg of [false,true]) test('Thư Phường Thị · riêng tư, đọc 
 test('Mỗi đan phương có bốn khung giá, chuyển đúng phẩm kể cả kho Trúc Cơ riêng',()=>{
   const {player}=restorePlayer({});
   const stock=marketStock(player);
-  for (const recipe of commonRecipes.filter(r=>!r.tutorial)) {
+  for (const recipe of pillRecipes.filter(r=>!r.tutorial)) {
     let min=0,max=0;
     for (const q of pillQualities) {
       const key='pill:'+recipe.id+(q.id==='ha'?'':':'+q.id);

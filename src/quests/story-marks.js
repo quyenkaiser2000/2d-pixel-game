@@ -1,16 +1,15 @@
-import {chapterCampProgress, chapterHunt, chapterOneView, recordChapterHunt, recordChapterOne} from './chapter-one.js';
+import {chapterCampProgress, chapterOneView, recordChapterOne} from './chapter-one.js';
 
-// Điểm nhiệm vụ trên bản đồ ngoài Tông Môn: chọn chỗ cần xem, hiện nút tương tác, ghi bước và chỉ đường.
-// mainMarks: theo mã bước chính tuyến. workMarks: danh sách việc phụ. act: việc riêng thay cho ghi bước ngay.
-// spots: chỗ ở của từng loài trong các chuyến săn, theo mã loài. Chưa săn đủ thì điểm nhiệm vụ nằm ở đó.
-// places: hàm trả về các điểm luôn có trên bản đồ theo tình trạng hồ sơ (người đứng đó, lối vào cảnh riêng).
+// Điểm nhiệm vụ và nơi có cơ duyên trên bản đồ ngoài Tông Môn: chọn chỗ cần xem, hiện nút tương tác, ghi bước và chỉ đường.
+// mainMarks: theo mã bước chính tuyến. workMarks: danh sách việc phụ.
+// places: hàm trả về các điểm luôn có trên bản đồ theo tình trạng hồ sơ (người đứng đó, nơi có cơ duyên). act: việc làm khi tương tác.
 export const interactionRadius = 29;
 
 function setText(element, message) {
   if (element.textContent !== message) element.textContent = message;
 }
 
-export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, mainMarks, workMarks = [], camps, spots = {}, places = () => []}) {
+export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, mainMarks = {}, workMarks = [], camps, places = () => []}) {
   const {player} = hero;
   const {journey, journeyZone, journeyObjective, journeySpeech, interactButton, interactLabel} = hud;
   let speech = '', speechTime = 0;
@@ -29,19 +28,11 @@ export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, m
     return {...mark, x, y, label:`${camp.name} · ${camp.count}/${camp.target}`, requiresCombat:true};
   }
 
-  // Chuyến săn còn dở: dấu nằm ở bầy đang phải hạ.
-  function markOf(task, mark) {
-    const current = chapterHunt(player, task)?.current;
-    if (!current) return campMark(mark);
-    const {species, name, killed, count} = current;
-    return {...mark, art:undefined, ...spots[species], label:`${name} · ${killed}/${count}`, requiresCombat:true};
-  }
-
   function openMarks(view) {
     const goal = mainMarks[view.step];
-    return [...(goal ? [markOf(view.step, goal)] : []),
-      ...workMarks.filter(({event}) => view.availableWork.includes(event)).map(mark => markOf(mark.event, mark)),
-      ...places(view)];
+    return [...(goal ? [campMark(goal)] : []),
+      ...workMarks.filter(({event}) => view.availableWork.includes(event)).map(campMark),
+      ...(view.active ? places() : [])];
   }
 
   function settle({changed, message}, event) {
@@ -52,19 +43,6 @@ export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, m
   }
 
   const record = event => settle(recordChapterOne(player, event), event);
-
-  // Hạ một con yêu thú: đếm cho các chuyến săn đang mở, đủ số thì ghi luôn những việc tự hoàn thành.
-  function defeat(species) {
-    const {changed, finished, message} = recordChapterHunt(player, species);
-    if (!changed) return false;
-    // Xong cả việc: lời báo của bầy cuối đi trước phần thưởng.
-    if (finished.map(record).some(Boolean)) say(`${message} ${speech}`, 11);
-    else {
-      if (message) say(message, 8);
-      hud.onChapterProgress?.();
-    }
-    return true;
-  }
 
   function update(dt) {
     const view = chapterOneView(player);
@@ -96,7 +74,7 @@ export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, m
   function interact() {
     if (!nearby || !canInteract() || Math.hypot(hero.x - nearby.x, hero.y - nearby.y) >= interactionRadius) return;
     const {act, event} = nearby;
-    if (act) act({say, record:() => record(event), view:chapterOneView(player)});
+    if (act) act();
     else record(event);
     update(0);
   }
@@ -108,19 +86,17 @@ export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, m
     const spec = main ? mainMarks[id] : view.availableWork.includes(id) && workMarks.find(({event}) => event === id);
     if (!spec) return;
     if (!main) trackedWork = id;
-    const target = markOf(id, spec);
+    const target = campMark(spec);
     return {x:target.x, y:target.y, radius:target.requiresCombat ? 22 : 14};
   }
 
   function chapterWorkProgress(id) {
-    const hunt = chapterHunt(player, id);
-    if (hunt) return hunt.ready ? workMarks.find(mark => mark.event === id)?.label : `Hạ ${hunt.current.name} · ${hunt.current.killed}/${hunt.current.count}`;
     const camp = camps && chapterCampProgress(player, id);
     if (!camp) return;
     const {name, count, target, ready} = camp;
     return ready ? `${count}/${target} · ${workMarks.find(mark => mark.event === id)?.label}` : `Hạ ${name} · ${count}/${target}`;
   }
 
-  return {update, interact, chapterDestination, chapterWorkProgress, say, record, defeat,
+  return {update, interact, chapterDestination, chapterWorkProgress,
     trackedChapterWork:() => trackedWork, markers:() => marks};
 }

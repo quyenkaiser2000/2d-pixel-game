@@ -14,7 +14,7 @@ import {smithSupplies} from '../characters/smith-supplies.js';
 import {studyPlans,relicIds} from '../characters/collections.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
 import {recarveCost} from '../characters/dao-co.js';
-import {alchemyMaterials,herbHarvestCooldown,herbCapacity,commonRecipes,pillRecipes} from '../characters/alchemy.js';
+import {alchemyMaterials,herbHarvestCooldown,herbCapacity,pillRecipes} from '../characters/alchemy.js';
 import {checkinReward,dailyMilestones,milestoneRewards} from '../quests/daily-quests.js';
 import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
@@ -52,7 +52,7 @@ function kindOf(id) {
 }
 
 // Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
-const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','kiem-trung':'kiem-trung','hau-tho-thach-quan':'sa-mac','thanh-dang-yeu-tuong':'lien-vu','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
+const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','kiem-trung':'kiem-trung','hau-tho-thach-quan':'sa-mac','thanh-dang-yeu-tuong':'lien-vu','mac-tam':'lien-vu','tuyet-lang-vuong':'rung-tuyet','kiem-tu-an-gia':'tong-mon','han-khi-tran-uyen':'tong-mon','ta-hanh':'vong-trieu','trieu-tich-xa-quan':'vong-trieu','han-nguyet-tran-linh':'tong-mon','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
 // Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
 const sameItem=(giftId,id)=>giftId===id || id!=='frost' && id in alchemyMaterials && giftId==='alchemy:'+id;
 const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');
@@ -154,7 +154,7 @@ export function describeItem(id,player) {
   if(id==='alchemy:frost')notes.push('Hàn Tinh Dược thuộc kho Đan Phòng. Hàn Tinh thường thuộc kho rèn.');
 
   const alchemyKey=alchemyStockKey(id);
-  for (const recipe of commonRecipes) if (alchemyKey && recipe.costs[alchemyKey]) uses.push(`Luyện ${recipe.name} · cần ${recipe.costs[alchemyKey]}`);
+  for (const recipe of pillRecipes) if (alchemyKey && recipe.costs[alchemyKey]) uses.push(`Luyện ${recipe.name} · cần ${recipe.costs[alchemyKey]}`);
   const supplyKey=alchemyKey==='frost'?'alchemy:frost':alchemyKey??id;
   for (const supply of fieldSupplies) if (supply.costs[supplyKey]) uses.push(`Luyện ${supply.name} · cần ${supply.costs[supplyKey]}`);
   for (const item of smithSupplies) if (item.costs?.[id]) uses.push(`Chế ${item.name} · cần ${item.costs[id]}`);

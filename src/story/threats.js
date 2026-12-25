@@ -59,6 +59,29 @@ function lane(g, a, t, after, still) {
   for (let x = run + shift; x < length; x += 28) polygon(g, '#ffe3a6b0', [[x - 6, -r * .5], [x + 4, 0], [x - 6, r * .5], [x - 2, 0]]);
 }
 
+// Vành khăn: chỗ sát thân và chỗ ra hẳn ngoài đều an toàn.
+function ring(g, {tx, ty, radius, inner}, t, after) {
+  g.globalAlpha = 1 - after;
+  const hollow = far => {
+    g.beginPath();
+    g.arc(tx, ty, far, 0, tau);
+    g.arc(tx, ty, inner, 0, tau, true);
+  };
+  hollow(radius);
+  g.fillStyle = fill + '2e';
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = edge + 'd0';
+  g.stroke();
+  hollow(inner + (radius - inner) * t);
+  g.fillStyle = fill + '48';
+  g.fill();
+  g.beginPath();
+  g.arc(tx, ty, inner - 5, 0, tau);
+  g.strokeStyle = '#a5f0c4c0';
+  g.stroke();
+}
+
 export function drawThreats(g, attacks, still) {
   for (const a of attacks) {
     if (a.cancelled || a.age < 0) continue;
@@ -67,6 +90,7 @@ export function drawThreats(g, attacks, still) {
     g.save();
     if (a.skill === 'rush' || a.skill === 'spit') lane(g, a, t, after, still);
     else if (a.skill === 'slam') slam(g, a, t, after, still);
+    else if (a.skill === 'ring') ring(g, a, t, after);
     else circle(g, a, t, after);
     g.restore();
   }

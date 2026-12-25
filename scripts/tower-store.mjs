@@ -4,6 +4,8 @@ import {domainTrial,openDomainTrial,tuyetHocJourney,winDomainTrial} from '../src
 import {daoCoOf,heartTrial,winHeartTrial} from '../src/characters/dao-co.js';
 import {chapterOneKey} from '../src/quests/chapter-one.js';
 import {storyRefusal,storyScenes,winStory} from '../src/story/scenes.js';
+import {gainInsight} from '../src/skills/sword-study.js';
+import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {recordDaily} from './daily-store.mjs';
 import {putLoot} from './loot-store.mjs';
 
@@ -62,20 +64,18 @@ export function* settleTower(accountId,saved,command,now) {
     winHeartTrial(player,trial.level);
     return {ok:true,rank:trial.rank,daoCo:daoCoOf(player),progress:snapshotPlayer(player,location),revision:saved.revision+1};
   }
-  // Cảnh truyện: bước nhiệm vụ và đồ rơi chỉ được ghi khi phòng trên máy chủ báo thắng.
+  // Cơ duyên: dấu đã gặp, đồ rơi và cảm ngộ chỉ được ghi khi phòng trên máy chủ báo thắng.
   if(type==='story' || type==='story-win') {
     const {scene,runId}=command,keep={progress:saved.progress,revision:saved.revision};
-    const refusal=storyRefusal(player,scene);
+    const refusal=storyRefusal(player,scene,type==='story'?now:undefined);
     if(refusal) return {ok:false,message:refusal,...keep};
     if(type==='story') return {ok:true,...keep};
-    const {loot}=storyScenes[scene];
-    if(loot) {
-      const event=loot+':'+runId,gifts=yield* putLoot(accountId,event,loot,now);
-      return {ok:true,loot:gifts && {event,gifts:gifts.map(({id,name,count})=>({id,name,count}))},...keep};
-    }
-    const {message}=winStory(player,scene);
-    return {ok:true,message,chapter:player.journeys[chapterOneKey],stones:player.currency.linhThach,
-      materials:player.cultivation.initiation.alchemy.materials,progress:snapshotPlayer(player,location),revision:saved.revision+1};
+    const {loot,insight:odds}=storyScenes[scene],event=loot+':'+runId;
+    const gifts=yield* putLoot(accountId,event,loot,now);
+    const first=winStory(player,scene),insight=gifts && odds?gainInsight(player,odds):undefined;
+    return {ok:true,first,insight,loot:gifts && {event,gifts:gifts.map(({id,name,count})=>({id,name,count}))},
+      chapter:player.journeys[chapterOneKey],study:player.journeys[comprehensionJourney],
+      ...(first || insight?{progress:snapshotPlayer(player,location),revision:saved.revision+1}:keep)};
   }
   // Truyền thừa Kiếm Vực dùng chung khóa nhân vật và phòng đấu với tháp, không đụng tới bảng xếp hạng.
   if(type==='trial-open' || type==='trial' || type==='trial-win') {

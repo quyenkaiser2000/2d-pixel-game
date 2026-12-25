@@ -135,7 +135,7 @@ export function paintTile(left,top,surface=canvas) {
     const large=field(x/133,y/98,16),medium=field(x/36,y/27,67),fine=field(x/8,y/5,81),grain=fieldNode(x,y,13);
     const m=sample(margin,x,y)+(fine-.5)*6;
     const hot=unit((686-Math.hypot(x-forge[1],(y-forge[2]+34)*1.15))/300);
-    const violet=unit((820-Math.abs(x-tomb[1])-Math.abs(y-tomb[2]+34)*1.15)/462);
+    const violet=unit((780-Math.hypot(x-tomb[1],(y-tomb[2]-170)*.81))/335);
     const cold=unit((lock[2]+474-y)/724);
     let r,gr,b;
     // Each opaque 2×2 pixel lies in one 8×8 collision cell.
@@ -152,15 +152,15 @@ export function paintTile(left,top,surface=canvas) {
       const near=sample(road,x,y),wet=sample(shore,x,y);
       const traffic=unit((95-near+(medium-.5)*26+(fine-.5)*11)/49);
       const lichen=field(x/70+large*.63,y/41+medium*.26,93);
-      const moss=unit((lichen*.62+medium*.22+fine*.16-.41)*4.8)*(1-traffic)*(1-hot);
+      const moss=unit((lichen*.62+medium*.22+fine*.16-.41)*4.8)*(1-traffic)*(1-hot)*(1-violet);
       const dust=field(x/19+large*.52,y/8+medium*.86,89);
       const veils=field(x/95+y/76,y/42-x/65,112);
       const ash=Math.floor((large*.38+medium*.24+fine*.09+grain*.055+dust*.12+veils*.115)*14)*4-26;
       const shade=unit((45-m)/45)*(sample(margin,x,y-38)<0?22:11);
       const rise=ash-shade;
-      r=43+rise+traffic*30-moss*15+hot*2+violet*8;
-      gr=60+rise+traffic*21+moss*24-hot*27-violet*10-cold*6;
-      b=76+rise+traffic*12-moss*13-hot*39+violet*13+cold*10;
+      r=43+rise+traffic*30-moss*15+hot*2+violet*22;
+      gr=60+rise+traffic*21+moss*24-hot*27-violet*2-cold*6;
+      b=76+rise+traffic*12-moss*13-hot*39+violet*10+cold*10;
       const arid=unit((1.17-Math.hypot((x-valley[1])/930,(y-valley[2])/580)+.09*(large-.5))*5);
       const loam=rise+traffic*12+Math.floor(lichen*5)*4-10;
       r+=(83+loam-r)*arid;gr+=(72+loam-gr)*arid;b+=(68+loam-b)*arid;

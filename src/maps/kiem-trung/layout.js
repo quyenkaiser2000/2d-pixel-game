@@ -44,7 +44,7 @@ export const plans=[
   [...local(valley,17),174,96,30,137,0,'#ffc48c','ne'],
   [...local(forest),303,172,92,208,0,'#8de3d8','nesw'],
   [...local(forge,0,4),243,162,54,119,35,'#ffad58','es'],
-  [...local(tomb,0,4),242,162,65,125,32,'#c3afff','ws'],
+  [...local(tomb,0,50),211,208,0,125,-14,'#c3afff','ws'],
   [...local(lock,0,-24),252,176,62,134,16,'#79dbf8','ns']
 ];
 export function onCourt(x,y,pad=0){
@@ -54,6 +54,7 @@ export function onCourt(x,y,pad=0){
   });
 }
 
+export const mound={x:tomb[1],y:tomb[2]-404,rx:260,height:180};
 export const brokenSword={hilt:[278,-155],tip:[-176,-177],length:211,angle:-.19};
 
 export const roadRadius=48, stairOffset=40, stairRun=37;
@@ -94,6 +95,7 @@ function approach(index,side){
   return [[x,y],[x+dx*164,y+dy*164]];
 }
 const arrive=(index,side)=>approach(index,side).reverse();
+export const avenue=landing(5,'s');
 export const fork=[markers[3].x,markers[3].y,90];
 const junction=fork.slice(0,2);
 export const dock={x:junction[0],y:pool.y+200,half:100};
@@ -128,7 +130,7 @@ export const paths=[
   [...approach(2,'n'),point(800,2380),point(720,2060),...arrive(4,'s')],
   [...approach(4,'e'),point(1620,1880),...arrive(3,'w')],
   [...approach(1,'e'),point(3200,2860),junction],
-  [junction,[pool.x+552,bridge.y],[pool.x+621,pool.y+210],[pool.x+612,pool.y-320],point(4060,2100),...arrive(5,'s')],
+  [junction,[pool.x+552,bridge.y],[pool.x+621,pool.y+210],[pool.x+612,pool.y-320],local(tomb,392,1024),local(tomb,0,1012),avenue],
   [...approach(5,'w'),point(3180,1880),...arrive(3,'e')],
   [...approach(1,'n'),...arrive(3,'s')],
   [landing(3,'n'),landing(6,'s')],
@@ -164,6 +166,11 @@ export function landscape() {
     }
     m=Math.max(m,147-road[k]);
     m+=(field(x/190,y/120,811)-.5)*118+(field(x/52,y/38,812)-.5)*40+(field(x/17,y/13,813)-.5)*12;
+    const tx=x-tomb[1],ty=y-tomb[2];
+    if(Math.abs(tx)<440&&ty>0&&ty<1050){
+      const shoulder=224-Math.abs(tx)+field(x/86,y/63,513)*44;
+      m=Math.max(m,Math.min(shoulder,1010-ty,ty+32));
+    }
     // Pinch the northern pass into the two gate piers. Keep a clear landing
     // between the piers and the north stair.
     const gate=gates[0],depth=y-gate.y;
@@ -185,6 +192,12 @@ export function landscape() {
     const deck=Math.abs(x-bridge.x)<=85&&Math.abs(y-bridge.y)<=bridge.half;
     const pier=Math.abs(x-dock.x)<=dock.half&&y>=dock.y&&y<=dock.y+90;
     shore[k]=deck||pier?-1:Math.max(water,stream);
+  }
+  // The mound seals the pocket between the mausoleum and the ridge.
+  for(let y=mound.y-192;y<mound.y+32;y+=cell){
+    for(let x=mound.x-mound.rx;x<=mound.x+mound.rx;x+=cell){
+      if(y>=mound.y-mound.height*Math.sqrt(1-((x-mound.x)/mound.rx)**2))solid[at(x,y)]=1;
+    }
   }
   blockCourts(solid);
   const props=plant(solid,road,margin);
@@ -234,7 +247,7 @@ const feet={
   forge:[163,20.5,29.52,-5],tomb:[150,20.5,29.52,-5],guardian:[55,18,18],
   hilt:[26,12],tablet:[42,11,13.44],marker:[14,6,4.48],
   great:[35,12,15.4],lamp:[18,8,7.92],stele:[28,10.5,12.32,-1],
-  brazier:[23,8],anvil:[30,11],trough:[52,18],coal:[52,18],
+  sentinel:[36,14,12],brazier:[23,8],anvil:[30,11],trough:[52,18],coal:[52,18],
   grave:[32,11],censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
 };
 export function footprints(p){
@@ -306,8 +319,10 @@ function plant(solid,road,margin){
     place(forest,'lamp',218,123);
     place(lock,'lamp',283,-99);
     place(lock,'lamp',184,183);
-    place(tomb,'lamp',179,193);
-    place(tomb,'censer',280,-151);
+    place(tomb,'lamp',190,294);
+    place(tomb,'censer',122,294);
+    for(let i=0;i<4;i++)add('sentinel',avenue[0]+d*141,avenue[1]+149+i*141,{flip:d>0,variant:i});
+    for(const [i,y] of [-132,-34,222].entries())place(tomb,'stele',296,y,1,i+(d>0?1:0));
     place(forge,'brazier',179,201);
     place(forge,'anvil',305,-83);
     place(forge,'weaponStand',327,-173);
@@ -335,18 +350,6 @@ function plant(solid,road,margin){
       add(kind,x,y,{w,size:w,planY:y,variant:i,flip:!!(i%2),white:site===tomb});
     });
   }
-  function stones(site,kind,points){
-    points.forEach(([dx,dy,variant],i)=>add(kind,...local(site,dx,dy),{variant,flip:i%2===1}));
-  }
-  // Stagger the ranks along a shallow arc. The whole group leans downwind.
-  function blades(site,dx,dy,count,flip,seed){
-    const [x,y]=local(site,dx,dy);
-    for(let i=0;i<count;i++){
-      const u=i-(count-1)/2;
-      add('sword',x+u*23,y+u*u*1.1+(i%3)*15,{variant:(seed+i*7)%18,flip,cluster:x});
-    }
-  }
-
   grove(entry,'ember',[[-462,-48,201],[-427,114,129]]);
   grove(entry,'ember',[[462,-48,209],[427,114,134]]);
   add('hilt',...local(crossing,...brokenSword.hilt));
@@ -378,8 +381,11 @@ function plant(solid,road,margin){
   grove(forge,'ember',[[-405,-257,222],[405,-257,222]]);
   grove(tomb,'dead',[[320,-280,174],[480,-216,221],[560,-126,126]]);
   grove(tomb,'dead',[[-480,-224,198],[-320,-344,139]]);
-  stones(tomb,'stele',[[332,-52,1],[429,-27,2],[511,21,3],[310,107,0],[405,137,1]]);
-  blades(tomb,-266,212,8,true,5);
+  for(const [i,dx] of [-219,-160,-98,-39,34,105,166,220].entries()){
+    const y=mound.y-Math.round(mound.height*Math.sqrt(1-(dx/mound.rx)**2))+33+(i%3)*7;
+    add('sword',mound.x+dx,y,{variant:i*2,flip:true,cluster:mound.x});
+  }
+
   grove(lock,'pine',[[-400,-104,188],[-490,49,128]]);
   grove(lock,'pine',[[400,-128,201],[480,24,151]]);
   return props.sort((a,b)=>a.y-b.y);

@@ -9,7 +9,7 @@ import {wash} from '../tong-mon/inlay-art.js';
 
 export const stage=props=>props.map(p=>({...p}));
 
-const sizes={weaponStand:[152,112],anvil:[118,82],brazier:[80,126],coal:[120,80],trough:[118,106],ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
+const sizes={sentinel:[96,132],weaponStand:[152,112],anvil:[118,82],brazier:[80,126],coal:[120,80],trough:[118,106],ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
   sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[108,184],marker:[124,59],
   rack:[152,86],grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
 export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];

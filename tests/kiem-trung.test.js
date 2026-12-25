@@ -357,3 +357,22 @@ test('Tây Kiếm Lư giữ lối đông thông và đồ nghề theo cặp sát
   assert.deepEqual(paths[3][0],[u,v]);
   for(let d=0;d<=90;d++)assert.ok(canWalk(u+d,v));
 });
+
+test('Đông Kiếm Mộ có thần đạo thẳng, hai hàng tượng và lan can sân vuông góc',()=>{
+  const [x,y,w,h,cut]=plans[5];
+  assert.equal(cut,0);
+  assert.ok(h>plans[4][3]);
+  const local=landscape().props.filter(p=>Math.abs(p.x-x)<630&&Math.abs(p.y-y)<900);
+  for(const [kind,count] of [['dead',5],['lamp',2],['censer',2],['stele',6],['sentinel',8]]){
+    const group=local.filter(p=>p.kind===kind);
+    assert.equal(group.length,count,kind);
+    if(kind==='dead')assert.ok(group.every(p=>p.white));
+    else for(const p of group)assert.ok(group.some(q=>p.x+q.x===2*x&&p.y===q.y));
+  }
+  const row=local.filter(p=>p.kind==='sentinel'&&p.x<x);
+  const step=row[1].y-row[0].y;
+  assert.ok(step>=140);
+  row.forEach((p,i)=>assert.equal(p.y,row[0].y+i*step));
+  for(let v=y+h;v<=row.at(-1).y;v+=4)for(let u=-48;u<=48;u+=4)assert.ok(canWalk(x+u,v));
+  assert.ok(!canWalk(x,y-460));
+});

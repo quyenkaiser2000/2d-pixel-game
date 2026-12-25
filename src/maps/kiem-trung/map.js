@@ -16,7 +16,7 @@ import {stage,covers,drawProp,frameOf} from './scenery.js';
 const openMs=1500, gap=112*gates[1].size;
 const focusPoints=[local(entry,0,-56),local(lock,0,-34),local(forge,0,-74),local(tomb,0,-74)];
 const lights=[
-  [...local(forge,0,-178),'#ff57204a'],[...local(tomb,0,-188),'#2aefec36'],
+  [...local(forge,0,-178),'#ff57204a'],[...local(tomb,0,-188),'#ad8dfa49'],
   [gates[0].x,gates[0].y-20,'#59d9dc25'],[gates[1].x,gates[1].y-2,'#68f5ee35']
 ];
 
@@ -84,7 +84,7 @@ export function createMap(ctx) {
       // Fit the finial at the default 360-unit viewport. Keep the lower path visible when zoomed in.
       const entrance=Math.max(0,Math.min(1,(hero.y-entry[2]+136)/136))*focus;
 
-      const lift=Math.abs(hero.x-lock[1])<650?505:468;
+      const lift=hero.x>tomb[1]-564?570:Math.abs(hero.x-lock[1])<650?505:468;
       const look=.07+.24*lake-.07*cemetery+.16*crossroads+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
         +shrineFocus*Math.max(0,Math.min(.24,lift/height-.69));
       const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*look},width,height,mapWidth,mapHeight,density);

@@ -103,7 +103,7 @@ function floor(g,w,h,cut,k,rng){
   wash(g,0,-h,w*1.3,h*1.24,'#080d20b3');
   g.restore();
   for(const [n,c,b] of [[2,'#71849a',2],[7,ink,5],[7,'#61738a',2],[13,ink,6],[13,metal,1.5],[18,'#0f1c2e',2],[20,'#708290',.75]])
-    outline(g,rim(w-n,h-n*.8,cut-n*.45),c,b);
+    outline(g,rim(w-n,h-n*.8,Math.max(0,cut-n*.45)),c,b);
   for(const d of [-1,1])for(const v of [-1,1]){
     g.save();g.scale(d,v);g.translate(w-27,h-23);
     const a=cut*.76;
@@ -312,6 +312,31 @@ function entranceRail(g,w,h,cut){
   }
   g.restore();
 }
+function tombRail(g,w,h,stairs){
+  const post=(x,y)=>{
+    face(g,[[x-6,y-24],[x+6,y-24],[x+6,y+3],[x-6,y+3]],'#4b4e68');
+    line(g,[[x-4,y-23],[x-4,y]],'#a4a6bc',2);
+    diamond(g,x,y-24,10,6,'#a3a4bf');
+    diamond(g,x,y-25,5,3,'#ded8ec');
+    diamond(g,x,y-12,3,5,'#bcace0');
+  };
+  const rail=(x,y,u,v)=>{
+    const n=Math.ceil(Math.hypot(x-u,y-v)/68);
+    for(const lift of [5,17]){
+      const pts=[[x,y-lift],[u,v-lift]];
+      line(g,pts,ink,10);line(g,pts,'#626480',6);
+      line(g,[[x-2,y-lift-2],[u-2,v-lift-2]],'#abaac0',2);
+    }
+    for(let j=0;j<=n;j++)post(x+(u-x)*j/n,y+(v-y)*j/n);
+  };
+  const [west,south]=stairs;
+  const gap=south.half+15,center=west.y-plans[5][1];
+  rail(-w,-h,w,-h);
+  rail(w,-h,w,h);
+  rail(-w,-h,-w,center-west.half-15);
+  rail(-w,center+west.half+15,-w,h);
+  for(const d of [-1,1])rail(d*w,h,d*gap,h);
+}
 
 function runner(g,k,h,r,dy){
   const warm=k===4||k===0;
@@ -390,6 +415,7 @@ export function paintCourt(x,y,w,h,surface=canvas){
     }
   }
   if(k!==2)for(const flight of flights[k])stair(g,flight,x,y);
+  if(k===5)tombRail(g,w,h,flights[k]);
   if(k===0){
     entranceRail(g,w,h,cut);
     // Continue the embroidered runner across the five stair noses.

@@ -1,3 +1,4 @@
+import {paintMound} from './necropolis.js';
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {outline,wash} from '../tong-mon/inlay-art.js';
 import {field} from '../tong-mon/terrain-field.js';
@@ -130,7 +131,7 @@ function herb(g,x,y,h,colors,rand,bloom){
 export const relics=[
   [valley,334,-534,-.29,301,22,58],
   [forest,-1210,-504,-.26,326,20,67],[forge,-732,-416,-.21,289,27,53],
-  [tomb,-230,-426,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
+  [tomb,-1120,-462,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
 ].map(([site,dx,dy,...shape])=>[site[1]+dx,site[2]+dy,...shape]);
 
 function buriedBlade(g,[x,y,angle,height,w,reach],i){
@@ -255,6 +256,7 @@ export function details(g,left,top,span){
     if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i===0?0:i+1);
   });
   causeway(g,visible);
+  if(visible(tomb[1],tomb[2]-484,300,200))paintMound(g);
   if(visible(altar.x,altar.y,565,360))paintAltar(g);
   if(visible(pool.x,pool.y,560,600))paintSpring(g);
 }

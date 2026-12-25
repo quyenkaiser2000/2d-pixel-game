@@ -1,3 +1,4 @@
+import {sentinel} from './necropolis.js';
 import {inscription} from './inscriptions.js';
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {graphics} from '../../engine/graphics.js';
@@ -250,6 +251,7 @@ function grave(g,{x,y,row,angle},t){
   }
 }
 export function monument(g,p,t,reduced){
+  if(p.kind==='sentinel')return sentinel(g,0,0);
   if(p.kind==='rack'){
     for(const x of [-68,64]){g.fillStyle='#36262b';g.fillRect(x,-49,7,55);}
     for(const y of [-39,-12]){g.fillStyle='#532f27';g.fillRect(-74,y,148,8);g.fillStyle='#c09765';g.fillRect(-74,y,148,2);}

@@ -259,10 +259,10 @@ function applyOnlinePractice(view) {
   else delete cultivation.initiation.rootGrades;
   if (view.foundationFailures > 0) cultivation.initiation.foundationFailures=view.foundationFailures;
   else delete cultivation.initiation.foundationFailures;
-  // Tầng từng Linh căn quyết định chỉ số, nên tính lại khi máy chủ báo đổi tầng hay cảnh giới.
+  // Tầng từng Linh căn và Ngũ Hành Hội Tụ quyết định chỉ số, nên tính lại khi máy chủ báo có thay đổi.
   const tier=cultivationTiers.find(candidate=>candidate.id===view.tierId) ?? (view.tierId===mortalTier.id ? mortalTier : undefined);
   const fusing=view.daoCo?.fusion?.id;
-  const layers=JSON.stringify([view.rootTiers ?? {},view.daoCo,view.rootGrades,view.spiritRoots?.rootIds,fusing && Math.floor((view.roots[fusing] ?? 0)*100)]);
+  const layers=JSON.stringify([view.rootTiers ?? {},view.daoCo,view.rootGrades,view.spiritRoots?.rootIds,view.spiritRoots?.convergenceAwakened,fusing && Math.floor((view.roots[fusing] ?? 0)*100)]);
   if ((tier && tier!==player.tier) || layers!==onlineRootLayers) {
     if (tier) player.tier=tier;
     if (liveHero?.player===player) {
@@ -807,6 +807,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
     }
     if (!awakenConvergence(player)) return false;
     savePlayerData('spirit-roots',player,player.spiritRoots);
+    refreshPlayerStats(liveHero);
+    refreshHeroHud();
     return true;
   },
   // Dung hợp hành mới vào Đạo Cơ khi đã Trúc Cơ.

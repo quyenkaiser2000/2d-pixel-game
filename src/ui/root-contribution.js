@@ -11,10 +11,10 @@ const statNames = {maxHp:'Máu', maxQi:'Chân khí', maxStamina:'Thể lực', a
 // Phần chỉ số và lực chiến mà từng Linh căn đang góp cho nhân vật.
 export function rootContributionView(player) {
   if (!player?.spiritRoots?.awakened || !player.stats) return new Map();
-  const total = calculateCombatPower(player.stats);
+  const total = calculateCombatPower(player.stats, player.spiritRoots);
   return new Map(rootStatContributions(player).map(entry => {
     const without = Object.fromEntries(Object.entries(player.stats).map(([key, value]) => [key, value - (entry.stats[key] ?? 0)]));
-    return [entry.id, {...entry, power:total - calculateCombatPower(without)}];
+    return [entry.id, {...entry, power:total - calculateCombatPower(without, player.spiritRoots)}];
   }));
 }
 
@@ -33,6 +33,6 @@ export function rootGradeGain(player, id) {
     rootGrades:{...initiation.rootGrades, [id]:{grade}}}}};
   const now = playerStats(player), next = playerStats(raised);
   const talent = {...roots, rootLayers:roots.rootLayers, realmLevel:roots.realmLevel, daoModifiers:roots.daoModifiers, rootGrades:{...roots.rootGrades, [id]:grade}};
-  return {talent:spiritRootEffectText(id, spiritRootModifiers(talent), true), power:calculateCombatPower(next) - calculateCombatPower(now),
+  return {talent:spiritRootEffectText(id, spiritRootModifiers(talent), true), power:calculateCombatPower(next, roots) - calculateCombatPower(now, roots),
     text:rootStatKeys.filter(key => next[key] > now[key]).map(key => `+${formatNumber(next[key] - now[key])} ${statNames[key]}`).join(' · ')};
 }

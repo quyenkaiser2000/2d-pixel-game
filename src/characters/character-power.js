@@ -14,5 +14,5 @@ export function deployedPetPower(player) {
 }
 
 export function totalCombatPower(player) {
-  return calculateCombatPower(player.stats)+deployedPetPower(player);
+  return calculateCombatPower(player.stats,player.spiritRoots)+deployedPetPower(player);
 }

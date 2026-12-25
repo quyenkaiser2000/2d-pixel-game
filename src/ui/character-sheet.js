@@ -64,7 +64,7 @@ export function bindCharacterSheet(panel) {
     const {player, hp, qi, stamina} = hero;
     const {attack, defense, maxHp, maxQi, maxStamina} = player.stats;
     const pet = deployedPetPower(player);
-    const personal = calculateCombatPower(player.stats);
+    const personal = calculateCombatPower(player.stats, player.spiritRoots);
     renderWeapon(player);
     const damage = techniques.map(({damageMultiplier}) => calculateHitDamage(damageMultiplier, attack, 0));
     hits.forEach((el,i) => setText(el, formatNumber(damage[i])));

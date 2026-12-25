@@ -26,3 +26,11 @@ test('Tu vi và Đạo Cơ không trộn vào nhau: thanh vận công gọi là 
   assert.doesNotMatch(read('src/ui/dao-co-panel.js'),/cultivationRootProgress|daoBarId/);
   assert.doesNotMatch(read('index.html'),/data-practice-dao/);
 });
+
+test('Thức tỉnh Ngũ Hành Hội Tụ ở Trúc Cơ thì chỉ số và lực chiến trên màn hình tính lại ngay',()=>{
+  const main=read('src/main.js');
+  // Chơi trực tuyến: trạng thái thức tỉnh nằm trong dấu vết quyết định có tính lại hay không.
+  assert.match(main,/const layers=JSON\.stringify\(\[.*view\.spiritRoots\?\.convergenceAwakened.*\]\);/);
+  // Chơi không tài khoản: tính lại ngay sau khi thức tỉnh.
+  assert.match(main,/if \(!awakenConvergence\(player\)\) return false;\n.*\n\s*refreshPlayerStats\(liveHero\);\n\s*refreshHeroHud\(\);/);
+});

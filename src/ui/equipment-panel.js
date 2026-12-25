@@ -22,8 +22,8 @@ const stats = [
   ['power', 'Chiến lực']
 ];
 
-function comparisonStats(values) {
-  return {...values, combo: calculateSwordComboDamage(values), power: calculateCombatPower(values)};
+function comparisonStats(values, roots) {
+  return {...values, combo: calculateSwordComboDamage(values), power: calculateCombatPower(values, roots)};
 }
 
 function signedNumber(value) {
@@ -351,8 +351,8 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
     if (!candidate) return;
 
     previewHeading.textContent = worn ? 'Xem trước khi tháo' : 'Xem trước khi mặc';
-    const before = comparisonStats(player.stats);
-    const after = comparisonStats(candidate.stats);
+    const before = comparisonStats(player.stats, player.spiritRoots);
+    const after = comparisonStats(candidate.stats, player.spiritRoots);
     for (const row of statRows) {
       const key = row.dataset.equipmentStat;
       const difference = after[key] - before[key];
@@ -429,9 +429,9 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
   });
   function apply(itemId) {
     const item = getEquipmentItem(selectedItemId);
-    const before = calculateCombatPower(activeHero.player.stats);
+    const before = calculateCombatPower(activeHero.player.stats, activeHero.player.spiritRoots);
     if (changeEquipment(item.slot, itemId)) {
-      const change = calculateCombatPower(activeHero.player.stats) - before;
+      const change = calculateCombatPower(activeHero.player.stats, activeHero.player.spiritRoots) - before;
       powerChange.hidden = change === 0;
       powerChange.textContent = change ? signedNumber(change) : '';
       powerChange.dataset.change = change > 0 ? 'up' : 'down';

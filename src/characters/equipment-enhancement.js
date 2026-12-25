@@ -48,8 +48,8 @@ export function previewEnhancement(player, itemId, {useProtection = false, useFr
     stoneCost, stoneBalance, costs, materials, levelOnFailure,
     statsBefore:getEnhancedItemStats(equipment, item, level),
     statsAfter:getEnhancedItemStats(equipment, item, nextLevel),
-    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear)),
-    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear))
+    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear), player.spiritRoots),
+    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, equipment.artifacts, cultivationBaseStats(player), player.equipment.flightGear), player.spiritRoots)
   };
 }
 

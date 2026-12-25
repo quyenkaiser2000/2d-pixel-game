@@ -15,6 +15,7 @@ import {retreatBar} from '../src/ui/phase-two.js';
 import {applyPlayAction} from '../scripts/play-session.mjs';
 import {canCultivateTier} from '../src/quests/chapter-one.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
+import {totalCombatPower} from '../src/characters/character-power.js';
 import {questRows, readQuests} from '../scripts/account-store.mjs';
 import {settleTower} from '../scripts/tower-store.mjs';
 import {createShadowTrial, heartForce} from '../src/tower/shadow.js';
@@ -238,6 +239,31 @@ test('Đạo Văn: mỗi tầng một đường, mốc 3-6-9 có nội tại, kh
   assert.deepEqual([player.currency.linhThach, player.cultivation.initiation.rootFragments], [0, 0]);
   assert.equal(player.spiritRoots.daoModifiers.damage, daoPatterns[0].tiers[1]);
   assert.equal(carvePattern(player, 'la', 1), false);
+});
+
+test('Lực chiến tính cả nội tại Công Văn và Thủ Văn, đúng bằng phần sát thương thật', () => {
+  const power = (id, count) => {
+    const {player, hero} = foundation(9);
+    for (let i = 0; i < count; i++) assert.ok(carvePattern(player, id));
+    refreshPlayerStats(hero);
+    return {full:totalCombatPower(player), bare:calculateCombatPower(player.stats), player};
+  };
+  for (const id of ['cong', 'thu']) for (const count of [0, 2, 3, 6, 9]) {
+    const {full, bare} = power(id, count);
+    if (count < 3) assert.equal(full, bare, `${id} ${count}`);
+    else assert.ok(full > bare, `${id} ${count}`);
+  }
+  // Nội tại đổi phần công hoặc phần thủ đúng theo hệ số dùng khi đánh thật.
+  const {full, player:{stats, spiritRoots}} = power('cong', 9);
+  const {damage} = spiritRoots.daoModifiers;
+  assert.ok(Math.abs(full - calculateCombatPower({...stats, attack:stats.attack * (1 + damage)})) <= 1);
+  const guard = power('thu', 9), {reduction} = guard.player.spiritRoots.daoModifiers;
+  assert.ok(Math.abs(guard.full - calculateCombatPower({...guard.player.stats, maxHp:guard.player.stats.maxHp / (1 - reduction)})) <= 1);
+  // Thức tỉnh Ngũ Hành Hội Tụ ở Trúc Cơ tăng chỉ số ngay khi tính lại.
+  const {player, hero} = foundation(2, all), before = totalCombatPower(player);
+  assert.ok(awakenConvergence(player));
+  refreshPlayerStats(hero);
+  assert.ok(totalCombatPower(player) > before * 1.05);
 });
 
 test('Linh Văn: hồi Chân khí nhanh hơn và hồi Máu đều khi giao tranh, cộng với thiên phú Mộc', () => {

@@ -76,7 +76,7 @@ function previewPower(player,slot,id,level) {
     ...player.equipment,[slot]:{active:id,levels:{[id]:level}}
   };
   const stats=collectEquipmentStats(player.tier,equipped,enhancements,artifacts,cultivationBaseStats(player),flightGear);
-  return calculateCombatPower(foundationStats(stats,player.skillBook?.hasLearned('co-ban-boi-nguyen')?['co-ban-boi-nguyen']:[]));
+  return calculateCombatPower(foundationStats(stats,player.skillBook?.hasLearned('co-ban-boi-nguyen')?['co-ban-boi-nguyen']:[]),player.spiritRoots);
 }
 
 export function bindArtifactPanel(panel,act,slot='artifacts') {
@@ -285,7 +285,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     const current=artifactStats(item,level||1);
     const next=level&&!maxed ? artifactStats(item,level+1) : current;
     const delta=unlocked ? previewPower(player,slot,selected,level||1)-
-      (flight && equipped ? previewPower(player,slot,selected,0) : calculateCombatPower(player.stats)) : 0;
+      (flight && equipped ? previewPower(player,slot,selected,0) : calculateCombatPower(player.stats,player.spiritRoots)) : 0;
     const power=!unlocked?'Chưa mở':equipped&&!flight?'Đang mang':(delta>0?'+':'')+number(delta)+' chiến lực';
     const [key,value]=Object.entries(item.bonus)[0];
     find('.bao-values').innerHTML=`

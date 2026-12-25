@@ -7,7 +7,7 @@ export const mapWidth=7200, mapHeight=5760, cell=8, cols=mapWidth/cell+1, rows=m
 const point=(x,y)=>[x*1.5,y*1.5];
 export const spawn=point(2400,3496), sealY=1176*1.5;
 export const altar={x:3600,y:960,rx:470,ry:292};
-export const pool={x:5844,y:3984,rx:268,ry:142};
+export const pool={x:5844,y:3984,rx:420,ry:230};
 export const ROCK=0, LAND=1, ROAD=2, WATER=3;
 
 export const sites=[
@@ -29,7 +29,7 @@ export const gates=[
   {x:lock[1],y:lock[2]-174,size:1.18,sealed:true}
 ];
 // Điểm dẫn đường của Tẩy Kiếm Trì nằm trên đường phía nam hồ, không ở giữa nước.
-export const markers=sites.map(([name,x,y])=>({name,x,y:name==='Tẩy Kiếm Trì'?2872*1.5:y,kind:'site'}));
+export const markers=sites.map(([name,x,y])=>({name,x,y:name==='Tẩy Kiếm Trì'?pool.y+400:y,kind:'site'}));
 export function zoneAt(x,y) {
   let best=Infinity, label;
   for (const [name,u,v] of sites) {
@@ -96,6 +96,13 @@ function approach(index,side){
 const arrive=(index,side)=>approach(index,side).reverse();
 export const fork=[markers[3].x,markers[3].y,90];
 const junction=fork.slice(0,2);
+export const dock={x:junction[0],y:pool.y+200,half:100};
+export const bridge={x:pool.x+316,y:junction[1],half:54};
+export const creekX=v=>316-54*Math.max(0,Math.min(1,(290-v)/151))+
+  (v<320?12*Math.sin((v-320)/37):v>470?18*Math.sin((v-470)/38):0);
+export const creekEnd=530;
+export const lakeDepth=(x,y)=>(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+
+  (field(x/67,y/49,815)-.5)*35+(field(x/174,y/106,819)-.5)*42;
 
 // Round each bend once for both paving and collision. Leave at least 100
 // pixels of the normal at either stair before the first curved course.
@@ -121,12 +128,12 @@ export const paths=[
   [...approach(2,'n'),point(800,2380),point(720,2060),...arrive(4,'s')],
   [...approach(4,'e'),point(1620,1880),...arrive(3,'w')],
   [...approach(1,'e'),point(3200,2860),junction],
-  [junction,point(4140,2872),point(4230,2760),point(4180,2420),point(4060,2100),...arrive(5,'s')],
+  [junction,[pool.x+552,bridge.y],[pool.x+621,pool.y+210],[pool.x+612,pool.y-320],point(4060,2100),...arrive(5,'s')],
   [...approach(5,'w'),point(3180,1880),...arrive(3,'e')],
   [...approach(1,'n'),...arrive(3,'s')],
   [landing(3,'n'),landing(6,'s')],
   [landing(6,'n'),[altar.x,altar.y+altar.ry]],
-  [junction,[junction[0],pool.y+pool.ry+4]]
+  [junction,[junction[0],pool.y+380]]
 ].map(roundRoad);
 
 const at=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
@@ -165,9 +172,19 @@ export function landscape() {
       m=Math.max(m,Math.min(42,Math.max(0,depth)*3+170-Math.abs(x-gate.x)));
       m=Math.min(m,width-Math.abs(x-gate.x));
     }
-    // Vòng ngoài luôn là vách, không có lối ra mép bản đồ.
+    const u=x-pool.x,v=y-pool.y;
+    const water=lakeDepth(x,y);
+    if(Math.abs(u)<700&&Math.abs(v)<700){
+      // Extend the ridge to the water, and pinch the outlet at the south wall.
+      const north=v+202-Math.abs(u)*.16+7*Math.sin(u/53);
+      m=Math.min(m,Math.max(north,Math.abs(u)-358,120-road[k]));
+      m=Math.min(m,creekEnd-v+Math.abs(u-creekX(creekEnd))*.7);
+    }
     margin[k]=Math.min(m,x-225,mapWidth-225-x,y-225,mapHeight-180-y);
-    shore[k]=(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+(field(x/41,y/29,815)-.5)*22;
+    const stream=v>=130&&v<=creekEnd?36-Math.abs(u-creekX(v)):-900;
+    const deck=Math.abs(x-bridge.x)<=85&&Math.abs(y-bridge.y)<=bridge.half;
+    const pier=Math.abs(x-dock.x)<=dock.half&&y>=dock.y&&y<=dock.y+90;
+    shore[k]=deck||pier?-1:Math.max(water,stream);
   }
   blockCourts(solid);
   const props=plant(solid,road,margin);
@@ -196,7 +213,7 @@ export function canWalk(x,y,open=true) {
 export const camps=[
   [1,2300,3010],[0,2540,2800,1],[2,2080,2790],[3,2720,2960],
   [1,1590,2820],[2,1240,2560,1],[0,900,2890],[1,640,2660],[3,1220,2870,1],[0,790,2360],
-  [2,3190,2880],[3,3560,2470,1],[0,4170,2900],[2,4390,2600],[1,3500,2790,1],[3,4170,2300],
+  [2,3190,2880],[3,3560,2470,1],[0,4250,2940],[2,4390,2600],[1,3500,2790,1],[3,4170,2300],
   [0,2110,2200],[1,2720,2180,1],[2,2010,1890,1],[3,2820,1900],[0,2400,1760,1],
   [1,1420,1740],[2,3400,1740]
 ].map(([type,x,y,...extra])=>[type,...point(x,y),...extra]);
@@ -220,6 +237,7 @@ const feet={
   grave:[32,11],censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
 };
 export function footprints(p){
+  if(p.kind==='rack')return [-65,67].map(dx=>[p.x+dx,p.y,5,6]);
   if(p.kind==='tip'){
     const {length,angle}=brokenSword;
     return Array.from({length:16},(_,i)=>{
@@ -273,7 +291,7 @@ function plant(solid,road,margin){
     }
     add('censer',plans[2][0]+d*127,plans[2][1]-174);
     add('lamp',plans[2][0]+520,plans[2][1]+53+d*128);
-    place(spring,'lamp',370,-12);
+
     place(summit,'lamp',533,-159);
     place(summit,'lamp',304,318);
     for(const index of [1,3]){
@@ -328,9 +346,9 @@ function plant(solid,road,margin){
   grove(valley,'dead',[[-800,-152,166],[-720,-256,215],[-560,-312,135]]);
 
   grove(spring,'pine',[[-720,-264,152],[-640,-320,211],[-800,-168,124]]);
-  grove(spring,'pine',[[160,-432,174],[320,-448,214]]);
-  grove(spring,'pine',[[800,-24,206],[880,64,148]]);
-  blades(spring,-578,-71,8,true,9);
+  add('rack',dock.x,dock.y+14);
+  grove(spring,'pine',[[832,-24,178],[906,92,130]]);
+
 
   grove(forest,'pine',[[-480,-416,205],[-320,-504,152]]);
   grove(forest,'pine',[[560,-368,179],[720,-312,134]]);

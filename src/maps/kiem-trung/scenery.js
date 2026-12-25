@@ -10,7 +10,7 @@ export const stage=props=>props.map(p=>({...p}));
 
 const sizes={ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
   sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[91,166],marker:[124,59],
-  grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
+  rack:[152,86],grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
 export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];
 const scale=p=>p.kind==='gate'?p.size:p.scale??1;
 const architecture=new Set(['gate','forge','tomb']);

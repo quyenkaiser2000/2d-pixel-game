@@ -3,7 +3,7 @@ import {outline,wash} from '../tong-mon/inlay-art.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {paintAltar} from './altar.js';
 import {paintSpring} from './spring.js';
-import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,spring,lock,pool,paths,roadRadius,fork} from './layout.js';
+import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,lock,pool,paths,roadRadius,fork} from './layout.js';
 
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const lower=(p,h)=>p.map(([x,y])=>[x,y+h]);
@@ -126,9 +126,9 @@ function herb(g,x,y,h,colors,rand,bloom){
   }
 }
 
-// Northern sockets, measured from the centres of the six clearings.
+// Northern sockets, measured from the centres of the five clearings.
 export const relics=[
-  [valley,334,-534,-.29,301,22,58],[spring,-300,-578,.23,274,17,45],
+  [valley,334,-534,-.29,301,22,58],
   [forest,-622,-504,-.26,326,20,67],[forge,110,-466,-.21,289,27,53],
   [tomb,-230,-426,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
 ].map(([site,dx,dy,...shape])=>[site[1]+dx,site[2]+dy,...shape]);
@@ -241,9 +241,9 @@ export function details(g,left,top,span){
     debris(g,x,y,rand);
   }
   relics.forEach((blade,i)=>{
-    if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i);
+    if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i===0?0:i+1);
   });
   causeway(g,visible);
   if(visible(altar.x,altar.y,565,360))paintAltar(g);
-  if(visible(pool.x,pool.y-65,380,275))paintSpring(g);
+  if(visible(pool.x,pool.y,560,600))paintSpring(g);
 }

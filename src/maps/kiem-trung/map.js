@@ -14,7 +14,7 @@ import {arc,diamond,wash,TAU} from '../tong-mon/inlay-art.js';
 import {stage,covers,drawProp,frameOf} from './scenery.js';
 
 const openMs=1500, gap=112*gates[1].size;
-const focusPoints=[local(entry,0,-56),local(lock,0,-34),local(forge,0,-74),local(tomb,0,-74),[pool.x,pool.y+134]];
+const focusPoints=[local(entry,0,-56),local(lock,0,-34),local(forge,0,-74),local(tomb,0,-74)];
 const lights=[
   [...local(forge,0,-178),'#ff57204a'],[...local(tomb,0,-188),'#2aefec36'],
   [gates[0].x,gates[0].y-20,'#59d9dc25'],[gates[1].x,gates[1].y-2,'#68f5ee35']
@@ -75,16 +75,17 @@ export function createMap(ctx) {
       const focus=Math.max(0,...focusPoints.map(([x,y])=>
         Math.min(1,(450-Math.hypot(hero.x-x,hero.y-y))/300)));
       const grove=Math.max(0,1-Math.hypot(hero.x-forest[1],hero.y-forest[2])/385);
+      const lake=Math.max(0,Math.min(1,(715-Math.hypot(hero.x-pool.x,hero.y-pool.y-120))/510));
       const cemetery=Math.max(0,1-Math.hypot(hero.x-valley[1],hero.y-valley[2])/660);
       const crossroads=Math.max(0,1-Math.hypot(hero.x-crossing[1],hero.y-crossing[2])/445);
       const shrineFocus=focus*Math.max(0,Math.min(1,(forge[2]+156-hero.y)/156));
-      const scale=zoom({scene:.82-.245*cemetery-.12*crossroads-.1*near-.11*focus-.01*shrineFocus-.09*grove,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
+      const scale=zoom({scene:.82-.12*lake-.245*cemetery-.12*crossroads-.1*near-.11*focus-.01*shrineFocus-.09*grove,user:manualZoom(),dt,reduced,fit:Math.max(view.width/mapWidth,view.height/mapHeight)});
       const width=view.width/scale, height=view.height/scale, density=ctx.canvas.width/width;
       // Fit the finial at the default 360-unit viewport. Keep the lower path visible when zoomed in.
       const entrance=Math.max(0,Math.min(1,(hero.y-entry[2]+136)/136))*focus;
 
       const lift=Math.abs(hero.x-lock[1])<650?505:468;
-      const look=.07-.07*cemetery+.16*crossroads+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
+      const look=.07+.24*lake-.07*cemetery+.16*crossroads+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
         +shrineFocus*Math.max(0,Math.min(.24,lift/height-.69));
       const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*look},width,height,mapWidth,mapHeight,density);
       const age=sealClock(room,reduced,performance.now());
@@ -93,7 +94,7 @@ export function createMap(ctx) {
       ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
       ground(ctx,{x:cx,y:cy,width,height});
-      if (cx<pool.x+380 && cx+width>pool.x-380 && cy<pool.y+210 && cy+height>pool.y-340)
+      if (cx<pool.x+460 && cx+width>pool.x-460 && cy<pool.y+210 && cy+height>pool.y-400)
         drawSpring(ctx,t,reduced);
       if (cx<altar.x+565 && cx+width>altar.x-565 && cy<altar.y+360 && cy+height>altar.y-360)
         drawAltar(ctx,t,reduced,charge);

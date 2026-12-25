@@ -7,7 +7,7 @@ import {bronze,carve,gold,ink,line,pearl,sample,schist,shape,tint} from '../dong
 import {jewel,mirrored,scroll,stoneCourse} from '../tong-mon/seal-stone-art.js';
 import {carving,footing} from '../thien-loi/qilin-art.js';
 import {brokenSword} from './layout.js';
-import {relic} from './relics.js';
+import {blade,relic} from './relics.js';
 
 const basalt=['#213044','#475467','#121a2d','#354a59','#73919c'];
 const jade='#9effe5';
@@ -222,6 +222,14 @@ function grave(g,{x,y,row,angle},t){
   }
 }
 export function monument(g,p,t,reduced){
+  if(p.kind==='rack'){
+    for(const x of [-68,64]){g.fillStyle='#36262b';g.fillRect(x,-49,7,55);}
+    for(const y of [-39,-12]){g.fillStyle='#532f27';g.fillRect(-74,y,148,8);g.fillStyle='#c09765';g.fillRect(-74,y,148,2);}
+    for(let i=0;i<6;i++){
+      g.save();g.translate(i*23-58,4);g.rotate(.08);g.scale(.28,.28);blade(g,i%2);g.restore();
+    }
+    return;
+  }
   if(p.kind==='grave')return grave(g,p,t);
   if(p.kind==='marker')marker(g,p.label);
   if(p.kind==='guardian')guardian(g,t);

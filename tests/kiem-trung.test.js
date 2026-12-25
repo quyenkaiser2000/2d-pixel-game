@@ -7,7 +7,7 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
 import {frameOf} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
@@ -40,10 +40,10 @@ test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm
   for (const art of ['co-vat','yeu-thu']) assert.ok(existsSync(new URL(`../assets/maps/kiem-trung/${art}.webp`,import.meta.url)));
 });
 
-test('Kiếm Trủng: nới khoảng cách, giữ nguyên cỡ đài, hồ và cổng',()=>{
+test('Kiếm Trủng: nới khoảng cách, giữ nguyên cỡ đài và cổng, mở rộng hồ',()=>{
   assert.deepEqual([mapWidth,mapHeight,...spawn,sealY],[7200,5760,3600,5244,1764]);
   assert.deepEqual(altar,{x:3600,y:960,rx:470,ry:292});
-  assert.deepEqual(pool,{x:5844,y:3984,rx:268,ry:142});
+  assert.deepEqual(pool,{x:5844,y:3984,rx:420,ry:230});
   assert.equal(sites.length,9);
   assert.equal(encounters().length,57);
   for(const [,x,y] of camps)assert.ok(canWalk(x,y,false),[x,y].join());
@@ -298,4 +298,20 @@ test('Táng Kiếm Cốc có bốn hàng mộ, hai cửa rộng và vòng hoa tr
   for(const [kind,count] of [['dead',5],['lamp',2],['censer',2],['cairn',0],['ember',0]]){
     assert.equal(local.filter(p=>p.kind===kind).length,count,kind);
   }
+});
+
+test('Tẩy Kiếm Trì: đường lùi khỏi bờ, bến và cầu thông, suối chắn hai bên cầu',()=>{
+  const {road,margin,props}=landscape();
+  for(let x=pool.x-480;x<pool.x+480;x+=4)for(let y=pool.y-280;y<pool.y+280;y+=4){
+    if(lakeDepth(x,y)<0)continue;
+    assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>=roadRadius+60);
+  }
+  for(let d=-90;d<=90;d++)assert.ok(canWalk(bridge.x+d,bridge.y));
+  for(let v=180;v<520;v+=4){
+    if(Math.abs(pool.y+v-bridge.y)>bridge.half+4)assert.ok(!canWalk(pool.x+creekX(v),pool.y+v));
+  }
+  for(let y=dock.y+32;y<=bridge.y;y++)assert.ok(canWalk(dock.x,y));
+  assert.equal(props.filter(p=>p.kind==='rack').length,1);
+  for(const dx of [-119,151])for(let v=222;v<442;v+=cell)
+    assert.ok(margin[Math.round((pool.y-v)/cell)*cols+Math.round((pool.x+dx)/cell)]<6);
 });

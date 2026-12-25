@@ -122,9 +122,11 @@ test('Cả đội gục hết lượt hồi sinh: nằm lại xem kết toán, r
     if (results[index].inside) {
       const down=await player.next(e=>e.t==='w' && e.at>Date.now()-300);
       assert.deepEqual([down.m,down.me.ko],[id,1]);
+      const left=Date.now();
       const {position,message}=await player.travel(home.map);
       assert.deepEqual(spot(position),spot(player.from),message);
-      const up=await player.next(e=>e.t==='w' && e.m===home.map);
+      // Chỉ nhìn gói gửi sau khi rời: hộp thư còn gói cũ từ lúc đứng ở đây trước khi vào bí cảnh.
+      const up=await player.next(e=>e.t==='w' && e.m===home.map && e.at>left);
       assert.equal(up.me.ko,0);
       assert.equal(up.me.h,up.me.mh);
     }

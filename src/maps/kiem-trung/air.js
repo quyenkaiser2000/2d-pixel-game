@@ -34,6 +34,18 @@ const lights=[
   [...local(forge,-132,654),1],[...local(tomb,309,954),2],[...local(forest,105,642),0]
 ];
 export function drawAir(g,x,y,w,h,t,reduced){
+  if(x<tomb[1]+800&&x+w>tomb[1]-800&&y<tomb[2]+960&&y+h>tomb[2]-460){
+    for(let i=0;i<33;i++){
+      const phase=i*2.4,age=(i*.618+t*.055)%1;
+      const u=tomb[1]+530*cos(phase)+65*sin(t*.18+i),v=tomb[2]-260+(i*173)%1130;
+      if(graphics.mist)wash(g,u,v,171,18+8*sin(phase),"#c0abe842");
+      if(graphics.particles&&!reduced){
+        g.save();g.globalAlpha=.72*sin(age*Math.PI);
+        g.translate(u+age*92,v+age*104);g.rotate(phase+t*.72);
+        diamond(g,0,0,5,1.8,"#ba937d");g.restore();
+      }
+    }
+  }
   g.save();
   if(graphics.mist||graphics.rays){
     for(const [u,v,i] of lights){

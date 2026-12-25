@@ -3,7 +3,7 @@ import {courts,paintCourt,courtPad} from './court.js';
 import {canvas} from '../../engine/pixels.js';
 import {createDungeonTiles} from '../dungeon-tiles.js';
 import {field,fieldNode} from '../tong-mon/terrain-field.js';
-import {landscape,cell,cols,rows,mapWidth,mapHeight,plans,forge,tomb,lock,altar,kindAt,ROCK,ROAD,WATER} from './layout.js';
+import {landscape,cell,cols,rows,mapWidth,mapHeight,plans,valley,forge,tomb,lock,altar,kindAt,ROCK,ROAD,WATER} from './layout.js';
 
 export {paintCourt};
 export const span=320;
@@ -30,11 +30,12 @@ function height(x,y,d){
   const lip=fracture(x/11,y/9,137)-.5;
   const rough=flank*51+crack*15+lip*5;
   // Three successive scarps in the first 126 pixels, then receding folds.
-  const mass=Math.min(d*1.72,126+fold*68);
+  const crown=unit((altar.y+530-y)/300)*unit((1200-Math.abs(x-altar.x))/340);
+  const mass=Math.min(d*(1.72+crown),126+fold*68+crown*160);
   const raw=mass+rough*unit(d/38);
   const pitch=46+field(x/171,y/216,587)*9;
   const band=raw/pitch,level=Math.floor(band),t=band-level;
-  return clamp(pitch*(level+.16*t+.84*unit((t-.26)/.13))+rough*.17,0,rise);
+  return clamp(pitch*(level+.16*t+.84*unit((t-.26)/.13))+rough*.17,0,200+crown*160);
 }
 
 // Sample the surface in plan space and fill its front-facing spans in depth
@@ -70,7 +71,7 @@ function projectRock(left,top,n,{distance,north}){
 
 // Like Xích Diễm, project in world coordinates. Extend the margin's zero
 // contour into the unsurveyed interior instead of using its -900 sentinel.
-const step=4,rise=200;
+const step=4,rise=360;
 let relief;
 function ridgeField(bank){
   if(relief)return relief;
@@ -134,8 +135,8 @@ export function paintTile(left,top,surface=canvas) {
     const x=left+i*2,y=top+j*2,z=(j*n+i)*4;
     const large=field(x/133,y/98,16),medium=field(x/36,y/27,67),fine=field(x/8,y/5,81),grain=fieldNode(x,y,13);
     const m=sample(margin,x,y)+(fine-.5)*6;
-    const hot=unit((820-Math.abs(x-forge[1])-Math.abs(y-forge[2]+34)*1.15)/444);
-    const violet=unit((820-Math.abs(x-tomb[1])-Math.abs(y-tomb[2]+34)*1.15)/462);
+    const hot=unit((686-Math.hypot(x-forge[1],(y-forge[2]+34)*1.15))/300);
+    const violet=unit((780-Math.hypot(x-tomb[1],(y-tomb[2]-170)*.81))/335);
     const cold=unit((lock[2]+474-y)/724);
     let r,gr,b;
     // Each opaque 2×2 pixel lies in one 8×8 collision cell.
@@ -152,15 +153,22 @@ export function paintTile(left,top,surface=canvas) {
       const near=sample(road,x,y),wet=sample(shore,x,y);
       const traffic=unit((95-near+(medium-.5)*26+(fine-.5)*11)/49);
       const lichen=field(x/70+large*.63,y/41+medium*.26,93);
-      const moss=unit((lichen*.62+medium*.22+fine*.16-.41)*4.8)*(1-traffic)*(1-hot);
+      const moss=unit((lichen*.62+medium*.22+fine*.16-.41)*4.8)*(1-traffic)*(1-hot)*(1-violet);
       const dust=field(x/19+large*.52,y/8+medium*.86,89);
       const veils=field(x/95+y/76,y/42-x/65,112);
       const ash=Math.floor((large*.38+medium*.24+fine*.09+grain*.055+dust*.12+veils*.115)*14)*4-26;
       const shade=unit((45-m)/45)*(sample(margin,x,y-38)<0?22:11);
       const rise=ash-shade;
-      r=43+rise+traffic*30-moss*15+hot*33+violet*8;
-      gr=60+rise+traffic*21+moss*24-hot*15-violet*10-cold*6;
-      b=76+rise+traffic*12-moss*13-hot*23+violet*13+cold*10;
+      r=43+rise+traffic*30-moss*15+hot*2+violet*22;
+      gr=60+rise+traffic*21+moss*24-hot*27-violet*2-cold*6;
+      b=76+rise+traffic*12-moss*13-hot*39+violet*10+cold*10;
+      if(y<altar.y+560&&Math.abs(x-altar.x)<1100){
+        const stone=rise+Math.floor(fracture(x/44,y/36,94)*5)*4-9;
+        r=54+stone;gr=61+stone;b=75+stone;
+      }
+      const arid=unit((1.17-Math.hypot((x-valley[1])/930,(y-valley[2])/580)+.09*(large-.5))*5);
+      const loam=rise+traffic*12+Math.floor(lichen*5)*4-10;
+      r+=(83+loam-r)*arid;gr+=(72+loam-gr)*arid;b+=(68+loam-b)*arid;
       const grit=unit((51-m)/28)*(1-traffic);
       r+=(78+ash-shade-r)*grit;
       gr+=(73+ash-shade-gr)*grit;
@@ -204,7 +212,7 @@ export function overview() {
     const court=((x-altar.x)/altar.rx)**2+((y-altar.y)/altar.ry)**2;
     const below=kind===ROCK && kindAt(x,Math.min(mapHeight,y+64))!==ROCK;
     const [r,gr,b]=court<1?(court>.9||Math.abs(court-.38)<.03?[222,184,104]:[104,114,128]):
-      kind===ROCK?(below?[62,70,88]:[12,19,38]):kind===ROAD?[150,153,150]:kind===WATER?[44,124,136]:[32+broad*30,60+broad*30,78+broad*26];
+      kind===ROCK?(below?[62,70,88]:[12,19,38]):kind===ROAD?[150,153,150]:kind===WATER?[44,124,136]:Math.hypot((x-valley[1])/930,(y-valley[2])/580)<1?[75+broad*22,64+broad*22,60+broad*22]:[32+broad*30,60+broad*30,78+broad*26];
     d[z]=r; d[z+1]=gr; d[z+2]=b; d[z+3]=255;
   }
   g.putImageData(image,0,0);

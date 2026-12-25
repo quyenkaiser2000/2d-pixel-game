@@ -364,7 +364,16 @@ function furnace(g){
 
 function forgeLight(g,t,reduced){
   for(const x of [-124,124]){
-    smoke(g,x,-245,t+x*.006,1.14,reduced);
+    // Apply the same eastward wind to both plumes, anchored at the flues.
+    g.save();g.translate(x,-245);g.transform(1,0,-.42,1,0,0);
+    smoke(g,0,0,t+2+x*.003,1.14,reduced);
+    if(!reduced&&graphics.mist)for(let i=0;i<10;i++){
+      const f=(i/10+t*.29+(x+124)*.002)%1;
+      g.save();g.globalAlpha*=Math.sin(Math.PI*f);
+      wash(g,6*Math.sin(t+f*10),-8-131*f,11+28*f,15+21*f,"#c8a89c55");
+      g.restore();
+    }
+    g.restore();
     fire(g,x,-240,t+2+x*.01,.67,reduced);
   }
   g.save();g.translate(0,-86);

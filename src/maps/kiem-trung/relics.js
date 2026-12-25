@@ -141,7 +141,7 @@ function sword(g,v){
   const rand=randomFrom(2446+v*331);
   const k=.185+rand()*.13;
   ellipse(g,'#111421cc',0,0,7,2.5);
-  g.save();g.rotate(rand()*.46);
+  g.save();g.rotate(.225+rand()*.075);
   g.scale(k*1.34,k);
   jian(g,v%6,true);
   if(v%3===1)ribbon(g,17,-174,115,v%2);
@@ -186,7 +186,7 @@ function stele(g,v){
   line(g,lip,schist[4],1.1);
   const face=beveled(-2,-h*.45,10,h*.41,3);
   shape(g,face,'#182635');outline(g,face,'#97835d',1.2);
-  inscription(g,v,-2,-h*.45,17,v%2?gold:'#6aafab');
+  inscription(g,v,-2,-h*.45,18,v%2?gold:'#9ce4db');
   for(const x of [-15,11]){
     clasp(g,x,-h+10,1.5,gold);clasp(g,x,-6,1.5,gold);
   }

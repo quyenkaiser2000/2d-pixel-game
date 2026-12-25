@@ -1,9 +1,10 @@
+import {paintMound} from './necropolis.js';
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {outline,wash} from '../tong-mon/inlay-art.js';
 import {field} from '../tong-mon/terrain-field.js';
 import {paintAltar} from './altar.js';
 import {paintSpring} from './spring.js';
-import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,spring,lock,pool,paths,roadRadius,fork} from './layout.js';
+import {cols,cell,rows,valley,forest,crossing,onCourt,landscape,altar,forge,tomb,lock,sealY,pool,paths,roadRadius,fork} from './layout.js';
 
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const lower=(p,h)=>p.map(([x,y])=>[x,y+h]);
@@ -14,6 +15,7 @@ const russet=['#997777','#806266','#786261','#705659'];
 const quartz=['#7885a0','#616d83','#566983','#505978'];
 const fern=['#123d3b','#206055','#4d8c69','#8ab977'];
 const dry=['#422733','#75372d','#984931','#bc763c'];
+const straw=['#403436','#695341','#958064','#bd9969'];
 const iris=['#1c3147','#264965','#51779b','#86aab5'];
 
 // Shared cross sections meet exactly at every joint. Split long runs into
@@ -106,6 +108,21 @@ function causeway(g,visible){
       }
     }
   }
+  // Sloping retaining courses taper toward the foot of the altar.
+  const top=altar.y+346,bottom=sealY-54;
+  if(visible(altar.x,(top+bottom)/2,90,270)){
+    for(const side of [-1,1]){
+      const at=(y,d)=>[altar.x+side*(roadRadius+d),y];
+      for(let i=0;i<18;i++){
+        const y=top+(bottom-top)*i/18,end=y+(bottom-top)/18;
+        const w=12+14*i/18;
+        polygon(g,'#222d42',[at(y,0),at(y,w),at(end,w+1),at(end,0)]);
+        polygon(g,i%2?'#546076':'#606d80',[at(y,0),at(y,9),at(end-2,9),at(end-2,0)]);
+        line(g,[at(y,0),at(end,0)],'#bbc3c9',2);
+        line(g,[at(y,9),at(y,w)],'#78859a',1.5);
+      }
+    }
+  }
   if(visible(fork[0],fork[1],fork[2],fork[2]))roundel(g);
 }
 
@@ -125,16 +142,27 @@ function herb(g,x,y,h,colors,rand,bloom){
   }
 }
 
-// Northern sockets, measured from the centres of the six clearings.
+// Northern sockets, measured from the centres of the five clearings.
 export const relics=[
-  [valley,334,-534,-.29,301,22,58],[spring,-300,-578,.23,274,17,45],
-  [forest,-622,-504,-.26,326,20,67],[forge,110,-466,-.21,289,27,53],
-  [tomb,-230,-426,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
+  [valley,334,-534,-.29,301,22,58],
+  [forest,-1210,-504,-.26,326,20,67],[forge,-732,-416,-.21,289,27,53],
+  [tomb,-1120,-462,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
 ].map(([site,dx,dy,...shape])=>[site[1]+dx,site[2]+dy,...shape]);
 
 function buriedBlade(g,[x,y,angle,height,w,reach],i){
   const rand=randomFrom(662+i),h=height-80;
   g.save();g.translate(x,y);g.rotate(angle);
+  // A jagged fracture in the valley, a half-buried blade at the eastern tomb.
+  if(i===0){
+    const edge=[[-w,-h+38],[-8,-h+52],[2,-h+41],[5,-h+56],[w,-h+49]];
+    line(g,edge,'#f5cd95',4);
+    g.beginPath();
+    for(const [u,v] of [...edge,[w,6],[-w,6]])g.lineTo(u,v);
+    g.clip();
+  }else if(i===4){
+    g.beginPath();g.rect(-reach-20,-height-10,2*reach+40,height+10);g.clip();
+    g.translate(0,height*.5);
+  }
   const metal=(p,c)=>{polygon(g,c,p);outline(g,p,'#171e2a',2);};
   const sweep=[-18,15,-29,6,26,-10][i];
   const steel=['#879297','#7394a1','#83919e','#ab8b75','#78859d','#999799'][i];
@@ -208,16 +236,39 @@ export function details(g,left,top,span){
       const rand=randomFrom(i*39719+j*67337);
       const x=i*42+Math.floor(rand()*41),y=j*32+Math.floor(rand()*31);
       const k=Math.round(y/cell)*cols+Math.round(x/cell);
-      const colors=heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
+      const colors=Math.hypot((x-valley[1])/930,(y-valley[2])/580)<1.08?straw:heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
       if(margin[k]>71&&visible(x,y,71,53)&&road[k]>78&&shore[k]<-10){
+        if(y<altar.y+560&&Math.abs(x-altar.x)<1100){
+          const seam=[[x,y]];
+          for(let n=1;n<6;n++)seam.push([x+n*6+rand()*10,y+n*3+rand()*9]);
+          line(g,lower(seam,2),"#85909a55",2);line(g,seam,"#181e2e",2);
+          if(rand()<.32){
+            g.save();g.translate(x,y);g.rotate(rand()*3);
+            polygon(g,"#242534",[[-15,3],[-8,-4],[18,-3],[13,4]]);
+            polygon(g,"#97847c",[[-14,2],[-8,-3],[17,-2],[10,0]]);
+            line(g,[[-10,1],[13,-1]],"#d2b48d",1);g.restore();
+          }
+          continue;
+        }
         const patch=field(x/110,y/65,85);
+        if(Math.hypot(x-forge[1],(y-forge[2]+34)*1.15)<390+rand()*140){
+          if(!onCourt(x,y,36)){
+            wash(g,x,y,33+rand()*20,13+rand()*10,'#100e1aa8');
+            for(let j=0;j<18;j++){
+              const u=x+rand()*42-21,v=y+rand()*19-9;
+              pixel(g,u,v,2+rand()*4,2+rand()*2,j%3?'#181521':'#51424a');
+              if(rand()<.11)pixel(g,u,v,2,1.5,'#ee7736');
+            }
+          }
+          continue;
+        }
         if(patch<.37)continue;
         if(colors===dry&&rand()<.23){
           wash(g,x,y,44,20,'#d7362042');
           line(g,[[x-14,y+3],[x-2,y-2],[x+5,y+1],[x+15,y-4]],'#f9823075',1);
         }
         for(let n=0;n<patch*3;n++){
-          herb(g,x+rand()*33-16,y+rand()*16-8,5+rand()*9,colors,rand,patch>.73&&rand()<.17);
+          herb(g,x+rand()*33-16,y+rand()*16-8,5+rand()*9,colors,rand,colors!==straw&&patch>.73&&rand()<.17);
         }
       }
     }
@@ -229,9 +280,14 @@ export function details(g,left,top,span){
     debris(g,x,y,rand);
   }
   relics.forEach((blade,i)=>{
-    if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i);
+    if(visible(blade[0],blade[1]-165,210,200))buriedBlade(g,blade,i===0?0:i+1);
   });
+  for(const [dx,dy,angle,h,w] of [[-395,-28,-.29,159,11],[-453,98,.17,142,8],[399,64,.23,168,10],[465,-56,-.19,130,8]]){
+    const x=lock[1]+dx,y=lock[2]+dy;
+    if(visible(x,y-65,110,118))buriedBlade(g,[x,y,angle,h,w,31],3);
+  }
   causeway(g,visible);
+  if(visible(tomb[1],tomb[2]-484,300,200))paintMound(g);
   if(visible(altar.x,altar.y,565,360))paintAltar(g);
-  if(visible(pool.x,pool.y-65,380,275))paintSpring(g);
+  if(visible(pool.x,pool.y,560,600))paintSpring(g);
 }

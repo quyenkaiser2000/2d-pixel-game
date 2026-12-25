@@ -231,7 +231,7 @@ function burial(g,rng){
   for(let j=0;j<3;j++){
     const n=18+j*5,r=86+j*31;
     for(let i=0;i<n;i++){
-      if(j===2&&rng()<.28)continue;
+
       const a=TAU*(i+.35*j)/n,b=a+TAU/n-.012;
       const u=r+rng()*6,v=u+28+rng()*6;
       const at=(r,t)=>[r*Math.cos(t),r*Math.sin(t)];
@@ -245,6 +245,12 @@ function burial(g,rng){
       }
     }
   }
+  ellipse(g,'#17141e',0,0,94,94);
+  for(let j=0;j<16;j++){
+    const a=Math.PI+j*TAU/32;
+    arc(g,0,0,89,89,a,a+.18,j%2?'#55404b':'#70535a',8);
+  }
+  g.translate(0,13);g.scale(.86,.86);
   ellipse(g,'#241e2c',0,0,94,94);
   band(g,92,metal,2);band(g,86,'#843537',4);
   spokes(g,6,()=>{
@@ -268,10 +274,11 @@ function lily(g,x,y,rng){
   }
 }
 function graveFlowers(g,rng){
-  for(const a of [.31,1.01,1.93,2.48,3.56,4.12,5.37,5.86]){
-    const x=Math.cos(a)*181,y=Math.sin(a)*104;
-    wash(g,x,y,59,27,'#66152b91');
-    for(let i=0;i<13;i++)lily(g,x+rng()*56-28,y+rng()*21-10,rng);
+  for(let i=0;i<158;i++){
+    const a=i*TAU/158,r=183+rng()*14;
+    const x=Math.cos(a)*r,y=Math.sin(a)*r*.54;
+    if(i%4===0)wash(g,x,y-6,35,21,'#b91d2899');
+    lily(g,x,y,rng);
   }
 }
 function entranceRail(g,w,h,cut){
@@ -358,7 +365,17 @@ export function paintCourt(x,y,w,h,surface=canvas){
   if(k===2){
     face(g,rim(w,h,cut),'#403748');
     outline(g,rim(w-4,h-4,cut),metal,2);
+    for(const flight of flights[k])stair(g,flight,x,y);
+    g.save();g.scale(.73,.68);
+    ellipse(g,'#a38576',0,-10,207,116);
+    ellipse(g,'#1b1520',0,-6,205,114);
+    for(let i=0;i<38;i++){
+      const a=TAU*i/38,u=200*Math.cos(a),v=111*Math.sin(a);
+      line(g,[[u,v-5],[u,v+9]],'#635159',3);
+    }
+    g.translate(0,8);
     burial(g,rng);graveFlowers(g,rng);
+    g.restore();
 
   }else{
     floor(g,w,h,cut,k,rng);
@@ -372,7 +389,7 @@ export function paintCourt(x,y,w,h,surface=canvas){
       g.fillRect(Math.cos(a)*d,dy+Math.sin(a)*d*.55,rng()*2.2+.7,.8);
     }
   }
-  for(const flight of flights[k])stair(g,flight,x,y);
+  if(k!==2)for(const flight of flights[k])stair(g,flight,x,y);
   if(k===0){
     entranceRail(g,w,h,cut);
     // Continue the embroidered runner across the five stair noses.

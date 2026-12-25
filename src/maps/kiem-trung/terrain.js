@@ -3,7 +3,7 @@ import {courts,paintCourt,courtPad} from './court.js';
 import {canvas} from '../../engine/pixels.js';
 import {createDungeonTiles} from '../dungeon-tiles.js';
 import {field,fieldNode} from '../tong-mon/terrain-field.js';
-import {landscape,cell,cols,rows,mapWidth,mapHeight,plans,forge,tomb,lock,altar,kindAt,ROCK,ROAD,WATER} from './layout.js';
+import {landscape,cell,cols,rows,mapWidth,mapHeight,plans,valley,forge,tomb,lock,altar,kindAt,ROCK,ROAD,WATER} from './layout.js';
 
 export {paintCourt};
 export const span=320;
@@ -161,6 +161,9 @@ export function paintTile(left,top,surface=canvas) {
       r=43+rise+traffic*30-moss*15+hot*33+violet*8;
       gr=60+rise+traffic*21+moss*24-hot*15-violet*10-cold*6;
       b=76+rise+traffic*12-moss*13-hot*23+violet*13+cold*10;
+      const arid=unit((1.17-Math.hypot((x-valley[1])/930,(y-valley[2])/580)+.09*(large-.5))*5);
+      const loam=rise+traffic*12+Math.floor(lichen*5)*4-10;
+      r+=(83+loam-r)*arid;gr+=(72+loam-gr)*arid;b+=(68+loam-b)*arid;
       const grit=unit((51-m)/28)*(1-traffic);
       r+=(78+ash-shade-r)*grit;
       gr+=(73+ash-shade-gr)*grit;
@@ -204,7 +207,7 @@ export function overview() {
     const court=((x-altar.x)/altar.rx)**2+((y-altar.y)/altar.ry)**2;
     const below=kind===ROCK && kindAt(x,Math.min(mapHeight,y+64))!==ROCK;
     const [r,gr,b]=court<1?(court>.9||Math.abs(court-.38)<.03?[222,184,104]:[104,114,128]):
-      kind===ROCK?(below?[62,70,88]:[12,19,38]):kind===ROAD?[150,153,150]:kind===WATER?[44,124,136]:[32+broad*30,60+broad*30,78+broad*26];
+      kind===ROCK?(below?[62,70,88]:[12,19,38]):kind===ROAD?[150,153,150]:kind===WATER?[44,124,136]:Math.hypot((x-valley[1])/930,(y-valley[2])/580)<1?[75+broad*22,64+broad*22,60+broad*22]:[32+broad*30,60+broad*30,78+broad*26];
     d[z]=r; d[z+1]=gr; d[z+2]=b; d[z+3]=255;
   }
   g.putImageData(image,0,0);

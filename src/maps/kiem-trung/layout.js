@@ -41,7 +41,7 @@ export function zoneAt(x,y) {
 export const plans=[
   [...local(entry,0,19),284,133,81,121,20,'#8adccc','n'],
   [...local(crossing),246,137,116,146,0,'#8dc5ce','nsew'],
-  [...local(valley,17),174,96,72,137,0,'#ffc48c','ne'],
+  [...local(valley,17),174,96,30,137,0,'#ffc48c','ne'],
   [...local(forest),303,172,92,208,0,'#8de3d8','nesw'],
   [...local(forge,0,4),243,162,54,119,35,'#ffad58','es'],
   [...local(tomb,0,4),242,162,65,125,32,'#c3afff','ws'],
@@ -58,9 +58,9 @@ export const brokenSword={hilt:[278,-155],tip:[-176,-177],length:211,angle:-.19}
 
 export const roadRadius=48, stairOffset=40, stairRun=37;
 const axes={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
-export const flights=plans.map(([x,y,w,h,,,,,exits])=>Array.from(exits,side=>{
+export const flights=plans.map(([x,y,w,h,,,,,exits],index)=>Array.from(exits,side=>{
   const [dx,dy]=axes[side];
-  return {side,dx,dy,x:x+dx*w,y:y+dy*h+(dx?stairOffset:0),half:dx?56:68,run:stairRun};
+  return {side,dx,dy,x:x+dx*w,y:y+dy*h+(dx&&index!==2?stairOffset:0),half:index===2?80:dx?56:68,run:stairRun};
 }));
 export function landing(index,side){
   const f=flights[index].find(f=>f.side===side);
@@ -170,7 +170,7 @@ export function landscape() {
     shore[k]=(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+(field(x/41,y/29,815)-.5)*22;
   }
   blockCourts(solid);
-  const props=plant(solid);
+  const props=plant(solid,road,margin);
   // Chỉ giữ phần nối được với cổng vào, để lướt hay tìm mục tiêu không rơi vào ngách kín.
   const queue=new Uint32Array(size), seen=new Uint8Array(size);
   let end=0;
@@ -195,7 +195,7 @@ export function canWalk(x,y,open=true) {
 // Nơi quái đứng. Quái thường đi đôi, chốt có Kiếm Nô canh.
 export const camps=[
   [1,2300,3010],[0,2540,2800,1],[2,2080,2790],[3,2720,2960],
-  [1,1590,2820],[2,1240,2560,1],[0,900,2890],[1,640,2660],[3,1080,2790,1],[0,790,2360],
+  [1,1590,2820],[2,1240,2560,1],[0,900,2890],[1,640,2660],[3,1220,2870,1],[0,790,2360],
   [2,3190,2880],[3,3560,2470,1],[0,4170,2900],[2,4390,2600],[1,3500,2790,1],[3,4170,2300],
   [0,2110,2200],[1,2720,2180,1],[2,2010,1890,1],[3,2820,1900],[0,2400,1760,1],
   [1,1420,1740],[2,3400,1740]
@@ -217,7 +217,7 @@ const feet={
   forge:[163,20.5,29.52,-5],tomb:[150,20.5,29.52,-5],guardian:[55,18,18],
   hilt:[26,12],tablet:[42,11,13.44],marker:[14,6,4.48],
   great:[35,12,15.4],lamp:[18,8,7.92],stele:[28,10.5,12.32,-1],
-  censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
+  grave:[32,11],censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
 };
 export function footprints(p){
   if(p.kind==='tip'){
@@ -233,7 +233,7 @@ export function footprints(p){
   return [[p.x,p.y+dy*k,w*k,h*k,cut*k]];
 }
 
-function plant(solid){
+function plant(solid,road,margin){
   const props=[];
   function add(kind,x,y,extra={}){
     const p={kind,x:Math.round(x),y:Math.round(y),flip:false,variant:0,...extra};
@@ -271,7 +271,8 @@ function plant(solid){
       place(site,'lamp',179,193);
       place(site,'censer',280,-151);
     }
-    place(valley,'lamp',153,-145);
+    add('censer',plans[2][0]+d*127,plans[2][1]-174);
+    add('lamp',plans[2][0]+520,plans[2][1]+53+d*128);
     place(spring,'lamp',370,-12);
     place(summit,'lamp',533,-159);
     place(summit,'lamp',304,318);
@@ -310,13 +311,21 @@ function plant(solid){
   add('hilt',...local(crossing,...brokenSword.hilt));
   add('tip',...local(crossing,...brokenSword.tip));
 
-  grove(valley,'dead',[[-800,-152,166],[-720,-256,215],[-560,-312,135]]);
   grove(valley,'dead',[[480,400,142],[640,392,208]]);
-  grove(valley,'dead',[[-480,400,181],[-320,432,133],[-160,496,224]]);
-  stones(valley,'cairn',[[-641,48,0],[-348,52,3],[267,-198,2],[608,-134,1]]);
-  blades(valley,-372,159,13,false,4);
-  blades(valley,596,-287,12,true,1);
-  blades(valley,201,298,10,false,7);
+  const [cx,cy]=plans[2],units=encounters();
+  for(let row=0;row<4;row++){
+    const n=[15,18,20,21][row];
+    for(let i=0;i<n;i++){
+      const angle=(i+.25+.5*(row%2))*2*Math.PI/n;
+      const x=Math.round(cx+(309+row*114)*Math.cos(angle));
+      const y=Math.round(cy+(239+row*69)*Math.sin(angle));
+      if(road[at(x,y)]<125||margin[at(x,y)]<46)continue;
+      if(units.some(u=>Math.hypot((u.x-x)/75,(u.y-y)/60)<1))continue;
+      if(props.some(p=>Math.hypot((p.x-x)/96,(p.y-y)/80)<1))continue;
+      add('grave',x,y,{row,angle,variant:i});
+    }
+  }
+  grove(valley,'dead',[[-800,-152,166],[-720,-256,215],[-560,-312,135]]);
 
   grove(spring,'pine',[[-720,-264,152],[-640,-320,211],[-800,-168,124]]);
   grove(spring,'pine',[[160,-432,174],[320,-448,214]]);

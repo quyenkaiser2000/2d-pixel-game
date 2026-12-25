@@ -14,6 +14,7 @@ const russet=['#997777','#806266','#786261','#705659'];
 const quartz=['#7885a0','#616d83','#566983','#505978'];
 const fern=['#123d3b','#206055','#4d8c69','#8ab977'];
 const dry=['#422733','#75372d','#984931','#bc763c'];
+const straw=['#403436','#695341','#958064','#bd9969'];
 const iris=['#1c3147','#264965','#51779b','#86aab5'];
 
 // Shared cross sections meet exactly at every joint. Split long runs into
@@ -219,7 +220,7 @@ export function details(g,left,top,span){
       const rand=randomFrom(i*39719+j*67337);
       const x=i*42+Math.floor(rand()*41),y=j*32+Math.floor(rand()*31);
       const k=Math.round(y/cell)*cols+Math.round(x/cell);
-      const colors=heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
+      const colors=Math.hypot((x-valley[1])/930,(y-valley[2])/580)<1.08?straw:heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
       if(margin[k]>71&&visible(x,y,71,53)&&road[k]>78&&shore[k]<-10){
         const patch=field(x/110,y/65,85);
         if(patch<.37)continue;
@@ -228,7 +229,7 @@ export function details(g,left,top,span){
           line(g,[[x-14,y+3],[x-2,y-2],[x+5,y+1],[x+15,y-4]],'#f9823075',1);
         }
         for(let n=0;n<patch*3;n++){
-          herb(g,x+rand()*33-16,y+rand()*16-8,5+rand()*9,colors,rand,patch>.73&&rand()<.17);
+          herb(g,x+rand()*33-16,y+rand()*16-8,5+rand()*9,colors,rand,colors!==straw&&patch>.73&&rand()<.17);
         }
       }
     }

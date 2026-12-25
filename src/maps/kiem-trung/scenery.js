@@ -10,7 +10,7 @@ export const stage=props=>props.map(p=>({...p}));
 
 const sizes={ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
   sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[91,166],marker:[124,59],
-  hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
+  grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
 export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];
 const scale=p=>p.kind==='gate'?p.size:p.scale??1;
 const architecture=new Set(['gate','forge','tomb']);
@@ -22,7 +22,8 @@ export function covers(p,x,y) {
   const [w,h]=frameOf(p), depth=(p.y-y)/scale(p);
   if(depth<=2||depth>(p.kind==='censer'?52:h-14))return false;
   const dx=Math.abs(x-p.x)/scale(p);
-  if(p.kind==='tip')return false;
+  if(p.kind==="grave")return dx<10&&depth<78-p.row*16;
+  if(p.kind==="tip")return false;
   if(p.kind==='hilt')return Math.abs(x-p.x-depth*.32)<(depth>128&&depth<163?74:25);
   if(p.kind==='gate')return dx<w/2+10&&(dx>112||depth>138);
   return dx<w/2+6;

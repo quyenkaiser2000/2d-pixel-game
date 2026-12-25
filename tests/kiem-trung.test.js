@@ -281,3 +281,21 @@ test('Đoạn Kiếm Lộ có một kiếm gãy, hai đèn hướng bắc và l�
   assert.ok(lamps[0].y<y);
   assert.ok(!landscape().props.some(p=>Math.abs(p.x-x)<246 && p.y>y+137 && p.y<gates[0].y));
 });
+
+test('Táng Kiếm Cốc có bốn hàng mộ, hai cửa rộng và vòng hoa trống',()=>{
+  const [x,y]=plans[2],{props,margin}=landscape();
+  const graves=props.filter(p=>p.kind==='grave');
+  assert.ok(graves.length>=38&&graves.length<=42);
+  assert.equal(new Set(graves.map(p=>p.row)).size,4);
+  for(const p of graves){
+    assert.ok(margin[Math.round(p.y/cell)*cols+Math.round(p.x/cell)]>=46);
+    assert.ok(Math.hypot((p.x-x)/309,(p.y-y)/239)>.99);
+  }
+  for(const f of flights[2])for(let i=-70;i<=70;i++)for(let d=-16;d<=f.run;d++){
+    assert.ok(canWalk(f.x+d*f.dx-i*f.dy,f.y+d*f.dy+i*f.dx));
+  }
+  const local=props.filter(p=>Math.abs(p.x-x)<900&&Math.abs(p.y-y)<500);
+  for(const [kind,count] of [['dead',5],['lamp',2],['censer',2],['cairn',0],['ember',0]]){
+    assert.equal(local.filter(p=>p.kind===kind).length,count,kind);
+  }
+});

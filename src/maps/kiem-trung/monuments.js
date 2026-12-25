@@ -185,7 +185,44 @@ function severed(g,tip,t){
   g.restore();
 }
 
+// The blade sinks further with each course. Its exposed tang follows the
+// radial axis of the burial, with a little individual subsidence.
+function grave(g,{x,y,row,angle},t){
+  const rng=randomFrom(x*19+y),h=14+Math.floor(rng()*9);
+  const top=-h+4;
+  ellipse(g,'#31252a',0,0,32,11);
+  for(let j=0;j<5;j++){
+    const w=32-j*3,v=top*j/4;
+    ellipse(g,['#3b3032','#503c37','#685043','#83634a','#99795a'][j],-j,v,w,9-j*.7);
+  }
+  for(let i=0;i<52;i++){
+    const a=rng()*TAU,d=Math.sqrt(rng()),u=Math.cos(a)*d*29,v=Math.sin(a)*d*9;
+    pixel(g,u,v+top*(1-d),2+rng()*4,1+rng()*2,i%3?'#402d2999':'#c79b69aa');
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<6;i++){
+      const u=s*(17+rng()*14),v=rng()*6;
+      line(g,[[u,v],[u+s*3,v-4],[u+s*rng()*10,v-6-rng()*7]],i%2?'#ab8654':'#705339',1.4);
+    }
+  }
+  g.save();g.translate(-3,top);
+  g.rotate((.09+row*.19)*Math.cos(angle)+(rng()-.5)*.14);
+  const v=-[48,32,17,3][row]+rng()*4;
+  shape(g,[[-4,1],[-7,v],[7,v],[5,-8],[3,-6],[5,-4],[4,1]],'#775040',2);
+  polygon(g,'#afa38a',[[-4,0],[-6,v],[0,v],[0,-2]]);
+  for(let i=0;i<-v*.45;i++)pixel(g,rng()*8-4,rng()*v,2,3,i%2?'#86402a':'#442f2a');
+  shape(g,[[-16,v-6],[-6,v-3],[0,v-7],[6,v-3],[16,v-6],[12,v+1],[0,v+4],[-12,v+1]],'#885737',2);
+  line(g,[[-15,v-5],[-7,v-2],[0,v-5],[8,v-2]],'#d6a667',1.5);
+  g.fillStyle='#302329';g.fillRect(-3,v-21,6,16);
+  for(let i=0;i<4;i++)line(g,[[-2,v-8-i*3],[2,v-10-i*3]],'#a26844',1.5);
+  diamond(g,0,v-22,5,5,'#bd8952');
+  g.restore();
+  if(graphics.mist){
+    for(let i=0;i<3;i++)wash(g,18*Math.sin(t*.4+x)+i*26-22,10+i*4,86+i*15,11+i*3,'#e5dcdf38');
+  }
+}
 export function monument(g,p,t,reduced){
+  if(p.kind==='grave')return grave(g,p,t);
   if(p.kind==='marker')marker(g,p.label);
   if(p.kind==='guardian')guardian(g,t);
   if(p.kind==='hilt'||p.kind==='tip')severed(g,p.kind==='tip',t);

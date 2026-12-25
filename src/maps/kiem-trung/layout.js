@@ -234,9 +234,11 @@ const feet={
   forge:[163,20.5,29.52,-5],tomb:[150,20.5,29.52,-5],guardian:[55,18,18],
   hilt:[26,12],tablet:[42,11,13.44],marker:[14,6,4.48],
   great:[35,12,15.4],lamp:[18,8,7.92],stele:[28,10.5,12.32,-1],
+  brazier:[23,8],anvil:[30,11],trough:[52,18],coal:[52,18],
   grave:[32,11],censer:[27,11,8.64],cairn:[54,17,0,-10],sword:[7,3]
 };
 export function footprints(p){
+  if(p.kind==='weaponStand')return [-55,55].map(dx=>[p.x+dx,p.y,10,6]);
   if(p.kind==='rack')return [-65,67].map(dx=>[p.x+dx,p.y,5,6]);
   if(p.kind==='tip'){
     const {length,angle}=brokenSword;
@@ -304,10 +306,12 @@ function plant(solid,road,margin){
     place(forest,'lamp',218,123);
     place(lock,'lamp',283,-99);
     place(lock,'lamp',184,183);
-    for(const site of [forge,tomb]){
-      place(site,'lamp',179,193);
-      place(site,'censer',280,-151);
-    }
+    place(tomb,'lamp',179,193);
+    place(tomb,'censer',280,-151);
+    place(forge,'brazier',179,201);
+    place(forge,'anvil',305,-83);
+    place(forge,'weaponStand',327,-173);
+    place(forge,d<0?'trough':'coal',306,199);
     add('censer',plans[2][0]+d*127,plans[2][1]-174);
     add('lamp',plans[2][0]+520,plans[2][1]+53+d*128);
 
@@ -371,11 +375,7 @@ function plant(solid,road,margin){
 
   grove(forest,'pine',[[-700,-304,178],[-830,-262,140]]);
   grove(forest,'pine',[[700,-304,185],[780,-224,144]]);
-  grove(forge,'ember',[[-560,-136,159],[-480,-216,219],[-320,-288,140]]);
-  grove(forge,'ember',[[240,376,178],[400,320,146]]);
-  stones(forge,'cairn',[[-399,131,5]]);
-  blades(forge,-313,229,9,false,8);
-
+  grove(forge,'ember',[[-405,-257,222],[405,-257,222]]);
   grove(tomb,'dead',[[320,-280,174],[480,-216,221],[560,-126,126]]);
   grove(tomb,'dead',[[-480,-224,198],[-320,-344,139]]);
   stones(tomb,'stele',[[332,-52,1],[429,-27,2],[511,21,3],[310,107,0],[405,137,1]]);

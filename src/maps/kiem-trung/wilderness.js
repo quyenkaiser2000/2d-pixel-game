@@ -129,7 +129,7 @@ function herb(g,x,y,h,colors,rand,bloom){
 // Northern sockets, measured from the centres of the five clearings.
 export const relics=[
   [valley,334,-534,-.29,301,22,58],
-  [forest,-1210,-504,-.26,326,20,67],[forge,110,-466,-.21,289,27,53],
+  [forest,-1210,-504,-.26,326,20,67],[forge,-732,-416,-.21,289,27,53],
   [tomb,-230,-426,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
 ].map(([site,dx,dy,...shape])=>[site[1]+dx,site[2]+dy,...shape]);
 
@@ -223,6 +223,17 @@ export function details(g,left,top,span){
       const colors=Math.hypot((x-valley[1])/930,(y-valley[2])/580)<1.08?straw:heat(x,y)?dry:y<lock[2]+204||x>tomb[1]-756&&y<tomb[2]+894?iris:fern;
       if(margin[k]>71&&visible(x,y,71,53)&&road[k]>78&&shore[k]<-10){
         const patch=field(x/110,y/65,85);
+        if(Math.hypot(x-forge[1],(y-forge[2]+34)*1.15)<390+rand()*140){
+          if(!onCourt(x,y,36)){
+            wash(g,x,y,33+rand()*20,13+rand()*10,'#100e1aa8');
+            for(let j=0;j<18;j++){
+              const u=x+rand()*42-21,v=y+rand()*19-9;
+              pixel(g,u,v,2+rand()*4,2+rand()*2,j%3?'#181521':'#51424a');
+              if(rand()<.11)pixel(g,u,v,2,1.5,'#ee7736');
+            }
+          }
+          continue;
+        }
         if(patch<.37)continue;
         if(colors===dry&&rand()<.23){
           wash(g,x,y,44,20,'#d7362042');

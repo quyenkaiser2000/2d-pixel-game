@@ -134,7 +134,7 @@ export function paintTile(left,top,surface=canvas) {
     const x=left+i*2,y=top+j*2,z=(j*n+i)*4;
     const large=field(x/133,y/98,16),medium=field(x/36,y/27,67),fine=field(x/8,y/5,81),grain=fieldNode(x,y,13);
     const m=sample(margin,x,y)+(fine-.5)*6;
-    const hot=unit((820-Math.abs(x-forge[1])-Math.abs(y-forge[2]+34)*1.15)/444);
+    const hot=unit((686-Math.hypot(x-forge[1],(y-forge[2]+34)*1.15))/300);
     const violet=unit((820-Math.abs(x-tomb[1])-Math.abs(y-tomb[2]+34)*1.15)/462);
     const cold=unit((lock[2]+474-y)/724);
     let r,gr,b;
@@ -158,9 +158,9 @@ export function paintTile(left,top,surface=canvas) {
       const ash=Math.floor((large*.38+medium*.24+fine*.09+grain*.055+dust*.12+veils*.115)*14)*4-26;
       const shade=unit((45-m)/45)*(sample(margin,x,y-38)<0?22:11);
       const rise=ash-shade;
-      r=43+rise+traffic*30-moss*15+hot*33+violet*8;
-      gr=60+rise+traffic*21+moss*24-hot*15-violet*10-cold*6;
-      b=76+rise+traffic*12-moss*13-hot*23+violet*13+cold*10;
+      r=43+rise+traffic*30-moss*15+hot*2+violet*8;
+      gr=60+rise+traffic*21+moss*24-hot*27-violet*10-cold*6;
+      b=76+rise+traffic*12-moss*13-hot*39+violet*13+cold*10;
       const arid=unit((1.17-Math.hypot((x-valley[1])/930,(y-valley[2])/580)+.09*(large-.5))*5);
       const loam=rise+traffic*12+Math.floor(lichen*5)*4-10;
       r+=(83+loam-r)*arid;gr+=(72+loam-gr)*arid;b+=(68+loam-b)*arid;

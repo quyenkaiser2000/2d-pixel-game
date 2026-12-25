@@ -1,3 +1,4 @@
+import {tools,drawTool} from './smithy.js';
 import {graphics} from '../../engine/graphics.js';
 import {drawArchitecture} from './architecture.js';
 import {relic} from './relics.js';
@@ -8,7 +9,7 @@ import {wash} from '../tong-mon/inlay-art.js';
 
 export const stage=props=>props.map(p=>({...p}));
 
-const sizes={ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
+const sizes={weaponStand:[152,112],anvil:[118,82],brazier:[80,126],coal:[120,80],trough:[118,106],ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
   sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[108,184],marker:[124,59],
   rack:[152,86],grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
 export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];
@@ -53,7 +54,8 @@ export function drawProp(g,p,time,{cover=0,charge=0,reduced=false}={}){
       const radius=k==='sword'?12:k==='marker'?15:w*.65;
       wash(g,3,3,radius,Math.min(25,radius*.34),'#040820ca');
     }
-    if(ancient.has(k))relic(g,k,p.variant);
+    if(tools[k])drawTool(g,p,time,reduced);
+    else if(ancient.has(k))relic(g,k,p.variant);
     else monument(g,p,time,reduced);
     if(graphics.light&&(k==='great'||k==='lamp')){
       const beat=1+.14*Math.sin(time*3+p.x)+.07*Math.sin(time*7+p.y);

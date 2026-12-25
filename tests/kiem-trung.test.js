@@ -36,7 +36,7 @@ test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm
   }
   // Vừa vào không bị quái vây: trại gần nhất còn ngoài tầm nhìn thấy.
   assert.ok(camps.every(([,x,y])=>Math.hypot(x-spawn[0],y-spawn[1])>400));
-  for (const kind of Object.keys(frames)) assert.ok(landscape().props.some(p=>p.kind===kind),kind);
+  for (const kind of Object.keys(frames).filter(kind=>kind!=='cairn')) assert.ok(landscape().props.some(p=>p.kind===kind),kind);
   for (const art of ['co-vat','yeu-thu']) assert.ok(existsSync(new URL(`../assets/maps/kiem-trung/${art}.webp`,import.meta.url)));
 });
 
@@ -339,4 +339,21 @@ test('Vạn Kiếm Bi Lâm có bốn cụm bia, dây buộc bên hông và bốn
   for(const f of flights[3])for(let i=-75;i<=75;i++)for(let d=-16;d<=230;d++){
     assert.ok(canWalk(f.x+d*f.dx-i*f.dy,f.y+d*f.dy+i*f.dx));
   }
+});
+
+test('Tây Kiếm Lư giữ lối đông thông và đồ nghề theo cặp sát sân',()=>{
+  const [x,y]=plans[4];
+  const near=landscape().props.filter(p=>Math.abs(p.x-x)<620&&Math.abs(p.y-y)<410);
+  assert.ok(!near.some(p=>['lamp','censer','cairn','great','sword'].includes(p.kind)));
+  for(const kinds of [['brazier'],['ember'],['weaponStand'],['anvil'],['trough','coal']]){
+    const pair=near.filter(p=>kinds.includes(p.kind));
+    assert.equal(pair.length,2);
+    assert.equal(new Set(pair.map(p=>p.kind)).size,kinds.length);
+    assert.equal(pair[0].x+pair[1].x,2*x);
+    assert.equal(pair[0].y,pair[1].y);
+    for(const p of pair)for(const [u,v] of footprints(p))assert.ok(!canWalk(u,v));
+  }
+  const [u,v]=landing(4,'e');
+  assert.deepEqual(paths[3][0],[u,v]);
+  for(let d=0;d<=90;d++)assert.ok(canWalk(u+d,v));
 });

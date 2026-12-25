@@ -129,7 +129,7 @@ function herb(g,x,y,h,colors,rand,bloom){
 // Northern sockets, measured from the centres of the five clearings.
 export const relics=[
   [valley,334,-534,-.29,301,22,58],
-  [forest,-622,-504,-.26,326,20,67],[forge,110,-466,-.21,289,27,53],
+  [forest,-1210,-504,-.26,326,20,67],[forge,110,-466,-.21,289,27,53],
   [tomb,-230,-426,.18,312,16,62],[crossing,420,-358,.38,264,24,44]
 ].map(([site,dx,dy,...shape])=>[site[1]+dx,site[2]+dy,...shape]);
 

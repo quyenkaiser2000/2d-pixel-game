@@ -9,7 +9,7 @@ import {wash} from '../tong-mon/inlay-art.js';
 export const stage=props=>props.map(p=>({...p}));
 
 const sizes={ember:[340,262],gate:[550,286],tomb:[490,302],forge:[490,314],great:[124,218],
-  sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[91,166],marker:[124,59],
+  sword:[52,80],lamp:[52,88],cairn:[204,146],stele:[66,84],tablet:[108,184],marker:[124,59],
   rack:[152,86],grave:[98,104],hilt:[282,224],tip:[455,64],censer:[62,125],votive:[168,127],cord:[176,152],guardian:[157,179]};
 export const frameOf=p=>sizes[p.kind]??[p.w*1.3,p.w*1.2];
 const scale=p=>p.kind==='gate'?p.size:p.scale??1;
@@ -17,6 +17,11 @@ const architecture=new Set(['gate','forge','tomb']);
 const ancient=new Set(['stele','lamp','sword','cairn','great']);
 
 export function covers(p,x,y) {
+  if(p.kind==='tablet'){
+    const depth=(p.y-y)/p.scale;
+    if(p.fallen)return depth>0&&depth<20&&Math.abs(p.x-x)<40;
+    return depth>0&&depth<156&&Math.abs((x-p.x)/p.scale-p.lean*Math.max(0,depth-32))<(depth<32?42:34);
+  }
   if(p.kind==='sword'||p.kind==='lamp'||p.kind==='cord')return false;
   if(p.kind==='ember')return emberCover(p,x,y)>0;
   const [w,h]=frameOf(p), depth=(p.y-y)/scale(p);

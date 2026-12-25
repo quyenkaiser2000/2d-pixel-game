@@ -60,7 +60,7 @@ export const roadRadius=48, stairOffset=40, stairRun=37;
 const axes={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 export const flights=plans.map(([x,y,w,h,,,,,exits],index)=>Array.from(exits,side=>{
   const [dx,dy]=axes[side];
-  return {side,dx,dy,x:x+dx*w,y:y+dy*h+(dx&&index!==2?stairOffset:0),half:index===2?80:dx?56:68,run:stairRun};
+  return {side,dx,dy,x:x+dx*w,y:y+dy*h+(dx&&index!==2&&index!==3?stairOffset:0),half:index===3?85:index===2?80:dx?56:68,run:stairRun};
 }));
 export function landing(index,side){
   const f=flights[index].find(f=>f.side===side);
@@ -245,6 +245,7 @@ export function footprints(p){
       return [p.x-d*Math.cos(angle),p.y-d*Math.sin(angle),11,Math.max(5,17-i*.65)];
     });
   }
+  if(p.fallen)return [[p.x,p.y,39,14]];
   if(p.kind==='cord')return [];
   if(p.kind==='gate')return [-1,1].map(s=>[p.x+s*150*p.size,p.y-5*p.size,36*p.size,17.5*p.size,17.28*p.size]);
   const [w,h,cut=0,dy=0]=p.w?[p.w*.105,p.w*.05]:feet[p.kind], k=p.scale??1;
@@ -276,13 +277,31 @@ function plant(solid,road,margin){
     place(entry,'lamp',329,47);
 
     place(crossing,'lamp',110,-163);
-    place(forest,'tablet',145,-210,1.05,d<0?3:1);
-    place(forest,'tablet',281,-195,.94,d<0?0:2);
-    place(forest,'cord',213,-194);
-    place(forest,'tablet',373,238,.75,d<0?1:3);
-    place(forest,'tablet',350,-143,.8,d<0?2:0);
-    place(forest,'tablet',509,-98,.62,d<0?3:2);
-    place(forest,'lamp',280,183);
+    // Stagger the courses so the crowns show through the preceding gaps.
+    for(const side of [-1,1]){
+      const rows=side<0?[
+        [[150,211],[310,211],[461,211]],
+        [[230,395],[390,303]],
+        [[143,444],[315,428],[480,381]],
+        [[395,446],[545,328],[548,129]]
+      ]:[
+        [[150,320],[310,320],[590,230]],
+        [[231,355],[405,364]],
+        [[145,395],[320,395],[499,369]],
+        [[230,427],[405,415],[550,337]]
+      ];
+      rows.forEach((positions,row)=>positions.forEach(([x,y],i)=>{
+        const fallen=row===3&&i===(side<0?0:1);
+        const height=[170,130,95,60][row];
+        const variant=(i*2+row+(d>0?2:0)+(side>0?3:0))%6;
+        add('tablet',...local(forest,d*x,side*y),{
+          height,row,variant,fallen,scale:fallen?1:height/156,
+          lean:row<2?0:d*(i%2?-.13:.18)
+        });
+      }));
+    }
+    place(forest,'cord',230,-210);
+    place(forest,'lamp',218,123);
     place(lock,'lamp',283,-99);
     place(lock,'lamp',184,183);
     for(const site of [forge,tomb]){
@@ -350,10 +369,8 @@ function plant(solid,road,margin){
   grove(spring,'pine',[[832,-24,178],[906,92,130]]);
 
 
-  grove(forest,'pine',[[-480,-416,205],[-320,-504,152]]);
-  grove(forest,'pine',[[560,-368,179],[720,-312,134]]);
-  grove(forest,'pine',[[-720,296,157],[-560,360,211]]);
-  stones(forest,'stele',[[-505,-332,0],[-661,-314,3],[-737,-278,1],[483,344,2],[605,356,0],[687,215,1]]);
+  grove(forest,'pine',[[-700,-304,178],[-830,-262,140]]);
+  grove(forest,'pine',[[700,-304,185],[780,-224,144]]);
   grove(forge,'ember',[[-560,-136,159],[-480,-216,219],[-320,-288,140]]);
   grove(forge,'ember',[[240,376,178],[400,320,146]]);
   stones(forge,'cairn',[[-399,131,5]]);

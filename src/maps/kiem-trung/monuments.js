@@ -27,10 +27,28 @@ function prayer(g,x,y,h,rng){
   diamond(g,3,7,2,3,'#993729');
   g.restore();
 }
-const tablets=Array.from({length:4},(_,index)=>carve(120,185,20,g=>{
+// Lazy sprites are shared by all stones with the same text and erosion.
+const texts=['劍心','劍塚','劍魂','劍銘','心道','劍道'];
+const tablets=new Map();
+function drawTablet(g,p){
+  const {row,variant,lean,fallen}=p;
+  const key=[row,variant,lean,fallen].join('/');
+  if(!tablets.has(key))tablets.set(key,carve(150,180,24,ctx=>{
+    if(fallen){
+      shape(ctx,[[-39,-5],[22,-23],[39,-10],[39,4],[-20,16],[-39,8]],'#192434');
+      shape(ctx,[[-39,-5],[22,-23],[39,-10],[-19,9]],'#536877');
+      line(ctx,[[-37,-5],[22,-22],[37,-10]],'#9bafa8',2);
+      ctx.transform(.28,.24,-.63,.17,0,-7);
+      inscription(ctx,variant,0,0,26,'#77bcaa');
+    }else tablet(ctx,variant,row,lean);
+  }));
+  tablets.get(key)(g,0,0);
+}
+function tablet(g,index,row,lean){
   const rng=randomFrom(1936+index*249);
   cornice(g,42,0);base(g,34,17,10,25,basalt);cornice(g,36,25);
   for(let i=-2;i<=2;i++)jewel(g,10*i,-10,2,3,i?gold:jade);
+  g.transform(1,0,-lean,1,-lean*32,0);
   const face=[[-27,-32],[-26,-132],[-21,-142],[0,-156],[23,-141],[27,-137],[27,-32]];
   shape(g,[[23,-141],[32,-136],[35,-39],[27,-32]],'#182638');
   shape(g,face,tint(g,-25,0,29,0,'#607887','#394d62','#445969','#25354b'));
@@ -38,30 +56,40 @@ const tablets=Array.from({length:4},(_,index)=>carve(120,185,20,g=>{
   for(let j=0;j<350;j++)pixel(g,rng()*46-23,-34-rng()*103,1+rng()*2,1,j%2?'#c8dde529':'#1213284d');
   shape(g,beveled(0,-87,19,48,7),'#0d2231');
   outline(g,beveled(0,-87,17,46,6),'#a48855',1);
-  inscription(g,index,0,-87,29,jade);
-  for(const y of [-118,-56])jewel(g,0,y,3,6,gold);
+  const text=row>=2?'劍塚魂銘心道'[index]:texts[index];
+  wash(g,0,-87,35,59,'#26dbb94a');
+  [...text].forEach((ch,i)=>inscription(g,'劍塚魂銘心道'.indexOf(ch),0,-87+(i-(text.length-1)/2)*35,28,jade));
+  if(text.length===1)for(const y of [-118,-56])jewel(g,0,y,3,6,gold);
   for(let i=0;i<3;i++){
     const x=i%2?26:-26,y=-130+rng()*70;
     line(g,[[x,y],[x*.74,y+3],[x*.84,y+6],[x*.6,y+9]],ink,1.1);
   }
-  mirrored(g,()=>{
-    shape(g,[[0,-152],[18,-143],[40,-146],[33,-137],[8,-137],[0,-130]],basalt[0]);
-    line(g,[[0,-151],[19,-142],[38,-145],[31,-139],[9,-138]],gold,1.7);
-    scroll(g,22,-141,.83);
-    for(let i=0;i<5;i++)line(g,[[21,-140+i*2],[30,-139+i*2]],'#866546',1);
-  });
-  jewel(g,0,-145,8,11,jade);
-  for(let i=0;i<3;i++)prayer(g,i%2?-29:23,-137+10*i,20+rng()*8,rng);
+  if(row<2){
+    mirrored(g,()=>{
+      shape(g,[[0,-152],[18,-143],[40,-146],[33,-137],[8,-137],[0,-130]],basalt[0]);
+      line(g,[[0,-151],[19,-142],[38,-145],[31,-139],[9,-138]],gold,1.7);
+      scroll(g,22,-141,.83);
+      for(let i=0;i<5;i++)line(g,[[21,-140+i*2],[30,-139+i*2]],'#866546',1);
+    });
+    jewel(g,0,-145,8,11,jade);
+  }else{
+    shape(g,[[-26,-132],[-21,-142],[0,-156],[27,-137],[15,-135],[6,-141],[-9,-130]],'#698184');
+    line(g,[[4,-141],[-4,-131],[2,-125],[-6,-113]],ink,3);
+  }
+  for(let j=0;j<row*19;j++){
+    const x=rng()*48-24,y=j%2?-137+rng()*14:-34-rng()*18;
+    pixel(g,x,y,2+rng()*7,2+rng()*6,j%3?'#38594b':'#809863');
+  }
   for(let i=0;i<26;i++){
     const x=(i%2?1:-1)*(28+rng()*15);
     polygon(g,i%3?'#326453':'#8aa973',[[x,3],[x+rng()*14-9,4-rng()*22],[x+2,5]]);
   }
-}));
+}
 
 // A frayed votive rope ties the outer pair of stelae on each side of the lane.
 const cord=carve(214,153,8,g=>{
   const rng=randomFrom(316032);
-  const point=t=>[t*136-68,-128+26*t+106*t*(1-t)];
+  const point=t=>[t*104-52,-130+102*t*(1-t)];
   const p=sample(32,point);
   line(g,p,ink,5);line(g,p,'#b48c52',3);
   for(let i=0;i<32;i+=2)line(g,p.slice(i,i+2),'#f0c990',2);
@@ -235,10 +263,7 @@ export function monument(g,p,t,reduced){
   if(p.kind==='guardian')guardian(g,t);
   if(p.kind==='hilt'||p.kind==='tip')severed(g,p.kind==='tip',t);
   if(p.kind==='cord')cord(g,0,0);
-  if(p.kind==='tablet'){
-    tablets[p.variant%4](g,0,0);
-    if(graphics.light)wash(g,0,-145,34,36,'#4fe6db66');
-  }
+  if(p.kind==='tablet')drawTablet(g,p);
   if(p.kind==='censer'){
     censer(g,0,0);
     if(!reduced)for(let i=0;i<3;i++){

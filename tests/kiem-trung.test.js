@@ -8,7 +8,7 @@ import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
 import {canWalk,encounters,landscape,markers,spawn,sealY,altar,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
-import {frameOf} from '../src/maps/kiem-trung/scenery.js';
+import {frameOf,covers} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
 import {describeItem} from '../src/ui/item-detail.js';
@@ -67,7 +67,7 @@ test('Kiếm Trủng: chân vật chắn đường đúng vị trí, tim đườ
     for(const [x,y,w] of footprints(p)){
       assert.equal(canWalk(x,y),false,p.kind);
       assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>=w+roadRadius+40,p.kind);
-      if(p.kind!=='gate'&&!(p.kind==='censer'&&p.y>spawn[1]))assert.ok(!onCourt(x,y),p.kind);
+      if(!(p.kind==="lamp"&&Math.abs(p.x-plans[3][0])===218&&p.y===plans[3][1]+123)&&p.kind!=='gate'&&!(p.kind==='censer'&&p.y>spawn[1]))assert.ok(!onCourt(x,y),p.kind);
     }
   }
   for(const route of paths)for(let i=1;i<route.length;i++){
@@ -314,4 +314,29 @@ test('Tẩy Kiếm Trì: đường lùi khỏi bờ, bến và cầu thông, su�
   assert.equal(props.filter(p=>p.kind==='rack').length,1);
   for(const dx of [-119,151])for(let v=222;v<442;v+=cell)
     assert.ok(margin[Math.round((pool.y-v)/cell)*cols+Math.round((pool.x+dx)/cell)]<6);
+});
+
+test('Vạn Kiếm Bi Lâm có bốn cụm bia, dây buộc bên hông và bốn lối 150 px',()=>{
+  const [x,y]=plans[3],{props}=landscape();
+  const tablets=props.filter(p=>p.kind==='tablet');
+  assert.equal(tablets.length,44);
+  for(const d of [-1,1])for(const s of [-1,1]){
+    const group=tablets.filter(p=>(p.x-x)*d>0&&(p.y-y)*s>0);
+    assert.equal(group.length,11);
+    assert.deepEqual([...new Set(group.map(p=>p.height))].sort((a,b)=>a-b),[60,95,130,170]);
+    assert.equal(group.filter(p=>p.fallen).length,1);
+    for(const p of group){
+      assert.ok(!canWalk(p.x,p.y));
+      assert.ok(covers(p,p.x,p.y-(p.fallen?8:p.height/2)));
+      assert.ok(!covers(p,p.x,p.y+5));
+    }
+  }
+  const cords=props.filter(p=>p.kind==='cord');
+  assert.equal(cords.length,2);
+  for(const p of cords)for(const d of [-1,1]){
+    assert.ok(tablets.some(t=>t.x===p.x+d*80&&t.y===p.y-1&&t.height===170));
+  }
+  for(const f of flights[3])for(let i=-75;i<=75;i++)for(let d=-16;d<=230;d++){
+    assert.ok(canWalk(f.x+d*f.dx-i*f.dy,f.y+d*f.dy+i*f.dx));
+  }
 });

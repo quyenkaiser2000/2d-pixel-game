@@ -235,12 +235,28 @@ function growFusion() {
   refreshHeroHud();
 }
 
-let lastRetreat;
+let lastRetreat, retreatWaiting=false, retreatTimer;
+// Bảng tu offline chờ bảng khác đóng rồi mới hiện, không chen ngang.
+function reportRetreat() {
+  clearTimeout(retreatTimer);
+  if (!retreatWaiting) return;
+  if (!liveHero || !game || pendingMap || document.hidden || isDialogOpen()) {
+    retreatTimer=setTimeout(reportRetreat,800);
+    return;
+  }
+  retreatWaiting=false;
+  showRetreatReport(player,lastRetreat,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
+}
+
 function applyOnlinePractice(view) {
-  if (view?.offline?.ms) lastRetreat=view.offline;
   if (!view) return;
   const wasPracticing = onlinePractice?.view.active;
   onlinePractice={view,at:performance.now()};
+  // Lúc vào game luôn báo. Đang chơi mà mạng chớp vài giây thì thôi, vắng từ một phút mới báo.
+  if (view.offline && (!game || view.offline.away>=60_000)) {
+    lastRetreat=view.offline;
+    if (game) { retreatWaiting=true; reportRetreat(); }
+  }
   if (!player) return;
   const {cultivation}=player;
   if (view.spiritRoots && (view.spiritRoots.primaryId !== player.spiritRoots.primaryId ||
@@ -1218,7 +1234,7 @@ function showHero(hero, combatPower, noticeOptions) {
     setText(document.querySelector('#realm-next'),level===maxRealmLevel ? 'Đã đạt giới hạn phiên bản' :
       (level<9 ? 'LK'+(level+1)+' · ' : level===9 ? 'Viên Mãn · ' : '')+milestones[level+1]);
     setText(document.querySelector('#realm-offline'),level>0 && canCultivateTier(player) ?
-      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat.ms/1000)+' giây. ' : '')+
+      (lastRetreat?.ms ? 'Đã nhập định offline '+Math.round(lastRetreat.ms/1000)+' giây. ' : '')+
       'Offline còn '+clock+' · 60 phút/ngày, đặt lại 0h Việt Nam. Thoát khi đang vận công ở Linh Trì để tu ở tốc độ cơ bản. Dừng khi đầy, không dùng đá.' : '');
   }
   showPowerNotice(combatPower, noticeOptions);
@@ -4088,7 +4104,7 @@ accounts.init().then(async ({account, offline}) => {
     if (retreat) {
       settleFusion(player);
       savePlayerData('journey',player,{...guest,...snapshotPlayer(player)});
-      if (retreat.ms) lastRetreat=retreat;
+      lastRetreat=retreat;
     }
   } else if (account) {
     onlineAccount = account;
@@ -4163,7 +4179,8 @@ accounts.init().then(async ({account, offline}) => {
     } finally { resumingPractice=false; }
   } else await showMapFromHash();
   rewards.scan(player);
-  if (lastRetreat && liveHero) showRetreatReport(player,lastRetreat,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
+  retreatWaiting=Boolean(lastRetreat);
+  reportRetreat();
   if (onlineAccount) void itemWorkspace.refresh();
 }).catch(error => {
   console.error(error);

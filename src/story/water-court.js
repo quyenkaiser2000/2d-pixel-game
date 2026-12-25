@@ -92,7 +92,7 @@ export function drawSluice(g, x, y, time, still, open = .5, scale = 1) {
   polygon(g, '#9aaaa6', [[-84, -106], [84, -106], [82, -102], [-82, -102]]);
   g.fillStyle = '#071319';
   g.fillRect(-58, -82, 116, 84);
-  const lift = -14 - open * 34;
+  const lift = open && -14 - open * 34;
   for (let i = 0; i < 6; i++) {
     g.fillStyle = i % 2 ? '#4a3423' : '#5b412b';
     g.fillRect(-56 + i * 18.7, -82, 17.7, 82 + lift);
@@ -106,24 +106,26 @@ export function drawSluice(g, x, y, time, still, open = .5, scale = 1) {
     g.fillRect(-57, v, 114, 1.4);
     for (let i = 0; i < 7; i++) ellipse(g, '#a5adae', -51 + i * 17, v + 4, 1.5, 1.5);
   }
-  // Nước phun qua khe hở.
-  const gush = g.createLinearGradient(0, lift, 0, 22);
-  gush.addColorStop(0, '#d8f3f2');
-  gush.addColorStop(.6, '#6fb5bda0');
-  gush.addColorStop(1, '#4f9aa500');
-  g.fillStyle = gush;
-  g.beginPath();
-  g.moveTo(-54, lift);
-  g.lineTo(54, lift);
-  g.quadraticCurveTo(62, 8, 76, 24);
-  g.lineTo(-76, 24);
-  g.quadraticCurveTo(-62, 8, -54, lift);
-  g.fill();
-  g.fillStyle = '#f1fffb';
-  for (let i = 0; i < 26; i++) {
-    const t = still ? i * .37 % 1 : (time * 1.5 + i * .37) % 1, u = (i * 67 % 104 - 52) * (1 + t * .35);
-    g.globalAlpha = (1 - t) * .7;
-    g.fillRect(u, lift + t * (24 - lift), 1.4, 5 + i % 4 * 2);
+  // Nước phun qua khe hở, cửa đóng thì không có.
+  if (open) {
+    const gush = g.createLinearGradient(0, lift, 0, 22);
+    gush.addColorStop(0, '#d8f3f2');
+    gush.addColorStop(.6, '#6fb5bda0');
+    gush.addColorStop(1, '#4f9aa500');
+    g.fillStyle = gush;
+    g.beginPath();
+    g.moveTo(-54, lift);
+    g.lineTo(54, lift);
+    g.quadraticCurveTo(62, 8, 76, 24);
+    g.lineTo(-76, 24);
+    g.quadraticCurveTo(-62, 8, -54, lift);
+    g.fill();
+    g.fillStyle = '#f1fffb';
+    for (let i = 0; i < 26; i++) {
+      const t = still ? i * .37 % 1 : (time * 1.5 + i * .37) % 1, u = (i * 67 % 104 - 52) * (1 + t * .35);
+      g.globalAlpha = (1 - t) * .7;
+      g.fillRect(u, lift + t * (24 - lift), 1.4, 5 + i % 4 * 2);
+    }
   }
   g.restore();
 }

@@ -223,7 +223,7 @@ const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-ret
 const retreatPracticeLesson = {step:'lesson-retreat-practice', title:'Tiến lên Luyện Khí tầng 1', map:retreatMapId,
   objective:'Xuống vùng nước Linh Trì rồi bấm Dùng Nhập Môn Đan trong bảng Tu Vi để lên Luyện Khí tầng 1.'};
 const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objective:'Hoàn thành thử luyện nhập môn tại Tông Môn.'};
-const end = {step:'complete', title:'Đã hoàn thành Luyện Khí Sơ kỳ', map:sect, objective:'Từ đây đường tu là của bạn, không ai giao việc nữa. Tĩnh tu, luyện đan, hoặc ra ngoài tìm cơ duyên: đại yêu, cấm địa và cao nhân ẩn thân ở khắp nơi, tự lượng sức mà vào.'};
+const end = {step:'complete', title:'Đã hoàn thành Luyện Khí Sơ kỳ', map:sect, objective:'Từ đây đường tu là của bạn, không ai giao việc nữa. Tĩnh tu, luyện đan, hoặc ra ngoài tìm cơ duyên. Mỗi ngày mỗi khác, Thiên Nghi ở Nguyệt Đài cho biết hôm nay nơi nào có điều lạ.'};
 const stageIcons = {
   awakening:'awakening', 'learn-qi':'scroll', 'lesson-gather-herb':'herbs', 'lesson-brew-pill':'herbs', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
   'snow-patrol':'snow', 'snow-ice':'ice', 'sect-compare':'herbs',

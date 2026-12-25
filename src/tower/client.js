@@ -10,10 +10,11 @@ import {domainGrades,openDomainTrial,tuyetHocJourney,winDomainTrial,domainTrial}
 import {daoCoOf,heartTrial,winHeartTrial} from '../characters/dao-co.js';
 import {chapterOneKey} from '../quests/chapter-one.js';
 import {comprehensionJourney} from '../skills/comprehension.js';
+import {encounterJourney,encounterState} from '../quests/encounters.js';
 import {createStorySession,loadStoryArt} from '../story/session.js';
 import {drawSwordWill,dykeGround} from '../story/dyke-court.js';
 import {drawLedgerCourt,drawSealAura} from '../story/ledger-court.js';
-import {storyRefusal,storyScenes,winStory} from '../story/scenes.js';
+import {entryRefusal,openOmens,storyRefusal,storyScenes,winStory} from '../story/scenes.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
@@ -22,7 +23,7 @@ const duelGuise=(spec,art,{title,label,limitText,lostText,texts,foe}=spec)=>({na
   ...spec.art==='dyke'?{tint:'#27506b',depth:.5,ink:'#a9dcff',ground:dykeGround(art),aura:drawSwordWill}
     :{tint:'#15131c',depth:.8,ink:'#ff9a84',ground:drawLedgerCourt,aura:drawSealAura}});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
-  mapTransition,returnMapName,onTrialChange,onStory}){
+  mapTransition,returnMapName,onTrialChange,onStory,renewEncounters}){
   let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;
   // Đồ rơi trong cảnh truyện: nhận vào túi sau khi đã trở ra bản đồ.
   let found=[];
@@ -54,18 +55,19 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     const trial=domainTrial(player);
     return trial?.ready && trial.rank===rank?{ok:true}:fail('Chưa đủ điều kiện vào truyền thừa.');
   }
-  // Chơi một mình: chỉ ghi phần truyện. Đồ rơi và cảm ngộ cần có tài khoản.
-  function localStory(scene,won=false){
-    const refusal=storyRefusal(player,scene,won?undefined:Date.now());
-    if(refusal) return fail(refusal);
-    return won?{ok:true,first:winStory(player,scene)}:{ok:true};
+  // Chơi một mình: chỉ ghi phần truyện. Đồ rơi và cảm ngộ cần có tài khoản. startedAt: có khi đã thắng, là lúc vào trận.
+  function localStory(scene,startedAt){
+    const refusal=startedAt?storyRefusal(player,scene):entryRefusal(player,scene,Date.now());
+    if(refusal) return {...fail(refusal),closed:true};
+    return startedAt?{ok:true,first:winStory(player,scene,startedAt)}:{ok:true};
   }
-  function applyStory({ok,chapter,study,revision,loot}){
+  function applyStory({ok,chapter,study,encounters,revision,loot}){
     if(!ok) return;
     if(online && chapter){
       const journeys=player.journeys??={};
       journeys[chapterOneKey]=chapter;
       if(study) journeys[comprehensionJourney]=study;
+      if(encounters) journeys[encounterJourney]=encounters;
       accounts.acceptTower(revision);
     } else if(!online) saveGuest();
     if(loot?.gifts.length) found.push(loot);
@@ -154,14 +156,19 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       audio.start();
       const art=await loadStoryArt(scene);
       await covered;
+      const startedAt=Date.now();
       accepted=await guarded(()=>request({type:'story',scene}));
-      if(!accepted.ok) return accepted;
+      if(!accepted.ok){
+        // Vừa sang ngày mới hoặc nơi này đã qua: bản rút đang giữ là bản cũ.
+        if(accepted.closed) renewEncounters();
+        return accepted;
+      }
       const {runId,now,snapshot}=accepted;
       const {player:copy}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       copy.name=player.name;
       const setup={...sessionOptions(),audio,panel,now,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
-        onFinish(won,ms,reason){ finishStory(won,ms,won?localStory(scene,true):fail(reason)); }};
+        onFinish(won,ms,reason){ finishStory(won,ms,won?localStory(scene,startedAt):fail(reason)); }};
       // Cảnh đấu tay đôi với kiếm tu dùng phiên đấu bóng, các cảnh khác dùng phiên cốt truyện.
       const session=spec.foe?createShadowSession(copy,{...setup,rank:1,heart:true,force:spec.foe.force(copy),vigor:spec.foe.vigor(copy),foe:duelGuise(spec,art)})
         :createStorySession(copy,{...setup,scene,art});
@@ -189,13 +196,14 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     const passed=won && data.ok;
     run.session.finish(passed,()=>{
       run.settled=true;
-      showStory(scene,{won:passed,ms,reason:data.message,loot:data.loot,first:data.first,insight:data.insight});
+      showStory(scene,{won:passed,ms,reason:data.message,closed:data.closed,loot:data.loot,first:data.first,insight:data.insight});
     });
   }
   function showStory(scene,outcome){
-    panel.result({...outcome,story:scene,solo:!online,retry(){
+    const gone=outcome.won && encounterState(player,storyScenes[scene].loot)==='done';
+    panel.result({...outcome,story:scene,solo:!online,left:gone?openOmens(player).map(({region})=>region):undefined,retry(){
       panel.close();
-      void startStory(scene).then(reply=>{ if(!reply.ok) showStory(scene,{won:false,reason:reply.message}); });
+      void startStory(scene).then(reply=>{ if(!reply.ok) showStory(scene,{won:false,reason:reply.message,closed:reply.closed}); });
     }});
   }
   function apply(result,write=false){

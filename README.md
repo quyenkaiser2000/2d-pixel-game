@@ -29,20 +29,25 @@ Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng
 
 ### Hồi II và III · Cơ duyên
 
-Đại yêu, cấm địa và cao nhân có sẵn trong thế giới. Từ Luyện Khí tầng 1 đã vào được, bảng gặp gỡ ghi khí tức của đối thủ để tự lượng sức.
+Mỗi ngày game rút ngẫu nhiên **3 nơi có cơ duyên** cho từng người, đổi lúc 0 giờ (giờ Việt Nam). Luôn có ít nhất một nơi vừa sức. Từ Luyện Khí tầng 1 đã vào được, bảng gặp gỡ ghi khí tức của đối thủ để tự lượng sức.
+
+- **Điềm báo** hiện một dòng khi vào game, ví dụ “Hôm nay Rừng Tuyết có yêu khí”. Xem lại ở **Thiên Nghi** trên Nguyệt Đài.
+- Nơi không được rút thì yên ắng, không vào trận được.
+- Thắng thì cơ duyên ở đó tan, hôm khác được rút mới gặp lại. Thua thì vào lại được tới hết ngày.
+- Trận vào trước 0 giờ mà thắng sau 0 giờ vẫn tính cho ngày cũ.
 
 | Nơi | Gặp gì | Vừa sức | Có thể được |
 |---|---|---|---|
 | Gốc tùng, Rừng Tuyết | Tuyết Lang Vương | Luyện Khí 4–5 | Yêu Đan, Nanh Tuyết Lang, Hàn Tinh Dược |
 | Bãi rễ, Liên Vụ Đàm | Thanh Đằng Yêu Tướng, đang giữ chân Mạc Tầm | Luyện Khí 5–6 | Liên Tâm Châu, Linh thảo, Hàn Tinh Dược |
-| Bến vắng, Liên Vụ Đàm | Mạc Tầm nhờ dìu qua bến (một lần, sau khi cứu) | Luyện Khí 6 | Linh thảo, Băng Tàm Dịch, Yêu Đan, cảm ngộ võ kỹ |
+| Bến vắng, Liên Vụ Đàm | Mạc Tầm nhờ dìu qua bến (một lần, sau khi cứu, không cần được rút) | Luyện Khí 6 | Linh thảo, Băng Tàm Dịch, Yêu Đan, cảm ngộ võ kỹ |
 | Tàng Vân Các | Kiếm tu ấn giả trong trang sổ bị cạo | Luyện Khí 6 | Linh thảo, cảm ngộ võ kỹ |
 | Ấn môn Trấn Uyên | Năm đợt hàn linh | Luyện Khí 6–7 | Hàn Tinh Dược, Tuyết Liên Tử, Hàn tinh, cảm ngộ võ kỹ |
 | Lầu Canh Tây, Vọng Triều | Luận kiếm với Tạ Hành | Ngang người chơi ở mọi tầng | Lam Triều Sa, cảm ngộ võ kỹ |
-| Cửa van dưới lòng sông Vọng Triều, sau khi rút nước | Triều Tịch Xà Quân | Luyện Khí 8 | Yêu Đan, Trư Vương Đởm, Triều Ngọc, Hải Linh Châu |
+| Cửa van dưới lòng sông Vọng Triều, chỉ được rút sau khi đã xả nước | Triều Tịch Xà Quân | Luyện Khí 8 | Yêu Đan, Trư Vương Đởm, Triều Ngọc, Hải Linh Châu |
 | Nguyệt Đài, 18 giờ–6 giờ sáng (giờ Việt Nam) | Hàn Nguyệt Trấn Linh | Luyện Khí 9 tới Viên Mãn | Hàn tinh, Tuyết Liên Tử, Tơ Nguyệt Ảnh, Nguyệt Hoa Linh Lộ, cảm ngộ võ kỹ |
 
-- Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 1 lượt đồ mỗi ngày, hết lượt vẫn đánh được.
+- Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 1 lượt đồ mỗi ngày.
 - **Cảm ngộ võ kỹ** cộng 1 Tâm Đắc cho một bí kíp chưa ngộ, giúp lần tham ngộ sau dễ hơn. Cách này cộng tối đa 3 Tâm Đắc cho mỗi bí kíp.
 - Lần thắng đầu ở mỗi nơi có thêm một kỷ vật và một mảnh truyện.
 - Đây là trận riêng từng người, máy chủ tính kết quả. Thua thì vào lại ngay, không mất gì.

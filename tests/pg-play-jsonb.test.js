@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readdir, readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
+import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
+import {sceneAt} from '../src/story/scenes.js';
 
 let PGlite;
 try { ({PGlite} = await import('@electric-sql/pglite')); } catch {}
@@ -34,6 +36,24 @@ async function openStore() {
 }
 
 const tabA = 'a'.repeat(36), tabB = 'b'.repeat(36);
+
+test('Cơ duyên của ngày: rút lúc vào game, đọc lại đúng, thắng thì đóng nơi đó', {skip:!PGlite && 'pglite chưa cài'}, async t => {
+  const {pg, store} = await openStore();
+  t.after(() => pg.close());
+  const hash = 'c'.repeat(64), now = Date.now(), account = await store.openSession('rut_co_duyen', {salt:'s', passwordHash:'h'}, hash, now + 60_000);
+  const {player} = restorePlayer({tier:'luyen-khi-6', spiritRoots:{awakened:true, rootIds:['kim'], primaryId:'kim'},
+    cultivation:{progress:0, initiation:{learned:true, practiced:true, element:'kim'}}, journeys:{'tong-mon':{sealed:true}}});
+  assert.equal((await store.save(hash, 0, snapshotPlayer(player, {map:'tong-mon', x:2400, y:1500}), undefined, {trusted:true})).status, 200);
+  const {view, revision} = await store.play(hash, tabA, 'claim'), read = async () => (await store.publicAccount(account)).progress.journeys['co-duyen'];
+  assert.equal(view.encounters.places.length, 3);
+  assert.equal(revision, 1);
+  assert.deepEqual(await read(), view.encounters);
+  const [place] = view.encounters.places, scene = sceneAt(player, place);
+  const won = await store.tower(account.id, {type:'story-win', scene, runId:'mot', startedAt:now}, now);
+  assert.ok(won.loot);
+  assert.deepEqual((await read()).done, [place]);
+  assert.equal((await store.tower(account.id, {type:'story', scene}, now)).closed, true);
+});
 
 test('Phiên vận công lưu thành object jsonb và không phình ra sau nhiều lần gọi', {skip:!PGlite && 'pglite chưa cài'}, async t => {
   const {pg, store} = await openStore();

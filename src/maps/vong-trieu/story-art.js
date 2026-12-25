@@ -14,5 +14,5 @@ export function drawSwordsman(g, sheet, {x, y}, time, still) {
   g.restore();
 }
 
-// Cửa van phụ hé dưới chân bậc đá, chỉ lộ ra khi nước sông đã rút.
-export const drawFloodGate = (g, {x, y}, time, still) => drawSluice(g, x, y, time, still, .3, .6);
+// Cửa van phụ dưới chân bậc đá, chỉ lộ ra khi nước sông đã rút. open: hôm nay Xà Quân đang ở trong, cửa hé và nước phun.
+export const drawFloodGate = (g, {x, y}, time, still, open) => drawSluice(g, x, y, time, still, open ? .3 : 0, .6);

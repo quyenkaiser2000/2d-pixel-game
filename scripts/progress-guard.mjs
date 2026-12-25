@@ -19,6 +19,7 @@ import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
 import {tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
+import {encounterJourney} from '../src/quests/encounters.js';
 
 /* Bản lưu do trình duyệt gửi chỉ được "tiêu" hoặc đổi chỗ tài sản, không được tự sinh thêm.
    Phần tăng thêm chỉ chấp nhận khi có nguồn hợp lệ mà máy chủ kiểm lại được:
@@ -80,7 +81,7 @@ export function guardProgress(saved, incoming, accountId, {swordLocked = false} 
     }
   }
 
-  for (const key of [...journeyKeys, comprehensionJourney, tuyetHocJourney, 'realm']) {
+  for (const key of [...journeyKeys, comprehensionJourney, tuyetHocJourney, encounterJourney, 'realm']) {
     if (base.journeys?.[key]) player.journeys[key]=structuredClone(base.journeys[key]);
     else delete player.journeys[key];
   }

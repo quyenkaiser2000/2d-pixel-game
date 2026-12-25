@@ -14,6 +14,7 @@ export const portraits = {
 const steps = {
   encounter: {label:'Cơ duyên', action:'Bước vào', objective:'Khí tức', reward:'Có thể được'},
   offer: {label:'Nhiệm vụ mới', action:'Nhận nhiệm vụ'},
+  omen: {label:'Điềm báo', action:'Đã rõ'},
   'turn-in': {label:'Báo cáo nhiệm vụ', action:'Hoàn thành'},
   talk: {label:'Hội thoại', action:'Tạm biệt'}
 };
@@ -50,6 +51,19 @@ export function bindQuestDialogue(dialog, openDialog) {
     row.querySelector('dd').textContent = value ?? '';
   }
 
+  // Các dòng riêng của bảng điềm báo. spent: đã qua, vẽ mờ đi.
+  function writeRows(rows = []) {
+    for (const row of details.querySelectorAll('[data-omen]')) row.remove();
+    for (const {label, value, spent} of rows) {
+      const row = document.createElement('div'), name = document.createElement('dt'), text = document.createElement('dd');
+      row.dataset.omen = spent ? 'spent' : '';
+      name.textContent = label;
+      text.textContent = value;
+      row.append(name, text);
+      details.append(row);
+    }
+  }
+
   return data => {
     if (dialog.open) return false;
     const step = steps[data.kind] ?? steps.talk;
@@ -64,7 +78,8 @@ export function bindQuestDialogue(dialog, openDialog) {
     title.hidden = !data.title;
     title.textContent = data.title ?? '';
     text.textContent = data.text;
-    details.hidden = !data.objective && !data.reward;
+    details.hidden = !data.objective && !data.reward && !data.rows;
+    writeRows(data.rows);
     writeDetail(objective, data.objective, step.objective ?? 'Mục tiêu');
     writeDetail(reward, data.reward, step.reward ?? 'Phần thưởng');
     confirm.textContent = data.actionLabel ?? step.action;

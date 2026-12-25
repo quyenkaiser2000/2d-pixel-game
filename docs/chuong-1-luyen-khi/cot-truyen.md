@@ -73,7 +73,7 @@ Tầng 1–3. Lúc đầu, ánh sáng từ Đá Thử Linh tỏa màu theo linh 
 
 ## Hồi II và III · Cơ duyên
 
-Sau Hồi I không còn ai giao việc. Người chơi tự tu luyện, tự đi tìm. Mỗi nơi dưới đây có sẵn trong thế giới, không xếp thứ tự và không gắn mốc tầng. Hai điều kiện duy nhất: phải cứu Mạc Tầm rồi mới dìu người qua bến hoặc đánh lại Thanh Đằng, và Nguyệt Đài chỉ mở lúc trăng lên. Thắng lần đầu thì mảnh truyện và kỷ vật của nơi đó lộ ra.
+Sau Hồi I không còn ai giao việc. Người chơi tự tu luyện, tự đi tìm. Mỗi nơi dưới đây có sẵn trong thế giới, không xếp thứ tự và không gắn mốc tầng. Mỗi ngày chỉ 3 nơi có chuyện, mỗi người một khác, điềm báo lúc vào game cho biết là nơi nào. Những nơi còn lại yên ắng: Lang Vương bỏ đi săn, đáy sông lặng nước, Tạ Hành chỉ trò chuyện. Ba điều kiện riêng: phải cứu Mạc Tầm rồi mới dìu người qua bến hoặc đánh lại Thanh Đằng, đáy sông phải rút nước trước, và Nguyệt Đài chỉ mở lúc trăng lên. Thắng lần đầu thì mảnh truyện và kỷ vật của nơi đó lộ ra.
 
 | Nơi | Gặp | Kỷ vật và điều lộ ra |
 | --- | --- | --- |

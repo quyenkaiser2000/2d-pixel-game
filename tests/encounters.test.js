@@ -13,16 +13,22 @@ import {walkable as townWalk} from '../src/maps/vong-trieu/layout.js';
 import {moonSolidAt, moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 import {chapterOneKey, chapterOneView, mainPath, recordChapterOne} from '../src/quests/chapter-one.js';
 import {encounterFlags} from '../src/quests/encounter-flags.js';
-import {metEncounter, moonRisen, recordEncounter} from '../src/quests/encounters.js';
+import {dailyDay} from '../src/quests/daily-quests.js';
+import {encounterJourney, encounterPlaces, metEncounter, moonRisen, recordEncounter} from '../src/quests/encounters.js';
 import {comprehensionInsight} from '../src/skills/comprehension.js';
 import {encounterInsight, gainInsight, swordStudyOrder} from '../src/skills/sword-study.js';
-import {encounterTalk, storyRefusal, storyScenes, winStory} from '../src/story/scenes.js';
+import {encounterTalk, entryRefusal, storyRefusal, storyScenes, winStory} from '../src/story/scenes.js';
 
 const hour = value => Date.parse('2026-12-25T00:00:00+07:00') + value * 3_600_000;
 function roamer(tier = 'luyen-khi-1', flags = []) {
   return restorePlayer({tier, spiritRoots:{awakened:true, rootIds:['kim', 'moc'], primaryId:'kim'},
     cultivation:{progress:0, initiation:{learned:true, practiced:true, element:'kim'}},
     journeys:{'tong-mon':{sealed:true}, [chapterOneKey]:{flags, work:['gate-errand/1']}}}).player;
+}
+// Cho mọi nơi cùng có cơ duyên trong một ngày, để thử từng nơi.
+function everywhere(player, at = Date.now()) {
+  player.journeys[encounterJourney] = {day:dailyDay(at), places:Object.keys(encounterPlaces), done:[]};
+  return player;
 }
 
 test('Cơ duyên không theo tầng: xong nhập môn là tới được, ở tầng nào cũng vậy', () => {
@@ -38,7 +44,8 @@ test('Mỗi nơi có đủ lời gặp, khí tức để tự lượng sức, đ
   for (const [id, spec] of Object.entries(storyScenes)) {
     for (const key of ['title', 'label', 'art', 'back', 'entering', 'leaving', 'limitText', 'lostText']) assert.ok(spec[key], `${id}.${key}`);
     assert.ok(lootSources[spec.loot], id);
-    const talk = encounterTalk(roamer(), id, () => {}, hour(21));
+    if (encounterPlaces[spec.loot]) assert.ok(spec.omen.length === 2 && spec.omen.every(Boolean), id);
+    const talk = encounterTalk(everywhere(roamer()), id, () => {}, hour(21));
     assert.match(talk.objective, /tầng|bạn/i);
     assert.match(talk.reward, /^\p{Lu}/u);
     assert.ok(talk.actionLabel && talk.onConfirm, id);
@@ -74,9 +81,13 @@ test('Người đi cùng chỉ gặp một lần, các nơi khác tới lại đ
 
 test('Nguyệt Đài chỉ hé lúc trăng lên, giờ Việt Nam', () => {
   for (const [at, open] of [[0, true], [5.9, true], [6, false], [12, false], [17.9, false], [18, true], [23.5, true]]) assert.equal(moonRisen(hour(at)), open, String(at));
-  assert.ok(storyRefusal(roamer(), 'tran-linh', hour(12)));
+  const {closed} = storyScenes['tran-linh'].meet, enter = (value, scene = 'tran-linh') => entryRefusal(everywhere(roamer(), hour(value)), scene, hour(value));
+  assert.equal(enter(12), closed);
+  assert.equal(enter(21), undefined);
+  assert.equal(enter(12, 'wind'), undefined);
   assert.equal(storyRefusal(roamer(), 'tran-linh'), undefined);       // vào trước 6 giờ, thắng sau 6 giờ vẫn tính
-  assert.equal(encounterTalk(roamer(), 'tran-linh', () => {}, hour(12)).onConfirm, undefined);
+  const talk = encounterTalk(everywhere(roamer()), 'tran-linh', () => {}, hour(12));
+  assert.deepEqual([talk.text, talk.onConfirm], [closed, undefined]);
 });
 
 test('Chỗ đứng để gặp đều đi tới được', () => {
@@ -137,14 +148,12 @@ test('Máy chủ: thắng thì ghi dấu một lần, đồ và cảm ngộ ch�
   assert.equal(second.first, false);
   assert.equal(second.loot, undefined);
   assert.equal(second.insight, undefined);
-  assert.equal(second.revision, first.revision);
   // Sang ngày mới (0 giờ Việt Nam) thì có lại một lượt.
   const nextDay = await store.tower(id, {type:'story-win', scene:'ledger', runId:'run-3'}, now + 86_400_000);
   assert.ok(nextDay.loot && nextDay.insight);
   const {player} = restorePlayer((await store.publicAccount(account)).progress);
   assert.equal(metEncounter(player, 'ledger'), true);
   assert.equal(comprehensionInsight(player, first.insight.id), 2);
-  assert.equal((await store.tower(id, {type:'story', scene:'tran-linh'}, hour(12))).ok, false);
 });
 
 test('Hồ sơ của bản cũ: bỏ đan và bước nhiệm vụ đã gỡ, giữ kỷ vật đã có', () => {

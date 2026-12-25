@@ -13,6 +13,7 @@ import {nearDanElder} from '../src/maps/tong-mon/layout.js';
 import {learnAlchemy, manageFurnace, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
 import {awakenConvergence, getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
 import {herbs, interactionRadius, spiritStone} from '../src/maps/tong-mon/layout.js';
+import {drawEncounters, encounterDraw} from '../src/quests/encounters.js';
 
 const leaseMs = 45_000;
 export const isPlayTab = value => typeof value==='string' && /^[a-f0-9-]{36}$/.test(value);
@@ -24,7 +25,7 @@ export const progressActions = new Set(['boost','advance','brew','alchemy-order'
 // Chỉ các thao tác này được ghi thêm Linh căn mới vào kho.
 export const newRootActions = new Set(['awaken-root','unlock-root','fuse-root']);
 
-export function applyPlayAction(previous, saved, {hash,tab,action,now,health,confirmedAt,details={},roll=Math.random}) {
+export function applyPlayAction(previous, saved, {accountId,hash,tab,action,now,health,confirmedAt,details={},roll=Math.random}) {
   const state = previous && typeof previous==='object' && !Array.isArray(previous) ? {...previous} : undefined;
   const current = ownsPlay(state, hash, tab, now);
   const releasing = ['release','disconnect'].includes(action) && state?.hash===hash && state.tab===tab;
@@ -64,7 +65,8 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const leaving=expired || releasing || action==='revoke';
   if (active && leaving && !interrupted && state.inPool && leavePool(player,end)) changed=true;
   // A release can follow a socket disconnect. Consume the marker only on return.
-  const offline=claim || (current && !leaving) ? claimRetreat(player,now) : undefined;
+  const staying=claim || (current && !leaving);
+  const offline=staying ? claimRetreat(player,now) : undefined;
   if (offline) changed=true;
   // Thanh dung hợp vừa đầy thì hành đó nhập vào Đạo Cơ ngay.
   const fused=commitGain || offline ? settleFusion(player) : undefined;
@@ -203,6 +205,8 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     changed ||= Boolean(outcome);
   }
 
+  // Cơ duyên của ngày: rút lúc vào game, hoặc ở lần đồng bộ đầu tiên sau 0 giờ.
+  if (staying && accountId!==undefined && drawEncounters(player,accountId,now)) changed=true;
   const keep=!['release','revoke'].includes(action);
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
@@ -210,7 +214,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     at:now, active, offlineMs:offline?.ms, offline, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     rootFailures:initiation.rootFailures??{}, foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id, barSeconds:barSeconds(player), daoCo:initiation.daoCo ?? null, rootGrades:initiation.rootGrades ?? null, ...(fused && {fused}),
-    alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
+    encounters:encounterDraw(player) ?? null, alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
     progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
     ...(edits || action==='advance' || action==='awaken-convergence'?{changed:action==='advance'?advanced:applied,
       balance:player.currency.linhThach}:{}),

@@ -107,6 +107,8 @@
 .quest-dialogue-details dt { color: var(--dialogue-jade); font-weight: 700; }
 .quest-dialogue-details dd { margin: 0; }
 .quest-dialogue-details [data-quest-dialogue-reward] dd { color: var(--dialogue-gold); }
+.quest-dialogue-details > [data-omen] { grid-template-columns: 9.5rem 1fr; }
+.quest-dialogue-details > [data-omen='spent'] { opacity: .55; }
 .quest-dialogue-footer { display: flex; justify-content: flex-end; padding: 9px 15px 13px; }
 .quest-dialogue-close, .quest-dialogue-confirm { cursor: pointer; font: inherit; }
 
@@ -137,13 +139,19 @@
 .quest-dialogue-close:focus-visible, .quest-dialogue-confirm:focus-visible { outline: 2px solid #fff0b6; outline-offset: 2px; }
 #npc-quest-dialog [hidden] { display: none; }
 
+/* Điện thoại nằm ngang: dùng gần hết chiều cao để không phải kéo mới thấy nút xác nhận. */
+@media (max-height: 460px) {
+  #npc-quest-dialog { inset-block-end: 8px; max-height: calc(100dvh - 16px); }
+  .quest-dialogue-heading { padding-block: 8px; }
+}
+
 @media (max-width: 460px) {
   #npc-quest-dialog { inset-block-end: 18px; max-height: calc(100dvh - 36px); }
   .quest-dialogue-heading, .quest-dialogue-body, .quest-dialogue-footer { padding-inline: 10px; }
   .quest-dialogue-heading { gap: 9px; }
 }
 
-/* Lời dẫn nhiệm vụ hiện giữa màn hình như phụ đề, không phụ thuộc bảng nhiệm vụ đang mở hay gập. */
+/* Lời dẫn nhiệm vụ và điềm báo hiện giữa màn hình như phụ đề, không phụ thuộc bảng nhiệm vụ đang mở hay gập. */
 .story-line {
   position: absolute;
   z-index: 2;
@@ -167,6 +175,13 @@
   pointer-events: none;
 }
 
+/* Điềm báo nằm dưới tên bản đồ, để không che nhân vật và không trùng chỗ với lời dẫn. */
+#omen-line { top: 15%; }
+#omen-line span { display: inline-block; }
+@media (orientation: portrait) {
+  #omen-line { top: calc(var(--world-top) + 6px); padding-inline: 12px; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .story-line { animation: story-line .28s ease-out; }
   @keyframes story-line { from { opacity: 0; translate: 0 8px; } }
@@ -181,5 +196,18 @@
     padding: 5px 18px;
     font-size: 12px;
     line-height: 1.35;
+  }
+  /* Điềm báo: giữa bảng nhân vật và các nút góc phải. */
+  #omen-line {
+    top: max(16%, 60px);
+    left: calc(var(--mobile-left) + var(--mobile-sidebar-width) + 4px);
+    right: calc(var(--mobile-right) + 176px);
+    width: auto;
+    max-width: none;
+    padding-inline: 8px;
+    transform: none;
+  }
+  @media (max-width: 700px) {
+    #omen-line { right: calc(var(--mobile-right) + 100px); }
   }
 }

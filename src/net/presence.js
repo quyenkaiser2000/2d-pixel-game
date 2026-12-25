@@ -37,7 +37,7 @@ function receiveIntent(value) {
 const socialListeners=new Set();
 const worldListeners = new Set(), hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
-const dungeonDeniedListeners = new Set(), dungeonResultListeners = new Set();
+const dungeonDeniedListeners = new Set();
 const meditationListeners = new Set(), craneFlightListeners=new Set();
 const moonSwordListeners = new Set();
 const heavenSwordListeners = new Set();
@@ -45,6 +45,7 @@ const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
 const artifactListeners = new Set();
+const dungeonResultListeners = new Set();
 const artifactCastListeners = new Set();
 const swordSweepListeners = new Set();
 const daoListeners = new Set();

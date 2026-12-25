@@ -17,7 +17,7 @@ import {pickBeast, pickLord} from './pick.js';
 /* Cơ duyên: trận riêng ở một nơi có thật trên bản đồ, máy chủ giữ luật và ghi kết quả. Ai cũng vào được, tự lượng sức.
    place: đứng gần đây mới vào được. need: phải gặp chuyện này trước. once: chỉ xảy ra một lần. night: chỉ lúc trăng lên.
    flag: dấu ghi ở lần thắng đầu, texts.story và keepsake là phần truyện lộ ra lúc đó.
-   loot: nguồn đồ rơi, insight: phần trăm cảm ngộ võ kỹ, cả hai chỉ tính trong 2 lượt đồ mỗi ngày.
+   loot: nguồn đồ rơi, insight: phần trăm cảm ngộ võ kỹ, cả hai chỉ tính trong lượt đồ của ngày.
    meet: lời gặp trên bản đồ, might là khí tức để người chơi tự lượng sức, again là lời gặp từ lần sau.
    art: bộ hình của cảnh. seconds: thời hạn, back: tên nơi trở ra. stage: sân và luật của trận.
    foe: thay cho stage khi đối thủ là một kiếm tu mang hình bóng người chơi.
@@ -171,7 +171,7 @@ export function encounterTalk(player, scene, enter, now = Date.now()) {
   const rare = [...gifts.bonus, ...gifts.separate ?? []].map(({gift}) => gift.name);
   return {speaker, role, portrait, kind:'encounter', text:again && metEncounter(player, flag) ? again : text,
     objective:`${might[0].toUpperCase() + might.slice(1)}. Trận riêng của bạn, thua không mất gì.`,
-    reward:`${[...new Set(rare)].join(', ')}${storyScenes[scene].insight ? ', cảm ngộ võ kỹ' : ''}.${once ? '' : ' Mỗi ngày 2 lượt đồ.'}`,
+    reward:`${[...new Set(rare)].join(', ')}${storyScenes[scene].insight ? ', cảm ngộ võ kỹ' : ''}.${once ? '' : ` Mỗi ngày ${gifts.limit} lượt đồ.`}`,
     actionLabel:action, onConfirm:enter};
 }
 

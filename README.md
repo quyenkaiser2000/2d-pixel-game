@@ -42,7 +42,7 @@ Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng
 | Cửa van dưới lòng sông Vọng Triều, sau khi rút nước | Triều Tịch Xà Quân | Luyện Khí 8 | Yêu Đan, Trư Vương Đởm, Triều Ngọc, Hải Linh Châu |
 | Nguyệt Đài, 18 giờ–6 giờ sáng (giờ Việt Nam) | Hàn Nguyệt Trấn Linh | Luyện Khí 9 tới Viên Mãn | Hàn tinh, Tuyết Liên Tử, Tơ Nguyệt Ảnh, Nguyệt Hoa Linh Lộ, cảm ngộ võ kỹ |
 
-- Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 2 lượt đồ mỗi ngày, hết lượt vẫn đánh được.
+- Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 1 lượt đồ mỗi ngày, hết lượt vẫn đánh được.
 - **Cảm ngộ võ kỹ** cộng 1 Tâm Đắc cho một bí kíp chưa ngộ, giúp lần tham ngộ sau dễ hơn. Cách này cộng tối đa 3 Tâm Đắc cho mỗi bí kíp.
 - Lần thắng đầu ở mỗi nơi có thêm một kỷ vật và một mảnh truyện.
 - Đây là trận riêng từng người, máy chủ tính kết quả. Thua thì vào lại ngay, không mất gì.

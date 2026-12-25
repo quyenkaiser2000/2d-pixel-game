@@ -52,7 +52,7 @@ test('Đồ quý của cơ duyên chỉ rơi theo tỷ lệ', () => {
   const plain = new Set(['linh-thach', 'hide', 'lam-trieu-sa', 'thanh-lien-tu']);
   for (const {loot} of Object.values(storyScenes)) {
     const {guaranteed, bonus, limit} = lootSources[loot];
-    assert.equal(limit, 2, loot);
+    assert.equal(limit, 1, loot);
     for (const {id} of guaranteed) assert.ok(plain.has(id), `${loot} ${id}`);
     for (const {odds} of bonus) assert.ok(odds > 0 && odds <= 70, loot);
   }
@@ -118,7 +118,7 @@ test('Hồi I xong thì hết việc được giao, không còn bước nào đ�
   assert.match(view.objective, /cơ duyên/);
 });
 
-test('Máy chủ: thắng thì ghi dấu một lần, đồ và cảm ngộ hết theo 2 lượt mỗi ngày', async t => {
+test('Máy chủ: thắng thì ghi dấu một lần, đồ và cảm ngộ chỉ có ở 1 lượt mỗi ngày', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'encounters-'));
   const store = await openAccountStore(join(folder, 'game.sqlite'));
   t.after(async () => { store.close(); await rm(folder, {recursive:true, force:true}); });
@@ -132,13 +132,15 @@ test('Máy chủ: thắng thì ghi dấu một lần, đồ và cảm ngộ hế
   assert.ok(first.loot.gifts.length > 1);
   assert.equal(first.insight.count, 1);
   assert.equal(first.study.insight[first.insight.id], 1);
-  const second = await win(2), third = await win(3);
+  const second = await win(2);
+  assert.equal(second.ok, true);
   assert.equal(second.first, false);
-  assert.ok(second.loot && second.insight);
-  assert.equal(third.ok, true);
-  assert.equal(third.loot, undefined);
-  assert.equal(third.insight, undefined);
-  assert.equal(third.revision, second.revision);
+  assert.equal(second.loot, undefined);
+  assert.equal(second.insight, undefined);
+  assert.equal(second.revision, first.revision);
+  // Sang ngày mới (0 giờ Việt Nam) thì có lại một lượt.
+  const nextDay = await store.tower(id, {type:'story-win', scene:'ledger', runId:'run-3'}, now + 86_400_000);
+  assert.ok(nextDay.loot && nextDay.insight);
   const {player} = restorePlayer((await store.publicAccount(account)).progress);
   assert.equal(metEncounter(player, 'ledger'), true);
   assert.equal(comprehensionInsight(player, first.insight.id), 2);

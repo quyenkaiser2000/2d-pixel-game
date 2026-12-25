@@ -24,7 +24,7 @@ export const sites=[
 export const [entry,crossing,valley,spring,forest,forge,tomb,lock,summit]=sites;
 export const local=([,x,y],dx=0,dy=0)=>[x+dx,y+dy];
 export const gates=[
-  {x:entry[1],y:entry[2]-166,size:1,sealed:false},
+  {x:entry[1],y:entry[2]-173,size:1,sealed:false},
   // Keep the lintel south of the altar steps. The seal spans the passage behind it.
   {x:lock[1],y:lock[2]-174,size:1.18,sealed:true}
 ];
@@ -39,7 +39,7 @@ export function zoneAt(x,y) {
   return label;
 }
 export const plans=[
-  [...local(entry,0,-71),284,133,81,121,20,'#8adccc','ns'],
+  [...local(entry,0,19),284,133,81,121,20,'#8adccc','n'],
   [...local(crossing),246,137,116,146,0,'#8dc5ce','nsew'],
   [...local(valley,17),174,96,72,137,0,'#ffc48c','ne'],
   [...local(forest),303,172,92,208,0,'#8de3d8','nesw'],
@@ -155,6 +155,14 @@ export function landscape() {
     }
     m=Math.max(m,147-road[k]);
     m+=(field(x/190,y/120,811)-.5)*118+(field(x/52,y/38,812)-.5)*40+(field(x/17,y/13,813)-.5)*12;
+    // Pinch the northern pass into the two gate piers. Keep a clear landing
+    // between the piers and the north stair.
+    const gate=gates[0],depth=y-gate.y;
+    if(depth>=-245&&depth<=120){
+      const width=170+Math.max(0,Math.abs(depth)-8)*(depth<0?2:6);
+      m=Math.max(m,Math.min(42,Math.max(0,depth)*3+170-Math.abs(x-gate.x)));
+      m=Math.min(m,width-Math.abs(x-gate.x));
+    }
     // Vòng ngoài luôn là vách, không có lối ra mép bản đồ.
     margin[k]=Math.min(m,x-225,mapWidth-225-x,y-225,mapHeight-180-y);
     shore[k]=(1-Math.hypot((x-pool.x)/pool.rx,(y-pool.y)/pool.ry))*pool.ry+(field(x/41,y/29,815)-.5)*22;
@@ -236,8 +244,9 @@ function plant(solid){
   add('tomb',...local(tomb,0,-203));
   for(const d of [-1,1]){
     const place=(site,kind,x,y,scale=1,variant=0)=>add(kind,...local(site,d*x,y),{scale,variant,flip:d>0});
-    place(entry,'guardian',320,-49,.86);
-    place(entry,'lamp',315,53);
+    place(entry,'guardian',340,-41,.86);
+    place(entry,'censer',186,100);
+    place(entry,'lamp',329,47);
     place(crossing,'split',308,-148,.82);
     place(crossing,'lamp',142,-165);
     place(forest,'tablet',145,-210,1.05,d<0?3:1);
@@ -287,8 +296,8 @@ function plant(solid){
     }
   }
 
-  grove(entry,'ember',[[-480,-72,198],[-454,103,137]]);
-  grove(entry,'ember',[[480,-104,218],[459,88,142]]);
+  grove(entry,'ember',[[-462,-48,201],[-427,114,129]]);
+  grove(entry,'ember',[[462,-48,209],[427,114,134]]);
   grove(crossing,'pine',[[-640,-184,185],[-480,-248,153]]);
   grove(crossing,'pine',[[320,344,147],[480,312,194]]);
   blades(crossing,-345,231,9,true,3);

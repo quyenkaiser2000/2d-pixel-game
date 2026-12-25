@@ -275,11 +275,43 @@ function graveFlowers(g,rng){
     for(let i=0;i<13;i++)lily(g,x+rng()*56-28,y+rng()*21-10,rng);
   }
 }
+function entranceRail(g,w,h,cut){
+  const end=w-cut;
+  const posts=[-end,-134,-68,0,68,134,end];
+  g.save();g.translate(0,h);
+  for(const d of [-1,1]){
+    g.save();g.scale(d,1);
+    const points=[[end,0],[w,-cut/2]];
+    line(g,points,ink,12);
+    line(g,points,'#627389',8);
+    line(g,points,metal,2);
+    g.restore();
+  }
+  for(let i=1;i<posts.length;i++){
+    const a=posts[i-1],b=posts[i];
+    face(g,[[a,-17],[b,-17],[b,5],[a,5]],'#253447');
+    face(g,[[a+7,-13],[b-7,-13],[b-7,0],[a+7,0]],'#41566a');
+    const mid=(a+b)/2;
+    for(const d of [-1,1])line(g,[[mid+d*20,-7],[mid+d*11,-7],[mid+d*7,-4]],metal);
+    diamond(g,mid,-7,5,3,gold);
+    face(g,[[a,-21],[b,-21],[b,-16],[a,-16]],'#83929c');
+    line(g,[[a,-21],[b,-21]],'#ced4d0');
+  }
+  for(const x of posts){
+    face(g,[[x-8,-26],[x+8,-26],[x+8,6],[x-8,6]],'#42536a');
+    line(g,[[x-6,-24],[x-6,3]],'#8c9aa4',2);
+    face(g,[[x-11,-25],[x,-32],[x+11,-25],[x,-20]],'#8999a3');
+    diamond(g,x,-26,6,3,gold);
+    diamond(g,x,-11,4,6,'#d26a43');
+  }
+  g.restore();
+}
+
 function runner(g,k,h,r,dy){
   const warm=k===4||k===0;
-  const color=warm?'#733036':'#194353';
+  const color=k===0?'#9b2832':warm?'#733036':'#194353';
   const w=k===0?50:36;
-  const v=dy-r*.52;
+  const v=dy-r*(k===0?.39:.52);
   face(g,[[-w,-h+17],[w,-h+17],[w,v],[-w,v]],color);
   for(const d of [-1,1]){
     for(const n of [3,8])line(g,[[d*(w-n),-h+17],[d*(w-n),v]],metal,1.3);
@@ -345,5 +377,18 @@ export function paintCourt(x,y,w,h,surface=canvas){
     }
   }
   for(const flight of flights[k])stair(g,flight,x,y);
+  if(k===0){
+    entranceRail(g,w,h,cut);
+    // Continue the embroidered runner across the five stair noses.
+    for(let i=0;i<5;i++){
+      const y=-h+17-i*10;
+      g.fillStyle='#581922';g.fillRect(-50,y-10,100,11);
+      g.fillStyle='#a83235';g.fillRect(-50,y-9,100,7);
+      for(const d of [-1,1]){
+        g.fillStyle=gold;g.fillRect(d*45-1,y-10,2,10);
+        diamond(g,d*39,y-6,2,2,metal);
+      }
+    }
+  }
   return image;
 }

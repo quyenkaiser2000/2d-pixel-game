@@ -67,7 +67,7 @@ test('Kiếm Trủng: chân vật chắn đường đúng vị trí, tim đườ
     for(const [x,y,w] of footprints(p)){
       assert.equal(canWalk(x,y),false,p.kind);
       assert.ok(road[Math.round(y/cell)*cols+Math.round(x/cell)]>=w+roadRadius+40,p.kind);
-      if(p.kind!=='gate')assert.ok(!onCourt(x,y),p.kind);
+      if(p.kind!=='gate'&&!(p.kind==='censer'&&p.y>spawn[1]))assert.ok(!onCourt(x,y),p.kind);
     }
   }
   for(const route of paths)for(let i=1;i<route.length;i++){
@@ -169,7 +169,6 @@ test('Kiếm Trủng: cây có đất dưới chân, cự kiếm nằm trọn b�
 test('Kiếm Trủng: tim đường vuông góc bậc và đủ rộng suốt tuyến',()=>{
   assert.equal(roadRadius,48);
   for(const [index,plan] of plans.entries())for(const side of plan[8]){
-    if(index===0&&side==='s')continue; // Lối xuất phát ở sân phía nam.
     const [x,y]=landing(index,side);
     const ends=paths.flatMap(p=>[[p[0],p[1]],[p.at(-1),p.at(-2)]]);
     const matches=ends.filter(([[u,v]])=>Math.hypot(x-u,y-v)<=4);
@@ -240,4 +239,27 @@ test('Kiếm Trủng: cụm kiếm, bia và cây chừa bãi giao chiến',()=>{
     }
     assert.ok(free>=total/2,name);
   }
+});
+
+test('Kiếm Trủng Khẩu: chỉ qua cổng bắc, cặp lư hương và kỳ lân đối xứng',()=>{
+  const [x,y,w,h]=plans[0],gate=gates[0];
+  assert.deepEqual(flights[0].map(f=>f.side),['n']);
+  for(let u=-w+90;u<=w-90;u+=cell)assert.ok(!canWalk(x+u,y+h));
+  for(let u=0;u<=mapWidth;u+=cell)if(canWalk(u,gate.y))assert.ok(Math.abs(u-x)<115);
+  for(let v=gate.y-80;v<=spawn[1];v++)assert.ok(canWalk(x,v));
+  const objects=landscape().props.filter(p=>Math.abs(p.y-spawn[1])<300);
+  for(const kind of ['guardian','censer']){
+    const pair=objects.filter(p=>p.kind===kind);
+    assert.equal(pair.length,2);
+    assert.equal(pair[0].x+pair[1].x,2*x);
+    assert.equal(pair[0].y,pair[1].y);
+    for(const p of pair){
+      assert.equal(onCourt(p.x,p.y),kind==='censer');
+      if(kind==='guardian')assert.ok(Math.abs(p.x-x)-footprints(p)[0][2]-186>=40);
+    }
+  }
+  const trees=objects.filter(p=>p.kind==='ember');
+  assert.equal(trees.length,4);
+  assert.ok(trees.every(p=>Math.abs(p.x-x)>275+p.w*.7));
+  assert.ok(!objects.some(p=>['cairn','sword','great'].includes(p.kind)));
 });

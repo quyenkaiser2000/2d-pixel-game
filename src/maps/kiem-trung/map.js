@@ -82,7 +82,7 @@ export function createMap(ctx) {
       const entrance=Math.max(0,Math.min(1,(hero.y-entry[2]+136)/136))*focus;
 
       const lift=Math.abs(hero.x-lock[1])<650?505:468;
-      const look=.07+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.21,458/height-.69))
+      const look=.07+.06*near+.09*grove+.12*focus+entrance*Math.max(0,Math.min(.22,462/height-.69))
         +shrineFocus*Math.max(0,Math.min(.24,lift/height-.69));
       const {cx,cy}=centeredView({x:hero.x,y:hero.y-height*look},width,height,mapWidth,mapHeight,density);
       const age=sealClock(room,reduced,performance.now());

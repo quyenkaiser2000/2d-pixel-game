@@ -75,7 +75,6 @@ export function bindFeatureDialog(dialog, actions) {
   const rootPages = dialog.querySelector('[data-root-pages]');
   for (const button of rootPages.children) button.addEventListener('click', () => {
     showFeature(button.dataset.rootPage, viewedHero, viewedCombatPower);
-    dialog.scrollTop = 0;
   });
   const renderCharacter = bindCharacterSheet(dialog.querySelector('[data-hud-panel="character"]'));
   let refreshSheet;
@@ -97,7 +96,6 @@ export function bindFeatureDialog(dialog, actions) {
   artifactsLink.addEventListener('click',()=>{
     artifactFromEquipment=true;
     showFeature('artifacts',viewedHero,viewedCombatPower);
-    dialog.scrollTop=0;
     artifactPanel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   });
   // Pháp Bảo là một tính năng riêng. Nút quay lại chỉ hiện khi mở từ Trang bị.
@@ -105,7 +103,6 @@ export function bindFeatureDialog(dialog, actions) {
   let artifactFromEquipment=false;
   artifactBack.addEventListener('click',()=>{
     showFeature('equipment',viewedHero,viewedCombatPower);
-    dialog.scrollTop=0;
     artifactsLink.focus({preventScroll:true});
   });
 
@@ -135,8 +132,11 @@ export function bindFeatureDialog(dialog, actions) {
     for (const button of rootPages.children) button.setAttribute('aria-pressed', String(button.dataset.rootPage === page));
     dialog.dataset.appearance = String(page === 'appearance' || page === 'achievements' || page === 'mounts');
     for (const view of views) {
+      const opening = view.hidden || !dialog.open;
       view.hidden = view.dataset.hudPanel !== page;
       if (view.hidden) continue;
+      // Khung đứng yên, trang tự cuộn: vừa mở trang nào thì trang đó bắt đầu từ trên đầu.
+      if (opening) view.scrollTop = 0;
       let tip=view.querySelector('p[data-feature-training]');
       if (instruction && !tip) {
         tip=document.createElement('p');

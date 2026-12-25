@@ -57,6 +57,11 @@ export function bindItemWorkspace(dialog, actions) {
   const title = dialog.querySelector('h2');
   const tabBar = dialog.querySelector('[data-item-tabs]');
   const bagCount = dialog.querySelector('[data-item-bag-count]');
+  const relicsLink = node('button','Mở Sưu tầm','item-relics-link');
+  relicsLink.type = 'button';
+  relicsLink.hidden = true;
+  relicsLink.addEventListener('click',()=>workspace.open('relics'));
+  bagCount.after(relicsLink);
   const layout = dialog.querySelector('.item-workspace-layout');
   const list = dialog.querySelector('[data-item-list]');
   const detail = dialog.querySelector('[data-item-pane]');
@@ -386,6 +391,7 @@ export function bindItemWorkspace(dialog, actions) {
     const isBag = page==='bag';
     dialog.dataset.itemPage = page;
     bagCount.hidden = !isBag;
+    relicsLink.hidden = !isBag || tab!=='relics';
     tabBar.classList.toggle('enhancement-filters',isBag);
     list.classList.toggle('enhancement-gallery',isBag);
     layout.classList.toggle('enhancement-bag',isBag);
@@ -401,7 +407,6 @@ export function bindItemWorkspace(dialog, actions) {
       control.setAttribute('aria-pressed',String(tab===id));
       return control;
     }));
-    if (page==='bag' && tab==='relics') tabBar.append(button('Mở Sưu tầm',()=>workspace.open('relics')));
     if (page==='exchange' && actions.nearExchange()) title.textContent = 'Quầy đổi Bắc Minh';
     if (page==='hunts' && actions.nearHarvest()) tabBar.append(button('Thu thập gần đây',()=>{
       dialog.close();
@@ -443,7 +448,7 @@ export function bindItemWorkspace(dialog, actions) {
       dialog.dataset.itemPage=page;
       title.textContent=heading;
       status.textContent='';
-      bagCount.hidden=tabBar.hidden=detail.hidden=true;
+      bagCount.hidden=relicsLink.hidden=tabBar.hidden=detail.hidden=true;
       layout.classList.remove('enhancement-bag');
       list.classList.remove('enhancement-gallery');
       list.replaceChildren(...choices.map(({label,run})=>{

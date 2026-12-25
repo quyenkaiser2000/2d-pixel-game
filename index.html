@@ -59,6 +59,7 @@
   <link rel="stylesheet" href="./src/ui/material-grade.css">
   <link rel="stylesheet" href="./src/ui/jade-hud.css">
   <link rel="stylesheet" href="./src/ui/character-sheet.css">
+  <link rel="stylesheet" href="./src/ui/panel-frame.css">
 </head>
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
@@ -681,6 +682,7 @@
       <h2 id="world-boss-heading">Boss thế giới</h2>
       <button type="button" class="hud-dialog-close" aria-label="Đóng boss thế giới" autofocus>×</button>
     </header>
+    <div class="world-boss-body">
     <div class="world-boss-layout">
       <div class="world-boss-art"><img data-wb-art alt=""></div>
       <div class="world-boss-info">
@@ -713,6 +715,7 @@
       </div>
     </section>
     <div data-loot-kun></div>
+    </div>
     <div class="world-boss-footer">
       <span data-wb-contribution hidden></span>
       <span class="world-boss-message" data-wb-message role="status"></span>

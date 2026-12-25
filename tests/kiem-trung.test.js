@@ -7,7 +7,7 @@ import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,throne,camps,mapWidth,mapHeight,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,throne,camps,mapWidth,mapHeight,fork,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
 import {frameOf,covers} from '../src/maps/kiem-trung/scenery.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
@@ -431,4 +431,61 @@ test('Kiếm Tọa chỉ tích lửa khi Vạn Kiếm Khôi còn sống và máu
     assert.equal(bossCharge({open:true},[{...boss,hp}]),+(hp>0&&hp<=50));
   assert.equal(bossCharge({open:true,cleared:true},[boss]),0);
   assert.equal(bossCharge({open:true},[]),0);
+});
+
+test('Nghiệm thu: toàn bộ chân vật chắn trên lưới, không lấn đường hay bậc',()=>{
+  const {props,road,margin}=landscape();
+  const stairs=flights.flat();
+  for(const p of props){
+    const bases=footprints(p);
+    if(p.kind!=='cord')assert.ok(bases.length,p.kind);
+    for(const [x,y,w,h,cut] of bases){
+      const check=(u,v)=>{
+        const k=Math.round(v/cell)*cols+Math.round(u/cell), label=[p.kind,u,v].join();
+        assert.ok(!canWalk(u,v,true),label);
+        assert.ok(road[k]>roadRadius && Math.hypot(u-fork[0],v-fork[1])>fork[2],label);
+        if(p.w)assert.ok(margin[k]>=0,label);
+        for(const f of stairs){
+          const along=(u-f.x)*f.dx+(v-f.y)*f.dy;
+          const across=Math.abs((u-f.x)*f.dy-(v-f.y)*f.dx);
+          assert.ok(along<0||along>f.run||across>f.half+10,label);
+        }
+      };
+      check(x,y);
+      for(let u=Math.ceil((x-w)/cell)*cell;u<=x+w;u+=cell)
+        for(let v=Math.ceil((y-h)/cell)*cell;v<=y+h;v+=cell){
+          const a=Math.abs(u-x),b=Math.abs(v-y);
+          if(cut?a+2*b<=w+2*h-cut:Math.hypot(a/w,b/h)<=1)check(u,v);
+        }
+    }
+  }
+});
+
+test('Nghiệm thu: hai đầu mỗi tuyến khớp bậc, nút giao hoặc bến trong 4 px',()=>{
+  const ends=flights.flat().map(f=>[f.x+f.dx*f.run,f.y+f.dy*f.run]);
+  ends.push(fork,[dock.x,pool.y+380],[altar.x,altar.y+altar.ry]);
+  for(const path of paths)for(const [x,y] of [path[0],path.at(-1)])
+    assert.ok(ends.some(([a,b])=>Math.hypot(x-a,y-b)<=4),[x,y].join());
+});
+
+test('Nghiệm thu: đỉnh Khóa Kiếm Môn cách mép dưới bậc cuối ít nhất 160 px',()=>{
+  const gate=landscape().props.find(p=>p.kind==='gate'&&p.sealed);
+  const top=gate.y-frameOf(gate)[1]*gate.size;
+  const bottom=altar.y+(524*Math.cos(Math.PI/12)+45)*altar.ry/altar.rx;
+  assert.ok(top-bottom>=160);
+});
+
+test('Nghiệm thu: mọi ô chạm đĩa 110 px quanh trại và hộ pháp đều thông',()=>{
+  const minis=encounters().filter(p=>p.rank==='mini');
+  assert.equal(minis.length,2);
+  assert.equal(camps.length,23);
+  for(const [x,y] of [...camps.map(([,x,y])=>[x,y]),...minis.map(p=>[p.x,p.y])]){
+    const r=110+cell/2;
+    for(let u=Math.ceil((x-r)/cell)*cell;u<=x+r;u+=cell)
+      for(let v=Math.ceil((y-r)/cell)*cell;v<=y+r;v+=cell){
+        const dx=Math.max(0,Math.abs(u-x)-cell/2),dy=Math.max(0,Math.abs(v-y)-cell/2);
+        if(dx*dx+dy*dy<=110**2)assert.ok(canWalk(u,v,false),[x,y,u,v].join());
+      }
+  }
+  for(const p of encounters())assert.ok(canWalk(p.x,p.y,p.rank==='boss'),p.rank);
 });

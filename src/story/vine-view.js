@@ -1,23 +1,18 @@
-import {refract} from './water-light.js';
-import {vineBanks} from './wild-banks.js';
+import {drawBindings} from './vine-tendrils.js';
+import {createBasin, drawSluiceFoam, drawReflection, drawWake} from './vine-sanctuary.js';
 import {clamp, ellipse, polygon} from '../engine/pixels.js';
-import {paintShore} from './vine-shore.js';
-import {shoreItems,drawSnare} from './vine-roots.js';
+import {drawSnare} from './vine-roots.js';
 import {drawStoryProp} from '../maps/story-props.js';
 import {drawStunMark} from '../effects/stun-mark.js';
-import {drawCurrent, drawWade, paintLake, scatterLotus} from './lake-ground.js';
+import {drawWade} from './lake-ground.js';
 import {drawPatrol, drawRoot, patrolFrames, rootFrames} from './sprites.js';
-import {captive, channelReach, channels, isDry, nest, sandbars} from './vine-stage.js';
+import {captive, channelReach, channels, isDry, nest} from './vine-stage.js';
 import {plankCount, sluice, sweepFront, vineIntro, vineMoves} from './vine-battle.js';
 
 const tau = Math.PI * 2;
 const area = {left:-250, top:-168, width:1460, height:908};
 export const vineBounds = area;
 const bossScale = .36;                         // ô 600x480, chân ở (300,440)
-const nestDeep = {x:nest.x, y:nest.y, rx:nest.rx * .9, ry:nest.ry * .9};
-
-const outside = (x, y) => x < 92 || x > 868 || y < 70 || y > 572;
-const clearOf = (x, y) => channels.every(({path}) => path.every(([px, py]) => Math.hypot(px - x, py - y) > 40));
 function stroke(g, points, width, color) {
   g.beginPath();
   for (const [x, y] of points) g.lineTo(x, y);
@@ -26,18 +21,10 @@ function stroke(g, points, width, color) {
   g.stroke();
 }
 
-let ground;
-function groundSheet() {
-  return ground ??= paintLake({...area, sandbars, channels, deeps:[nestDeep], shore:paintShore,finish:vineBanks,
-    lotus:scatterLotus(area, 520, 23, (x, y) => outside(x, y) && clearOf(x, y))});
-}
-
 export function createVineView(g, {art, storyProps}, {rescue}) {
-  const sheet = groundSheet();
+  const basin = createBasin(art,area);
   const stumps = [];
   let phaseText = '', phaseUntil = 0, fellAt;
-
-
 
   // ---- Nền và dòng nước ----
   function flow(path, amount, alpha, time, still) {
@@ -49,36 +36,39 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
     g.lineJoin = 'round';
     g.globalAlpha = alpha;
     g.setLineDash([length * amount, length * 2]);
-    stroke(g, path, 24, '#4fb0b088');
-    stroke(g, path, 15, '#8fdcd2a0');
-    // Bọt trắng chạy trên mặt dòng, chỉ trong đoạn nước đã tới.
-    const reach = length * amount, dashes = [];
-    for (let at = -(26 - run % 26); at < reach; at += 26) dashes.push(at);
-    for (const [shift, width] of [[-5, 1.6], [0, 2.4], [5, 1.4]]) {
-      const pattern = [];
-      let cursor = 0;
-      for (const at of dashes) {
-        const a = clamp(at + shift * 2, 0, reach), b = clamp(at + shift * 2 + 12, 0, reach);
-        if (b - a < 1) continue;
-        pattern.push(a - cursor, b - a);
-        cursor = b;
+    for (const [width,color] of [[38,'#45dacf19'],[29,'#3fbfaf35'],[22,'#77e4db44'],[13,'#90ebeb43']])
+      stroke(g,path,width,color);
+    g.setLineDash([]);
+    // Project foam along the same polyline and front as the flood.
+    let distance = 0;
+    const reach = length * amount;
+    for (let i = 1; i < path.length && distance < reach; i++) {
+      const [x,y] = path[i-1], dx = path[i][0]-x, dy = path[i][1]-y;
+      const span = Math.hypot(dx,dy), ux = dx/span, uy = dy/span;
+      const end = Math.min(reach,distance+span);
+      for (let lane = 0; lane < 9; lane++) {
+        const speed = 1-lane*.048, step = 12+lane;
+        const phase = run*speed+lane*47;
+        const first = phase+step*Math.ceil((distance-phase)/step);
+        for (let d = first; d < end; d += step) {
+          const offset = (lane-4)*3.6 + 3*Math.sin(d*.086+lane*5+run*.013);
+          const u = x+ux*(d-distance)-uy*offset, v = y+uy*(d-distance)+ux*offset;
+          const size = 2+5*(.5+.5*Math.cos(d*.12+lane));
+          g.globalAlpha = alpha*(.61+.35*Math.sin(lane*3+d*.09));
+          stroke(g,[[u,v],[u-ux*size,v-uy*size]],1.4,'#dcffff');
+          ellipse(g,'#cefff8',u+uy*2,v-ux*2,1,.9);
+        }
       }
-      if (!pattern.length) continue;
-      g.setLineDash([0, ...pattern, length * 2, 0].slice(0, 2 * Math.floor((pattern.length + 3) / 2)));
-      stroke(g, path.map(([x, y]) => [x + shift * .5, y + shift]), width, '#f1fff8');
+      distance += span;
     }
     g.restore();
   }
 
   function drawGround(state, time, still, finished) {
-    g.fillStyle = '#28575b';
-    g.fillRect(area.left - 200, area.top - 200, area.width + 400, area.height + 400);
-    g.imageSmoothingEnabled = false;
-    g.drawImage(sheet, area.left, area.top, area.width, area.height);
-    drawCurrent(g, area, time, still, isDry);
-      refract(g,[[212,284,136],[450,188,173],[692,266,138],[570,448,122],[820,450,161],[460,548,169]],time,still);
+    basin.drawGround(g,time,still);
     for (const [i, gate] of state.gates.entries()) {
       const {path} = channels[i];
+      if (gate.flood > 0) drawSluiceFoam(g,channels[i],i,time,still,gate.flood);
       if (gate.flood > 0) flow(path, clamp((sluice.flow - gate.flood) / sluice.run, .06, 1), clamp(gate.flood * 1.8, 0, .95), time, still);
       else if (gate.progress) flow(path, .1 + .12 * gate.progress, .35 + .4 * gate.progress, time, still);
     }
@@ -229,7 +219,8 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
     const paint = () => g.drawImage(art[name], frame * 600, 0, 600, 480, -300 * bossScale, -440 * bossScale + depth, 600 * bossScale, 480 * bossScale);
     g.save();
     g.globalAlpha *= alpha;
-    ellipse(g, '#0c2a2f70', x, y + 1, 52, 13);
+    if (!isDry(x,y)) drawReflection(g,art[name],frame,bossScale,depth,boss,time,still);
+    else ellipse(g, '#0c2a2f70', x, y + 1, 52, 13);
     g.beginPath();
     g.rect(x - 130, y - 190, 260, 195);
     g.clip();
@@ -246,7 +237,7 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
     g.restore();
     g.save();
     g.globalAlpha *= alpha;
-    drawWade(g, x, y + 1, 47, time, still);
+    if (!isDry(x,y)) drawWake(g,x,y+1,time,still);
     g.restore();
     if (boss.stun > 0 && boss.hp) drawStunMark(g, x, y - 146, time * 1000, 40);
   }
@@ -262,8 +253,14 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
 
   function drawCaptive(time, still, free) {
     const {x, y} = captive;
+    if(!free)drawBindings(g);
     drawStoryProp(g, storyProps, 'broken-post-tube', x + 17, y - 3, {scale:1.05});
     drawPatrol(g, art.macTam, free ? patrolFrames.kneeling : patrolFrames.bound + (still ? 0 : Math.floor(time * 1.6) % 2), x, y);
+    if(!free){
+      const wrap=[[x-9,y-6],[x-4,y-3],[x+8,y-5],[x+15,y-10]];
+      stroke(g,wrap,4,'#423221');
+      stroke(g,wrap,1.5,'#bc994e');
+    }
   }
 
   function drawGate(gate, i) {
@@ -275,7 +272,7 @@ export function createVineView(g, {art, storyProps}, {rescue}) {
 
   // Các vật xếp lớp theo y cùng nhân vật.
   function items(state, time, still, {intro, ending, hero}) {
-    const list = shoreItems(g,hero);
+    const list = basin.items(g,hero,time,still);
     state.gates.forEach((gate, i) => list.push({y:channels[i].y - 13, draw:() => drawGate(gate, i)}));
     if (rescue) list.push({y:captive.y, draw:() => drawCaptive(time, still, ending !== undefined)});
     for (const stump of stumps) {

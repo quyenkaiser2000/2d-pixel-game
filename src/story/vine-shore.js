@@ -1,83 +1,132 @@
+import {canvas,randomFrom,ellipse,pixel} from '../engine/pixels.js';
 import {field} from '../maps/tong-mon/terrain-field.js';
-import {canvas,ellipse,pixel,randomFrom} from '../engine/pixels.js';
-import {drawLotus,drawShorePlants} from '../maps/lien-vu/foliage.js';
-import {rootBeds} from './vine-roots.js';
-import {nest,sandbars,channels} from './vine-stage.js';
+import {cell,FOREST,GRASS,PATH,WATER} from '../maps/van-moc/layout.js';
+import {paintPlanTile,span} from '../maps/van-moc/terrain.js';
+import {lotus} from '../maps/van-moc/banks.js';
+import {channels,sandbars} from './vine-stage.js';
+import {submergedRoots} from './vine-tendrils.js';
 
-// Distances in world pixels. The two low passes follow the sluice inlets.
-function margin(x,y){
-  const bend=field(x/87,y/69,28)*49+field(x/28,y/22,73)*16-32;
-  const north=57-y-56*Math.exp(-(((x-616)/62)**2));
-  const south=y-592-62*Math.exp(-(((x-640)/64)**2));
-  const sides=Math.abs(x-480)-422;
-  const corner=Math.abs(x-480)+Math.abs(y-320)*.7-536;
-  // Wet shelf below the nest. Its exposed centre follows the blocked footprint.
-  const shelf=1-Math.hypot((x-nest.x)/nest.rx,(y-nest.y)/nest.ry);
-  const inlet=Math.hypot((x-183)/46,(y-107)/87);
-  return Math.max(Math.max(north,south,sides,corner)+bend,27*shelf,22*(1-inlet)-2);
+// Terrain coordinates stay positive, including the overscan around the arena.
+export const scale=1.716,ox=448,oy=304;
+export const world=(x,y)=>[ox+x*scale,oy+y*scale];
+const width=8*span,height=5*span;
+function terrain(x,y){
+  const noise=(field(x/118,y/96,101)-.5)*.27+(field(x/41,y/33,57)-.5)*.11;
+  const d=1-Math.abs((x-488)/446)**3-Math.abs((y-322)/272)**3.2+noise;
+  if(y>=520&&x>=606&&x<=674)return WATER;
+  if(((x-196)/118)**2+((y-96)/72)**2<1+noise)return GRASS;
+  if(d<=0)return d<-.62?FOREST:GRASS;
+  for(const [i,b] of sandbars.entries()){
+    const u=(x-b.x)/b.rx,v=(y-b.y)/b.ry;
+    if(Math.abs(u)>1.2||Math.abs(v)>1.2)continue;
+    const a=Math.atan2(v,u);
+    const r=Math.hypot(u,v)+.065*Math.sin(a*(3+i)+i)+.045*Math.cos(7*a+3*i)
+      +.12*(field(x/20,y/14,43)-.5);
+    if(r<1.02)return r<.74?PATH:GRASS;
+  }
+  return WATER;
 }
-const turf=['#153438','#1c4638','#28533d','#38613a','#547739','#779344','#9bb35b'];
-const clay=['#67512f','#876738','#a48450','#b99a61','#ceb37a','#dec78c','#ead6a0'];
-const mud=['#142c30','#283c31','#483f2c','#5f5133','#887047'];
-const pick=(colors,f)=>colors[Math.max(0,Math.min(colors.length-1,Math.floor(f*colors.length)))];
 
-// Derive shallow water, exposed soil, bank face and the shadow below it from one height field.
-export function paintShore(g){
-  const w=1072,h=736,ox=-56,oy=-48;
-  const layer=canvas(w,h),p=layer.getContext('2d'),rand=randomFrom(418);
-  const land=new Float32Array(w*h),sand=new Uint8Array(w*h),grass=[],flowers=[];
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-    const x=i+ox,y=j+oy;
-    let d=margin(x,y);
-    for(const [index,bar] of sandbars.entries()){
-      if(Math.abs(x-bar.x)>bar.rx*(1+70/bar.ry)||Math.abs(y-bar.y)>bar.ry+70)continue;
-      const dist=(1-Math.hypot((x-bar.x)/bar.rx,(y-bar.y)/bar.ry))*bar.ry;
-      if(dist>d){
-        d=dist;
-        sand[j*w+i]=index+1;
+export function basinGrid(){
+  const cols=width/cell,rows=height/cell,cells=new Uint8Array(cols*rows);
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)
+    cells[j*cols+i]=terrain((i*cell-ox)/scale,(j*cell-oy)/scale);
+  const at=(x,y)=>x<0||y<0||x>=width||y>=height?FOREST:cells[(y>>3)*cols+(x>>3)];
+  const wet=(x,y)=>at(ox+x*scale,oy+y*scale)===WATER;
+  return {at,wet,camps:[],patches:new Map(),width,height,
+    rays:[[78,372],[312,558,true],[633,265],[755,614,true],[926,392]].map(([x,y,w])=>[...world(x,y),w])};
+}
+
+// Arc length parameterization keeps moving streaks aligned with the flood.
+const streams=channels.map(({path})=>{
+  let total=0;
+  const parts=path.slice(1).map(([u,v],i)=>{
+    const [x,y]=path[i],len=Math.hypot(u-x,v-y),start=total;
+    total+=len;
+    return {start,x,y,dx:(u-x)/len,dy:(v-y)/len};
+  });
+  return {path,total,at(d,offset){
+    const p=parts.findLast(p=>p.start<=d);
+    return [p.x+p.dx*(d-p.start)-p.dy*offset,p.y+p.dy*(d-p.start)+p.dx*offset];
+  }};
+});
+
+export function drift(g,t){
+  g.save();
+  g.strokeStyle='#8ad1ce';
+  for(const {at,total} of streams)for(let i=0;i<56;i++){
+    const d=(t*(27+i%7)+i*62.7)%total,side=10*Math.sin(i*31+t*.3);
+    g.globalAlpha=(.21+.19*Math.sin(i+t*2))*Math.min(1,d/14,(total-d)/18);
+    g.lineWidth=i%3?.74:1.2;
+    g.beginPath();g.moveTo(...at(d,side));g.lineTo(...at(Math.max(0,d-5-i%9),side));g.stroke();
+  }
+  g.restore();
+}
+
+export function pebble(g,x,y,r){
+  ellipse(g,'#071d25',x+1,y+1,r*1.2,r*.77);
+  ellipse(g,'#39575a',x,y,r,r*.6);
+  ellipse(g,'#70887b',x-r*.16,y-r*.26,r*.74,r*.33);
+  pixel(g,x-r*.51,y-r*.58,r*.52,1,'#bcc498');
+}
+
+function depths(g,grid){
+  g.save();
+  g.globalAlpha=.83;
+  submergedRoots(g);
+  g.restore();
+  for(const {path,total,at} of streams){
+    g.beginPath();for(const [x,y] of path)g.lineTo(x,y);
+    g.lineJoin=g.lineCap='round';
+    g.strokeStyle='#01132818';
+    for(let w=62;w>8;w-=4){g.lineWidth=w;g.stroke();}
+  }
+  // The same water mask hides the submerged branches under every island.
+  g.globalCompositeOperation='destination-in';
+  g.beginPath();
+  for(let y=0;y<height;y+=cell){
+    let run=-1;
+    for(let x=0;x<=width;x+=cell){
+      if(grid.at(x,y)===WATER){if(run<0)run=x;}
+      else if(run>=0){
+        g.rect((run-ox-4)/scale,(y-oy-4)/scale,(x-run)/scale,cell/scale);
+        run=-1;
       }
     }
-    land[j*w+i]=d+(field(x/12,y/7,32)-.5)*6+rand()*1.6;
   }
-  for(let i=0;i<w;i++){
-    let fall=99;
-    for(let j=0;j<h;j++){
-      const x=i+ox,y=j+oy,k=j*w+i,d=land[k];
-      fall=d>=0?0:fall+1;
-      if(d < -63)continue;
-      const patch=.54*field(x/43,y/23,51)+.29*field(x/13,y/7,63)+.17*rand();
-      const wet=field(x/11,y/3,4);
-      if(d>=0){
-        const bar=sand[k]&&sandbars[sand[k]-1];
-        const beach=bar&&((x-bar.x)*[0,1,-1,-.35][sand[k]]+(y-bar.y)*.92>20);
-        const wear=bar&&(beach||d>7+18*(field(x/48,y/27,71)-.33));
-        const slope=(d-land[Math.max(0,k-2*w-2)])*.048;
-        pixel(p,i,j,1,1,pick(wear?clay:turf,patch+slope+(wear?.13:0)));
-        if(!wear&&d<9&&rand()<(bar?.009:.02))grass.push([x,y]);
-        if(wear&&rand()<.025)pixel(p,i,j,rand()*4+1,1,rand()<.5?'#f4df995e':'#50391c61');
-      }else if(fall<6+patch*7){
-        pixel(p,i,j,1,1,pick(mud,field(x/6,j/17,13)*.64+wet*.25-fall*.022));
-      }else{
-        const q=Math.max(0,1+d/61);
-        p.globalAlpha=q*(.33+wet*.44);
-        pixel(p,i,j,1,1,fall<16?'#0a2630':pick(['#245451','#3b7563','#639077','#99ae79'],patch+wet*.17));
-        if(wet>.84&&d>-16&&rand()<.24)pixel(p,i,j,3,1,'#b0e6c5');
-        p.globalAlpha=1;
-        if(d<-15&&d>-43&&patch>.57&&rand()<.0017)flowers.push([x,y]);
+  g.fillStyle='#fff';g.fill();
+  g.globalCompositeOperation='source-over';
+}
+
+export function paintShore(g,grid){
+  for(let y=0;y<height;y+=span)for(let x=0;x<width;x+=span){
+    const tile=paintPlanTile(x,y,canvas,undefined,grid);
+    g.drawImage(tile,x,y,span,span);
+    tile.width=0;
+  }
+  const layer=canvas(width,height),c=layer.getContext('2d');
+  c.translate(ox,oy);c.scale(scale,scale);
+  depths(c,grid);
+  g.save();
+  g.filter='blur(1px)';
+  g.drawImage(layer,0,0);
+  g.restore();
+  const rand=randomFrom(2512);
+  for(const {total,at} of streams)for(const side of [-1,1]){
+    for(let d=23;d<total;d+=13+rand()*23){
+      const offset=side*(21+rand()*6);
+      for(let j=0;j<1+rand()*4;j++){
+        const [x,y]=at(d+rand()*15,offset+rand()*5-2);
+        if(grid.wet(x,y))pebble(g,...world(x,y),2+rand()*5);
       }
     }
   }
-  g.save();g.imageSmoothingEnabled=false;g.drawImage(layer,ox,oy);g.restore();
-  for(const [x,y] of grass)drawShorePlants(g,x,y,.3+rand()*.55,x+2*y+500);
-  for(const [x,y] of flowers)drawLotus(g,x,y,.5+rand()*.56,x+y+500);
-  rootBeds(g);
-  for(const {x,y} of channels)for(const side of [-1,1]){
-    for(let i=0;i<12;i++){
-      const u=x+side*(32+rand()*13),v=y-18+rand()*9;
-      ellipse(g,'#163536',u,v,6,3);
-      ellipse(g,'#697858',u,v-2,5,3);
-      pixel(g,u-3,v-4,5,1,'#afbb82');
+  for(const [x,y,w,h,count] of [[253,303,115,101,98],[370,228,66,34,17],[548,521,113,37,65],
+    [734,533,45,25,18],[851,153,68,29,9],[78,244,24,72,11],[893,399,31,94,13],[309,567,62,12,8]]){
+    for(let i=0;i<count;i++){
+      const u=x+w*(rand()*2-1),v=y+h*(rand()*2-1);
+      if(grid.wet(u,v)&&grid.wet(u+5,v+4)&&grid.wet(u-5,v-4))
+        lotus(g,...world(u,v),3+rand()*7,rand()<.22,true);
     }
-    drawShorePlants(g,x+side*40,y-18,.8,x+side);
   }
 }

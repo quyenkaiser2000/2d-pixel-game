@@ -18,9 +18,9 @@ const blend=(a,b,t)=>a+(b-a)*t;
 
 // Only the navigation mask is quantized. Interpolate shorelines and derive the
 // colour channels in world space so neighbouring cached tiles always agree.
-export function paintPlanTile(left,top,surface=canvas,tangentAt){
-  const base=surface(span,span),soil=base.getContext('2d'),{at}=landscape();
-  const profile=floorProfile(left,top,span,at);
+export function paintPlanTile(left,top,surface=canvas,tangentAt,grid){
+  const base=surface(span,span),soil=base.getContext('2d'),{at}=grid??landscape();
+  const profile=floorProfile(left,top,span,at,grid?.camps);
   const pixels=soil.createImageData(span,span),d=pixels.data;
   const distance=bankProfile(left,top,span,at);
   for(let j=0;j<span;j+=2)for(let i=0;i<span;i+=2){
@@ -32,8 +32,8 @@ export function paintPlanTile(left,top,surface=canvas,tangentAt){
     const relief=broad*.68+medium*.24+grain*.08;
     const noise=relief<.27?-8:relief<.42?-4:relief<.61?0:relief<.75?4:7;
     const fringe=(broad-.5)*155+(medium-.5)*45;
-    const toxin=Math.min(1,Math.max(0,1.42-((x-4580)/1540)**2-((y-720)/1120)**2+fringe/430));
-    const bog=Math.min(1,Math.max(0,1.48-((x-5860)/1460)**2-((y-2800)/1100)**2+fringe/510));
+    const toxin=grid?0:Math.min(1,Math.max(0,1.42-((x-4580)/1540)**2-((y-720)/1120)**2+fringe/430));
+    const bog=grid?0:Math.min(1,Math.max(0,1.48-((x-5860)/1460)**2-((y-2800)/1100)**2+fringe/510));
     const wet=weight(WATER)+weight(DECK);
     // Sample the water line on both sides of the fragment. On the far
     // shore the grass overhangs a visible cut bank, on the near one it hides it.
@@ -41,13 +41,13 @@ export function paintPlanTile(left,top,surface=canvas,tangentAt){
     const shadowed=wet>0?Math.max(0,1-distance(i,j-16)*.6):0;
     const shallows=wet>0?Math.max(0,1-(distance(i,j)-1)*.27+(grain-.5)*.28)**2:0;
     const depth=wet>0?field(x*.029,y*.16,57):0;
-    const stream=y<2100&&y>1290&&x>1380&&x<2140;
+    const stream=!grid&&y<2100&&y>1290&&x>1380&&x<2140;
 
-    const den=Math.max(0,1-((x-cave[0])/430)**2-((y-cave[1]+50)/285)**2);
-    const glade=Math.max(0,1-((x-1580)/445)**2-((y-905)/315)**2);
+    const den=grid?0:Math.max(0,1-((x-cave[0])/430)**2-((y-cave[1]+50)/285)**2);
+    const glade=grid?0:Math.max(0,1-((x-1580)/445)**2-((y-905)/315)**2);
     const gladeSoil=Math.min(1,glade*(1.1+medium*.8));
     const road=weight(PATH)*(.48+.29*medium+.19*grain)*(1-Math.min(1,2*(den+glade)));
-    const slope=x>west-200 && x<east+200 && y>1400 && y<2590;
+    const slope=!grid&&x>west-200 && x<east+200 && y>1400 && y<2590;
     const side=slope?Math.max(0,Math.min(1,(x-west+200)/255,(east+200-x)/255)):0;
     const shelf=slope?side*Math.min(1,(y-1400)/350,Math.max(0,(crest(x)-y+26)/85)):0;
     const shadow=slope?side*Math.max(0,1-Math.abs(y-mountainFoot(x)-21)/107):0;
@@ -93,10 +93,11 @@ export function paintPlanTile(left,top,surface=canvas,tangentAt){
   g.scale(2,2);
   g.drawImage(base,0,0);
   g.translate(-left,-top);
-  drawOldRoad(g,left,top,span,at);
+  if(!grid)drawOldRoad(g,left,top,span,at);
   understory(g,left,top,span,at,tangentAt);
-  drawHabitats(g,left,top,span,at);
-  drawBanks(g,left,top,span,at);
+  if(!grid)drawHabitats(g,left,top,span,at);
+  drawBanks(g,left,top,span,at,grid);
+  if(grid)return image;
   // Litter settles beneath the canopy, thinning towards the combat lane.
   if(left<2050 && left+span>1100 && top<1210 && top+span>690){
     const leaf=randomFrom(51102);

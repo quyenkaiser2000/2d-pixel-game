@@ -115,14 +115,17 @@ function floaters(g,x,y,phase,t,style){
   }
 }
 
-export function forestLight(g,b,t,reduced){
+export function forestLight(g,b,t,reduced,grid){
   g.save();
   const right=b.x+b.width,bottom=b.y+b.height;
+  if(graphics.rays&&grid)for(const [x,y,warm] of grid.rays){
+    (warm?sun:spring).ray(g,x+103,y);
+  }
   for(let j=Math.floor((b.y-180)/270);j*270<bottom+656;j++){
     for(let i=Math.floor((b.x-545)/396);i*396<right+527;i++){
       const phase=i*13.7+j*4.18,x=i*396,y=j*270;
-      const style=palette(x+198,y+135);
-      if(graphics.rays&&(i+j*2)%3===0) {
+      const style=grid?spring:palette(x+198,y+135);
+      if(!grid&&graphics.rays&&(i+j*2)%3===0) {
         const a=x+154*sin(phase)+13*sin(t*.26+phase),v=y+106*cos(phase);
         if(a> b.x-360&&a<right+360&&v>b.y-95&&v<bottom+550){
           g.globalAlpha=.79+.18*sin(phase+t*.4);

@@ -133,7 +133,7 @@ function stair(g,f,cx,cy,k,tone){
   g.restore();
 }
 
-function floor(g,w,h,cut,k,rng){
+export function floor(g,w,h,cut,k,rng){
   const warm=k===4||k===2, colors=warm?['#49383d','#523e42','#48353e','#534142']:
     k===5?['#373552','#3e3f5d','#393954']:['#29394c','#324155','#34455b','#293a50'];
   wash(g,0,h,w+56,52,'#020919d9');
@@ -236,7 +236,7 @@ function crest(g,k,c){
     jewel(g,0,0,9,17,c);
   }
 }
-function medallion(g,k,r,dy,tone){
+export function medallion(g,k,r,dy,tone){
   g.save();g.translate(0,dy);g.scale(r/100,r*.55/100);
   ellipse(g,'#101c2beb',0,0,100,100);
   wash(g,0,0,93,93,tone+'2b');

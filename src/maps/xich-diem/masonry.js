@@ -219,7 +219,7 @@ function crown(g){
 
 // The seal artwork is drawn in a circular plan, then pitched with the
 // floor. Every district has a different centre and different spoke count.
-function sigil(g,{seal,r}){
+function sigil(g,{seal,r,emblem}){
   g.save();g.scale(r/100,r*sealPitch/100);
   const count=sealSpokes[seal];
   const disc=g.createLinearGradient(-19,-99,16,102);
@@ -272,7 +272,8 @@ function sigil(g,{seal,r}){
     }
     g.restore();
   }
-  if(seal==='crown')crown(g);
+  if(emblem)emblem(g);
+  else if(seal==='crown')crown(g);
   else if(seal==='key'||seal==='chain'){
     circle(g,58,'#d69a5b5c',1);
     for(let i=0;i<4;i++){
@@ -831,4 +832,11 @@ export function frontRails(g,hero,bounds,t,reduced,heightAt){
     lights(g,span,level+r,t,reduced);
     g.restore();
   }
+}
+
+// Shared paving for detached combat platforms without a world-map terrace.
+export function pavePlatform(g,d,rand){
+  slabs(g,d.w,d.h,d,rand);
+  wings(g,d.w,d,0);
+  fascia(g,-d.w+d.cut+4,d.w-d.cut-4,d.h+8);
 }

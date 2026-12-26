@@ -1,3 +1,4 @@
+import {refract} from './water-light.js';
 import {clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {drawFlurries} from '../tower/bamboo-court.js';
@@ -16,7 +17,7 @@ const sinkSeconds = .8, holdSeconds = .3;
    ground: vẽ thêm trên nền trước dấu báo, trả về true thì đòn đó tự vẽ dấu của mình. fall: vật đang rơi tới lúc đòn còn vận.
    rest: khung hình trước khi vào trận. hint: lời báo khi đại yêu chưa ra đòn. badge: chữ trên thanh thế.
    lead: đưa khung hình lên cao thêm, là số hoặc hàm (state, hero, chiều cao khung, still), tall: chỗ hiện số sát thương, size: vòng mục tiêu dưới chân. */
-export function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, water, weather, dry, ground, fall, rest, hint, badge, lead = 62, tall = 118, size = 56}) {
+export function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, water, weather, dry, ground, fall, rest, hint, badge, lead, tall = 118, size = 56}) {
   let banner = '', until = 0, hiddenAt, wasHidden = false, shownAt = -9;
   const fallen = [];
   function tide(state) {
@@ -107,6 +108,7 @@ export function createSerpentView(g, assets) {
       g.imageSmoothingEnabled = true;
       g.drawImage(courtSheet('gate'), waterArea.left, waterArea.top, waterArea.width, waterArea.height);
       drawRipples(g, time, still);
+      refract(g,[[208,205,172],[721,202,195],[332,426,172],[694,473,199],[480,204,231]],time,still);
     },
     props:(state, time, still) => [{y:sluiceMouth.y, draw:() => drawSluice(g, sluiceMouth.x, sluiceMouth.y, time, still, state.won ? .1 : .6, 1.15)}],
     burst({shape, tx, ty, radius}, t, still) {

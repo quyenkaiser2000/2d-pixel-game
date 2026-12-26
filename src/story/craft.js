@@ -59,7 +59,7 @@ export function rail(g,x,y,length){
     }
   });
 }
-export function medallion(g,x,y,r,ratio,count,color,pattern){
+export function waveSeal(g,x,y,r,ratio,count,color){
   at(g,x,y,1,()=>{
     g.scale(1,ratio);
     ellipse(g,'#0b1a2ec9',0,0,r,r);
@@ -69,7 +69,7 @@ export function medallion(g,x,y,r,ratio,count,color,pattern){
       g.rotate(TAU/count);
       const a=Math.PI/count;
       const polar=(k,t)=>[r*k*Math.cos(a*t),r*k*Math.sin(a*t)];
-      const tip=pattern==='wave'?1.8:0;
+      const tip=1.8;
       const panel=[polar(.44,0),polar(.61,-.64),polar(.79,tip),polar(.61,.64)];
       shape(g,panel,tint(g,r*.44,0,r*.79,0,ink,'#335365',color));
       outline(g,panel,gold,1);
@@ -77,26 +77,10 @@ export function medallion(g,x,y,r,ratio,count,color,pattern){
       jewel(g,r*.898,0,r*.052,Math.min(12,r*.17),color);
       for(const j of [-.74,.74])line(g,[polar(.86,j),polar(.94,j)],gold,1.4);
     }
-    if(pattern==='moon'){
-      ellipse(g,color,0,0,.32*r,.32*r);
-      ellipse(g,ink,.09*r,-.06*r,.29*r,.29*r);
-    }else if(pattern==='ice'){
-      for(let i=0;i<6;i++){
-        g.rotate(TAU/6);
-        line(g,[[0,0],[r*.38,0]],color,3);
-        line(g,[[r*.28,-13],[r*.18,0],[r*.28,13]],color,2);
-      }
-    }else if(pattern==='sword'){
-      g.rotate(-.56);
-      diamond(g,0,-r*.06,8,r*.37,color);
-      line(g,[[-21,r*.2],[21,r*.2]],gold,6);
-      line(g,[[0,r*.2],[0,r*.39]],gold,6);
-    }else{
       for(let i=0;i<3;i++){
         g.rotate(TAU/3);
         const curl=sample(44,t=>[r*(.18+.21*(1-t)*Math.cos(t*6)),r*.21*(1-t)*Math.sin(t*6)]);
         line(g,curl,color,3);
       }
-    }
   });
 }

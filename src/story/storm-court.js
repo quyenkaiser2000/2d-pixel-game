@@ -1,11 +1,18 @@
+import {refract} from './water-light.js';
+import {paintBoulder} from '../maps/dong-bang-mach/frost-boulder.js';
+import {wash} from '../maps/tong-mon/inlay-art.js';
+import {cascade} from '../maps/dong-bang-mach/halls-cascade.js';
+import {rosette} from '../maps/dong-bang-mach/frost-court.js';
 import {rapids} from './wild-banks.js';
 import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {stormReef} from './storm-stage.js';
 
 // Bãi đá ngầm dưới chân thác Liên Vũ: nước nông trên đá phẳng, thác ở phía bắc, kiếp vân sà ngay trên đầu.
 export const area = {left:-260, top:-250, width:1480, height:980};
-const density = 2, tau = Math.PI * 2, {x:cx, y:cy, rx, ry} = stormReef, foam = 92;
-const falls = [[318, 122], [500, 176], [690, 108]];
+const density = 2, tau = Math.PI * 2, {x:cx, y:cy, rx, ry} = stormReef, foam = 114;
+const falls = [[302,48,152],[480,75,251],[658,48,152]].map(([x,r,h])=>
+  cascade(x,foam-h,r,h,0,false,true));
+const bounds={left:area.left,top:area.top,right:area.left+area.width,bottom:area.top+area.height};
 
 function water(g, random) {
   const pool = g.createLinearGradient(0, foam, 0, area.top + area.height);
@@ -71,8 +78,8 @@ function reef(g, random) {
     pixel(g, cx + (random() - .5) * rx * 2, cy + (random() - .5) * ry * 2, 5 + random() * 20, 1, i % 3 ? '#dff6f2' : '#17343c');
   }
   // Vết sét cũ cháy sém trên đá.
-  for (let i = 0; i < 15; i++) {
-    const a = random() * tau, far = .25 + random() * .6, x = cx + Math.cos(a) * rx * far, y = cy + Math.sin(a) * ry * far, r = 12 + random() * 16;
+  for (let i = 0; i < 6; i++) {
+    const a = i*tau/6, far = .65 + random() * .2, x = cx + Math.cos(a) * rx * far, y = cy + Math.sin(a) * ry * far, r = 12 + random() * 16;
     g.globalAlpha = .5;
     ellipse(g, '#101a22', x, y, r, r * .55);
     g.globalAlpha = .8;
@@ -107,6 +114,9 @@ function sheet() {
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
   rapids(g);
+  g.save();g.translate(cx,cy);g.globalAlpha=.42;
+  rosette(g,0,141,true);
+  g.restore();
   return court;
 }
 
@@ -115,24 +125,28 @@ export function drawStormCourt(g, time, still) {
   g.fillRect(-700, -700, 2400, 2000);
   g.imageSmoothingEnabled = true;
   g.drawImage(sheet(), area.left, area.top, area.width, area.height);
+      refract(g,[[218,252,156],[688,260,193],[332,510,187],[594,518,215],[480,185,225]],time,still);
   g.save();
-  for (const [i, [x, wide]] of falls.entries()) {
-    const pour = g.createLinearGradient(0, area.top, 0, foam + 14);
-    pour.addColorStop(0, '#3f6c80');
-    pour.addColorStop(.7, '#8fc0cc');
-    pour.addColorStop(1, '#e8fbfa');
-    g.globalAlpha = .92;
-    polygon(g, pour, [[x - wide * .42, area.top], [x + wide * .4, area.top], [x + wide * .5, foam + 12], [x - wide * .52, foam + 12]]);
-    g.fillStyle = '#f4ffff';
-    for (let k = 0; k < 30; k++) {
-      const t = still ? k / 30 : (time * (1 + k % 4 * .16) + k * .217 + i * .3) % 1;
-      g.globalAlpha = .2 + .4 * Math.sin(t * Math.PI);
-      g.fillRect(x + (k * 41.3 % wide - wide / 2) * .92, area.top + t * (foam - area.top - 20), 2 + k % 2, 28 + k % 5 * 9);
+  for(const [i,fall] of falls.entries()){
+    const x=302+178*i;
+    wash(g,x,foam-77,89,131,'#76ceff92');
+    const height=i===1?251:152;
+    const glow=g.createLinearGradient(0,foam-height,0,foam);
+    glow.addColorStop(0,'#c6ffff00');
+    glow.addColorStop(.5,'#93e0f555');
+    glow.addColorStop(1,'#bef8ffcc');
+    for(let j=-26;j<=26;j++){
+      const u=x+j*(i===1?2.8:1.78);
+      const drift=Math.sin(j*.7)*5;
+      g.fillStyle=glow;
+      g.fillRect(u,foam-height+10,1.1+Math.cos(j)*.7,height+drift-7);
     }
-    for (let k = 0; k < 15; k++) {
-      const t = still ? .5 : (time * .8 + k / 15) % 1;
-      g.globalAlpha = (1 - t) * .5;
-      ellipse(g, '#ecfcfb', x + (k * 53 % wide - wide / 2) * 1.25, foam + 14 - t * 12, 9 + t * 20, 4 + t * 8);
+    fall(g,{time,bounds,reduced:still});
+    for(let j=0;j<50;j++){
+      const age=still?.35:(time*.85+j*.317)%1;
+      const u=x+Math.cos(j*2.9)*(i===1?71:48)*(1+age*.3);
+      ellipse(g,'#cbf5ff72',u,foam-13+age*21-7*Math.sin(j),5+age*7,1.4+age*2);
+      if(j%3===0)wash(g,u,foam-7,27,12,'#e0ffff75');
     }
   }
   // Vòng sóng lan từ chân thác qua bãi đá.
@@ -152,9 +166,9 @@ export function drawStormCourt(g, time, still) {
 export const rocks = [[92, 296, 24], [108, 420, 20], [182, 536, 25], [330, 590, 18], [648, 592, 22], [796, 528, 26], [862, 404, 21], [872, 288, 25]];
 export function drawRock(g, [x, y, r], time, still) {
   ellipse(g, '#bfe6e680', x, y + 2, r * 1.35, r * .42);
-  polygon(g, '#18222a', [[x - r, y + 3], [x - r * .85, y - r * .7], [x - r * .1, y - r * 1.35], [x + r * .7, y - r * .8], [x + r, y + 3]]);
-  polygon(g, '#47595f', [[x - r * .85, y - r * .7], [x - r * .1, y - r * 1.35], [x + r * .1, y - r * .6], [x - r * .5, y + 1], [x - r * .95, y]]);
-  polygon(g, '#7d9294', [[x - r * .85, y - r * .7], [x - r * .1, y - r * 1.35], [x - r * .02, y - r * 1.05], [x - r * .7, y - r * .45]]);
+  g.save();g.translate(x,y);g.scale(r/39,r/43);
+  paintBoulder(g,x%6,'cavern');
+  g.restore();
   g.strokeStyle = '#ddf6f3';
   g.lineWidth = 1.2;
   const beat = still ? 0 : Math.sin(time * 2 + x) * 2;
@@ -200,7 +214,7 @@ export function drawStormSky(g, time, still, rage, flash) {
   g.fillRect(area.left, crest, area.width, low + 70 - crest);
   for (let i = 0; i < 30; i++) {
     const wide = 90 + i % 5 * 26, span = area.width + 320, x = area.left - 160 + ((i * 131.7 + (still ? 0 : time * (9 + i % 4 * 5) * (1 + rage))) % span + span) % span;
-    g.globalAlpha = .3;
+    g.globalAlpha = .17;
     ellipse(g, i % 3 ? '#1a2033' : '#36405f', x, low - 40 + i % 6 * 9, wide, 20 + i % 3 * 6);
   }
   // Chớp ngầm trong mây.

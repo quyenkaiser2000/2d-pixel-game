@@ -1,12 +1,13 @@
+import {valley} from './valley.js';
+import {landing,moonGarden} from './shore-art.js';
 import {paintBoulder} from '../maps/dong-bang-mach/frost-boulder.js';
-import {drawTree} from '../maps/kiem-trung/sword-grove.js';
 import {ellipse,randomFrom} from '../engine/pixels.js';
 import {arc,diamond,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {gold,ink,line,prism,sample,shape} from '../maps/dong-bang-mach/halls-stone.js';
 import {drawLotusBank,drawSubmergedPlants} from '../maps/lien-vu/reeds.js';
 import {drawLotus} from '../maps/lien-vu/foliage.js';
 import {drawPine,pawPrint} from './snow-ground.js';
-import {at,lantern,medallion} from './craft.js';
+import {at,lantern} from './craft.js';
 import {laneAt} from './escort-stage.js';
 import {nest} from './vine-stage.js';
 
@@ -19,10 +20,7 @@ function crag(g,x,y,r,h,ice,random){
 
 export function ravine(g){
   const random=randomFrom(159);
-  const path=sample(120,t=>[t*810+76,59+Math.sin(t*15)*10+random()*5]);
-  for(const [color,width] of [['#7296b3',43],['#305572',35],['#47a9bc',23],['#b3eff7',9]])
-    line(g,path,color,width);
-  for(let i=0;i<20;i++)crag(g,i*64-110,32+random()*18,54+random()*40,60+random()*80,true,random);
+  valley(g,'pine');
   for(const side of [-1,1]){
     for(let i=0;i<7;i++)crag(g,480+side*(454+random()*22),156+i*68,66,72+random()*95,true,random);
     for(let i=0;i<12;i++)drawPine(g,480+side*(110+random()*330),random()*70,7+i,.72+random()*.45);
@@ -47,6 +45,12 @@ export function ravine(g){
     ellipse(g,'#dfedf9',x,y,11,6);
     if(i>0&&i<10)diamond(g,x,y+6,3,5+random()*9,'#b4e8ff');
   }
+  for(let i=0;i<44;i++){
+    const x=70+random()*820,y=60+Math.sin(x/82)*9;
+    if(Math.abs(x-360)<65)continue;
+    ellipse(g,'#4b849b77',x,y+7,random()*9+5,3);
+    ellipse(g,'#daefff',x,y+5,random()*8+4,2);
+  }
   for(let i=0;i<18;i++)pawPrint(g,361+i*3+Math.sin(i*.4)*7,45+i*7,.56,1.1);
 }
 
@@ -61,23 +65,8 @@ function lilies(g,x,y,count,seed){
 }
 
 export function vineBanks(g){
-  const random=randomFrom(802);
+  valley(g,'grove');
   for(const [x,y] of [[126,66],[464,41],[776,45],[60,256],[903,410],[154,602],[403,600],[834,602]])lilies(g,x,y,32,x);
-  for(let i=0;i<15;i++){
-    const a=(i+random()*.8)*TAU/15;
-    const root=sample(36,t=>{
-      const angle=a+Math.sin(t*9)*.084+t*.6;
-      return [nest.x+Math.cos(angle)*(45+t*(88+i%5*14)),nest.y+Math.sin(angle)*(20+t*(48+i%4*12))];
-    });
-    for(const [w,c] of [[9,'#102732a3'],[6,'#384733'],[2,'#818451']])line(g,root,c,w);
-    for(let j=7;j<30;j+=6){
-      const [u,v]=root[j];
-      ellipse(g,'#1d4631',u,v,6,4);
-      ellipse(g,random()>.6?'#a4cf61':'#60964f',u-1,v-2,4,2);
-    }
-  }
-  for(const [x,y,lean] of [[45,435,1],[927,264,-1],[119,62,1],[841,50,-1]])
-    drawTree(g,{x,y,lean,w:152,variant:x%2,variety:'willow'},0,true);
   wash(g,nest.x,nest.y,94,52,'#98de4778');
 }
 
@@ -100,22 +89,14 @@ export function ferry(g){
   const random=randomFrom(628);
   for(let i=0;i<28;i++){
     const x=i*62-42;
-    lilies(g,x,i%2?594:62,16,i+31);
+    if(i%2)lilies(g,x,566,10,i+31);
+    else if(Math.abs(x-257)>185&&Math.abs(x-1256)>128)lilies(g,x,106,12,i+31);
     for(let j=0;j<7;j++){
       const u=x+random()*66,y=laneAt(u)+(j%2?1:-1)*(88+random()*30);
       drawSubmergedPlants(g,u,y,.9,i*17+j);
     }
   }
-  for(const x of [197,1256]){
-    at(g,x,68,.88,()=>skiff(g));
-    for(let i=0;i<Math.ceil((laneAt(x)-143)/9);i++){
-      const y=76+i*9;
-      g.fillStyle=i%2?'#855532':'#966740';
-      g.fillRect(x-38+random()*3,y,74,8);
-      line(g,[[x-36,y],[x+34,y]],'#d69b5c',1);
-      for(const side of [-1,1])ellipse(g,'#3c2622',x+side*29,y+3,1.4,1.3);
-    }
-  }
+  landing(g,skiff);
   for(let i=0;i<110;i++){
     const x=i*15;
     for(const s of [-1,1])ellipse(g,'#62452c46',x,laneAt(x)+s*25+random()*6,5,2);
@@ -123,34 +104,19 @@ export function ferry(g){
 }
 
 export function lunar(g){
-  const random=randomFrom(21);
-  for(const s of [-1,1]){
-    for(let i=0;i<9;i++){
-      const x=480+s*(268+i*32),y=56+random()*67;
-      crag(g,x,y,56,61+random()*99,true,random);
-      wash(g,x,y,100,82,'#adceffad');
-    }
-  }
-  for(const side of [-1,1])drawTree(g,{x:480+side*394,y:168,lean:-side,w:170,variant:1,variety:'plum'},0,true);
   for(const [r,c,w] of [[398,ink,10],[398,gold,2],[390,'#c7eeff',3],[365,'#37437a',5],[365,'#dfd5aa',1]])
     arc(g,480,330,r,r*.634,0,TAU,c,w);
   for(let i=0;i<72;i++){
     const a=i*TAU/72,x=480+380*Math.cos(a),y=330+241*Math.sin(a);
     diamond(g,x,y,7,5,ink);diamond(g,x,y,5,3,i%3?gold:'#c2ffff');
   }
-  medallion(g,480,330,169,.64,16,'#bbecff','moon');
-  for(const s of [-1,1])for(let i=0;i<5;i++)prism(g,480+s*(392+random()*52),355+17*i,12,19+random()*31,i,true);
+  moonGarden(g);
 }
 
 export function rapids(g){
   const random=randomFrom(893);
-  for(let i=0;i<19;i++)crag(g,-82+i*64,86,80,105+random()*164,false,random);
+  valley(g,'storm');
   for(const s of [-1,1]){
-    for(let i=0;i<10;i++){
-      const x=480+s*(475+random()*34),y=126+i*55;
-      crag(g,x,y,68,55+random()*94,false,random);
-      wash(g,x,y,100,31,'#7adaff70');
-    }
     for(let i=0;i<38;i++){
       const x=480+s*(295+random()*154),y=111+random()*72;
       arc(g,x,y,18+random()*41,6+random()*8,0,2.6,'#a0deeb72',1.4);

@@ -59,7 +59,7 @@ const line=(g,path,color,w)=>outline(g,path,color,w,false);
 
 // Carve in the tangent plane of the track. Drop the riser in screen space,
 // independent of travel direction, so both passes are lit from the same side.
-function flag(g,point,offset,w,h,rise,tones,rand) {
+export function flag(g,point,offset,w,h,rise,tones,rand) {
   const skew=rand()*.17-.085;
   const at=(s,t)=>point(s*h+t*skew*w,offset+t*w);
   const a=.55+rand()*.35,b=.72+rand()*.24;

@@ -1,3 +1,4 @@
+import {field} from '../maps/tong-mon/terrain-field.js';
 import {course,marble,bronze,schist,prism} from '../maps/dong-bang-mach/halls-stone.js';
 import {jewel,scroll} from '../maps/tong-mon/seal-stone-art.js';
 import {at} from './craft.js';
@@ -8,7 +9,7 @@ import {moonPillars} from './moon-stage.js';
 // Nguyệt Đài trong cấm chế: sân đá tròn nổi trên biển mây, trăng tròn phía bắc.
 export const area = {left:-260, top:-190, width:1480, height:920};
 const density = 2, tau = Math.PI * 2, center = [480, 330], rim = [404, 256];
-const moon = [480, -98, 74];
+const moon = [480, -26, 56];
 
 function ring(g, scale, color, width) {
   g.beginPath();
@@ -45,13 +46,18 @@ function sheet() {
   g.clip();
   for (const [x, y, rx, ry] of [[-26, -14, 24, 17], [14, -30, 15, 11], [22, 14, 26, 19], [-18, 30, 18, 11], [44, -12, 9, 9]]) ellipse(g, '#c5d3ec', mx + x, my + y, rx, ry);
   g.restore();
-  // Biển mây.
-  for (let i = 0; i < 420; i++) {
-    const x = area.left + random() * area.width, y = 40 + random() * 700, r = 34 + random() * 80;
-    g.globalAlpha = .07 + random() * .09;
-    ellipse(g, i % 3 ? '#a9c4ea' : '#e6f0ff', x, y, r, r * .3);
+  // Mây xa mỏng hơn ở chân trời, thành từng lớp dày dưới chân đài.
+  const mist=canvas(area.width,area.height), ctx=mist.getContext('2d');
+  const clouds=ctx.createImageData(area.width,area.height);
+  for(let y=170;y<area.height;y++)for(let x=0;x<area.width;x++){
+    const u=x/132,v=y/52;
+    const density=field(u,v,71)+.46*field(u*3,v*3,11)+.21*field(u*8,v*9,29)+.09*field(u*19,v*21,31);
+    const k=(y*area.width+x)*4;
+    const light=Math.max(0,1-Math.abs(density-1.06)*2);
+    clouds.data.set([111+88*light,143+76*light,211+43*light,Math.min(1,(y-170)/150)*Math.max(0,Math.min(152,(density-.59)*255))],k);
   }
-  g.globalAlpha = 1;
+  ctx.putImageData(clouds,0,0);
+  g.drawImage(mist,area.left,area.top);
   // Vách sân.
   for (let i = 34; i >= 0; i -= 2) {
     g.beginPath();

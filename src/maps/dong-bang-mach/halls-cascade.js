@@ -32,12 +32,12 @@ const spindrift=carve(192,90,90,g=>{
 
 // Keep the top of the spring level. It fans towards a slanting spill lip,
 // then drops straight down, accelerating and separating as it falls.
-function cascade(cx,cy,r,h,bend=0,outlet=false) {
+export function cascade(cx,cy,r,h,bend=0,outlet=false,local=false) {
   const random=randomFrom(cx);
-  const y=projectY(cx,cy);
+  const y=local?cy:projectY(cx,cy);
   const sheets=Array.from({length:2*r+1},(_,i)=>{
     const u=i/r-1,x=r*u+bend;
-    const {lip,clearance}=profile(cx+x,cy,h);
+    const {lip,clearance}=local?{lip:y+7+Math.sin(x*.14)*3,clearance:h}:profile(cx+x,cy,h);
     const top=lip-y,edge=Math.abs(u);
     const startX=outlet?x:35*u,startY=outlet?-24:2-8*edge**2;
     const reach=clearance*(.88+Math.sin(i*.091)*.027+Math.cos(i*.27)*.032+random()*.056);

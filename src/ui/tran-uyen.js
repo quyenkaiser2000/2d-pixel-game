@@ -1,6 +1,8 @@
 import {roster} from '../maps/tran-uyen/enemies.js';
 import {rallyPoints} from '../maps/tran-uyen/layout.js';
 import {vietnamTime} from '../maps/bac-minh/boss-schedule.js';
+import {tideId} from '../maps/tran-uyen/event.js';
+import {lootSources} from '../characters/loot-catalog.js';
 import {bindOutcome,clock} from './tide-outcome.js';
 const phase={closed:'Chưa mở',ready:'Đang mở',gather:'Tập kết',running:'Giao chiến',won:'Đã giữ vững',lost:'Thất thủ'};
 const details={
@@ -10,6 +12,12 @@ const details={
   'do-hon':'Né nhát bổ rồi lùi khỏi đòn xoay tiếp theo.',
   'ma-quan':'Hạ viện binh ở mốc 70% và 30% máu. Tránh các ấn tím.'
 };
+// Lấy thẳng từ bảng rơi đồ, đổi tỷ lệ ở đó là dòng này đổi theo.
+export function winGifts() {
+  const {guaranteed,bonus}=lootSources[tideId];
+  return 'Thắng trận · '+[...guaranteed.map(({name,count})=>count+' '+name),
+    ...bonus.map(({odds,gift})=>odds.toLocaleString('vi-VN')+'% nhận '+gift.count+' '+gift.name)].join(', ');
+}
 export function bindTide({presence,inside,issue,enter,openDialog,go}){
   const dialog=document.querySelector('#tide-dialog'),hud=document.querySelector('#tide-hud');
   const button=document.querySelector('#tide-button'),join=dialog.querySelector('.ty-join');
@@ -27,6 +35,7 @@ export function bindTide({presence,inside,issue,enter,openDialog,go}){
     find('.ty-enemies').append(item);
   }
   find('.ty-enemies button:last-child').click();
+  find('.ty-gifts span').textContent=winGifts();
   const lanes=[...hud.querySelectorAll('nav button')];
   const rankButton=hud.querySelector('.ty-rank'),board=hud.querySelector('#ty-board');
   let previous;

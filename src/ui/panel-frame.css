@@ -14,29 +14,26 @@
   }
 }
 
-/* 1. Khung chung */
-#feature-dialog:not(:has(.hud-chapter-view:not([hidden]))),
-#item-workspace,
-#dungeons-dialog,
-#settings-dialog,
-#quiet-seat-dialog,
-#world-boss-dialog {
+/* 1. Khung chung: mọi bảng lớn cùng một cỡ */
+:is(#feature-dialog, #item-workspace, #dungeons-dialog, #world-boss-dialog, #market-dialog, #ranking-dialog, #alchemist-dialog,
+  #tide-dialog, #daily-dialog, #checkin-dialog, #tower-dialog:not([data-result])) { width: var(--khung-rong) !important }
+:is(#feature-dialog, #item-workspace, #dungeons-dialog, #world-boss-dialog, #market-dialog, #ranking-dialog, #alchemist-dialog,
+  #tide-dialog, #daily-dialog, #checkin-dialog, #tower-dialog:not([data-result]), #settings-dialog, #quiet-seat-dialog) {
   height: var(--khung-cao) !important;
-  max-height: var(--khung-cao);
+  max-height: var(--khung-cao) !important;
   scrollbar-width: thin;
   scrollbar-color: #8d7950 #11252c;
 }
-#feature-dialog:not(:has(.hud-chapter-view:not([hidden]))) { width: var(--khung-rong) !important }
 
-:is(#feature-dialog:not(:has(.hud-chapter-view:not([hidden]))), #item-workspace, #dungeons-dialog, #world-boss-dialog)[open] {
+:is(#feature-dialog, #item-workspace, #dungeons-dialog, #world-boss-dialog, #ranking-dialog, #tide-dialog)[open] {
   display: flex !important;
   flex-direction: column;
   overflow: hidden !important;
 }
-:is(#feature-dialog, #item-workspace, #dungeons-dialog, #world-boss-dialog) > * { flex: none }
+:is(#feature-dialog, #item-workspace, #dungeons-dialog, #world-boss-dialog, #ranking-dialog, #tide-dialog) > * { flex: none }
 
-/* 2. Trang trong menu: tiêu đề đứng yên, phần dưới lấp đầy khung. Nhật ký nhiệm vụ đã có khung cố định riêng nên để nguyên. */
-#feature-dialog > [data-hud-panel]:not([hidden], .hud-chapter-view) {
+/* 2. Trang trong menu: tiêu đề đứng yên, phần dưới lấp đầy khung */
+#feature-dialog > [data-hud-panel]:not([hidden]) {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -45,6 +42,7 @@
   scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
+#feature-dialog > .hud-chapter-view:not([hidden]) { overflow: hidden; scrollbar-gutter: auto }
 
 /* Hai cột trở lên: mỗi ô viền cao bằng khung và tự cuộn. Màn hẹp xếp một cột thì cả trang cuộn. */
 @media (min-width: 861px) {
@@ -98,9 +96,9 @@
 @media (min-width: 761px) and (min-height: 600px) {
   /* Danh sách công thức lấp cột phải, kho nguyên liệu nằm dưới đáy và mở ra thì chia đôi cột. */
   .forge-panel:not(.alchemy-panel) .forge-library { display: flex; flex-direction: column; overflow: hidden; scrollbar-gutter: auto }
-  .forge-panel:not(.alchemy-panel) .forge-recipes { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column }
+  .forge-panel:not(.alchemy-panel) .forge-recipes { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: thin }
   .forge-panel:not(.alchemy-panel) .forge-recipes > * { flex: none }
-  .forge-panel:not(.alchemy-panel) .forge-list { flex: 1 1 0; min-height: 0; max-block-size: none }
+  .forge-panel:not(.alchemy-panel) .forge-list { flex: 1 0 150px; min-height: 0; height: 0; max-block-size: none }
   .forge-panel:not(.alchemy-panel) .forge-list:empty { flex: none }
   .forge-panel .forge-materials { flex: none }
   .forge-panel .forge-materials[open] { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin }
@@ -166,18 +164,21 @@
   .mount-panel .mount-exhibit > .mount-stage { flex: 1 1 0; height: auto; min-height: 205px }
 }
 
-/* 3. Túi đồ và Sưu tầm: túi vẫn gọn bề ngang như cũ, chỉ cố định chiều cao */
+/* 3. Túi đồ, Săn quái, Thưởng, Đổi thưởng, Sưu tầm */
 #item-workspace .item-workspace-layout { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr) }
 #item-workspace :is(.item-workspace-list, .item-workspace-pane) { max-height: none; min-height: 0; scrollbar-gutter: stable }
 #item-workspace[data-item-page="bag"] .item-workspace-layout { display: flex; flex-direction: column }
 #item-workspace[data-item-page="bag"] .item-workspace-list { flex: 1 1 0; max-height: none; align-content: start }
+@media (min-width: 861px) {
+  #item-workspace[data-item-page="bag"] .item-workspace-tabs { grid-template-columns: repeat(8, minmax(0, 1fr)) }
+  #item-workspace[data-item-page="bag"] .item-workspace-list { grid-template-columns: repeat(12, minmax(0, 1fr)) }
+}
 @media (max-width: 620px) {
   #item-workspace:not([data-item-page="bag"]) .item-workspace-layout { grid-template-rows: minmax(0, 2fr) minmax(0, 3fr) }
 }
 /* Nút Sưu tầm nằm cạnh tiêu đề để hiện ra cũng không đẩy lưới ô xuống. */
 .item-relics-link { padding: 6px 14px; border: 1px solid #91794e; border-radius: 3px; background: linear-gradient(#304d53, #1c333f); color: #f1dfb2; font: inherit; cursor: pointer }
 .item-relics-link[hidden] { display: none }
-.item-relics-link + .hud-dialog-close { margin-inline-start: 0 }
 /* Danh sách chọn khi có nhiều thứ đứng gần nhau: chỉ vài nút, không cần khung lớn. */
 #item-workspace[data-item-page="interaction"] { height: auto !important }
 
@@ -187,28 +188,32 @@
 #settings-dialog.view-scene { height: auto !important }
 #settings-dialog > :is(#graphics-panel, #controls-panel, #sound-panel):not([hidden]) { flex: 1 1 0; min-height: 0; overflow-y: auto }
 #settings-dialog .graphics-scroll { flex: 1 1 0; scrollbar-gutter: stable }
-#world-boss-dialog { --khung-cao: min(calc(100dvh - 24px), 730px) }
 .world-boss-body .kun-ranking { min-height: 118px }
 .world-boss-body { flex: 1 1 0 !important; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; scrollbar-width: thin }
-#checkin-dialog.hud-dialog { height: 97dvh }
-#daily-dialog.hud-dialog { height: 91dvh }
-
-/* 5. Bí cảnh: hai trang Chuẩn bị và Sảnh tìm đội cùng một khung */
-#dungeons-dialog { --dem: clamp(12px, 2.1vw, 24px); padding-block: var(--dem) }
-@media (max-height: 650px), (max-width: 880px) { #dungeons-dialog { --dem: 10px } }
-@media (min-width: 661px) and (max-height: 490px) { #dungeons-dialog { --dem: 4px } #dungeons-dialog .dungeon-footer { bottom: -4px } }
-#dungeons-dialog[open] { overflow: hidden auto !important; scrollbar-gutter: stable }
-#dungeons-dialog > .hud-dialog-heading {
-  position: sticky;
-  top: calc(-1 * var(--dem));
-  z-index: 3;
-  margin-top: calc(-1 * var(--dem));
-  padding-top: var(--dem);
-  background: #1d3d40;
+#ranking-dialog > .rank-layout { flex: 1 1 0; min-height: 0; height: auto }
+#tide-dialog > .ty-layout { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin }
+@media (min-width: 661px) and (min-height: 601px) {
+  .daily-dialog .daily-cell { height: clamp(59px, calc((var(--khung-cao) - 300px) / 5), 155px) }
 }
-#dungeons-dialog > .dungeons-layout { flex: 1 0 auto }
-#dungeons-dialog > .dl:not([hidden]) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column }
-#dungeons-dialog .dl-grid { flex: 1 1 0; height: auto; min-height: 218px; grid-template-rows: minmax(0, 1fr) }
+
+/* 5. Bí cảnh: Chuẩn bị, Xem đồ rơi và Sảnh tìm đội thay nhau ở phần giữa, tiêu đề và nút vào đứng yên */
+#dungeons-dialog > .dungeons-list { order: 1 }
+#dungeons-dialog > .dungeons-layout { order: 2; flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin }
+#dungeons-dialog > .dungeon-footer { order: 4; position: static; margin-block: 10px; background: none }
+#dungeons-dialog > [data-loot-dungeon] { order: 5; align-items: center }
+#dungeons-dialog:has([data-loot-dungeon] > details[open]) > .dungeons-layout { display: none }
+#dungeons-dialog > [data-loot-dungeon]:has(> details[open]) { order: 3; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; padding-top: 0; border: 0 }
+[data-loot-dungeon] > details[open] { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; scrollbar-width: thin }
+#dungeons-dialog > .dl:not([hidden]) { order: 2; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column }
+#dungeons-dialog .dl-grid { flex: 1 1 0; height: auto; min-height: 0; grid-template-rows: minmax(0, 1fr) }
+
+/* Điện thoại ngang: dồn chỗ cho phần giữa. Đang xem đồ rơi thì tạm cất nút vào. */
+@media (max-height: 540px) {
+  #dungeons-dialog > .dungeon-footer { margin-block: 5px }
+  #dungeons-dialog > [data-loot-dungeon]:not(:has(> details[open])) { padding-top: 4px }
+  #dungeons-dialog > [data-loot-dungeon] .activity-loot-actions { display: none }
+  #dungeons-dialog:has([data-loot-dungeon] > details[open]) > .dungeon-footer { display: none }
+}
 
 /* 6. Kiếm Đạo */
 .dao-picker { height: min(calc(100dvh - 14px), 730px) }

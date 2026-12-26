@@ -1,0 +1,223 @@
+/* Khuôn chuẩn của mọi bảng chức năng, lấy theo bảng Pháp Khí: khung bốn góc, nền, thanh tiêu đề, nút X, ô viền bên trong,
+   nút thường và nút vàng. Trang riêng chỉ lo nội dung, không tự vẽ khung hay nút X khác. Vì vậy ở đây dùng !important. */
+
+:root {
+  --bang-vien: #a58a54;
+  --bang-nen: linear-gradient(116deg, #142d37, #081b29 60%, #133338);
+  --o-vien: #91784f;
+  --o-nen: linear-gradient(120deg, #11303a, #0a1c2c);
+  --o-bong: inset 0 0 0 3px #0b1e29, inset 0 0 0 4px #435b58;
+}
+
+/* 1. Khung và nền */
+:is(dialog.hud-dialog:not(#character-creation-dialog), #tower-dialog, .tt-exit, .dao-picker, #account-dialog:not(:has(form:not([hidden]))), #dungeon-check, .forge-attempt-dialog) {
+  padding: clamp(12px, 1.5vw, 20px);
+  border: 8px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: var(--frame) 48 78 48 78 / 18px 30px / 0 stretch !important;
+  background: var(--bang-nen) !important;
+  box-shadow: inset 0 0 0 3px #061622, inset 0 0 0 4px var(--bang-vien), 0 20px 80px #000a !important;
+}
+#feature-dialog.hud-dialog, :is(dialog.hud-dialog:not(#character-creation-dialog), #tower-dialog:not([data-result])) { padding: clamp(12px, 1.5vw, 20px) !important }
+#feature-dialog.hud-dialog {
+  --craft-padding: clamp(12px, 1.5vw, 20px) !important;
+  --skills-inset: clamp(12px, 1.5vw, 20px) !important;
+}
+
+/* 2. Thanh tiêu đề: biểu tượng, tên, phần phụ, nút X luôn ở mép phải */
+dialog:not(#character-creation-dialog) > .hud-dialog-heading.hud-dialog-heading,
+#tower-dialog > .tt-header, .dao-picker > header {
+  position: static !important;
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: auto !important;
+  min-height: 53px !important;
+  margin: 0 0 10px !important;
+  padding: 0 0 8px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #8b7554 !important;
+  background: none !important;
+}
+dialog > .hud-dialog-heading.hud-dialog-heading::before { content: none }
+#feature-dialog.hud-dialog.hud-dialog:has([data-hud-panel]:not([hidden])) > .hud-dialog-heading::before { content: none }
+.hud-dialog-heading .daily-scenery { display: none }
+:is(dialog > .hud-dialog-heading, #tower-dialog > .tt-header, .dao-picker > header) :is(h2, h3) {
+  position: static !important;
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-image: none !important;
+  clip-path: none !important;
+  color: #ffe6ab !important;
+  font: 700 clamp(19px, 2.6vw, 28px)/1.2 var(--ui-font) !important;
+  letter-spacing: 0 !important;
+  text-shadow: none !important;
+}
+dialog > .hud-dialog-heading.hud-dialog-heading::after, :is(dialog > .hud-dialog-heading, .dao-picker > header) :is(h2, h3)::after { content: none !important }
+:is(dialog > .hud-dialog-heading > .hud-dialog-close, dialog > .hud-dialog-heading > form > .hud-dialog-close, #tower-dialog .tt-close, .dao-picker > header [data-dao-close]).hud-dialog-close,
+#tower-dialog .tt-header .tt-close.tt-close, .dao-picker > header > [data-dao-close] {
+  position: static !important;
+  flex: none !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  padding: 5px 8px !important;
+  border: 1px solid #788578 !important;
+  border-radius: 0 !important;
+  background: #203841 !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  color: var(--ink) !important;
+  font: 400 13.3333px/normal var(--ui-font) !important;
+  text-align: center;
+}
+:is(.hud-dialog-close, .tt-close, [data-dao-close]):is(:hover, :focus-visible) { border-color: #ffe59a !important; filter: brightness(1.22) }
+/* Nút X ở mép phải. Phần phụ (số lượng, ví, lượt còn lại) đẩy sang phải, đứng sát nút X. */
+.hud-dialog-close, .tt-close, [data-dao-close] { margin: 0 0 0 auto !important }
+.hud-dialog-heading > :is(.item-bag-count, .mt-wallet, [data-my-rank], .dungeon-count, .graphics-meter, .enhancement-wallet, form),
+.tt-header > .tt-balance { margin-inline: auto 0 !important }
+.hud-dialog-heading > :is(.item-bag-count, .mt-wallet, [data-my-rank], .dungeon-count, .graphics-meter):not([hidden]) ~ .hud-dialog-close,
+#feature-dialog:has(.enhancement-panel:not([hidden])) .enhancement-wallet ~ .hud-dialog-close,
+.tt-header > .tt-balance ~ .tt-close { margin-inline: 4px 0 !important }
+
+/* Biểu tượng cho các bảng chưa có, cùng cỡ với Pháp Khí */
+.hud-dialog-heading.hud-dialog-heading > .hud-shortcut-icon { flex: none; width: 32px !important; height: 32px !important }
+.hud-dialog-heading > div:has(> h2) { display: flex; align-items: baseline; gap: 12px }
+.hud-dialog-heading > div > p { margin: 0 !important }
+#feature-dialog #feature-icon { display: block !important; width: 32px; height: 32px; filter: none }
+:is(#item-workspace, #world-boss-dialog, #tide-dialog, #market-dialog, #settings-dialog, #daily-dialog, #checkin-dialog) > .hud-dialog-heading.hud-dialog-heading::before,
+#tower-dialog > .tt-header::before {
+  content: '';
+  position: static;
+  flex: none;
+  inset: auto;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  background: var(--bieu-tuong) center / contain no-repeat;
+  mask-image: none;
+}
+#item-workspace { --bieu-tuong: url("../../assets/ui/menu/bag.png") }
+#item-workspace[data-item-page="hunts"] { --bieu-tuong: url("../../assets/ui/menu/hunt.png") }
+#item-workspace[data-item-page="rewards"] { --bieu-tuong: url("../../assets/ui/menu/reward.png") }
+#item-workspace[data-item-page="exchange"] { --bieu-tuong: url("../../assets/ui/menu/exchange.png") }
+#world-boss-dialog { --bieu-tuong: url("../../assets/ui/menu/world-boss.png") }
+#tide-dialog { --bieu-tuong: url("../../assets/ui/menu/tran-uyen.png") }
+#market-dialog { --bieu-tuong: url("../../assets/ui/menu/market.png") }
+#settings-dialog { --bieu-tuong: url("../../assets/ui/menu/settings.png") }
+#daily-dialog { --bieu-tuong: url("../../assets/ui/menu/daily.png") }
+#checkin-dialog { --bieu-tuong: url("../../assets/ui/menu/checkin.png") }
+#market-dialog:has(> nav[hidden]) { --bieu-tuong: url("../../assets/ui/menu/mail.png") }
+#tower-dialog { --bieu-tuong: url("../../assets/ui/menu/tower.png") }
+#dungeons-dialog .dungeon-emblem { width: 32px !important; height: 32px !important; min-width: 0 !important; min-height: 0 !important }
+
+/* 3. Ô viền bên trong: một nét vàng đồng, một nét xanh mờ bên trong */
+:is(.forge-hearth, .forge-recipes, .forge-plan, .forge-materials,
+  .enhancement-stage, .enhancement-bag, .enhancement-plan,
+  .spirit-roots-stage, .spirit-roots-library, .dao-stage, .dao-side > section,
+  .equipment-slots.equipment-doll, .equipment-set-panel, .equipment-inspect,
+  .appearance-library, .appearance-preview, .mount-layout > section,
+  .item-workspace-list, .item-workspace-pane,
+  .dungeon-gallery, .dungeons-detail, .dl-browser, .dl-detail,
+  .kun-ranking, .world-boss-art, .dan-layout nav, .dan-body, .skills-frame) {
+  border: 1px solid var(--o-vien) !important;
+  border-radius: 0 !important;
+  border-image: none !important;
+  outline: 0 !important;
+}
+:is(.forge-hearth, .forge-recipes, .forge-plan, .forge-materials, .enhancement-stage, .enhancement-bag, .enhancement-plan, .spirit-roots-stage, .spirit-roots-library, .skills-frame)::after,
+:is(.enhancement-stage, .enhancement-bag, .enhancement-plan)::before {
+  border: 1px solid #435b58 !important;
+  border-image: none !important;
+  inset: 3px !important;
+}
+:is(.forge-recipes, .forge-plan, .forge-materials, .enhancement-bag, .enhancement-plan, .spirit-roots-stage, .spirit-roots-library,
+  .dao-stage, .dao-side > section, .equipment-set-panel, .equipment-inspect, .appearance-library, .appearance-preview,
+  .item-workspace-list, .item-workspace-pane, .dungeons-detail, .dungeon-gallery, .dl-browser, .dl-detail, .kun-ranking, .dan-layout nav, .dan-body) {
+  background: var(--o-nen) !important;
+}
+:is(.dao-stage, .dao-side > section, .equipment-set-panel, .equipment-inspect, .appearance-library, .appearance-preview,
+  .item-workspace-list, .item-workspace-pane, .dungeons-detail, .dungeon-gallery, .dl-browser, .dl-detail, .kun-ranking, .dan-layout nav, .dan-body, .mount-layout > section) { box-shadow: var(--o-bong) !important }
+:is(.item-workspace-row, .dungeons-list button, [data-loot-dungeon] > details, .item-workspace-pane button, .activity-loot-actions button, .dungeon-party, .dungeon-party-actions button) { border-radius: 0 !important }
+#item-workspace[data-item-page="bag"] .item-workspace-list { box-shadow: none !important; border: 0 !important; background: none !important }
+#item-workspace[data-item-page="bag"] .item-workspace-layout { border: 1px solid var(--o-vien) !important; background: var(--o-nen) !important; box-shadow: var(--o-bong) !important }
+
+/* 4. Nút thường, nút tab và nút vàng */
+:is(.item-workspace-tabs, .chapter-filters, .dl-tabs, .forge-ranks, .forge-modes, .enhancement-filters, .dungeon-modes, .mount-tabs, #market-dialog > nav, .graphics-presets) button {
+  border: 1px solid #897755 !important;
+  border-radius: 0 !important;
+  background: linear-gradient(#29565a, #122e3d) !important;
+  box-shadow: inset 0 0 0 2px #0b232e !important;
+  color: #ffe7ab !important;
+}
+:is(.item-workspace-tabs, .chapter-filters, .dl-tabs, .forge-ranks, .forge-modes, .enhancement-filters, .dungeon-modes, .mount-tabs, #market-dialog > nav, .graphics-presets) button[aria-pressed="true"] {
+  border-color: #f3cb7e !important;
+  background: linear-gradient(#6b583a, #3d3d33) !important;
+  color: #fff1ca !important;
+}
+:is(.item-workspace-tabs, .chapter-filters, .dl-tabs, .forge-ranks, .forge-modes, .enhancement-filters, .dungeon-modes, .mount-tabs, #market-dialog > nav, .graphics-presets) button:enabled:hover:not([aria-pressed="true"]) { border-color: #ffe59a !important; filter: brightness(1.18) }
+:is(.forge-panel .forge-action [data-equipment-recipe], .alchemy-panel .alchemy-actions .alchemy-brew, .enhancement-panel .enhancement-action, .dungeon-enter, .world-boss-action,
+  #tide-dialog .ty-join, .appearance-equip:not(:disabled), .daily-dialog .daily-primary, #tower-dialog .tt-primary, .dl button.dl-primary, #dungeon-result [data-leave]) {
+  min-height: 42px !important;
+  border: 1px solid #ffe39b !important;
+  border-radius: 0 !important;
+  background: linear-gradient(#fff0bb, #e8ac54 62%, #c27737) !important;
+  box-shadow: inset 0 0 0 2px #8e5831 !important;
+  color: #362315 !important;
+  filter: none;
+  text-shadow: none !important;
+}
+:is(.forge-panel .forge-action [data-equipment-recipe], .alchemy-panel .alchemy-actions .alchemy-brew, .enhancement-panel .enhancement-action, .dungeon-enter, .world-boss-action,
+  #tide-dialog .ty-join, .daily-dialog .daily-primary, #tower-dialog .tt-primary, .dl button.dl-primary):disabled { opacity: .55 }
+
+/* 5. Nhân vật: tranh giấy giữ nguyên, nằm trong khung chuẩn */
+.ink-profile .ink-sheet { background: repeating-linear-gradient(88deg, #ac865009 0 1px, transparent 1px 4px), #f6edd6 !important }
+.ink-profile .hud-dialog-close.hud-dialog-close { right: auto; line-height: normal !important }
+
+.ink-profile .ink-sheet > section > header { display: none }
+#item-workspace > .item-workspace-status { margin: 6px 0 0 }
+
+/* 6. Kỹ năng: ba trang và ba lối tu nằm trên thanh tiêu đề chuẩn */
+#feature-dialog.hud-dialog:has(.skills-panel:not([hidden])) { --banner-height: 44px; --nav-position: var(--skills-inset) }
+#feature-dialog:has(.skills-panel:not([hidden])) .hud-dialog-heading.hud-dialog-heading { padding-inline: 0 !important }
+
+#feature-dialog:has(.bao-panel:not([hidden])) > .hud-dialog-heading.hud-dialog-heading.hud-dialog-heading { margin-bottom: 0 !important }
+
+/* 7. Danh sách đồ rơi: hai cột trong ô chuẩn, mở và đóng bằng một nút như các nút khác */
+.loot-panel > summary {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid #897755;
+  background: linear-gradient(#29565a, #122e3d);
+  box-shadow: inset 0 0 0 2px #0b232e;
+  color: #ffe7ab;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.loot-panel > summary::-webkit-details-marker { display: none }
+[data-loot-dungeon] > details[open] { padding: 12px 14px !important; border: 1px solid var(--o-vien) !important; background: var(--o-nen) !important; box-shadow: var(--o-bong) }
+.loot-panel { padding: 0 !important; border: 0 !important; background: none !important }
+.loot-panel h4 { margin: 14px 0 8px !important }
+@media (min-width: 761px) {
+  .loot-panel ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 0; padding: 0 }
+}
+
+/* 8. Tab của Nhật ký nhiệm vụ dùng nút tab chuẩn, giữ biểu tượng */
+.chapter-filters button { clip-path: none !important; filter: none }
+.chapter-filters button::before { content: none !important }
+.chapter-action.chapter-action {
+  clip-path: none;
+  border: 1px solid #897755;
+  background: linear-gradient(#29565a, #122e3d);
+  box-shadow: inset 0 0 0 2px #0b232e;
+  color: #ffe7ab;
+}
+.chapter-action.chapter-action::before { content: none }
+.chapter-action.chapter-action:enabled:is(:hover, :focus-visible) { border-color: #ffe59a; box-shadow: inset 0 0 0 2px #0b232e; filter: brightness(1.18) }

@@ -3,8 +3,8 @@ import {clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {drawFlurries} from '../tower/bamboo-court.js';
 import {drawLord, lordLift} from './lord-art.js';
-import {area as moonArea, drawMoonCourt, drawPillar} from './moon-court.js';
-import {moonMoves, moonPillars} from './moon-stage.js';
+import {area as moonArea, drawMoonCourt} from './moon-court.js';
+import {moonMoves} from './moon-stage.js';
 import {serpentMoves, sluiceMouth} from './serpent-stage.js';
 import {drawThreats} from './threats.js';
 import {area as waterArea, drawSluice, spray} from './water-court.js';
@@ -138,11 +138,8 @@ export function createMoonView(g, assets) {
     polygon(g, '#e2f6ff', [[x - w * .6, y], [x, y - h], [x + w * .1, y]]);
   };
   return createLordView(g, assets, {bounds:moonArea, moves:moonMoves, dry:() => true,
-    court:(state, time, still) => drawMoonCourt(g, time, still),
-    props(state, time, still) {
-      const phase = state.enemies.find(enemy => enemy.boss)?.phase ?? 3;
-      return moonPillars.map(([x, y], i) => ({y, draw:() => drawPillar(g, x, y, !state.won && phase > i, time, still)}));
-    },
+    court:(state, time, still) => drawMoonCourt(g, time, still, art),
+    props:() => [],
     weather(time, still) { if (!still) drawFlurries(g, time, 'ape'); },
     burst({shape, tx, ty, radius, inner}, t) {
       if (shape === 'rush') return;

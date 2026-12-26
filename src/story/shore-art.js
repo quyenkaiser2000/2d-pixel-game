@@ -1,7 +1,7 @@
 import {block} from './seal-work.js';
 import {ellipse,randomFrom} from '../engine/pixels.js';
-import {line,ink,gold,pearl,sample,tint} from '../maps/dong-bang-mach/halls-stone.js';
-import {arc,TAU,wash,cloudMark} from '../maps/tong-mon/inlay-art.js';
+import {line,ink,tint} from '../maps/dong-bang-mach/halls-stone.js';
+import {wash} from '../maps/tong-mon/inlay-art.js';
 import {drawShorePlants} from '../maps/lien-vu/foliage.js';
 import {at,lantern} from './craft.js';
 import {laneAt,laneHalf} from './escort-stage.js';
@@ -120,31 +120,4 @@ export function landing(g,skiff){
       if(Math.abs(x-198)>62&&Math.abs(x-1256)>62)drawShorePlants(g,x,y,.38+rand()*.33,i+3);
     }
   }
-}
-
-export function moonGarden(g){
-  at(g,480,330,1,()=>{
-    g.scale(1,.634);
-    for(let i=0;i<3;i++){
-      g.save();g.rotate(-TAU/4+i*TAU/3);
-      const ribbon=sample(64,t=>{
-        const a=t*1.46,r=87+272*t;
-        return [Math.cos(a)*r,Math.sin(a)*r];
-      });
-      for(const [w,c] of [[14,'#344475'],[10,'#be9b6b'],[7,'#304473'],[2,'#bddfff']])line(g,ribbon,c,w);
-      for(const k of [22,39,54])cloudMark(g,...ribbon[k],24,gold);
-      g.restore();
-    }
-    for(const [r,c] of [[136,ink],[132,gold],[129,'#344571'],[118,pearl],[115,'#152542']])
-      ellipse(g,c,0,0,r,r);
-    for(let i=0;i<24;i++){
-      const a=i*TAU/24;
-      arc(g,0,0,123,123,a+.02,a+.22,i%3?gold:pearl,3);
-    }
-    wash(g,-21,12,112,108,'#80b4ffc4');
-    ellipse(g,'#fff0af',0,0,92,92);
-    ellipse(g,'#d6f6ff',0,0,88,88);
-    ellipse(g,'#162848',23,-18,72,72);
-    for(let i=0;i<6;i++)cloudMark(g,39-i*13,38+i*6,16,pearl);
-  });
 }

@@ -1,5 +1,5 @@
 import {valley} from './valley.js';
-import {landing,moonGarden} from './shore-art.js';
+import {landing} from './shore-art.js';
 import {paintBoulder} from '../maps/dong-bang-mach/frost-boulder.js';
 import {ellipse,randomFrom} from '../engine/pixels.js';
 import {arc,diamond,TAU,wash} from '../maps/tong-mon/inlay-art.js';
@@ -101,16 +101,6 @@ export function ferry(g){
     const x=i*15;
     for(const s of [-1,1])ellipse(g,'#62452c46',x,laneAt(x)+s*25+random()*6,5,2);
   }
-}
-
-export function lunar(g){
-  for(const [r,c,w] of [[398,ink,10],[398,gold,2],[390,'#c7eeff',3],[365,'#37437a',5],[365,'#dfd5aa',1]])
-    arc(g,480,330,r,r*.634,0,TAU,c,w);
-  for(let i=0;i<72;i++){
-    const a=i*TAU/72,x=480+380*Math.cos(a),y=330+241*Math.sin(a);
-    diamond(g,x,y,7,5,ink);diamond(g,x,y,5,3,i%3?gold:'#c2ffff');
-  }
-  moonGarden(g);
 }
 
 export function rapids(g){

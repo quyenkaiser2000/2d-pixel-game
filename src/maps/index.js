@@ -20,7 +20,7 @@ const iceVeinAssets = Object.fromEntries(Object.entries({
 const storyProps = new URL('../../assets/story/props.webp',import.meta.url).href;
 const storyPatrol = new URL('../../assets/story/mac-tam.webp',import.meta.url).href;
 const swordsman = new URL('../../assets/story/ta-hanh.webp',import.meta.url).href;
-const storyRoots = new URL('../../assets/story/bai-re.webp',import.meta.url).href;
+const storyRoots = new URL('../../assets/story/re-lach-sen.webp',import.meta.url).href;
 
 export const defaultMap = 'tong-mon';
 

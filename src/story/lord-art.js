@@ -1,3 +1,4 @@
+import {enemyImage,enemyPose,enemyRect} from '../characters/enemy-motion.js';
 import {ellipse} from '../engine/pixels.js';
 
 // Các đại yêu trong cơ duyên. Vẽ bằng scripts/bake-encounter-lords.py và scripts/bake-foundation-lords.py, mọi hình quay sang trái.
@@ -33,6 +34,27 @@ export function drawLord(g, art, enemy, time, still, {frame, sink = 0, alpha = 1
   g.translate(enemy.x, enemy.y);
   if (enemy.facing > 0) g.scale(-1, 1);
   if (enemy.hurt > 0) g.filter = 'brightness(1.5)';
+  const motion=enemyImage(enemy.kind);
+  if(motion){
+    const skill=enemy.skill||enemy.struck;
+    const pose=enemyPose(enemy.kind,time*1000,{
+      skill:Object.keys(spec.strike).indexOf(skill),moving:enemy.moving,reduced:still,
+      fallen:enemy.fallAge??(enemy.hp===0?230:undefined),
+      stunned:enemy.stun>0,hit:enemy.hurt>0?0:undefined,
+      windup:enemy.skill?enemy.windup:undefined,release:enemy.struck?enemy.strikeAge:undefined
+    });
+    // Three sea/ice sheets face right, unlike the original encounter sheets.
+    if(['xa-quan','thuy-am-xa','tran-linh'].includes(enemy.kind))g.scale(-1,1);
+    g.imageSmoothingEnabled=false;
+    const size=spec.lift*(enemy.kind==='hac-giao'?1.54:1.24);
+    const rect=enemyRect(motion,pose,size);
+    rect[3]*=1-sink;
+    rect[5]+=size*sink;
+    rect[7]*=1-sink;
+    g.drawImage(motion,...rect);
+    g.restore();
+    return;
+  }
   const cut = tall * (1 - sink);
   g.drawImage(sheet, index * wide, 0, wide, cut, -fx * k, (-fy + tall * sink) * k, wide * k, cut * k);
   g.restore();

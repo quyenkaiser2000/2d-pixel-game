@@ -1,3 +1,4 @@
+import {enemyImage,enemyRect,huntArtKey,huntPose} from '../characters/enemy-motion.js';
 import {guardAura} from './kiem-trung/relics.js';
 import {createHuntReactions,huntFlash,huntRecoil} from './hunt-reactions.js';
 import {drawImpact,drawImpactDust} from '../effects/impact-art.js';
@@ -109,6 +110,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       const species=huntSpecies.get(hunt.species);
       const fall=species && bossPoses[species.area] && species.rank==='boss'?bossFallMs:540;
       if (!species || !hunt.hp && !(hunt.downAge<fall)) continue;
+      const motionKey=huntArtKey(species), motion=motionKey!=='loi-long' && enemyImage(motionKey);
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite && !species.own || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
@@ -137,7 +139,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         sheet.src=new URL('../../assets/maps/thien-loi/loi-long.webp',import.meta.url).href;
         images.set('loi-long',sheet);
       }
-      // Kiếm Trủng dùng một khung 560×460 cho mọi trạng thái, không tải dải động tác cũ.
+      // Kiếm Trủng dùng hình tĩnh dự phòng trong lúc chờ bộ mới tải.
       const poses=boss && !tomb && bossPoses[species.area];
       if(poses)poses.load(images);
       const color=species.color??hardColors[species.area];
@@ -204,19 +206,38 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       }
       // Bụi nằm dưới thân để không che con quái nhỏ.
       if(struck?.heavy && !boss && !reduced && !swim)drawImpactDust(ctx,0,2,hitAge,.8);
-      if ((dragon && images.get('loi-long')?.naturalWidth) || (image.complete && image.naturalWidth)) {
+      if (motion || (dragon && images.get('loi-long')?.naturalWidth) || (image.complete && image.naturalWidth)) {
         ctx.save();
         if(hunt.lift)ctx.translate(0,-Math.round(hunt.lift));
         if(recoil)ctx.translate(Math.round(recoil.x),Math.round(recoil.y-recoil.lift));
         // Lóe bằng cách vẽ chồng thân một lớp cộng sáng: nhẹ hơn bộ lọc và chạy được trên iPhone.
         const bright=struck ? huntFlash(struck,hitAge)*(dragon ? .5 : 1) : hunt.flash ? .35 : 0;
-        const tint=[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
+        const tint=[motion?null:species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'',boss && !dragon && hunt.hp*2<=hunt.maxHp?'saturate(1.45) brightness(1.12)':''].filter(Boolean).join(' ')||'none';
         if(tomb)guardAura(ctx,species,size,hunt,reduced?0:now/1000);
         const body=()=>{
           ctx.imageSmoothingEnabled=false;
           if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
           const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
-          if(dragon){
+          if(motion){
+            const pose=huntPose(motionKey,hunt,now,reduced,hitAge,attack);
+            const extent=size*(boss?1.08:existing ? .65 : 1);
+            const rect=enemyRect(motion,pose,extent,dip);
+            let overlap;
+            if(boss && hero && hero.y<hunt.y){
+              const [hx,hy]=project(hero.x,hero.y);
+              if(Math.abs(hx-x)<extent*.55 && hy-y>-extent)overlap=[(hx-x)*(hunt.dx>0?-1:1),hy-y];
+            }
+            if(swim){
+              ctx.save();
+              ctx.globalAlpha*=.29;
+              ctx.drawImage(motion,...rect);
+              ctx.restore();
+              ctx.save();
+              ctx.beginPath();ctx.rect(-extent,-extent,2*extent,extent);ctx.clip();
+            }
+            paintBody(ctx,motion,rect,overlap);
+            if(swim) ctx.restore();
+          } else if(dragon){
             let overlap;
             if(hero && hero.y<hunt.y){
               const [hx,hy]=project(hero.x,hero.y);

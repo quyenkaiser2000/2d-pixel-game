@@ -1,3 +1,4 @@
+import {enemyImage,enemyRect,enemyPose} from '../../characters/enemy-motion.js';
 import {drawStunMark} from '../../effects/stun-mark.js';
 import {drawImpactDust} from '../../effects/impact-art.js';
 import {createHuntReactions,drawHuntHit,huntFlash,huntRecoil} from '../hunt-reactions.js';
@@ -6,9 +7,9 @@ import {drawAbyss} from './abyss-fx.js';
 import {canvas,ellipse} from '../../engine/pixels.js';
 import {crispFrame} from '../crisp-frame.js';
 import {wash} from '../tong-mon/inlay-art.js';
-import {animationFrame,bodyMotion,drawMotionAccents} from './enemy-motion.js';
+import {animationFrame,bodyMotion,drawMotionAccents,gait} from './enemy-motion.js';
 export {animationFrame} from './enemy-motion.js';
-import {roster} from './enemies.js';
+import {basics,roster} from './enemies.js';
 
 // Source rectangles and foot pivots. Attacking weapons extend past the normal cell.
 const poses={
@@ -73,7 +74,8 @@ export function createEnemyArt(art){
     const t=reduced?0:time+m.id*.31,size=spec.size;
     const {row,col,flip,travel}=animationFrame(m);
     const transform=g.getTransform(),ratio=transform.a;
-    const frame=sprite(kind,row,col,ratio,time,travel);
+    const motion=enemyImage(kind);
+    const frame=motion?null:sprite(kind,row,col,ratio,time,travel);
     const hover=kind==='nhiep-hon'||spec.boss;
     const offset=bodyMotion(m,t,reduced);
     // Trận đông người: chỉ tính hướng theo mình khi mình đứng gần, còn lại lấy ngược hướng quái đang nhìn.
@@ -107,15 +109,40 @@ export function createEnemyArt(art){
     // Align the two edges to device pixels even on fractional camera zoom.
     const dx=Math.round(transform.e+(x+offset.x+(recoil?.x??0))*ratio);
     const dy=Math.round(transform.f+(y+offset.y+(recoil?.y??0)-(recoil?.lift??0))*ratio);
-    g.setTransform(flip?-1:1,0,0,1,dx,dy);
+    const mirror=motion?Math.cos(m.angle)<0:flip;
+    g.setTransform(mirror?-1:1,0,0,1,dx,dy);
     g.imageSmoothingEnabled=false;
-    const left=Math.round(frame.left*ratio),top=Math.round(frame.top*ratio);
-    const w=Math.round(frame.w*ratio),h=Math.round(frame.h*ratio);
-    g.drawImage(frame.image,left,top,w,h);
+    let paint;
+    if(motion){
+      const impact=basics[kind].ranged ? .30 : .65;
+      const windup=m.basic?m.basic.progress/impact:state==='cast'?1-m.timer/m.duration:undefined;
+      let pose=enemyPose(kind,time*1000,{
+        reduced,moving:state==='move',skill:m.basic?0:1,
+        windup:m.basic&&windup>=1?undefined:windup,
+        release:m.basic?(m.basic.progress-impact)*basics[kind].cycle*1000:
+          state==='hit'?(m.recovery-m.timer)*1000:undefined,
+        fallen:state==='dead'?(.35-m.timer)*1000:undefined,stunned:m.stun>0,hit:hitAge
+      });
+      // Front, forward diagonal, rear diagonal and back follow the side strips.
+      const dir=(Math.round(m.angle*4/Math.PI)+8)%8;
+      const facing=[-1,1,0,1,-1,2,3,2][dir];
+      if(state==='move' && !m.basic && !m.stun && pose<3 && !reduced)pose=[0,1,2,1][Math.floor(gait(m)*4)]??0;
+      if(facing>=0 && pose<15){
+        const col=pose<3?pose:pose>=12?pose-12:pose<8||pose===9||pose===10?3:pose===8?4:5;
+        pose=18+6*facing+col;
+      }
+      const rect=enemyRect(motion,pose,size*ratio);
+      paint=()=>g.drawImage(motion,...rect);
+    }else{
+      const left=Math.round(frame.left*ratio),top=Math.round(frame.top*ratio);
+      const w=Math.round(frame.w*ratio),h=Math.round(frame.h*ratio);
+      paint=()=>g.drawImage(frame.image,left,top,w,h);
+    }
+    paint();
     const bright=Math.max(m.flash>0?.38:0,struck?huntFlash(struck,hitAge):0);
     if(bright>.04){
       g.globalCompositeOperation='lighter';g.globalAlpha*=bright;
-      g.drawImage(frame.image,left,top,w,h);
+      paint();
     }
     g.restore();
     if(struck&&!reduced)drawHuntHit(g,struck,hitAge,-struck.axis.x*size*.12,-size*.42-struck.axis.y*size*.1,spec.boss?1.5:1);

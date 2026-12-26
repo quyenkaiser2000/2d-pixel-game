@@ -1,7 +1,8 @@
+import {enemyImage,enemyPose,enemyRect} from '../characters/enemy-motion.js';
 import {clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 
-/* Yêu thú trong các cảnh đánh theo đợt. Mỗi loài một hình tĩnh quay sang phải, dáng nhảy, co mình, lao và gục đều do code.
+/* Yêu thú trong các cảnh đánh theo đợt. Ảnh tĩnh chỉ dùng dự phòng khi chưa tải xong dải động tác.
    wide: bề ngang trên cảnh. float: độ lơ lửng. gait: cách di chuyển. */
 const looks = {
   'thuy-tuc-oa':{wide:62, gait:'hop'}, 'vu-lan-ngu':{wide:68, gait:'swim', float:7}, 'thanh-dang-trung':{wide:62, gait:'crawl'}, 'trung-chua':{wide:118, gait:'crawl'},
@@ -10,15 +11,15 @@ const looks = {
 const heightOf = (image, wide) => wide * image.height / image.width;
 export const beastLift = kind => looks[kind].wide * .8 + (looks[kind].float ?? 0);
 
-function sprite(g, image, wide, {flip, sx = 1, sy = 1, tilt = 0, flash = 0}) {
+function sprite(g, image, wide, {flip, sx = 1, sy = 1, tilt = 0, flash = 0, motion, pose}) {
   const tall = heightOf(image, wide);
   g.save();
   g.scale(flip ? -1 : 1, 1);
-  g.rotate(tilt);
-  g.scale(sx, sy);
-  g.imageSmoothingEnabled = true;
+  if(!motion) g.rotate(tilt);
+  if(!motion) g.scale(sx, sy);
+  g.imageSmoothingEnabled = !motion;
   g.imageSmoothingQuality = 'high';
-  const paint = () => g.drawImage(image, -wide / 2, -tall, wide, tall);
+  const paint = () => motion ? g.drawImage(motion,...enemyRect(motion,pose,wide*1.08)) : g.drawImage(image, -wide / 2, -tall, wide, tall);
   paint();
   if (flash > 0) {
     g.globalCompositeOperation = 'lighter';
@@ -28,10 +29,21 @@ function sprite(g, image, wide, {flip, sx = 1, sy = 1, tilt = 0, flash = 0}) {
   g.restore();
 }
 
+const casts={
+  'trung-chua':['slam','spit','bite'], 'han-linh-tuong':['slam','spit','rush'],
+  'thanh-dang-trung':['spit','rush','bite'], 'han-linh':['rush','bite']
+};
+
 export function drawBeast(g, images, enemy, state, time, still) {
   const {kind, x, y, facing, moving, hurt, born, lift = 0} = enemy, {wide, gait, float = 0} = looks[kind];
   const rise = clamp((state.elapsed - born) / .32, .05, 1), clock = still ? 0 : time + x * .01;
   const cast = state.attacks.find(a => a.owner === enemy.id && !a.resolved && !a.cancelled);
+  const action=cast??state.attacks.find(a=>a.owner===enemy.id && !a.cancelled);
+  const pose=enemyPose(kind,time*1000,{
+    moving,reduced:still,hit:hurt>0?0:undefined,stunned:enemy.stun>0,skill:casts[kind]?.indexOf(action?.skill)??0,
+    windup:cast?cast.age/cast.windup:undefined,
+    release:action?.resolved?(action.age-action.windup-(action.travel??0))*1000:undefined
+  });
   let up = float + (float ? Math.sin(clock * 3) * 2.5 : 0) + lift, sx = 1, sy = 1, tilt = 0;
   if (cast) {
     const t = clamp(cast.age / cast.windup, 0, 1);
@@ -52,7 +64,7 @@ export function drawBeast(g, images, enemy, state, time, still) {
   g.globalAlpha /= .4;
   g.translate(0, -up);
   g.globalAlpha *= clamp(rise * 1.4, 0, 1);
-  sprite(g, images[kind], wide, {flip:facing < 0, sx, sy:sy * rise, tilt, flash:still ? 0 : clamp(hurt * 3.6, 0, .55)});
+  sprite(g, images[kind], wide, {motion:enemyImage(kind),pose,flip:facing < 0, sx, sy:sy * rise, tilt, flash:still ? 0 : clamp(hurt * 3.6, 0, .55)});
   g.restore();
   if (enemy.stun > 0) drawStunMark(g, x, y - beastLift(kind) - 12, time * 1000, enemy.boss ? 26 : 16);
 }
@@ -64,7 +76,7 @@ export function drawFallen(g, images, {kind, x, y, facing}, age, color, still) {
   g.save();
   g.translate(x, y - float * (1 - t));
   g.globalAlpha = 1 - t;
-  sprite(g, images[kind], wide, {flip:facing < 0, sx:1 + t * .25, sy:1 - t * .7});
+  sprite(g, images[kind], wide, {motion:enemyImage(kind),pose:enemyPose(kind,0,{fallen:age*1000}),flip:facing < 0, sx:1 + t * .25, sy:1 - t * .7});
   g.restore();
   if (still) return;
   g.save();

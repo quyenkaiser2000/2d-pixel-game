@@ -1,3 +1,4 @@
+import {enemyImage} from '../../characters/enemy-motion.js';
 import {paintBody} from '../boss-title.js';
 // Paths are sampled in world coordinates so a stroke follows the sloped court.
 const tau=Math.PI*2;
@@ -206,7 +207,16 @@ export function drawDragon(g,hunt,image,size,now,charge,reduced,sheet,overlap){
       bolt(g,[u,top+h*.52],[u*.62,-lift-22],tick+side+4,palette,.6);
     }
   }
-  if(sheet?.naturalWidth){
+  const extra=enemyImage('loi-long');
+  const resting=hunt.phase==='idle'||hunt.phase==='stunned';
+  if(extra && (resting||!hunt.hp)){
+    const cell=extra.naturalWidth/4;
+    const step=!hunt.hp?8+Math.min(3,Math.floor((hunt.downAge??0)/105)):
+      hunt.phase==='stunned'||hunt.flash?4+(reduced?0:Math.floor(now/130)%4):reduced?0:Math.floor(now/210)%4;
+    const side=Math.round(size*1.15);
+    paintBody(g,extra,[step%4*cell,Math.floor(step/4)*cell,cell,cell,
+      -Math.round(side/2),-side+4,side,side],overlap);
+  }else if(sheet?.naturalWidth){
     paintBody(g,sheet,[x,y,sw,sh,left,top,w,h],overlap);
   }else{
     const width=Math.round(size*1.12);

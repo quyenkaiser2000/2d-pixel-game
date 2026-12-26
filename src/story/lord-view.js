@@ -1,4 +1,4 @@
-import {refract} from './water-light.js';
+import {drawFloodCourt} from './serpent-ground.js';
 import {clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {drawFlurries} from '../tower/bamboo-court.js';
@@ -7,7 +7,7 @@ import {area as moonArea, drawMoonCourt, drawPillar} from './moon-court.js';
 import {moonMoves, moonPillars} from './moon-stage.js';
 import {serpentMoves, sluiceMouth} from './serpent-stage.js';
 import {drawThreats} from './threats.js';
-import {area as waterArea, courtSheet, drawRipples, drawSluice, spray} from './water-court.js';
+import {area as waterArea, drawSluice, spray} from './water-court.js';
 
 const shapeSkill = {slam:'slam', mark:'bite', jet:'spit', rush:'rush', ring:'ring', row:'row'};
 const sinkSeconds = .8, holdSeconds = .3;
@@ -106,9 +106,7 @@ export function createSerpentView(g, assets) {
       g.fillStyle = '#0a1f29';
       g.fillRect(-700, -500, 2400, 1700);
       g.imageSmoothingEnabled = true;
-      g.drawImage(courtSheet('gate'), waterArea.left, waterArea.top, waterArea.width, waterArea.height);
-      drawRipples(g, time, still);
-      refract(g,[[208,205,172],[721,202,195],[332,426,172],[694,473,199],[480,204,231]],time,still);
+      drawFloodCourt(g,time,still);
     },
     props:(state, time, still) => [{y:sluiceMouth.y, draw:() => drawSluice(g, sluiceMouth.x, sluiceMouth.y, time, still, state.won ? .1 : .6, 1.15)}],
     burst({shape, tx, ty, radius}, t, still) {

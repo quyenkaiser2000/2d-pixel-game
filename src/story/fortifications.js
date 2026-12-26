@@ -1,61 +1,6 @@
-import {terrace,crest} from './seal-work.js';
-import {valley} from './valley.js';
-import {ellipse,randomFrom} from '../engine/pixels.js';
 import {ink,line} from '../maps/dong-bang-mach/halls-stone.js';
-import {wash,outline,beveled} from '../maps/tong-mon/inlay-art.js';
-import {at,chain,waveSeal,rail,lantern} from './craft.js';
-
-export function dam(g,upper){
-  const hue=upper?'#ff7840':'#67f6de';
-  if(!upper)valley(g,'sluice');
-  at(g,480,324,1,()=>{
-    terrace(g,false,randomFrom(upper?762:89));
-    if(!upper){
-      wash(g,0,0,629,470,'#03534dd9');
-      const rand=randomFrom(131);
-      for(let i=0;i<920;i++){
-        const u=rand()*730-365,v=rand()*438-219;
-        const width=2+rand()**3*31;
-        ellipse(g,i%3?'#7fd9cb1c':'#071f2e42',u,v,width,.7);
-      }
-    }
-  });
-  for(const side of [-1,1]){
-    const x=480+side*400;
-    at(g,x,104,1,()=>{
-      if(upper){g.scale(-side,1);g.rotate(Math.PI/2);rail(g,0,0,478);}
-      else for(let i=0;i<3;i++)chain(g,0,i*160-30,0,i*160+130,28);
-    });
-    for(const y of [102,260,410,553]){
-      line(g,[[x,y],[x,y-36]],ink,7);
-      lantern(g,x,y-11,hue);
-    }
-    if(upper)rail(g,side<0?80:564,78,316);
-  }
-  if(upper)at(g,480,324,1,()=>{
-    for(const d of [-1,1])for(const v of [-1,1]){
-      const path=[[136*d,58*v],[232*d,106*v],[317*d,106*v],[376*d,76*v]];
-      for(const [w,c] of [[8,ink],[5,'#bb8850'],[3,'#304a58']])line(g,path,c,w);
-    }
-    crest(g,181,false);
-  });
-  else {
-    for(let i=0;i<6;i++){
-      const p=Array.from({length:54},(_,j)=>{
-        const a=i*Math.PI/3+j*.035;
-        return [480+Math.cos(a)*(99+j*4),334+Math.sin(a)*(56+j*2.2)];
-      });
-      line(g,p,'#081b29',12);line(g,p,'#317073',8);line(g,p,'#76bebb',1.2);
-      for(let j=7;j<53;j+=3){
-        const [x,y]=p[j];
-        ellipse(g,'#c0a365',x,y,2.2,1.4);
-      }
-      const [x,y]=p.at(-1);
-      waveSeal(g,x,y,25,.58,6,hue);
-    }
-    waveSeal(g,480,334,104,.6,12,hue);
-  }
-}
+import {outline,beveled} from '../maps/tong-mon/inlay-art.js';
+import {at,waveSeal} from './craft.js';
 
 export function swordHall(g){
   for(const s of [-1,1])for(const side of [-1,1]){

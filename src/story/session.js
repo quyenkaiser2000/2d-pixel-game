@@ -34,7 +34,7 @@ const files = {
   wind:{gate:asset('maps/tong-mon/cong-tran-uyen'), ...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
   ledger:{pine:asset('maps/tong-mon/thanh-tam-co-tung'), tower:asset('maps/tong-mon/tang-van-cac')},
   dyke:{swordsman:asset('story/ta-hanh')},
-  serpent:lords('xa-quan', 'thuy-am-xa'), moon:lords('tran-linh'),
+  serpent:lords('xa-quan', 'thuy-am-xa'), moon:{...lords('tran-linh'), peaks:asset('maps/tong-mon/dai-son-thien-mon')},
   cave:lords('kiem-y', 'dong-phu'), magma:lords('hoa-quy'), storm:lords('hac-giao')
 };
 const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView, serpent:createSerpentView, moon:createMoonView,

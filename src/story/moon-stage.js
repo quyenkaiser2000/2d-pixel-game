@@ -1,6 +1,6 @@
 import {createLordBattle} from './lord-battle.js';
 
-// Nguyệt Đài lúc trăng lên: sân đá tròn trên biển mây, ba trụ ấn quanh sân.
+// Nguyệt Đài lúc trăng lên: sân đá tròn trên biển mây.
 export const moonGate = Object.freeze({x:2560, y:785});
 export const moonPillars = Object.freeze([[480, 96], [140, 452], [820, 452]].map(Object.freeze));
 export const moonWorld = Object.freeze({mapWidth:960, mapHeight:640, title:'Nguyệt Đài', spawn:[480, 486],
@@ -15,13 +15,13 @@ export const moonMoves = Object.freeze({
 export const moonLord = Object.freeze({id:'tran-linh', name:'Hàn Nguyệt Trấn Linh', x:480, y:250, hp:13500, attack:205, defense:50, radius:34, speed:74});
 const phases = [
   {from:1, moves:['fist', 'shard', 'charge']},
-  {from:.66, moves:['halo', 'fist', 'shard', 'halo', 'charge'], text:'Trụ thứ nhất sáng · Trấn Linh vận nguyệt luân'},
-  {from:.33, moves:['frost', 'halo', 'charge', 'fist', 'frost', 'shard'], pace:.8, text:'Trụ thứ hai sáng · Hàn quang phủ sân'}
+  {from:.66, moves:['halo', 'fist', 'shard', 'halo', 'charge'], text:'Trấn Linh vận nguyệt luân'},
+  {from:.33, moves:['frost', 'halo', 'charge', 'fist', 'frost', 'shard'], pace:.8, text:'Hàn quang phủ sân'}
 ];
 const says = {
   start:['Hàn Nguyệt Trấn Linh', 'Kẻ nào… dưới trăng… đụng vào ấn…'],
   'phase-2':['Hàn Nguyệt Trấn Linh', 'Lạnh… ai mở van… lạnh quá…'],
-  'phase-3':['Hàn Nguyệt Trấn Linh', 'Ba trụ… phải giữ… ba trụ…']
+  'phase-3':['Hàn Nguyệt Trấn Linh', 'Phải giữ… Nguyệt Đài…']
 };
 export const createMoonBattle = ({onDamage}) => createLordBattle({onDamage, lord:moonLord, moves:moonMoves, phases, says,
   bounds:{left:190, right:770, top:170, bottom:490}});

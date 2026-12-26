@@ -1,5 +1,5 @@
 import {createFerry,shore} from './escort-shore.js';
-import {frozenSeal} from './fortifications.js';
+import {frozenSeal} from './wind-ground.js';
 import {canvas, clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawFlurries} from '../tower/bamboo-court.js';
 import {drawWade} from './lake-ground.js';
@@ -185,7 +185,7 @@ export function createWindView(g, {art}) {
         sealSheet=canvas(area.width*2,area.height*2);
         const layer=sealSheet.getContext('2d');
         layer.setTransform(2,0,0,2,-2*area.left,-2*area.top);
-        frozenSeal(layer);
+        frozenSeal(layer,area,art.gate);
       }
       g.drawImage(sealSheet,area.left,area.top,area.width,area.height);
       mist(finished ? 12 : state.cold, time, still);

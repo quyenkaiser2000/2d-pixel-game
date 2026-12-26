@@ -29,7 +29,7 @@ const files = {
   vine:{storyProps:asset('story/props'), stage:asset('story/bai-re'), macTam:asset('story/mac-tam'),
     grove:asset('maps/van-moc/moc-tam'),
     dung:boss('dung'), di:boss('di'), troi:boss('troi'), quat:boss('quat'), nga:boss('nga')},
-  wolf:{storyProps:asset('story/props'), side:wolf('guardian'), turns:wolf('directions'), stride:wolf('stride'), idle:wolf('idle'), attacks:wolf('attacks'), pack:wolf('pack')},
+  wolf:{ravine:wolf('ravine'), storyProps:asset('story/props'), side:wolf('guardian'), turns:wolf('directions'), stride:wolf('stride'), idle:wolf('idle'), attacks:wolf('attacks'), pack:wolf('pack')},
   escort:{macTam:asset('story/mac-tam'), ...beasts('thuy-tuc-oa', 'vu-lan-ngu', 'thanh-dang-trung', 'trung-chua')},
   wind:{gate:asset('maps/tong-mon/cong-tran-uyen'), ...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
   ledger:{pine:asset('maps/tong-mon/thanh-tam-co-tung'), tower:asset('maps/tong-mon/tang-van-cac')},

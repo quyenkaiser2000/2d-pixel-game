@@ -13,7 +13,7 @@ import {comprehensionJourney} from '../skills/comprehension.js';
 import {encounterJourney,encounterState} from '../quests/encounters.js';
 import {createStorySession,loadStoryArt} from '../story/session.js';
 import {drawSwordWill,dykeGround} from '../story/dyke-court.js';
-import {drawLedgerCourt,drawSealAura} from '../story/ledger-court.js';
+import {ledgerGround,drawSealAura} from '../story/ledger-court.js';
 import {entryRefusal,openOmens,storyRefusal,storyScenes,winStory} from '../story/scenes.js';
 import {createTowerAudio} from './boss-sound.js';
 
@@ -21,7 +21,7 @@ const fail=message=>({ok:false,message});
 // Vỏ của kiếm tu trong từng cảnh đấu tay đôi.
 const duelGuise=(spec,art,{title,label,limitText,lostText,texts,foe}=spec)=>({name:foe.name,title,label,limitText,lostText,leaveNote:texts.leaveNote,
   ...spec.art==='dyke'?{tint:'#27506b',depth:.5,ink:'#a9dcff',ground:dykeGround(art),aura:drawSwordWill}
-    :{tint:'#15131c',depth:.8,ink:'#ff9a84',ground:drawLedgerCourt,aura:drawSealAura}});
+    :{tint:'#15131c',depth:.8,ink:'#ff9a84',ground:ledgerGround(art),aura:drawSealAura}});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
   mapTransition,returnMapName,onTrialChange,onStory,renewEncounters}){
   let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;

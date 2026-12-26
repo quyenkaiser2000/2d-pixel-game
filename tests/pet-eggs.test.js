@@ -18,6 +18,7 @@ import {dungeonDrops,dungeons} from '../src/maps/dungeons.js';
 import {chapterOneKey,chapterOneView,featureUnlocked,mainPath,recordChapterOne,recordFeatureControl,recordPetFoodKill,
   restoreChapterOne} from '../src/quests/chapter-one.js';
 import {materialIconUrl} from '../src/ui/loot-icons.js';
+import {winGifts} from '../src/ui/tran-uyen.js';
 
 const live={mounted:false,map:'khe-truc'};
 const profile={trait:2,potential:[500,500,500,500]};
@@ -127,6 +128,10 @@ test('Tỷ lệ rơi: Thú Linh Thạch 45/67,5/90% theo độ khó, Trứng L�
   let eggs=0;
   for (let i=0;i<1000;i++) if (rollLoot(lootSources['kun-boss'],()=>i/1000).some(({id})=>id==='trung-con')) eggs++;
   assert.equal(eggs,25);
+});
+
+test('Bảng Trấn Uyên ghi đủ thưởng thắng trận, có Trứng Hổ',()=>{
+  assert.equal(winGifts(),'Thắng trận · 30 Linh Thạch, 45% nhận 3 Triều Ngọc, 2,5% nhận 1 Trứng Hổ');
 });
 
 test('Trứng và Thú Linh Thạch có hình riêng, chỉ trứng bán được ở Phường Thị, nguyên liệu linh thú cũ không còn',()=>{

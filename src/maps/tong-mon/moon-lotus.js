@@ -7,15 +7,17 @@ const pads=[[-11,-3,5.6],[8,-4,7],[15,2,4.3],[-4,2,9.3],[-14,4,4.1],[7,5,5.4]];
 const pearl=['#485782','#829ed3','#bacfee','#edffff'];
 const lilac=['#594577','#a584cf','#e5bcf3','#fff6fc'];
 
-function pad(g,x,y,r,cut,dew) {
+const moonLeaf=['#7edcc0','#368e87','#144661','#bef7da','#95edd090'];
+
+export function pad(g,x,y,r,cut,dew,tone=moonLeaf) {
   ellipse(g,'#081e3ca1',x+.5,y+1.2,r+.6,r*moonPitch);
   g.save();
   g.translate(x,y);
   g.scale(1,moonPitch);
   const shade=g.createLinearGradient(-r,-r,r,r);
-  shade.addColorStop(0,'#7edcc0');
-  shade.addColorStop(.45,'#368e87');
-  shade.addColorStop(1,'#144661');
+  shade.addColorStop(0,tone[0]);
+  shade.addColorStop(.45,tone[1]);
+  shade.addColorStop(1,tone[2]);
   g.beginPath();
   g.moveTo(0,0);
   g.arc(0,0,r,cut+.22,cut+TAU-.22);
@@ -23,11 +25,11 @@ function pad(g,x,y,r,cut,dew) {
   g.fillStyle=shade;g.fill();
   g.lineWidth=1;g.strokeStyle='#12364c';g.stroke();
   g.clip();
-  arc(g,0,0,r-.6,r-.6,3.34,5.54,'#bef7da',.81);
+  arc(g,0,0,r-.6,r-.6,3.34,5.54,tone[3],.81);
   for(let i=1;i<8;i++) {
     const a=cut+i*TAU/8;
     const point=(r,t)=>[Math.cos(t)*r,Math.sin(t)*r];
-    outline(g,[[0,0],point(r*.45,a-.15),point(r*.87,a)],'#95edd090',.51,false);
+    outline(g,[[0,0],point(r*.45,a-.15),point(r*.87,a)],tone[4],.51,false);
   }
   g.restore();
   if(dew) {

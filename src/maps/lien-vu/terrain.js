@@ -4,7 +4,7 @@ import {
   pavilionAnchor,shoreline,trees,waterAt
 } from './layout.js';
 import {drawMoonLantern,drawMoonLanternGroundLight} from '../tong-mon/moon-lantern-art.js';
-import {garden,lakeTree,lilies,meadow,rock} from './garden.js';
+import {garden,lakeTree,createLilies,meadow,rock} from './garden.js';
 import {fieldRow,field} from '../tong-mon/terrain-field.js';
 import {drawWater as pondWater} from '../van-moc/water-art.js';
 import {WATER,GRASS} from '../van-moc/layout.js';
@@ -220,7 +220,7 @@ export function createTerrain(sheet){
     ...lamps.map(([x,y])=>({x,y,w:32,h:64,draw:c=>drawMoonLantern(c,{x,y},0,true)}))
   ].sort((a,b)=>a.y-b.y);
   reflections(wet,objects);
-  lilies(stamp,wet,flowerBeds);
+  const drawLilies=createLilies(stamp,flowerBeds);
   wet.globalCompositeOperation='destination-in';
   wet.drawImage(mask,0,0);
   g.drawImage(surface,0,0);
@@ -253,5 +253,5 @@ export function createTerrain(sheet){
     pondWater(ctx,bounds,time,!time,at,null,grid);
     cascade(ctx,bounds,time);
   }
-  return {art,objects,drawWater,stamp};
+  return {art,objects,drawWater,drawLilies,stamp};
 }

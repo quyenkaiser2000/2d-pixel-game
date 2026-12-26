@@ -8,7 +8,10 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
   summary.textContent = 'Xem đồ rơi';
   details.append(summary);
   // Khung bảng không giãn thêm, nên mở danh sách thì cuộn tới cho người chơi thấy ngay.
-  details.addEventListener('toggle',()=>{ if (details.open) details.scrollIntoView({block:'nearest'}); });
+  details.addEventListener('toggle',()=>{
+    summary.textContent=details.open ? '‹ Đóng đồ rơi' : 'Xem đồ rơi';
+    if (details.open) details.scrollIntoView({block:'nearest'});
+  });
   for (const id of sources) {
     const source = lootSources[id];
     const heading = document.createElement('h4');

@@ -1,4 +1,4 @@
-import {plans,flights,brokenSword} from './layout.js';
+import {plans,flights,brokenSword,roadRadius} from './layout.js';
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,path,TAU,wash,cloudMark} from '../tong-mon/inlay-art.js';
 import {jewel} from '../tong-mon/seal-stone-art.js';
@@ -36,51 +36,98 @@ function slab(g,x,y,w,h,rng,palette){
     g.fillRect(x+rng()*(w-4),y+rng()*(h-2),.7+3*rng(),.8);
   }
 }
-function sideStairs(g,{half,run}){
-  const start=-18,pitch=(run-start)/4;
-  for(let i=0;i<4;i++){
-    const x=start+i*pitch,y=(i-3)*6;
-    const end=x+pitch;
-    face(g,[[x,y+half],[end,y+half],[end,half+13],[x,half+13]],'#1b283b');
-    for(let j=0;j<4;j++){
-      const v=y-half+j*half/2;
-      const color=['#677b8d','#506479','#596f82','#637689'][(j+i*3)%4];
-      face(g,[[x,v],[end,v],[end,v+half/2],[x,v+half/2]],color,'#303e52',.9);
-      line(g,[[x+1,v+2],[end-2,v+2]],'#a3b6bd');
-    }
-    g.fillStyle='#273448';g.fillRect(end-3,y-half,3,half*2);
-    line(g,[[end-4,y-half],[end-4,y+half]],'#b7c7c9',1.4);
-  }
-  for(const sign of [-1,1]){
-    const v=sign*(half+3);
-    const rail=[[start,v-24],[0,v-24],[run,v-6],[run,v+2],[0,v-16],[start,v-16]];
-    face(g,rail.map(([x,y])=>[x,y+7]),'#202b40');
-    face(g,rail,'#69798a');
-    trace(g,[[start,v-20],[0,v-20],[run,v-2]],gold,1.5);
-    jewel(g,run,v-2,5,4,'#9bdbd5');
-  }
-}
-
-function stair(g,f,cx,cy){
+// Flights use the same signed distance and width as blockCourts and stepLift.
+// Only masonry height moves in screen Y. A rear stair shows its worn noses,
+// a front stair shows the risers, and the side stairs expose their foundation.
+function stair(g,f,cx,cy,k,tone){
+  const {dx,dy,run,half}=f;
+  const side=dx!==0,count=side?4:5,first=side?-18:run-54,pitch=(run-first)/count;
+  const shortcut=k===1&&dx===1||k===6&&dx===-1;
+  const tint=shortcut?'#496b6c':k===6&&dy<0?'#40596b':
+    k===2?'#7d716b':k===4?'#846961':k===5?'#636785':'#646f7e';
+  const cloth=dy<0&&(k===0||k===6);
+  const rug=k===0?50:36;
+  const rand=randomFrom(f.x*53+f.y);
+  const p=(d,u,z=0)=>side?[dx*d,u-z]:[u,dy*d-z];
+  const strip=(a,b,l,r,z=0,end=z)=>[p(a,l,z),p(a,r,z),p(b,r,end),p(b,l,end)];
+  const width=half-4;
+  const height=i=>side?(count-i)*(k===2?2:3):0;
   g.save();
   g.translate(f.x-cx,f.y-cy);
-  g.scale(f.dx||1,f.dy||1);
-  if(f.dx){
-    sideStairs(g,f);
-    g.restore();
-    return;
+
+  // The apron overlaps the first row of pavers. Cut its two wings back to
+  // the curbs rather than stretching the entire road to fit a wide stair.
+  const foot=run+11;
+  const apron=[p(run-6,-half-8),p(run-6,half+8),p(run+4,half+5),
+    p(foot,roadRadius+3),p(foot,-roadRadius-3),p(run+4,-half-5)];
+  polygon(g,'#060e1d70',apron.map(([x,y])=>[x+3,y+6]));
+  face(g,apron.map(([x,y])=>[x,y+3]),'#273447');
+  face(g,apron,tint);
+  for(const s of [-1,1]){
+    line(g,[p(run,s*width),p(foot,s*(roadRadius-9))],'#273446',2);
+    line(g,[p(run+3,s*(half+2)),p(foot-2,s*roadRadius)],'#98a7ac',1.4);
+    line(g,[p(run,s*17),p(foot,s*16)],'#273446',1);
   }
-  g.translate(0,f.run-54);
-  for(let i=4;i>=0;i--){
-    const width=f.half-1+i*1.7,y=i*10;
-    face(g,[[-width,y],[width,y],[width+2,y+14],[-width-2,y+14]],'#1c2639');
-    g.fillStyle=i%2?'#46546a':'#3a4b64';g.fillRect(-width,y,width*2,9);
-    line(g,[[-width,y+8],[width,y+8]],'#a2b6c3',1);
-    line(g,[[i%2?-20:16,y],[i%2?-20:16,y+9]],ink,.8);
-    for(const d of [-1,1]){
-      const x=width*d;
-      face(g,[[x,y],[x+d*10,y-3],[x+13*d,y+11],[x+d*2,y+13]],'#44526c');
-      line(g,[[x+d*5,y],[x+d*7,y+10]],metal,1.3);
+  line(g,[p(foot-1,roadRadius-10),p(foot-1,10-roadRadius)],dy<0?'#b8c5c9':'#354254',1.5);
+  polygon(g,'#0a132655',strip(run,run+3,-width,width));
+  if(side){
+    const front=[p(first,width,height(0)),p(run,width),p(run,width+7),p(first,width+7)];
+    face(g,front,'#1e2d41');
+    line(g,front.slice(2),'#425367',2);
+  }
+  // A dark mortar bed prevents daylight leaking between the offset courses.
+  face(g,strip(first,run,-width,width,height(0),0),'#1b283b');
+  for(let j=0;j<count;j++){
+    const i=dy<0?count-1-j:j,a=first+i*pitch,b=a+pitch;
+    const z=height(i),end=dy>0?b-3.6:b;
+    const front=dy<0?a+1:end-1,back=dy<0?end-1:a+1;
+    if(side)face(g,[p(a,width,z),p(b,width,z),p(b,width,-6),p(a,width,-6)],'#2b3d50');
+    if(dy>0){
+      polygon(g,'#253349',strip(end,b,-width,width));
+      line(g,[p(end+1,-width),p(end+1,width)],'#455267',1.2);
+    }
+    const seam=(rand()-.5)*.2, joints=i%2?[-1,-.52+seam,seam,.52+seam,1]:[-1,-.34+seam,.35+seam,1];
+    for(let n=1;n<joints.length;n++){
+      const l=width*joints[n-1],r=width*joints[n];
+      const stone=strip(a,end,l,r,z);
+      face(g,stone,tint,'#253346',.85);
+      polygon(g,rand()<.5?'#21344d29':'#f5eddd10',stone);
+      for(let j=0;j<6;j++){
+        const [x,y]=p(a+rand()*(end-a),l+rand()*(r-l),z);
+        g.fillStyle=j%2?'#131d303f':'#eee4c22d';
+        g.fillRect(x,y,.8+rand()*2,.8);
+      }
+      const x=l+3+rand()*(r-l-9);
+      line(g,[p(front,l+1,z),p(front,r-1,z)],'#b8c5c9',side?1.7:1.25);
+      line(g,[p(front,x,z),p(front,x+rand()*5,z)],'#4c5c6d',1.5);
+      line(g,[p(back,l,z),p(back,r,z)],'#162438ad',side?3:1.7);
+      if(rand()<.55)line(g,[p(back,x,z),p((back+front)/2,x+3,z),p((back+front)/2,x+6,z)],'#2a354784');
+    }
+    if(cloth){
+      face(g,strip(a,b,-rug,rug),k===0?'#9b2832':'#194353',ink,.7);
+      polygon(g,'#f5b88013',strip(a+.6,(a+b)/2,-rug,rug));
+      if(!j)line(g,[p(b-2,-rug),p(b-2,rug)],metal,1.6);
+      for(const s of [-1,1])for(const n of [3,8])
+        line(g,[p(a,s*(rug-n)),p(b,s*(rug-n))],metal,1.3);
+      line(g,[p(b-1,-rug),p(b-1,rug)],'#10152470',2.2);
+      line(g,[p(a+.8,-rug),p(a+.8,rug)],'#ffebce4d',1.2);
+      diamond(g,...p((a+b)/2,0),5,2.5,metal);
+    }
+  }
+
+  // Chamfered stone cheeks occupy only the blocked strips along the stair.
+  for(const s of [-1,1]){
+    const l=s*width,r=s*(half+8),u=(l+r)/2;
+    const z=height(0)+7;
+    const cap=strip(first,run,l,r,z,4);
+    face(g,cap.map(([x,y])=>[x,y+6]),'#253347');
+    face(g,cap,tint);
+    line(g,[p(first,s*(width+1),z),p(run,s*(width+1),4)],'#afbcc3',1.4);
+    line(g,[p(first,u,z),p(run,u,4)],shortcut?'#94d2c3':metal,1.7);
+    for(const [d,h] of [[first,z],[run,4]]){
+      face(g,strip(d-4,d+4,l,r,h+2),'#637385');
+      line(g,[p(d-4,l,h+2),p(d-4,r,h+2)],'#c5cccb');
+      if(d===run)jewel(g,...p(d,u,h+2),4.2,3,shortcut?'#8ecfbe':tone);
     }
   }
   g.restore();
@@ -260,25 +307,24 @@ function burial(g,rng){
   });
   jewel(g,0,0,9,11,ivory);g.restore();
 }
-function lily(g,x,y,rng){
-  const h=10+rng()*14;
-  line(g,[[x,y],[x+1,y-h/2],[x-1,y-h]],'#96a366',1);
-  for(const side of [-1,1]){
-    polygon(g,'#376050',[[x,y],[x+side*6,y-8],[x+side*11,y-10],[x+side*5,y-4]]);
-    for(let i=0;i<3;i++){
-      const u=x+side*(3+i*3),v=y-h+i*2;
-      line(g,[[x,y-h+2],[u,v-4],[u+2*side,v-2],[u,v+2]],'#bc242d',2);
-      line(g,[[x,y-h],[u,v-7],[u+side*4,v-6]],'#fc5633',1);
-      g.fillStyle=ivory;g.fillRect(u+side*4,v-7,1.5,1);
-    }
-  }
-}
 function graveFlowers(g,rng){
-  for(let i=0;i<158;i++){
-    const a=i*TAU/158,r=183+rng()*14;
+  // Bulbs sit in pockets between the stones. Taller flowers sway over
+  // these dark rosettes in the wind layer.
+  for(let i=0;i<150;i++){
+    const a=i*TAU/150,r=181+rng()*17;
     const x=Math.cos(a)*r,y=Math.sin(a)*r*.54;
-    if(i%4===0)wash(g,x,y-6,35,21,'#b91d2899');
-    lily(g,x,y,rng);
+    ellipse(g,'#1a1122bf',x,y,11,4.5);
+    if(i%5===0)wash(g,x,y-6,28,17,'#b91d2880');
+    for(let n=-2;n<=2;n++){
+      const h=5+rng()*10,u=x+n*5+rng()*4;
+      polygon(g,n%2?'#263e3d':'#495441',[[x-1,y],[u-2,y-h*.73],[u+n*2,y-h],[u+1,y-h*.65],[x+2,y]]);
+      line(g,[[x,y],[u,y-h*.74],[u+n*2,y-h]],n%2?'#876847':'#858253',.9);
+    }
+    if(i%3){
+      const v=y-6-rng()*7;
+      ellipse(g,'#731a32',x,v,4,3);
+      diamond(g,x-1,v-1,2,4,i%2?'#d53431':'#f05a36');
+    }
   }
 }
 function entranceRail(g,w,h,cut){
@@ -390,7 +436,7 @@ export function paintCourt(x,y,w,h,surface=canvas){
   if(k===2){
     face(g,rim(w,h,cut),'#403748');
     outline(g,rim(w-4,h-4,cut),metal,2);
-    for(const flight of flights[k])stair(g,flight,x,y);
+    for(const flight of flights[k])stair(g,flight,x,y,k,tone);
     g.save();g.scale(.73,.68);
     ellipse(g,'#a38576',0,-10,207,116);
     ellipse(g,'#1b1520',0,-6,205,114);
@@ -414,20 +460,8 @@ export function paintCourt(x,y,w,h,surface=canvas){
       g.fillRect(Math.cos(a)*d,dy+Math.sin(a)*d*.55,rng()*2.2+.7,.8);
     }
   }
-  if(k!==2)for(const flight of flights[k])stair(g,flight,x,y);
+  if(k!==2)for(const flight of flights[k])stair(g,flight,x,y,k,tone);
   if(k===5)tombRail(g,w,h,flights[k]);
-  if(k===0){
-    entranceRail(g,w,h,cut);
-    // Continue the embroidered runner across the five stair noses.
-    for(let i=0;i<5;i++){
-      const y=-h+17-i*10;
-      g.fillStyle='#581922';g.fillRect(-50,y-10,100,11);
-      g.fillStyle='#a83235';g.fillRect(-50,y-9,100,7);
-      for(const d of [-1,1]){
-        g.fillStyle=gold;g.fillRect(d*45-1,y-10,2,10);
-        diamond(g,d*39,y-6,2,2,metal);
-      }
-    }
-  }
+  if(k===0)entranceRail(g,w,h,cut);
   return image;
 }

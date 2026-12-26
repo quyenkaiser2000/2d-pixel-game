@@ -5,34 +5,59 @@ import {existsSync} from 'node:fs';
 import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
 import {createTrialRoom} from '../scripts/trial-room.mjs';
 import {trialById,trialSpawns} from '../src/maps/trials.js';
+import {findWalkingRoute} from '../src/engine/walking-route.js';
 import {huntCamps,huntSpecies} from '../src/maps/regional-hunts.js';
 import {lootSources,foundationDrops} from '../src/characters/loot-catalog.js';
-import {canWalk,encounters,landscape,markers,spawn,sealY,altar,throne,camps,mapWidth,mapHeight,fork,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,footprints,cell,cols,onCourt} from '../src/maps/kiem-trung/layout.js';
-import {frameOf,covers} from '../src/maps/kiem-trung/scenery.js';
+import {canWalk,encounters,landscape,markers,spawn,sealY,altar,throne,camps,mapWidth,mapHeight,
+  fork,paths,flights,landing,roadRadius,sites,gates,plans,pool,bridge,dock,creekX,lakeDepth,brokenSword,
+  footprints,cell,cols,rows,onCourt,inArena,zoneAt} from '../src/maps/kiem-trung/layout.js';
+import {heightAt,project,groundPointAt,rise} from '../src/maps/kiem-trung/elevation.js';
+import {ledgeDepth} from '../src/maps/kiem-trung/escarpment.js';
+import {windAt} from '../src/maps/kiem-trung/wind.js';
+import {species} from '../src/maps/kiem-trung/canopy.js';
+import {frameOf,covers,stage} from '../src/maps/kiem-trung/scenery.js';
+import {tetherPoint} from '../src/maps/kiem-trung/giant-swords.js';
 import {frames} from '../src/maps/kiem-trung/atlas.js';
 import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
 import {describeItem} from '../src/ui/item-detail.js';
 
-// Loang từ cổng vào, bước 8 px, trả về hàm hỏi "tới được không".
+// Kiểm tra đúng ô chứa điểm đích, kể cả khi quái không đứng ở tâm ô.
 function reachable(open) {
-  const seen=new Set(), queue=[spawn], key=(x,y)=>x*10000+y;
-  seen.add(key(...spawn));
-  for (let i=0;i<queue.length;i++) for (const [dx,dy] of [[8,0],[-8,0],[0,8],[0,-8]]) {
-    const x=queue[i][0]+dx, y=queue[i][1]+dy;
-    if (seen.has(key(x,y)) || !canWalk(x,y,open)) continue;
-    seen.add(key(x,y)); queue.push([x,y]);
+  const seen=new Uint8Array(cols*rows), queue=new Uint32Array(seen.length);
+  const key=(x,y)=>Math.round(y/cell)*cols+Math.round(x/cell);
+  let end=0;
+  function visit(k){
+    if(seen[k] || !canWalk(k%cols*cell,Math.floor(k/cols)*cell,open))return;
+    seen[k]=1;queue[end++]=k;
   }
-  return (x,y)=>[-8,0,8].some(a=>[-8,0,8].some(b=>seen.has(key(Math.round((x-spawn[0])/8)*8+spawn[0]+a,Math.round((y-spawn[1])/8)*8+spawn[1]+b))));
+  visit(key(...spawn));
+  for(let i=0;i<end;i++){
+    const k=queue[i];
+    visit(k-1);visit(k+1);visit(k-cols);visit(k+cols);
+  }
+  return (x,y)=>!!seen[key(x,y)];
 }
 
 test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm Đài chỉ mở khi phá kết giới',()=>{
   const closed=reachable(false), open=reachable(true);
-  for (const {name,x,y} of markers.slice(0,-1)) assert.ok(closed(x,y),name);
-  assert.ok(!closed(altar.x,altar.y+200) && !closed(altar.x,sealY-60));
-  assert.ok(open(altar.x,altar.y+200));
+  for (const {name,x,y} of markers) {
+    assert.equal(zoneAt(x,y),name);
+    assert.equal(closed(x,y),name!=='Vạn Kiếm Đài',name);
+    assert.ok(open(x,y),name);
+  }
+  for(const [x,y] of [[altar.x,altar.y+200],[gates[1].x,sealY-60]]) {
+    assert.ok(!closed(x,y) && open(x,y));
+  }
+  // Lướt hoặc khôi phục điểm lưu có thể kiểm tra trực tiếp ô đích trong đài.
+  const [,cx,cy,w,h]=sites[8];
+  for(let x=Math.ceil((cx-w)/cell)*cell;x<=cx+w;x+=cell)for(let y=cy-h;y<=cy+h;y+=cell){
+    assert.ok(!canWalk(x,y,false));
+  }
   for (const {rank,x,y} of encounters()) {
     assert.ok(canWalk(x,y,true),rank);
-    assert.ok(rank==='boss'?open(x,y):closed(x,y),`${rank} ${x} ${y}`);
+    assert.equal(inArena(x,y),rank==='boss');
+    assert.equal(closed(x,y),rank!=='boss',`${rank} ${x} ${y}`);
+    assert.ok(open(x,y));
   }
   // Vừa vào không bị quái vây: trại gần nhất còn ngoài tầm nhìn thấy.
   assert.ok(camps.every(([,x,y])=>Math.hypot(x-spawn[0],y-spawn[1])>400));
@@ -40,22 +65,99 @@ test('Kiếm Trủng: đi được tới mọi khu và mọi quái, Vạn Kiếm
   for (const art of ['co-vat','yeu-thu']) assert.ok(existsSync(new URL(`../assets/maps/kiem-trung/${art}.webp`,import.meta.url)));
 });
 
-test('Kiếm Trủng: nới khoảng cách, giữ nguyên cỡ đài và cổng, mở rộng hồ',()=>{
-  assert.deepEqual([mapWidth,mapHeight,...spawn,sealY],[7200,5760,3600,5244,gates[1].y+4]);
-  assert.deepEqual(altar,{x:3600,y:960,rx:470,ry:292});
-  assert.deepEqual(pool,{x:5844,y:3984,rx:420,ry:230});
+test('Kiếm Trủng: cửa Tây Nam, đài giữa vực, hồ Đông Nam và hai cổng tách trục',()=>{
+  assert.deepEqual([mapWidth,mapHeight,sealY],[7200,5760,gates[1].y+4]);
+  assert.ok(spawn[0]<mapWidth/4 && spawn[1]>mapHeight*.75);
+  assert.ok(Math.abs(altar.x-mapWidth/2)<mapWidth*.1 && Math.abs(altar.y-mapHeight/2)<mapHeight*.1);
+  assert.ok(pool.x>mapWidth*.75 && pool.y>altar.y);
+  assert.ok(gates[1].x>altar.x && gates[1].y>altar.y);
+  assert.deepEqual([altar.rx,altar.ry,pool.rx,pool.ry],[470,292,420,230]);
   assert.equal(sites.length,9);
   assert.equal(encounters().length,57);
   for(const [,x,y] of camps)assert.ok(canWalk(x,y,false),[x,y].join());
   const [,y,,h]=plans[1];
   // Include the stair run and the full raster bounds, even transparent pixels.
-  assert.ok(gates[0].y-290-(y+h+64)>=160);
-  assert.ok(gates[1].y-290*gates[1].size-(altar.y+360)>=160);
+  assert.ok(project(gates[0].x,gates[0].y)[1]-290-(project(plans[1][0],y+h)[1]+64)>=160);
+  assert.ok(project(gates[1].x,gates[1].y)[1]-290*gates[1].size-project(altar.x,altar.y+360)[1]>=160);
   for(const [,x,y] of sites){
     for(const [u,v,w,h] of [...plans,[altar.x,altar.y,565,360]]){
       if(Math.abs(u-x)<w&&Math.abs(v-y)<h)continue;
       // 640×360 logical pixels, minimum zoom .7, up to .43 camera lead.
-      assert.ok(Math.abs(u-x)>w+64+320/.7||Math.abs(v-y)>h+64+360*.93/.7);
+      assert.ok(Math.abs(u-x)>w+64+320/.7||Math.abs(project(u,v)[1]-project(x,y)[1])>h+64+360*.93/.7);
+    }
+  }
+});
+
+test('Kiếm Trủng: mép vực vuốt sang hai bên, độ sâu theo hình chiếu và không làm đổi sườn núi',()=>{
+  const x=3600,y=2080,depth=240;
+  const k=y/cell*cols+x/cell;
+  const north=new Uint16Array((y/cell+1)*cols).fill(4096);
+  north[k]=depth;
+  north[cols-1]=0;
+  const original=north.slice();
+  const drop=ledgeDepth(north);
+  assert.deepEqual(north,original);
+  assert.equal(drop[k],Math.round(project(x,y)[1]-project(x,y-depth)[1]));
+  for(const dir of [-1,1]){
+    assert.ok(drop[k]<drop[k+dir] && drop[k+dir]<drop[k+2*dir]);
+  }
+  assert.equal(drop[cols-1],0);
+  assert.equal(drop[cols],drop[0]);
+});
+
+test('Kiếm Trủng: tuyến vòng qua hai hộ pháp, đường tắt chỉ tới sân ngoài và mở ấn mới vào đáy vực',async()=>{
+  const world={mapWidth,mapHeight,canWalk:(x,y)=>canWalk(x,y,false)};
+  const [entry,crossing,valley,spring,forest,forge,tomb,lock,summit]=markers;
+  const packs=camps.map(([,x,y])=>({x,y}));
+  // Hộ pháp thứ nhất sau bãi 9, hộ pháp thứ hai sau bãi 15.
+  const stops=[...packs.slice(0,9),forge,...packs.slice(9,15),tomb,...packs.slice(15),lock];
+  const zones=[];
+  let previous={x:spawn[0],y:spawn[1]};
+  for(const stop of stops){
+    const route=await findWalkingRoute(world,previous,stop);
+    assert.deepEqual(route?.at(-1),stop);
+    for(const {x,y} of route){
+      const zone=zoneAt(x,y);
+      if(zone!==zones.at(-1))zones.push(zone);
+    }
+    previous=stop;
+  }
+  assert.deepEqual(zones,[entry,crossing,valley,forge,forest,tomb,spring,lock].map(m=>m.name));
+  const shortcut=await findWalkingRoute(world,crossing,lock);
+  assert.deepEqual(shortcut?.at(-1),lock);
+  assert.ok(shortcut.every(({x,y})=>y>altar.y && !inArena(x,y)));
+  assert.equal(await findWalkingRoute(world,lock,summit),null);
+  const inside=await findWalkingRoute({...world,canWalk:(x,y)=>canWalk(x,y,true)},lock,summit);
+  assert.deepEqual(inside?.at(-1),summit);
+  assert.ok(inside.some(({x,y})=>Math.abs(y-sealY)<90 && Math.abs(x-gates[1].x)<145));
+});
+
+test('Kiếm Trủng: đường vòng hạ dần, sân nằm ngang và điểm bấm khớp trên sườn dốc',()=>{
+  assert.deepEqual(sites.map(([,x,y])=>heightAt(x,y)),[232,232,232,64,144,232,144,64,0]);
+  for(const [x,y,w,h] of plans){
+    for(const dx of [-w,0,w])for(const dy of [-h,0,h]){
+      assert.equal(heightAt(x+dx,y+dy),heightAt(x,y));
+    }
+  }
+  const scenery=stage(landscape().props);
+  for(const [i,p] of scenery.entries()){
+    assert.equal(p.y,project(p.x,p.planY)[1],p.kind);
+    if(i)assert.ok(scenery[i-1].y<=p.y);
+  }
+  for(const path of paths){
+    let previous=heightAt(...path[0]);
+    for(let i=1;i<path.length;i++){
+      const [x,y]=path[i-1],[u,v]=path[i],steps=Math.ceil(Math.hypot(u-x,v-y)/cell);
+      for(let j=0;j<=steps;j++){
+        const a=x+(u-x)*j/steps,b=y+(v-y)*j/steps;
+        const [px,py]=project(a,b),point=groundPointAt(px,py);
+        const level=heightAt(a,b);
+        assert.ok(level<=previous+1e-6 && previous-level<cell/2,'Dốc ngược hoặc gãy tại '+[a,b]);
+        previous=level;
+        assert.equal(py,b-level);
+        assert.ok(Math.abs(point.y-b)<.0002 && point.x===a);
+        assert.ok(project(a,b+1)[1]>py);
+      }
     }
   }
 });
@@ -168,6 +270,44 @@ test('Kiếm Trủng: cây có đất dưới chân, cự kiếm nằm trọn b�
   }
 });
 
+test('Kiếm Trủng: tán cây theo cao độ, chừa đường đá và điểm đánh quái',()=>{
+  const {props,road,shore}=landscape();
+  const trees=stage(props.filter(p=>p.w));
+  assert.deepEqual(new Set(trees.map(p=>p.variety)),new Set(Object.keys(species)));
+  assert.ok(trees.some(p=>p.elder));
+  assert.ok(trees.some(p=>!p.elder));
+  const units=encounters();
+  for(const tree of trees){
+    const {x,y,planY,variety}=tree;
+    const [width,height]=frameOf(tree);
+    assert.ok(shore[Math.round(planY/cell)*cols+Math.round(x/cell)]<0);
+    assert.ok(covers(tree,x,y-12),variety);
+    assert.ok(!covers(tree,x,y+3)&&!covers(tree,x,y-height-1),variety);
+    for(const unit of units)assert.ok(!covers(tree,...project(unit.x,unit.y)),[variety,x,unit.x]);
+    for(let i=Math.floor((x-width)/cell);i<=(x+width)/cell;i++){
+      for(let j=Math.floor((planY-height-rise)/cell);j<=planY/cell;j++){
+        if(road[j*cols+i]>roadRadius)continue;
+        assert.ok(!covers(tree,...project(i*cell,j*cell)),[variety,x,planY,i,j]);
+      }
+    }
+  }
+});
+
+test('Kiếm Trủng: gió qua sườn núi liên tục, không đổi pha khi quay lại cùng chỗ',()=>{
+  for(const [,x,y] of sites){
+    const start=windAt(x,y,0);
+    let min=start,max=start,last=start;
+    for(let i=1;i<=720;i++){
+      const v=windAt(x,y,i/60);
+      assert.ok(Math.abs(v-last)<.05);
+      assert.ok(Math.abs(v-windAt(x+cell,y,i/60))<.12);
+      min=Math.min(min,v);max=Math.max(max,v);last=v;
+    }
+    assert.ok(max-min>1);
+    assert.equal(windAt(x,y,0),start);
+  }
+});
+
 test('Kiếm Trủng: tim đường vuông góc bậc và đủ rộng suốt tuyến',()=>{
   assert.equal(roadRadius,48);
   for(const [index,plan] of plans.entries())for(const side of plan[8]){
@@ -247,9 +387,9 @@ test('Kiếm Trủng Khẩu: chỉ qua cổng bắc, cặp lư hương và kỳ 
   const [x,y,w,h]=plans[0],gate=gates[0];
   assert.deepEqual(flights[0].map(f=>f.side),['n']);
   for(let u=-w+90;u<=w-90;u+=cell)assert.ok(!canWalk(x+u,y+h));
-  for(let u=0;u<=mapWidth;u+=cell)if(canWalk(u,gate.y))assert.ok(Math.abs(u-x)<115);
+  for(let u=x-sites[0][3];u<=x+sites[0][3];u+=cell)if(canWalk(u,gate.y))assert.ok(Math.abs(u-x)<115);
   for(let v=gate.y-80;v<=spawn[1];v++)assert.ok(canWalk(x,v));
-  const objects=landscape().props.filter(p=>Math.abs(p.y-spawn[1])<300);
+  const objects=landscape().props.filter(p=>Math.abs(p.y-spawn[1])<300&&Math.abs(p.x-x)<sites[0][3]);
   for(const kind of ['guardian','censer']){
     const pair=objects.filter(p=>p.kind===kind);
     assert.equal(pair.length,2);
@@ -318,8 +458,9 @@ test('Tẩy Kiếm Trì: đường lùi khỏi bờ, bến và cầu thông, su�
     assert.ok(margin[Math.round((pool.y-v)/cell)*cols+Math.round((pool.x+dx)/cell)]<6);
 });
 
-test('Vạn Kiếm Bi Lâm có bốn cụm bia, dây buộc bên hông và bốn lối 150 px',()=>{
+test('Vạn Kiếm Bi Lâm có bốn cụm bia, dây buộc bên hông và lối Đông Tây 150 px',()=>{
   const [x,y]=plans[3],{props}=landscape();
+  assert.deepEqual(flights[3].map(f=>f.side).sort(),['e','w']);
   const tablets=props.filter(p=>p.kind==='tablet');
   assert.equal(tablets.length,44);
   for(const d of [-1,1])for(const s of [-1,1]){
@@ -383,10 +524,16 @@ test('Khóa Kiếm Môn chỉ mở giữa hai trụ, bảy kiếm rời theo c�
   const {release}=await import('../src/maps/kiem-trung/map.js');
   const {x,y}=gates[1],{props}=landscape();
   for(let u=0;u<=mapWidth;u++){
-    if(canWalk(u,sealY,true))assert.ok(Math.abs(u-x)<=145);
-    assert.ok(!canWalk(u,sealY-1,false));
+    // Đường tắt và bờ hồ cùng vĩ độ với cổng vẫn mở trước khi phá ấn.
+    if(Math.abs(u-x)<=plans[6][2]+64){
+      if(canWalk(u,sealY,true))assert.ok(Math.abs(u-x)<=145);
+      assert.ok(!canWalk(u,sealY,false));
+      assert.ok(!canWalk(u,sealY-1,false));
+    }else{
+      assert.equal(canWalk(u,sealY-1,false),canWalk(u,sealY-1,true));
+    }
   }
-  for(let v=altar.y+350;v<=plans[6][1];v+=2)assert.ok(canWalk(x,v,true));
+  for(let v=landing(6,'n')[1];v<=plans[6][1];v+=2)assert.ok(canWalk(x,v,true));
   const area=props.filter(p=>Math.abs(p.x-x)<510&&p.y>=y&&p.y<y+405);
   assert.equal(area.filter(p=>p.kind==='lamp').length,2);
   assert.ok(area.every(p=>['lamp','gate'].includes(p.kind)));
@@ -399,6 +546,23 @@ test('Khóa Kiếm Môn chỉ mở giữa hai trụ, bảy kiếm rời theo c�
   assert.ok(release(1499,3)<1);
 });
 
+test('Kiếm Trủng: ổ khóa trên bản đồ nhỏ bám mặt bằng, chân người chơi bám thềm chiếu',async t=>{
+  const {createMap}=await import('../src/maps/kiem-trung/map.js');
+  const map=createMap(),anchors=[];
+  t.after(()=>map.dispose());
+  const g={canvas:{width:800,height:600},translate:(x,y)=>anchors.push([x,y]),
+    save(){},restore(){},beginPath(){},lineTo(){},ellipse(){},closePath(){},stroke(){},fill(){},fillRect(){}};
+  map.drawOverviewOverlay(g,12,18,.1,true);
+  assert.deepEqual(anchors,[[Math.round(12+gates[1].x*.1),Math.round(18+sealY*.1)]]);
+  for(const f of flights.flat()){
+    const hero={x:f.x,y:f.y,stride:1};
+    assert.equal(map.project(f.x,f.y)[1],f.y-heightAt(f.x,f.y));
+    assert.ok(map.stepLift(hero)>0);
+    assert.equal(map.stepLift({...hero,stride:0}),0);
+    assert.equal(map.stepLift({...hero,mounted:true}),0);
+  }
+});
+
 test('Vạn Kiếm Đài có năm cặp kiếm cách chân bậc 30 px và lối nam thoáng',()=>{
   const {props}=landscape(), swords=props.filter(p=>p.kind==='great');
   assert.equal(swords.length,10);
@@ -409,6 +573,7 @@ test('Vạn Kiếm Đài có năm cặp kiếm cách chân bậc 30 px và lối
   assert.ok(canWalk(boss.x,boss.y,true));
   assert.ok(!canWalk(throne.x,throne.y,true));
   for(const p of swords){
+    assert.ok(inArena(p.x,p.y));
     assert.ok(swords.some(q=>q!==p&&q.x+p.x===2*altar.x&&q.y===p.y));
     const [[cx,cy,w,h,cut]]=footprints(p);
     const x=Math.abs(cx-altar.x), y=cy-altar.y;
@@ -421,6 +586,48 @@ test('Vạn Kiếm Đài có năm cặp kiếm cách chân bậc 30 px và lối
       return (x*u+y*v-edge-support)/Math.hypot(u,v);
     });
     assert.ok(Math.abs(Math.max(...gaps)-30)<1,JSON.stringify([x,y,Math.max(...gaps)]));
+  }
+});
+
+test('Đoạn Kiếm Lộ chặn cả sống và mũi kiếm nằm nghiêng, để hở hai vai đường',()=>{
+  const p=landscape().props.find(p=>p.kind==='tip');
+  const {angle,length}=brokenSword;
+  for(let d=0;d<=length;d++){
+    const x=p.x-d*Math.cos(angle),y=p.y-d*Math.sin(angle);
+    assert.ok(!canWalk(x,y),d);
+    assert.ok(canWalk(x,y-28)&&canWalk(x,y+28),d);
+    assert.ok(!covers(p,x,y));
+  }
+  for(const d of [-22,length+22])assert.ok(canWalk(p.x-d*Math.cos(angle),p.y-d*Math.sin(angle)));
+});
+
+test('Vạn Kiếm Đài nối đúng đai khóa trên thân kiếm với vành đồng của pháp trận',()=>{
+  for(const p of stage(landscape().props).filter(p=>p.kind==='great')){
+    const [u,v]=tetherPoint(p,0),[x,y]=tetherPoint(p,1);
+    assert.ok(Math.abs(Math.hypot(u,v+29)-58)<1e-5);
+    assert.ok(covers(p,p.x+u,p.y+v));
+    const r=Math.hypot(p.x+x-altar.x,(p.planY+y-altar.y)*altar.rx/altar.ry);
+    assert.ok(Math.abs(r-434)<1e-5);
+    for(let i=1;i<20;i++){
+      const q=i/20,[,h]=tetherPoint(p,q);
+      assert.ok(h>v*(1-q)+y*q&&h<y*q);
+    }
+  }
+});
+
+test('Kiếm Trủng không chồng chân đế, không che bãi quái hay nhân vật đứng phía trước',()=>{
+  const scenery=stage(landscape().props),units=encounters();
+  const objects=new Set(['grave','tablet','guardian','sentinel','stele','great','hilt','sword','tip']);
+  const feet=landscape().props.flatMap(p=>footprints(p).map(f=>[p,...f]));
+  for(const [p,x,y,w,h] of feet){
+    if(!objects.has(p.kind))continue;
+    for(const [q,u,v,b,a] of feet)if(q!==p)
+      assert.ok(Math.abs(x-u)>=w+b||Math.abs(y-v)>=h+a,[p.kind,q.kind,x,y]);
+  }
+  for(const p of scenery.filter(p=>objects.has(p.kind))){
+    assert.ok(!covers(p,p.x,p.y+8));
+    if(!p.fallen&&p.kind!=='sword'&&p.kind!=='tip')assert.ok(covers(p,p.x,p.y-16),p.kind);
+    for(const unit of units)assert.ok(!covers(p,...project(unit.x,unit.y)),[p.kind,p.x,p.planY,unit.x]);
   }
 });
 
@@ -470,8 +677,8 @@ test('Nghiệm thu: hai đầu mỗi tuyến khớp bậc, nút giao hoặc bế
 
 test('Nghiệm thu: đỉnh Khóa Kiếm Môn cách mép dưới bậc cuối ít nhất 160 px',()=>{
   const gate=landscape().props.find(p=>p.kind==='gate'&&p.sealed);
-  const top=gate.y-frameOf(gate)[1]*gate.size;
-  const bottom=altar.y+(524*Math.cos(Math.PI/12)+45)*altar.ry/altar.rx;
+  const top=project(gate.x,gate.y)[1]-frameOf(gate)[1]*gate.size;
+  const bottom=project(altar.x,altar.y+(524*Math.cos(Math.PI/12)+45)*altar.ry/altar.rx)[1];
   assert.ok(top-bottom>=160);
 });
 

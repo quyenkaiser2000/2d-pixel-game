@@ -175,7 +175,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       } else if (attack && (hunt.phase==='windup' || hunt.phase==='recovery' && hunt.attack.remaining>(hunt.attack.duration??attack.recovery)-(attack.linger??(thunder?300:120)))) {
         const charged=hunt.phase==='windup'?progress(hunt):1;
         ctx.save();
-        const slope=palace || thunder || species.area==='van-moc' || species.area===iceVeinMapId;
+        const slope=palace || thunder || tomb || species.area==='van-moc' || species.area===iceVeinMapId;
         if(slope)ctx.translate(-Math.round(x),-Math.round(y));
         else {
           const [tx,ty]=project(hunt.attack.x,hunt.attack.y);

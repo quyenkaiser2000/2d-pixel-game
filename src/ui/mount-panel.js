@@ -442,8 +442,7 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
     render();
     controls.scrollTop=0;
     tabs.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-    const dialog=panel.closest('dialog');
-    if (dialog && dialog.scrollTop>tabs.offsetTop) tabs.scrollIntoView({block:'start'});
+    if (tabs.getBoundingClientRect().top<panel.getBoundingClientRect().top) tabs.scrollIntoView({block:'start'});
   }
 
   for (const [id,label] of Object.entries(pages)) {

@@ -1,7 +1,7 @@
 import {ellipse} from '../engine/pixels.js';
 
 // Rễ, cửa lạch và Mạc Tầm, dùng chung cho các cảnh riêng và Liên Vụ Đàm.
-// Vẽ bằng scripts/bake-vine-stage.py và scripts/bake-mac-tam.py, thứ tự khung khớp với hai tệp đó.
+// Mạc Tầm dùng ảnh mac-tam.webp, giữ thứ tự khung của bảng động tác gốc.
 export const rootFrames = {bulb:0, standing:3, holding:6, stump:8, gate:9, arch:14};
 export const patrolFrames = {bound:0, standing:2, kneeling:4, walking:6};
 const rootCell = 192, rootFoot = [48, 80];

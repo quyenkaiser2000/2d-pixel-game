@@ -11,7 +11,7 @@ import {drawStoryMark} from '../story-props.js';
 import {drawBrokenSword,drawSunkenStairs} from './story-art.js';
 
 // Cơ duyên cạnh Cổng cổ: hôm nào được rút thì bậc đá xuống động phủ lộ ra khỏi cát.
-const cave={id:'dong-phu',...caveStairs,label:'Xem bậc đá dưới cát'};
+const cave={omen:'cave',id:'dong-phu',...caveStairs,label:'Xem bậc đá dưới cát'};
 
 function drawSprite(ctx,item,placement=item) {
   const {x,y,w,h,flip}=placement;
@@ -273,7 +273,7 @@ export function createMap(ctx,atlases) {
         pixel(ctx,x-9,y+3,gust.size*.61,1,'#f5d39a');
       }
       ctx.globalAlpha=1;
-      if(open) drawStoryMark(ctx,cave,cave.x,cave.y,true);
+      if(open) drawStoryMark(ctx,cave,cave.x,cave.y,Math.hypot(hero.x-cave.x,hero.y-cave.y)<40);
       effects.drawCombatMotes();
       effects.drawPowder();
       drawTrainingDamage(ctx,trainingPosts,reduced);

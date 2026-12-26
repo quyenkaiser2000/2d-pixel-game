@@ -17,12 +17,12 @@ export function createLakeStory(hero, hud) {
   };
   const story = createStoryMarks({hero, hud, zone:zoneAt, idleObjective:'Dạo quanh Liên Vụ Đàm', canInteract:() => hero.hp > 0,
     places() {
-      const {rescued, waiting, storm} = scenery(), nest = rescued ? {x:vineGate.x, y:vineGate.y, label:'Lội vào bãi rễ', act:meet('hunt')}
-        : {x:brokenPost.x, y:brokenPost.y + 13, lift:14, label:'Gọi người bên cọc gãy', act:meet('rescue')};
+      const {rescued, waiting, storm} = scenery(), nest = rescued ? {x:vineGate.x, y:vineGate.y, omen:'roots', lift:49, label:'Lội vào bãi rễ', act:meet('hunt')}
+        : {x:brokenPost.x, y:brokenPost.y + 13, omen:'rescue', lift:36, label:'Gọi người bên cọc gãy', act:meet('rescue')};
       return [
-        ...(waiting ? [{x:patrolSpot.x, y:patrolSpot.y + 10, lift:46, label:'Nói chuyện với Mạc Tầm', act:meet('escort')}] : []),
+        ...(waiting ? [{x:patrolSpot.x, y:patrolSpot.y + 10, omen:'escort', lift:59, label:'Nói chuyện với Mạc Tầm', act:meet('escort')}] : []),
         ...(openToday(player, 'hunt') ? [nest] : []),
-        ...(storm ? [{...stormShoal, label:'Nhìn lên kiếp vân', act:meet('hac-giao')}] : [])
+        ...(storm ? [{...stormShoal, omen:'storm', label:'Nhìn lên kiếp vân', act:meet('hac-giao')}] : [])
       ];
     }
   });

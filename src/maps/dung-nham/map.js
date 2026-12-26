@@ -94,7 +94,7 @@ export function createMap(ctx,{sleepingTurtle}) {
         atmosphere.drawEmbers(ctx,time);
         ctx.restore();
       }
-      for (const mark of story?.markers()??[]) drawStoryMark(ctx,mark,mark.x,mark.y,true);
+      for (const mark of story?.markers()??[]) drawStoryMark(ctx,mark,mark.x,mark.y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<29);
       effects.drawCombatMotes();
       effects.drawPowder();
       ctx.restore();

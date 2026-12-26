@@ -1,23 +1,50 @@
 import {smallSprite} from '../tong-mon/static-sprite.js';
-import {at} from '../../story/craft.js';
-import {course,bronze,schist,line,ink} from '../dong-bang-mach/halls-stone.js';
-import {jewel} from '../tong-mon/seal-stone-art.js';
+import {diamond,outline,wash} from '../tong-mon/inlay-art.js';
 import {pixel, polygon, randomFrom} from '../../engine/pixels.js';
 
 // Động phủ vùi dưới cát, ngay phía bắc chỗ đứng. Hôm nào có cơ duyên thì cát trôi đi, lộ bậc đá; hôm khác chỉ còn gò cát.
 const wide = 46, back = -76, lip = -18;
 
-const lintel=smallSprite(150,90,15,g=>{
-  for(const d of [-1,1])at(g,d*49,0,1,()=>{
-    course(g,11,0,6,schist);
-    course(g,7,6,50,bronze);
-    course(g,10,50,56,schist);
-    jewel(g,0,-32,4,9,'#ffc24b');
-  });
-  course(g,61,54,60,bronze,9);
-  line(g,[[-44,-53],[44,-53]],ink,3);
-  for(let i=-3;i<=3;i++)jewel(g,i*12,-56,4,4,'#ffde85');
-  jewel(g,0,-53,9,11,'#fff2ab');
+const entry=smallSprite(170,112,18,g=>{
+  const rng=randomFrom(1873);
+  function block(x,y,w,h){
+    const cut=1+rng()*2;
+    const face=[[x,y+cut],[x+cut,y],[x+w-1,y],[x+w,y+2],[x+w-1,y+h],[x+1,y+h]];
+    polygon(g,'#613622',face.map(([u,v])=>[u+1,v+2]));
+    polygon(g,rng()<.5?'#b97444':'#c68754',face);
+    polygon(g,'#854526',[face[2],face[3],face[4],[x+w-3,y+h-2]]);
+    outline(g,face.slice(0,3),'#ffda8d',1.3,false);
+    for(let i=0;i<w;i++)pixel(g,x+2+rng()*(w-4),y+2+rng()*(h-4),1+rng(),.7,i%2?'#8c482e89':'#ffe4a575');
+  }
+  wash(g,4,-45,76,49,'#6a351d9c');
+  wash(g,1,lip,69,9,'#76411fc4');
+  polygon(g,'#281922',[[-49,lip],[49,lip],[47,back],[-47,back]]);
+  const treads=['#da9c62','#bf7745','#925337','#733e2b','#532c25','#392123'];
+  for(let i=0;i<6;i++){
+    const y=lip-i*8,w=44-i*3;
+    polygon(g,treads[i],[[-w,y],[w,y],[w-3,y-7],[-w+3,y-7]]);
+    pixel(g,-w+3,y-7,w*2-6,1,i<3?'#ffca82':'#a46136');
+    pixel(g,i%2?-w*.4:w*.5,y-6,1,6,'#4a242488');
+  }
+  for(const d of [-1,1]){
+    g.save();g.scale(d,1);
+    polygon(g,'#663828',[[26,-69],[47,-75],[47,lip],[43,lip]]);
+    for(let i=0;i<4;i++)block(42,-72+14*i,12,13);
+    block(39,-28,18,11);
+    block(39,-76,18,9);
+    for(let i=0;i<3;i++)diamond(g,48,-38-i*10,2,3,'#693628');
+    g.restore();
+  }
+  for(let i=0;i<7;i++)block(-56+i*16,-86,15.6,12);
+  block(-59,-90,118,5);
+  polygon(g,'#613325',[[-10,-89],[10,-89],[6,-71],[0,-67],[-6,-71]]);
+  diamond(g,0,-79,7,9,'#ffcd77');
+  diamond(g,0,-79,5,7,'#275352');
+  diamond(g,0,-79,2,4,'#a8ffec');
+  for(let n=0;n<56;n++){
+    const x=(n%2?1:-1)*(44+rng()*24),y=-12-rng()*66;
+    pixel(g,x,y,1+rng()*3,1,n%3?'#984e2e8f':'#ffe198bc');
+  }
 });
 
 // Đụn cát thấp: mép lượn, sáng ở sườn tây bắc, thoải dần vào nền.
@@ -46,29 +73,12 @@ export function drawSunkenStairs(g, {x, y}, time, still, open) {
     g.restore();
     return;
   }
-  // Khung đá quanh miệng bậc.
-  polygon(g, '#5b3a2a55', [[-wide - 11, lip + 11], [wide + 16, lip + 11], [wide + 16, back - 2], [-wide - 11, back - 2]]);
-  polygon(g, '#7d5236', [[-wide - 9, lip + 6], [wide + 9, lip + 6], [wide + 9, back - 9], [-wide - 9, back - 9]]);
-  polygon(g, '#c4915f', [[-wide - 9, lip], [wide + 9, lip], [wide + 9, back - 11], [-wide - 9, back - 11]]);
-  for (let i = 0; i < 5; i++) {
-    pixel(g, -wide - 9 + i * 22, back - 11, 1, 11, '#8a5b3b');
-    pixel(g, -wide - 9 + i * 22, back - 11, 21, 1, '#ebc18a');
-  }
-  for (let i = 0; i < 3; i++) for (const side of [-wide - 9, wide]) pixel(g, side, back + 12 + i * 16, 9, 1, '#8a5b3b');
-  polygon(g, '#1b1016', [[-wide, lip - 1], [wide, lip - 1], [wide, back], [-wide, back]]);
-  // Bậc càng xuống sâu càng tối.
-  const treads = ['#b98a5c', '#95694a', '#6f4b39', '#4d332d', '#321f22', '#20141a'];
-  treads.forEach((tread, i) => {
-    const top = lip - 9 - i * 8, inset = i * 2.2;
-    pixel(g, -wide + inset, top, (wide - inset) * 2, 7, tread);
-    pixel(g, -wide + inset, top, (wide - inset) * 2, 1, i < 4 ? '#ffe0a740' : '#ffe0a716');
-  });
-  const beat = still ? .7 : .7 + .3 * Math.sin(time * 1.8), glow = g.createRadialGradient(0, back + 12, 2, 0, back + 12, 62);
-  glow.addColorStop(0, `rgba(255,214,128,${.7 * beat})`);
-  glow.addColorStop(1, 'rgba(255,190,90,0)');
-  g.fillStyle = glow;
-  g.fillRect(-62, back - 50, 124, 124);
-  lintel(g,0,lip-3);
+  entry(g,0,0);
+  wash(g,0,-79,20,25,'#ffce735e');
+  g.save();
+  g.globalAlpha=still ? .65 : .65+.16*Math.sin(time*1.8);
+  wash(g,0,back+14,37,19,'#ff931e66');
+  g.restore();
   // Cát còn đọng hai bên miệng bậc, chảy dần xuống.
   drift(g, -wide - 9, lip + 1, 25, 9, 21);
   drift(g, wide + 11, lip - 6, 21, 10, 22);

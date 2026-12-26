@@ -10,9 +10,8 @@ export const riverRocks = [
 ];
 // Mạc Tầm ngồi nghỉ cạnh cọc sau khi được cứu.
 export const patrolSpot = {x:1512, y:1222};
-// Lối lội vào bãi rễ nằm giữa hai vòm rễ.
+// Lối lội vào bãi rễ nằm giữa đám sen.
 export const vineGate = {x:1398, y:1268};
-export const vineArches = [{x:1362, y:1262, kind:0}, {x:1436, y:1270, kind:1}, {x:1402, y:1236, kind:2}];
 // Ổ Thanh Đằng Trùng ở Lạch sen cũ: gốc liễu mục và rễ non quanh đó.
 export const wormNest = {x:1330, y:620};
 export const nestRoots = [{x:1286, y:566, kind:2}, {x:1392, y:572, kind:1}];

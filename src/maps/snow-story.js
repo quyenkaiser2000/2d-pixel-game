@@ -28,7 +28,7 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
   // Hôm nào có cơ duyên thì Lang Vương nằm giữ gốc tùng. Hộp của đội tuần chỉ còn tới lần đầu hạ được nó.
   const story = createStoryMarks({hero, hud, canInteract, camps:world.chapterCamps, workMarks, mainMarks,
     zone:world.snowLocation, idleObjective:'Tuần tra Rừng Tuyết',
-    places:() => openToday(player, 'wolf-king') ? [{...patrolBox, label:'Tới gần Tuyết Lang Vương', act:faceWolf, art:metEncounter(player, 'token') ? undefined : 'patrol-box-0', artX:-4, artY:6, guard:{x:-58, y:16}, lift:4}] : []
+    places:() => openToday(player, 'wolf-king') ? [{...patrolBox, omen:'wolf', label:'Tới gần Tuyết Lang Vương', act:faceWolf, art:metEncounter(player, 'token') ? undefined : 'patrol-box-0', artX:-4, artY:6, guard:{x:-58, y:16}, lift:4}] : []
   });
 
   function defeatCampCreature(campId, spawnId) {

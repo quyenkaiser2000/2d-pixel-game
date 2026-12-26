@@ -8,7 +8,7 @@ import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {blastBlocked, strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
+import {strikeBlocked, strikeReaches, traceWalk} from '../src/engine/walk-collision.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {elementHit} from './five-elements.mjs';
 import {lootSources} from '../src/characters/loot-catalog.js';
@@ -270,15 +270,9 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     deadline=now+attack.windup;
   }
 
-  // Trong bí cảnh luôn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
-  const outOfReach=(from,over)=>distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
-    (over && !trial ? blastBlocked(clear,over,state,radius) : covered(from));
-
-  // area: chiêu phủ kín cả vùng (Kiếm Vực, Ngũ Hành Quy Nguyên). Nơi gọi đã xét quái nằm trong vùng,
-  // nên ngoài đồng cây đá không che được và không giới hạn theo tổ quái.
   function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,area,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        !(area && !trial) && outOfReach(from,over)) return false;
+        !strikeReaches(clear,{from,to:state,radius,range:strikeRange,over,area,home,homeRange:leash+strikeMargin,sealed:trial})) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;

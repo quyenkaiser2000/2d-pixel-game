@@ -2468,10 +2468,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       swordDomainContains(domain,other.state));
   }
 
-  // Trận đứng yên tại chỗ mở, người ra chiêu đi khỏi thì quái ngoài đồng vẫn tính theo tâm trận.
+  // Trận đứng yên tại chỗ mở, người ra chiêu đi khỏi thì quái ngoài đồng và Trấn Uyên vẫn tính theo tâm trận.
   function domainTargets(domain, now) {
     const {player,map}=domain;
-    return worldBossTargets(player,now,domain,sharedPveMaps.has(map) ? player.state : domain,domain,true);
+    return worldBossTargets(player,now,domain,sharedPveMaps.has(map) && map!==tideId ? player.state : domain,domain,true);
   }
 
   function tickSwordDomains(now) {

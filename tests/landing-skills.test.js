@@ -10,9 +10,12 @@ import {strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
 import {sealRuin} from '../src/maps/snow-camp-layout.js';
 import {trialSpawns, trials} from '../src/maps/trials.js';
 import {heavenSwordSkill} from '../src/skills/heaven-sword.js';
-import {elementBurstContains, swordDomainContains, swordDomainSkillId} from '../src/skills/sword-domain.js';
+import {elementBurstContains, swordDomainContains, swordDomainEffect, swordDomainSkillId} from '../src/skills/sword-domain.js';
 import {convergence, fiveElements} from '../src/skills/five-elements.js';
 import {huntCamps} from '../src/maps/regional-hunts.js';
+import {battlefield, tideId} from '../src/maps/tran-uyen/event.js';
+import {calculateHitDamage} from '../src/skills/combat-stats.js';
+import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 
 const map = 'rung-tuyet';
 // Đúng thế đứng bị báo lỗi: người ở phía đông Bãi Phù Tàn, cụm cây nằm giữa người và cả bốn con Phù Ảnh.
@@ -175,4 +178,60 @@ test('Máy chủ: Ngũ Hành Quy Nguyên nổ trúng cả bầy khuất sau cây
   skip(convergence.windupMs);
   assert.ok(await until(() => packed.every(id => { const unit = now().find(entry => entry.id === id); return unit.hp < unit.maxHp; })),
     JSON.stringify(west().map(({id, hp}) => [id, hp])));
+});
+
+// Cạnh Ma Môn phía tây của Trấn Uyên: quái vừa ra cổng đều khuất sau trụ cổng.
+const gate = {x:1430, y:813};
+
+async function gateFight(t, attack) {
+  let offset = 0;
+  const real = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => real() + offset);
+  const opened = real() - 330_000, server = createServer();
+  const service = attachPresence(server, async () => ({accountId:7, name:'kiem', realmId:'truc-co', learnedSkills:[swordDomainSkillId],
+    location:{map:tideId, ...gate}, spiritRoots:{awakened:true, convergenceAwakened:true, rootIds:fiveElements.map(({id}) => id)},
+    stats:{maxHp:9e6, maxQi:90, maxStamina:100, attack, defense:0}}), {},
+  {strictTravel:true, tideSchedule:() => ({open:true, windowStart:opened, closesAt:opened + 3.6e6, nextStart:opened + 7.2e6})});
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}/ws`), packs = [];
+  let self;
+  t.after(() => { ws.close(); service.close(); server.close(); });
+  ws.on('message', raw => {
+    const e = JSON.parse(raw);
+    if (e.t !== 'w' || !e.tide) return;
+    self = e.me;
+    packs.push(new Map(e.tide.mobs.map(mob => Array.isArray(mob) ? {unit:mob[0], x:mob[2], y:mob[3], hp:mob[4], maxHp:mob[5]} : mob).map(mob => [mob.unit, mob])));
+  });
+  await new Promise(resolve => ws.on('open', resolve));
+  const send = message => ws.send(JSON.stringify(message));
+  const until = async (ready, ms = 6000) => { for (const end = real() + ms; real() < end;) { if (ready()) return true; await new Promise(resolve => setTimeout(resolve, 25)); } return false; };
+  send({t:'map', m:tideId, request:1});
+  const hidden = contains => [...packs.at(-1)?.values() ?? []].filter(mob => mob.hp && contains(gate, mob) && strikeBlocked(battlefield.canWalk, gate, mob, 14)).map(({unit}) => unit);
+  return {send, until, hidden, packs, me:() => self, skip:ms => { offset += ms; }};
+}
+
+test('Trấn Uyên: Kiếm Vực trúng mọi quái trong vòng dù khuất sau trụ cổng', async t => {
+  const {send, until, hidden, packs} = await gateFight(t, 40);
+  assert.ok(await until(() => hidden(swordDomainContains).length >= 3), 'quái chưa ra cổng');
+  const inside = hidden(swordDomainContains);
+  send({t:'sdc', m:tideId, c:1});
+  assert.ok(await until(() => inside.every(unit => { const mob = packs.at(-1).get(unit); return mob && mob.hp < mob.maxHp; }), 2500),
+    JSON.stringify(inside.map(unit => [unit, packs.at(-1).get(unit)?.hp])));
+});
+
+test('Trấn Uyên: Ngũ Hành Quy Nguyên nổ trúng mọi quái trong vòng dù khuất sau trụ cổng', async t => {
+  const {send, until, hidden, packs, me, skip} = await gateFight(t, 16);
+  const cooldown = getSkillCatalog('kiem-tu').find(({id}) => id === swordDomainSkillId).cooldown;
+  for (let step = 1; step <= 5; step++) {
+    assert.ok(await until(() => hidden(swordDomainContains).length >= 2), `quái chưa ra cổng ${step}`);
+    if (step > 1) skip(cooldown * 1000);
+    send({t:'sdc', m:tideId, c:step});
+    assert.ok(await until(() => step < 5 ? me().ng === step : me().ngBurst, 3000), `hành ${step} ${me().ng}`);
+  }
+  const from = packs.length, caught = hidden(elementBurstContains);
+  assert.ok(caught.length >= 2);
+  // Trong lúc chờ nổ chỉ có nhịp nhỏ của Kiếm Vực, nên lần mất máu lớn là do Ngũ Hành.
+  const bite = unit => Math.max(0, ...packs.slice(from).map((pack, i) => (packs[from + i - 1].get(unit)?.hp ?? 0) - (pack.get(unit)?.hp ?? 0)));
+  const pulse = calculateHitDamage(swordDomainEffect.pulseMultiplier, 16, 12, {direct:false});
+  assert.ok(await until(() => caught.every(unit => bite(unit) > pulse * 5), 1500), JSON.stringify({pulse, bites:caught.map(bite)}));
 });

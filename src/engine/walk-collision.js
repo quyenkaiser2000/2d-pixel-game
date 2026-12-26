@@ -19,6 +19,16 @@ export function strikeBlocked(canWalk, from, to, radius = 0) {
   return traceWalk(canWalk, from.x, from.y, dx * reach, dy * reach).blocked;
 }
 
+// Chiêu giáng xuống hoặc nổ tại chỗ: chỉ xét vật chặn từ chỗ nổ ra. Rơi trúng ngọn cây, tảng đá thì
+// chính vật đó không che được, tính từ mép của nó.
+export function blastBlocked(canWalk, center, to, radius = 0) {
+  const dx = to.x - center.x, dy = to.y - center.y, distance = Math.hypot(dx, dy);
+  let edge = 0;
+  while (edge < distance - radius && !canWalk(center.x + dx * edge / distance, center.y + dy * edge / distance)) edge += 2.5;
+  if (edge >= distance - radius) return false;
+  return strikeBlocked(canWalk, {x:center.x + dx * edge / distance, y:center.y + dy * edge / distance}, to, radius);
+}
+
 // A network step can include a turn along an obstacle between two updates.
 export function clearAxisTurn(canWalk, previous, dx, dy) {
   for (const xFirst of [true, false]) {

@@ -78,7 +78,7 @@ test('Mỗi Linh căn tu riêng cùng một tốc độ, có bao nhiêu căn cũ
     for (const element of rootIds) {
       assert.equal(selectCultivationElement(player, element), true);
       assert.equal(player.cultivation.progress, 0);
-      assert.equal(practiceCultivation(player, 999, true), true);
+      assert.equal(practiceCultivation(player, 599, true), true);
       assert.ok(player.cultivation.progress < 1, `${element} đầy sớm khi có ${count} căn`);
       assert.equal(practiceCultivation(player, 1, true), true);
       assert.equal(player.cultivation.progress, 1, `${element} chưa đầy khi có ${count} căn`);

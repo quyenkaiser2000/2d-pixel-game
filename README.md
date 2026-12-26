@@ -69,9 +69,20 @@ Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo
 
 Chỉ khi trang bị Pháp Khí, nhân vật mới bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường.
 
-**Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Luyện Khí là lúc mở thêm Linh căn dễ nhất. Lên Trúc Cơ vẫn mở được nhưng tốn hơn, xem [Trúc Cơ và Đạo Cơ](#trúc-cơ-và-đạo-cơ).
+**Vận công** trong Linh Trì đầy một thanh theo kỳ, ngoài hồ chậm hơn 100 lần:
 
-**Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại và luôn hiện bảng báo: vắng mặt bao lâu, được tính bao lâu, tu vi từ bao nhiêu lên bao nhiêu, hôm nay còn bao nhiêu phút. Hết giờ hay không nhận được gì cũng báo kèm lý do. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
+| Kỳ | Luyện Khí, mỗi tầng của một Linh căn | Trúc Cơ, mỗi tầng, mấy hành cũng vậy |
+|---|---|---|
+| Sơ kỳ (tầng 1–3) | 10 phút | 2 giờ |
+| Trung kỳ (tầng 4–6) | 15 phút | 3 giờ |
+| Hậu kỳ (tầng 7–9) | 25 phút | 4 giờ |
+| Đại Viên Mãn lên Giả Đan | | 6 giờ |
+
+**Mỗi ngày được 3 giờ vận công online trong Linh Trì**, đặt lại lúc 0h Việt Nam. Tu vi và dung hợp hành dùng chung quỹ này. Chỉ trừ thời gian thực ngồi, đầy thanh thì thôi trừ. Bảng Tu Vi luôn ghi còn bao nhiêu giờ. Hết giờ thì nhân vật dừng vận công và hiện bảng báo tu vi từ bao nhiêu lên bao nhiêu. Ngoài Linh Trì không giới hạn.
+
+Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Luyện Khí là lúc mở thêm Linh căn dễ nhất. Lên Trúc Cơ vẫn mở được nhưng tốn hơn, xem [Trúc Cơ và Đạo Cơ](#trúc-cơ-và-đạo-cơ).
+
+**Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì, hoặc đang đứng trong nước mà đã dùng hết 3 giờ online. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h, tách với 3 giờ online và cũng dùng được cho dung hợp hành. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại và luôn hiện bảng báo: vắng mặt bao lâu, được tính bao lâu, tu vi từ bao nhiêu lên bao nhiêu, hôm nay còn bao nhiêu phút. Hết giờ hay không nhận được gì cũng báo kèm lý do. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
 
 **Săn quái** cho tài nguyên, không cộng tu vi. Quái vùng biến dị cho gấp đôi số lượng vật phẩm rơi. Bốn cấp Tuyết Lang lần lượt cho ×1, ×2, ×3 và ×5. Với Lang Vương, mỗi người gây từ 10% máu tối đa nhận một phần đầy đủ. Nếu không ai đạt ngưỡng, người đóng góp cao nhất nhận thưởng. Ba cấp thấp vẫn tính theo đòn kết liễu. Giới hạn online của cả chuỗi là 12 lần nhận mỗi giờ.
 
@@ -132,7 +143,7 @@ Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `pyth
 
 ### Trúc Cơ và Đạo Cơ
 
-**Tu vi** quyết định tầng. Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Từ Trúc Cơ, các hành không tu riêng nữa mà chỉ còn một thanh tu vi, mỗi tầng cần 2 giờ vận công trong Linh Trì dù mở mấy hành. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
+**Tu vi** quyết định tầng. Trúc Cơ có 9 tầng, rồi **Đại Viên Mãn** và **Giả Đan**. Từ Trúc Cơ, các hành không tu riêng nữa mà chỉ còn một thanh tu vi, mỗi tầng ở Sơ, Trung, Hậu kỳ cần 2, 3, 4 giờ vận công trong Linh Trì dù mở mấy hành, và 6 giờ để ngưng Giả Đan. Trước tầng 4, tầng 7 và Giả Đan phải thắng **Tâm Ma**, bóng của chính mình trong tháp. Nó có đủ chỉ số và bộ chiêu của bạn nhưng chỉ đánh ra 65%, 60% và 55% sát thương ở ba cửa. Thua không mất gì.
 
 Tiến tầng cần **Ngưng Nguyên Đan** đúng kỳ (Sơ, Trung, Hậu). Ba lần tiến tầng trong mỗi kỳ tốn lần lượt 1, 2 và 3 viên, nên bước qua kỳ mới tốn nhất. Từ Đại Viên Mãn lên Giả Đan cần 1 **Kết Nguyên Đan**. Thất bại vẫn mất đan, lần sau được cộng 5% tỷ lệ.
 

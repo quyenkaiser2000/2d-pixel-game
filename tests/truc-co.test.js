@@ -61,11 +61,11 @@ test('Trúc Cơ có 9 tầng, Đại Viên Mãn rồi Giả Đan, bậc sau luô
   }
 });
 
-test('Mỗi tầng Trúc Cơ cần đúng 2 giờ trong Linh Trì', () => {
-  for (const level of [1, 5, 9, 10]) {
-    const {player} = foundation(level);
-    assert.equal(barSeconds(player), 7200);
-    assert.equal(practiceFull(player), 2);
+test('Trúc Cơ mỗi kỳ một mức giờ, mở mấy hành cũng như nhau', () => {
+  for (const [level, hours] of [[1, 2], [2, 2], [3, 2], [4, 3], [6, 3], [7, 4], [9, 4], [10, 6]]) for (const roots of [['kim'], all]) {
+    const {player} = foundation(level, roots);
+    assert.equal(barSeconds(player), hours * 3600);
+    assert.equal(practiceFull(player), hours);
   }
 });
 
@@ -350,8 +350,8 @@ test('Bảng tu offline luôn có, kể cả hết giờ: nói rõ vắng bao l�
   assert.deepEqual([first.ms, first.away, first.stop], [hour, 5 * hour, 'quota']);
   let view = retreatSummary(player, first, remaining(player, start + 5 * hour));
   assert.equal(view.title, 'Tu offline đã nhận');
-  assert.equal(view.gain, '+50% tu vi');
-  assert.equal(view.change, '22,23% → 72,23%');
+  assert.equal(view.gain, '+33,33% tu vi');
+  assert.equal(view.change, '22,23% → 55,56%');
   assert.deepEqual(view.rows.slice(0, 2), [['Vắng mặt', '5 giờ'], ['Được tính', '1 giờ']]);
   assert.equal(view.today, 'Hôm nay đã dùng hết 60 phút tu offline. Đặt lại lúc 0 giờ.');
   // Lần sau cùng ngày: không còn phút nào nhưng vẫn phải có bảng.
@@ -361,7 +361,7 @@ test('Bảng tu offline luôn có, kể cả hết giờ: nói rõ vắng bao l�
   view = retreatSummary(player, spent, remaining(player, start + 8 * hour));
   assert.equal(view.title, 'Hết giờ tu offline');
   assert.equal(view.gain, '+0% tu vi');
-  assert.equal(view.change, '72,23% → 72,23%');
+  assert.equal(view.change, '55,56% → 55,56%');
   assert.equal(view.today, 'Hôm nay đã dùng hết 60 phút tu offline nên lần này không được tính. Đặt lại lúc 0 giờ.');
   // Còn giờ và về sớm: tính đủ, báo còn bao nhiêu phút.
   const next = start + 24 * hour;

@@ -88,7 +88,7 @@ function journey({boost=false,failOnce=false}={}) {
         stones+=count;
       }
       while(view.progress<1) {
-        const delta=Math.max(1,Math.min(30,Math.ceil((1-view.progress)*1000/(view.stoneTime>0?1.5:1)-1e-8)));
+        const delta=Math.max(1,Math.min(30,Math.ceil((1-view.progress)*view.barSeconds/(view.stoneTime>0?1.5:1)-1e-8)));
         seconds+=delta;
         assert.ok(seconds<15000);
         now+=delta*1000;
@@ -116,7 +116,7 @@ test('Phàm Nhân đến Trúc Cơ qua hái thuốc, nhận thưởng, luyện �
     assert.ok(run.picked>=(options.failOnce?92:84));
     assert.equal(run.wins,options.failOnce?14:12);
     assert.equal(run.failures,options.failOnce?1:0);
-    if (!options.boost) assert.equal(run.seconds,options.failOnce?9500:9000);
+    if (!options.boost) assert.equal(run.seconds,options.failOnce?9750:9000);
     else assert.equal(run.seconds,9000-run.stones*30);
   }
 });

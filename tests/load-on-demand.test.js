@@ -29,9 +29,9 @@ test('Each crane, deer and Côn names the sheets it needs', () => {
   }
 });
 
-test('Võ Quán Khê Trúc still brings the wild deer and crane sheets', () => {
+test('Võ Quán Khê Trúc brings only the wild crane sheet', () => {
   const {assets} = maps.get('khe-truc');
-  assert.equal(assets.sonDeer, mountArtFiles.sonDeer);
+  assert.equal(assets.sonDeer, undefined);
   assert.equal(assets.craneBody, mountArtFiles.craneBody);
 });
 

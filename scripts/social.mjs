@@ -1,6 +1,6 @@
 import {createLobby,lobbyQuery} from './dungeon-lobby.mjs';
 import {fieldAction,createFieldParty} from './field-party.mjs';
-import {rankingSchema,rankingQuery} from './realm-ranking.mjs';
+import {dropOldPetRanks,rankingSchema,rankingQuery} from './realm-ranking.mjs';
 import {randomUUID} from 'node:crypto';
 import {findPlayers,moderator,review,markRead,toolsSchema} from './chat-tools.mjs';
 import {getEquipmentItem,getEnhancementLevel} from '../src/characters/equipment.js';
@@ -34,7 +34,10 @@ export function* socialQuery(id,args) {
   if (op==='lobby') return yield* lobbyQuery(id,args);
   if (op==='field') return yield* fieldAction(id,args);
   if (op==='ranking') return yield* rankingQuery(id,args);
-  if (op==='unranked') return yield query('select c.account_id from @characters c left join @realm_rankings r on c.account_id=r.account_id left join @pet_rankings p on c.account_id=p.account_id where r.account_id is null or p.account_id is null limit 25');
+  if (op==='unranked') {
+    yield* dropOldPetRanks();
+    return yield query('select c.account_id from @characters c left join @realm_rankings r on c.account_id=r.account_id left join @pet_rankings p on c.account_id=p.account_id where r.account_id is null or p.account_id is null limit 25');
+  }
   if (op==='search') return yield* findPlayers(id,args.name);
   if (op==='read') return yield* markRead(id,target,args.key);
   if (['report','review','resolve','unmute'].includes(op)) return yield* review(id,args,now);

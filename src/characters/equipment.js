@@ -1,9 +1,6 @@
 import { cultivationBaseStats } from './spirit-root-stats.js';
 import {activeArtifact,artifactStats,canUseArtifact,createArtifacts} from './artifact-catalog.js';
-import {kunBranch} from './kun.js';
-import {tigerBait,tigerMaterials} from './tiger.js';
-import {craneBait,craneMaterials} from './crane.js';
-import {deerBait,deerMaterials} from './deer.js';
+import {petMaterials} from './pet-eggs.js';
 import {smithSupplies} from './smith-supplies.js';
 import {huntCosmetics} from './hunt-cosmetics.js';
 import {harvestSites} from '../maps/harvest-sites.js';
@@ -55,19 +52,13 @@ for (const source of Object.values(lootSources)) {
 }
 
 export const equipmentMaterials = Object.freeze([
-  ...[...craneMaterials,...deerMaterials,...tigerMaterials,...kunBranch.materials].map(material=>({...material,available:true})),
-  // Retain inventory entries from saves made before bait-free capture.
-  ...[[craneBait,'Hạc'],[deerBait,'Lộc'],[tigerBait,'Hổ']].map(([id,name])=>({
-    id,label:'Mồi Thuần '+name,source:'Đã ngừng sử dụng',available:false
-  })),
+  ...petMaterials.map(material=>({...material,available:true})),
   {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
   {id:'tan-trang-kiem-pho',label:'Tàn Trang Kiếm Phổ',source:'Thông Thiên Tháp · dùng chép Phù Hộ Rèn',available:true},
   {id:'tan-quyen-kiem-vuc',label:'Tàn Quyển Kiếm Vực',source:'Thắng Thú Triều ở Ma Uyên, top 30 · ghép thành bí tịch tại Tàng Vân Các',available:true},
   {id:'tan-quyen-tang-kiem',label:'Tàn Quyển Táng Kiếm',source:'Vạn Kiếm Khôi · Kiếm Trủng, Động phủ dưới cát · Xích Phong Sa Mạc, khi đã Trúc Cơ',available:true},
   {id:'tan-quyen-loi-tran',label:'Tàn Quyển Lôi Trận',source:'Cửu Thiên Lôi Long · Thiên Lôi Cổ Điện, khi đã Trúc Cơ',available:true},
   {id:'tan-quyen-tho-cuong',label:'Tàn Quyển Thổ Cương',source:'Hậu Thổ Thạch Quân · Xích Phong Sa Mạc, khi đã Trúc Cơ',available:true},
-  {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},
-  {id:'linh-vu-so-khai',label:'Linh Vũ Sơ Khai',source:'Cứu Hạc bị thương · Khe Trúc',available:true},
   ...regionalMaterials.map(({id,name,area})=>({id,label:name,source:`${area}${materialSources.has(id)?' · '+materialSources.get(id):''}`,available:materialSources.has(id)})),
   ...huntCosmetics.map(({id,name})=>({id,label:name,source:'Săn quái và thành tích',available:true})),
   // Phù Hộ Rèn đã có mục riêng ở cuối danh sách (kèm tỷ lệ rơi).

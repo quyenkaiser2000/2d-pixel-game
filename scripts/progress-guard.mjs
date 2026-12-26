@@ -227,7 +227,7 @@ function guardSwordBook(base, claim, accountId, notes, swordLocked) {
 }
 
 // Đồ ngoài túi vẫn kiểm theo trạng thái mới (đã cắt), còn cờ và việc chương 1 bắt đầu từ bản đã lưu.
-const serverFlags = new Set(['wolf', 'lesson-craft', ...encounterFlags]);        // chỉ máy chủ ghi (thưởng Tuyết Lang, rèn áo tập, cơ duyên)
+const serverFlags = new Set(['wolf', 'lesson-craft', 'pet-care', ...encounterFlags]);        // chỉ máy chủ ghi (thưởng Tuyết Lang, rèn áo tập, nhiệm vụ linh thú, cơ duyên)
 const legacyFlags = new Set(['stability','pill','first-practice','lesson-target']);
 function replayChapter(base, player, claimed, notes) {
   const saved = restoreChapterOne(base.journeys?.[chapterOneKey]);

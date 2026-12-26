@@ -8,7 +8,7 @@ import {daoBarId} from '../src/characters/dao-co.js';
 import {foundationTier,cultivationTiers,mortalTier} from '../src/characters/cultivation-tiers.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {masteryThresholds,swordPassives} from '../src/skills/sword-study.js';
-import {craneGear,craneSkills,craneJourney,craneXpThresholds} from '../src/characters/crane.js';
+import {craneGear,craneSkills,craneJourney,craneXpThresholds,petEra} from '../src/characters/crane.js';
 import {groundBranches} from '../src/characters/mount-stable.js';
 import {towerFloors,towerCosmetics,restoreTower} from '../src/tower/progress.js';
 import {bagExtraKey} from '../src/characters/player-save.js';
@@ -74,9 +74,9 @@ export function grantTrial(saved,command) {
     const branches=[{journey:craneJourney,gear:craneGear,skills:craneSkills},...groundBranches];
     branches.forEach(({journey,gear,skills},i)=>{
       const id=randomUUID(), slots=[null,null,null,null];
-      slots[i]={id,tier:5,trait:1,xp:craneXpThresholds.at(-1),bond:100,practice:100,healed:true,
-        skills:ids(skills),manuals:ids(skills),gear:fill(ids(gear),4),gearOn:ids(gear),potential:[544,544,544,544]};
-      p.journeys[journey]={activeId:id,slots,selected:i===0?'hac':false};
+      slots[i]={id,tier:5,trait:1,xp:craneXpThresholds.at(-1),bond:100,practice:100,
+        skills:ids(skills),gear:fill(ids(gear),4),gearOn:ids(gear),potential:[544,544,544,544]};
+      p.journeys[journey]={era:petEra,activeId:id,slots,selected:i===0?'hac':false};
     });
   }
   return p;

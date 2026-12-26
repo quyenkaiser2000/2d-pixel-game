@@ -38,7 +38,7 @@ import {advanceRift,pullPlayer,reconcilePull,resolveSwordArt} from './sword-arts
 import {isCrane,isDeer,isTiger,isMounted,craneMounts} from '../src/characters/mounts.js';
 import {deerBranch,deerMountIds} from '../src/characters/deer.js';
 import {craneMap,craneRouteById,craneFlightMs,craneFlightCooldown,craneFlightPosition,craneElite,craneEscortGuard,
-  craneEscortLanding,craneAptitudeFactor,legacyCraneId} from '../src/characters/crane.js';
+  craneEscortLanding,craneAptitudeFactor} from '../src/characters/crane.js';
 import {maps} from '../src/maps/index.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
@@ -209,7 +209,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function safely(part,work) {
     try { return work(); } catch (error) { fault(part,error); }
   }
-  const craneCapture=createCraneCapture({includeDeer:true,includeTiger:true,includeKun:true});
+  const craneCapture=createCraneCapture();
   const healthStore = createPresenceHealth(persistence);
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
@@ -540,7 +540,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, artifact:profile?.artifact, flightLevel:profile?.flightLevel, flightId:profile?.flightId,flightLook:profile?.flightLook, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
-        kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
+        kun:profile?.kun,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,realmAccess:profile?.realmAccess, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, playCheckedAt:profile?.play ? Date.now() : undefined, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], domainRank:profile?.domainRank ?? 3, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns, onArtifactCast,
@@ -573,7 +573,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.mountSlotFree=profile.mountSlotFree;
           actor.deer=profile.deer;
           actor.kun=profile.kun;
-          actor.legacyCon=profile.legacyCon;
           actor.tiger=profile.tiger;
           actor.caveMotion?.resetSequence();
           actor.kunRankingView=actor.kunSentView=undefined;
@@ -679,7 +678,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           const to=bird.talent===1?route.long:route.to;
           if (!kheTrucCanWalk(to.x,to.y)) return;
-          const flight=player.craneFlight={at:now,from:{x:state.x,y:state.y},to,ms:route.ms??craneFlightMs,route:route.id,birdId:bird.id??legacyCraneId,
+          const flight=player.craneFlight={at:now,from:{x:state.x,y:state.y},to,ms:route.ms??craneFlightMs,route:route.id,birdId:bird.id,
             direction:directionFromVector(to.x-state.x,to.y-state.y)};
           player.craneReadyAt=now+(bird.talent===2?9000:craneFlightCooldown)-(bird.trait===2?1500:0);
           player.trail.length=0;
@@ -1193,10 +1192,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const read=Promise.resolve(previous).then(async()=>{
       const actor=[...players.values()].find(player=>player.accountId===accountId && player.crane);
       if (!actor) return;
-      const birdId=actor.crane.id??legacyCraneId;
+      const birdId=actor.crane.id;
       const pending=await persistence.readCranePending(accountId,birdId);
       for (const player of players.values()) {
-        if (player.accountId===accountId && player.crane && (player.crane.id??legacyCraneId)===birdId) player.cranePending=pending;
+        if (player.accountId===accountId && player.crane && player.crane.id===birdId) player.cranePending=pending;
       }
     }).catch(error=>console.error('Không cập nhật được tiến độ Hạc đang chờ',error)).finally(()=>{
       if (craneReads.get(accountId)===read) craneReads.delete(accountId);
@@ -1210,7 +1209,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function saveCraneLanding(player,{route,birdId},now) {
     const bird=player.crane, site=craneRouteById(route);
     if (!persistence?.recordCraneLanding || player.accountId==null || !bird || !site ||
-        (bird.id??legacyCraneId)!==birdId || bird.routes?.includes(route) || site.escort && bird.escort!==site.escort) return;
+        bird.id!==birdId || bird.routes?.includes(route) || site.escort && bird.escort!==site.escort) return;
     const key=player.accountId+':'+birdId+':'+route;
     pendingCraneLandings.set(key,{accountId:player.accountId,route,now,birdId});
     void flushCraneLandings(now);
@@ -1225,7 +1224,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           pendingCraneLandings.delete(key);
           await refreshCranePending(landing.accountId);
           for (const [ws,player] of players) if (player.accountId===landing.accountId && player.map===craneMap &&
-              player.crane && (player.crane.id??legacyCraneId)===landing.birdId) {
+              player.crane?.id===landing.birdId) {
             send(ws,{t:'crane-flight',m:player.map,landed:landing.route,birdId:landing.birdId});
           }
         }
@@ -1443,12 +1442,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (cast.heal) void healthStore.flush(player.health);
   }
 
-  function* worldBossTargets(player,now,cast,from=player.state) {
+  // over: chỗ chiêu giáng xuống hoặc nổ, khi nó không đánh thẳng từ người ra.
+  function* worldBossTargets(player,now,cast,from=player.state,over) {
     for(const {key,encounter} of pveEncounters(player,from)) {
       const target=encounter.target(from);
       if (!target) continue;
-      function hit(multiplier,direct=false,opening=direct) {
-        const strike=()=>encounter.hit(player,multiplier,now,{direct,opening,from});
+      function hit(multiplier,direct=false,opening=direct,center=over) {
+        const strike=()=>encounter.hit(player,multiplier,now,{direct,opening,from,over:center});
         if (cast ? duringElementCast(player,cast,now,strike) : strike()) {
           markCombat(player,now);
           practiceSword(player,cast,key,multiplier,direct);
@@ -1458,7 +1458,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       yield {...target,key,pull:encounter.pull,stun:encounter.stun && (ms=>encounter.stun(now,ms)),
         slow:encounter.slow && ((ms,fraction)=>encounter.slow(now,ms,fraction)),generation:encounter.generation?.(),
-        hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
+        hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening),blast:(multiplier,center)=>hit(multiplier,false,false,center)};
     }
   }
 
@@ -1964,8 +1964,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
 
-  function* areaSkillTargets(player, now, cast) {
-    for(const boss of worldBossTargets(player,now,cast)) {
+  function* areaSkillTargets(player, now, cast, over) {
+    for(const boss of worldBossTargets(player,now,cast,player.state,over)) {
       for(const point of areaSamples(player.state,boss,boss.radius)) yield {...boss,...point};
     }
     if (safeMaps.has(player.map)) return;
@@ -2134,7 +2134,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function* artTargets(player,cast,now,at=now,from=cast.origin) {
-    yield* worldBossTargets(player,now,cast,from);
+    yield* worldBossTargets(player,now,cast,from,cast.marks ? undefined : cast);
     if (safeMaps.has(player.map)) return;
     const wolf=wolfElementTarget(player,player.wolfBattle?.target(),cast,now);
     if (wolf) yield wolf;
@@ -2232,7 +2232,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const cast = player.heavenSword;
     if (!cast) return;
     if (player.health.deadUntil) { player.heavenSword = null; return; }
-    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now,cast),({target,hitWolf,hitDirect},stage) => {
+    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now,cast,cast),({target,hitWolf,hitDirect},stage) => {
       const {damageMultiplier,isShock} = stage;
       if (hitWolf) {
         (isShock ? hitWolf : hitDirect)(damageMultiplier);
@@ -2347,7 +2347,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       ...nearestInArea({x:cast.x,y:cast.y},target,target.radius)}));
     cast.update(tickMs/1000,targets,{
       hit:(_blade,target)=>target.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,target.key)),
-      explode:(_center,caught)=>{ for (const target of caught) target.hitWolf(flyingSwordEffect.explosionMultiplier); }
+      explode:(center,caught)=>{ for (const target of caught) target.blast(flyingSwordEffect.explosionMultiplier,center); }
     });
   }
 
@@ -2477,7 +2477,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
         const pulse = domain.pulsed++;
         if (!alive) continue;
-        for (const boss of worldBossTargets(domain.player,now,domain)) {
+        for (const boss of worldBossTargets(domain.player,now,domain,domain.player.state,domain)) {
           if (!areaSamples(domain,boss,boss.radius).some(point => swordDomainContains(domain,point))) continue;
           if (firstDirectHit(domain,boss.key)) {
             if (!boss.hitDirect(pulseMultiplier)) continue;
@@ -2513,7 +2513,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
-        if (alive) for (const boss of worldBossTargets(domain.player,now,domain)) {
+        if (alive) for (const boss of worldBossTargets(domain.player,now,domain,domain.player.state,domain)) {
           if (swordDomainContains(domain,boss)) boss.hitWolf(explosionMultiplier);
         }
         const wolf=alive && wolfElementTarget(domain.player,domain.player.wolfBattle?.domain(),domain,now);
@@ -2680,7 +2680,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, domainRank, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, flightLevel, flightId, flightLook, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realmAccess, realm, realmId, cultivationPoints:points, earlySkills, domainRank, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, flightLevel, flightId, flightLook, otherCompanion, crane, mountSlotFree, deer, tiger, kun, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -2697,7 +2697,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (flightLevel!==undefined) { player.flightLevel=flightLevel; player.flightId=flightId; player.flightLook=flightLook; }
       if (artifact!==undefined) equipCombatArtifact(player,artifact);
       if (mountSlotFree!==undefined) player.mountSlotFree=mountSlotFree;
-      if (legacyCon!==undefined) player.legacyCon=legacyCon;
       if (kun!==undefined) {
         player.kun=kun;
         if (kunMountIds.includes(player.state?.mt) && player.state.mt!==kunMountIds[(kun?.tier??0)-1]) player.state.mt=undefined;
@@ -3104,7 +3103,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       byMap.get(roomKey(player)).push({id:player.id, x:entry.x, y:entry.y, full:entry, lean, look:JSON.stringify(look)});
     } catch (error) { fault('dáng nhân vật',error,player.name); }
     craneCapture.tick(now);
-    const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
+    const wildCranes=craneCapture.snapshot(craneMap);
     const iceRooms=new Map();
     const iceProgressOf=room=>{ if (!iceRooms.has(room)) iceRooms.set(room,iceTrialProgress(room,now)); return iceRooms.get(room); };
     for (const [ws, player] of players) try {
@@ -3133,7 +3132,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           ...mountView(player,now),
           ...mountCombat.snapshot(player,now),
           hw:player.state?.mt && isCrane(player.state.mt) && player.crane?.ribbon || undefined,
-          wildCranes:player.map===craneMap?wildCranes:player.map===kunBranch.map?fish:undefined,
+          wildCranes:player.map===craneMap?wildCranes:undefined,
           craneCapture:craneCapture.progress(player,now),
           craneSlow:player.cranePveSlowUntil>now || undefined,
           ...player.cranePending,

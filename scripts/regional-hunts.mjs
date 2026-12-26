@@ -8,7 +8,7 @@ import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
+import {blastBlocked, strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {elementHit} from './five-elements.mjs';
 import {lootSources} from '../src/characters/loot-catalog.js';
@@ -89,7 +89,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     for (const angle of [0,.65,-.65,1.2,-1.2]) {
       const next=traceWalk(travel,state.x,state.y,Math.cos(bearing+angle)*step,Math.sin(bearing+angle)*step);
       if (distance(next,state)<step*.45) continue;
-      if (base.id==='phu-anh') {
+      if (base.id==='thanh-dang-trung' || base.id==='phu-anh' || base.id==='tuyet-dinh-tinh-anh' || base.id==='lien-dam-yeu-ngu') {
         const length=distance(next,state);
         state.dx=(next.x-state.x)/length;
         state.dy=(next.y-state.y)/length;
@@ -193,20 +193,11 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     // Quái bí cảnh bị thương nhắm được mọi người đủ gần để đánh nó, không đứng yên chịu đòn.
     const wounded=(trial || field) && state.hp<species.hp;
     const reach=wounded ? leash+strikeMargin : leash;
-    const aggro=wounded ? Math.max(strikeRange,reach) : base.passive && state.hp===species.hp ? 0 : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
-    // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
-    const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
-    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro && !covered(player.state))
+    const aggro=wounded ? Math.max(strikeRange,reach) : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
+    const target=players.filter(player=>distance(player.state,home)<=reach && distance(player.state,state)<=aggro && !covered(player.state))
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
       if (wounded && now-foughtAt<trialGraceMs) { state.phase='idle'; return; }
-      const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
-      if (source && distance(state,home)<leash-8) {
-        state.phase='chase';
-        const dx=state.x-source.state.x,dy=state.y-source.state.y;
-        move({x:state.x+(dx||1),y:state.y+dy},48,dt);
-        return;
-      }
       state.phase='idle';
       if(patrol && state.hp===species.hp){
         const wave=Math.sin(now/1450+index);
@@ -279,9 +270,11 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     deadline=now+attack.windup;
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange || covered(from)) return false;
+        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
+        // Trong bí cảnh vẫn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
+        (over && !trial ? blastBlocked(clear,over,state,radius) : covered(from))) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;

@@ -1,12 +1,12 @@
 import {restoreSpirit} from './linh-thu.js';
 import {craneAptitude,craneAptitudeFactor,craneCustomName,cranePotentialMax,cranePotentialMin,
-  cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount} from './crane.js';
+  cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount,petEra} from './crane.js';
 
 const cap=(value,max)=>Number.isSafeInteger(value)&&value>=0?Math.min(value,max):0;
 const validId=id=>typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
 
 export function groundMountBranch(config) {
-  const {journey,gear:equipment,skills:abilities,trails,attributes,companionTier,sites,mountIds}=config;
+  const {kind,gear:equipment,skills:abilities,attributes,companionTier,mountIds,journey}=config;
 
   function restore(data) {
     const tier=Math.max(1,cap(data.tier,5));
@@ -16,19 +16,18 @@ export function groundMountBranch(config) {
     const skills=abilities.filter(skill=>skill.tier<=tier && Array.isArray(data.skills) && data.skills.includes(skill.id)).map(skill=>skill.id);
     return {id:data.id,trait:[1,2,3].includes(data.trait)?data.trait:1,tier,potential,
       xp:cap(data.xp,craneXpThresholds.at(-1)),name:craneCustomName(data.name),bond:cap(data.bond,100),
-      healed:data.healed===true,trail:trails.map((route,i)=>cap(data.trail?.[i],route.points.length)),
       practice:cap(data.practice,100),talent:tier>=3?cap(data.talent,2):0,
-      spirit:restoreSpirit(data),deployed: data.deployed===true,
+      spirit:restoreSpirit(data,kind),deployed: data.deployed===true,
       attributes:Object.fromEntries(Object.keys(attributes).map(id=>[id,cap(data.attributes?.[id],49)])),
       gear,gearOn:equipment.filter(({id})=>gear[id] && Array.isArray(data.gearOn) && data.gearOn.includes(id)).map(({id})=>id),
       skills,skill:skills.includes(data.skill)?data.skill:''};
   }
 
   function restoreRoster(data,...others) {
-    if (!Array.isArray(data?.slots)) return;
+    if (data?.era!==petEra || !Array.isArray(data.slots)) return;
     const occupied=others.flatMap(roster=>roster?.slots??[]).filter(Boolean);
     const ids=new Set(occupied.map(record=>record.id));
-    const slots=Array.from({length:mountSlotCount-1+Number(journey==='kun'&&data.legacy===true)},(_,index)=>{
+    const slots=Array.from({length:mountSlotCount-1},(_,index)=>{
       const animal=data.slots[index];
       if (others.some(roster=>roster?.slots?.[index]) || !validId(animal?.id) || ids.has(animal.id)) return null;
       ids.add(animal.id);
@@ -38,7 +37,7 @@ export function groundMountBranch(config) {
     const alreadyDeployed=occupied.some(record=>record.deployed);
     const deployed=!alreadyDeployed && slots.find(animal=>animal?.deployed);
     for (const animal of slots) if (animal && animal!==deployed) animal.deployed=false;
-    return {slots,activeId:active?.id??null,selected:Boolean(active && data.selected && !others.some(group=>group?.selected===true))};
+    return {era:petEra,slots,activeId:active?.id??null,selected:Boolean(active && data.selected && !others.some(group=>group?.selected===true))};
   }
 
   function activeRecord(player) {
@@ -82,19 +81,6 @@ export function groundMountBranch(config) {
     return animal ? (animal.trait===1 ? .02 : 0)+(animal.talent===1 ? .02 : 0)+gearLevel(animal,equipment[0].id)*.008+
       animal.attributes.agility*.001+craneAptitudeFactor(animal)*.012 : 0;
   }
-  function trialDone(animal) {
-    return animal.tier===1?animal.healed:animal.tier<5 && trails[animal.tier-2].points.length===animal.trail[animal.tier-2];
-  }
-
-  function visibleSite(site,animal,mounted) {
-    if (!sites.includes(site)) return false;
-    if (!animal) return false;
-    if (site.id===journey+'-cham-soc') return animal.tier===1 && !animal.healed;
-    const trail=config.trailPoint(site.id);
-    return !trail || (animal.tier===trail.tier && (mounted===undefined || animal.deployed) &&
-      trail.points[animal.trail[trail.tier-2]]===site);
-  }
-
-  return Object.freeze({...config,activeRecord,restore,restoreRoster,profile,gearLevel,speedBonus,trialDone,visibleSite,
+  return Object.freeze({...config,activeRecord,restore,restoreRoster,profile,gearLevel,speedBonus,
     feedPlan,huntBonus,canUseSkill,skillTiming});
 }

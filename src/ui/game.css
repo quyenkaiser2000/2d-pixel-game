@@ -836,7 +836,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-crane-art {
   position: absolute;
   inset: 1px 4px 9px;
-  background: var(--crane-hud-icon, url("../../assets/ui/loot/long-hac-rung.png")) center / contain no-repeat;
+  background: var(--crane-hud-icon, url("../../assets/ui/mounts/vu.webp")) center / contain no-repeat;
 }
 #crane-support-label {
   position: absolute;

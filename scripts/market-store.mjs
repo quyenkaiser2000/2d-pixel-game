@@ -82,8 +82,18 @@ export function* dailyQuota(id,level,now) {
   }
   return quota;
 }
-function* view(id,player,locks,now) {
+// Món đã bỏ khỏi game thì gỡ khỏi sạp, tiền đã bán được vẫn giữ cho người bán.
+function* liveLots(id,now) {
   const lots=yield q('select * from @market_lots where seller=? or (expires>? and remaining>0) order by expires desc,id',id,now);
+  const gone=lots.filter(r=>r.remaining>0 && !marketItem(r.item));
+  for (const r of gone) {
+    yield q('update @market_lots set remaining=0 where id=?',r.id);
+    yield q('delete from @market_lots where id=? and payout=0',r.id);
+  }
+  return lots.filter(r=>!gone.includes(r));
+}
+function* view(id,player,locks,now) {
+  const lots=yield* liveLots(id,now);
   const mine=lots.filter(r=>Number(r.seller)===id);
   const history=yield q('select * from @market_log where (actor=? or peer=?) and at_ms>=? order by at_ms desc,id',id,id,now-30*day);
   const bought=new Map();
@@ -204,6 +214,7 @@ export function* market(id,saved,command,now) {
     if ((row.item.startsWith('alchemy:')||row.item.startsWith('pill:')) && !player.cultivation.initiation.learned)
       return fail('Cần học tu luyện trước khi nhận vật phẩm Đan Phòng.');
     const item=marketItem(row.item);
+    if (!item) return fail('Món này không còn trong game.');
     if (item.pill) {
       const [recent]=yield q(`select coalesce(sum(amount),0) as units from @market_log
         where actor=? and peer=? and action='buy' and item like 'pill:%' and at_ms>?`,id,seller,now-day);

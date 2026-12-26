@@ -73,7 +73,7 @@ Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo
 | LK8 | Tinh luyện và cộng hưởng thiên phú |
 | LK9 | Luyện Trúc Cơ Đan |
 | Viên Mãn | Mọi căn đều đầy tu vi tầng 9, có thể đột phá tại Linh Trì |
-| Trúc Cơ 1 | Uy áp đẩy lùi quái thường |
+| Trúc Cơ 1 | Đạo Cơ, Đạo Văn và nâng bậc Linh căn |
 
 Chỉ khi trang bị Pháp Khí, nhân vật mới bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường.
 
@@ -137,7 +137,7 @@ Viên đan có bốn phẩm chất: Hạ, Trung, Thượng, Cực phẩm. Viên 
 
 Mọi đan và nguyên liệu cũ được giữ nguyên, viên cũ tính là Hạ phẩm. Số viên theo phẩm chất lưu trong `alchemy.graded`, kinh nghiệm và thành thạo trong `alchemy.master`, để sau này sàn giao dịch chuyển đan giữa người chơi mà vẫn giữ phẩm chất.
 
-Kiếm phổ phân nhóm theo điều kiện học. LK4, LK7, Viên Mãn và Trúc Cơ có hiệu ứng riêng. Uy áp Trúc Cơ giảm 8% sát thương từ đối thủ thấp cảnh giới hơn và khiến quái vùng thường còn đầy máu ở gần tránh xa. Khi trở lại sau khi tu offline, báo cáo hiển thị căn đã tu, phần trăm tăng và thời gian còn lại trong ngày.
+Kiếm phổ phân nhóm theo điều kiện học. LK4, LK7, Viên Mãn và Trúc Cơ có hiệu ứng riêng. Uy áp Trúc Cơ giảm 8% sát thương từ đối thủ thấp cảnh giới hơn. Khi trở lại sau khi tu offline, báo cáo hiển thị căn đã tu, phần trăm tăng và thời gian còn lại trong ngày.
 
 Mô phỏng từ LK1 đến Trúc Cơ 1 tại Linh Trì, giữ nguyên số căn, không tăng tốc, thành công lần đầu. Thời lượng chỉ tính vận công, chưa cộng thời gian kiếm nguyên liệu.
 

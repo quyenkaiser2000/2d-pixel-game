@@ -17,7 +17,7 @@ const sinkSeconds = .8, holdSeconds = .3;
    ground: vẽ thêm trên nền trước dấu báo, trả về true thì đòn đó tự vẽ dấu của mình. fall: vật đang rơi tới lúc đòn còn vận.
    rest: khung hình trước khi vào trận. hint: lời báo khi đại yêu chưa ra đòn. badge: chữ trên thanh thế.
    lead: đưa khung hình lên cao thêm, là số hoặc hàm (state, hero, chiều cao khung, still), tall: chỗ hiện số sát thương, size: vòng mục tiêu dưới chân. */
-export function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, water, weather, dry, ground, fall, rest, hint, badge, lead, tall = 118, size = 56}) {
+export function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, water, weather, dry, ground, fall, rest, drawBody, hint, badge, lead, tall = 118, size = 56}) {
   let banner = '', until = 0, hiddenAt, wasHidden = false, shownAt = -9;
   const fallen = [];
   function tide(state) {
@@ -38,7 +38,7 @@ export function createLordView(g, {art}, {bounds, court, props, moves, burst, de
       court(state, time, still);
       if (!finished) drawThreats(g, lanes(ground ? state.attacks.filter(a => !ground(a, state, time, still)) : state.attacks), still);
     },
-    items(state, time, still, {ending, intro}) {
+    items(state, time, still, {ending, intro, hero}) {
       const list = props(state, time, still), sunk = tide(state);
       while (fallen.length && state.elapsed - fallen[0].at > .7) fallen.shift();
       for (const body of fallen) list.push({y:body.y, draw:() => drawLord(g, art, {...body, kind:body.kind, facing:1}, time, still, {frame:0, alpha:1 - (state.elapsed - body.at) / .7, sink:Math.min(.95, (state.elapsed - body.at) * 1.3)})});
@@ -50,7 +50,8 @@ export function createLordView(g, {art}, {bounds, court, props, moves, burst, de
             if (sunk >= 1) return;
             if (sunk > 0) spray(g, enemy.x, enemy.y, time, still, 18, 70);
             const struck = state.attacks.find(a => a.owner === enemy.id && a.resolved && a.age - a.windup - (a.travel ?? 0) < holdSeconds)?.skill;
-            drawLord(g, art, {...enemy, struck}, time, still, {sink:sunk, frame:rest?.(intro, state)});
+            if (drawBody) drawBody({...enemy, struck}, hero, state.attacks, time, still, rest?.(intro, state));
+            else drawLord(g, art, {...enemy, struck}, time, still, {sink:sunk, frame:rest?.(intro, state)});
           } else {
             drawLord(g, art, enemy, time, still);
             if (water) spray(g, enemy.x, enemy.y, time, still, 4, 16);

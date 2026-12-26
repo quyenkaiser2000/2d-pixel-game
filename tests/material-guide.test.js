@@ -33,10 +33,12 @@ test('Nguồn có đích dẫn đường riêng cho săn ngoài bản đồ và 
   assert.equal(describeItem('alchemy:tru-dam').routes[0].key,'han-son-tru');
 });
 
-test('Nguồn thức ăn linh thú có đúng bốn bãi, nguyên liệu riêng chỉ dẫn tới bãi tương ứng',()=>{
+test('Thức ăn linh thú gom ở Bãi Lau, Thú Linh Thạch chỉ dẫn tới năm bí cảnh',()=>{
   assert.deepEqual(describeItem('thuc-an-linh-thu').routes.filter(r=>r.site).map(r=>r.site),
-    ['hac-bai-lau','loc-hai-thao','ho-hai-thao','kun-hai-thao']);
-  assert.equal(describeItem('long-hac-rung').routes[0].site,'hac-bai-lau');
+    ['hac-bai-lau']);
+  assert.deepEqual(describeItem('thu-linh-thach').routes.map(r=>r.key).sort(),['ice-boss','kiem-trung','thien-loi','van-moc','xich-diem']);
+  assert.match(describeItem('trung-loc').routes[0].label,/· 5%/);
+  assert.match(describeItem('trung-ho').sources[0],/2,5%/);
 });
 
 test('Mậu Thổ Tinh ghi đúng một tỷ lệ của boss Sa Mạc và có ảnh nguồn',t=>{

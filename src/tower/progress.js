@@ -48,7 +48,7 @@ const names={
   'linh-thach':'Linh Thạch','linh-thiet':'Linh Thiết','truc-bi':'Trúc Bì',
   'thuc-an-linh-thu':'Thức Ăn Linh Thú','hoi-xuan-tan':'Hồi Xuân Tán','on-mach-dan':'Ôn Mạch Đan',
   'tan-trang-kiem-pho':'Tàn Trang Kiếm Phổ',points:'Điểm Thông Thiên',
-  'alchemy:core':'Yêu Đan Tuyết Lang','cuc-linh-tuy':'Cực Linh Tủy','hac-bi-kip-vu-ho':'Bí kíp Vũ Hộ',
+  'alchemy:core':'Yêu Đan Tuyết Lang','cuc-linh-tuy':'Cực Linh Tủy',
   ...Object.fromEntries(towerCosmetics.map(({id,name})=>[id,name]))
 };
 const gift=(id,amount=1)=>({id,name:names[id],amount});
@@ -70,7 +70,7 @@ export const towerMilestones=[
 const goods=(id,amount,cost,limit)=>({...gift(id,amount),cost,limit});
 export const towerShop=[
   goods('alchemy:core',1,20,3), goods('cuc-linh-tuy',1,65,1), goods('linh-thiet',3,18,5),
-  goods('thuc-an-linh-thu',2,15,5), goods('hac-bi-kip-vu-ho',1,85,1),
+  goods('thuc-an-linh-thu',2,15,5),
   {...goods('truc-diep',1,140,1),slot:'look'}, {...goods('moc-anh',1,160,1),slot:'effect'}
 ];
 
@@ -156,7 +156,7 @@ function mountLabel(player) {
     if(active && (stable.selected===true || stable.selected==='hac')) fallback=label(active);
     else if(active) fallback??=label(active);
   }
-  return fallback || (player.journeys?.kun?.legacy?'Côn Bắc Minh':'Chưa có');
+  return fallback || 'Chưa có';
 }
 
 export function towerProfile(player) {

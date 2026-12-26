@@ -4,7 +4,7 @@ import {pveSwordOffense,swordOffense} from '../scripts/sword-dao.mjs';
 import {createPetBattle,petAttackRate} from '../src/characters/pet-battle.js';
 import {restoreSpirit,petStats} from '../src/characters/linh-thu.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {petEra} from '../src/characters/crane.js';
 
 function fixture(kind){
   const animal={id:'cat',level:20,tier:5,deployed:true,attributes:{},spirit:restoreSpirit({})};
@@ -42,13 +42,6 @@ test('Linh thú · mất máu, thu hồi, nối lại, dùng đan và chờ 60 g
   battle.absorb(reconnected,8000,5000);
   assert.equal(battle.view(reconnected,64000).hp,0);
   assert.equal(battle.view(reconnected,65000).hp,petStats(animal,'deer').hp);
-});
-test('Linh thú · chuyển Côn cũ chỉ một lần, không chiếm bốn ô thuần hóa',()=>{
-  const {player}=restorePlayer({tier:'truc-co-1',journeys:{kun:{legacy:true,slots:[]}}});
-  assert.equal(mountStableSlots(player)[4].tier,5);
-  assert.deepEqual(mountStableSlots(restorePlayer(snapshotPlayer(player)).player),mountStableSlots(player));
-  const legacy=restoreSpirit({gear:{vu:2,yen:3},gearOn:['vu']});
-  assert.deepEqual(legacy.gear.map(g=>[g.rank,g.on]),[[3,false],[2,true],[0,false],[0,false]]);
 });
 test('Linh thú · Hạc tăng tốc, Côn tạo khiên, không tấn công lúc thiền',()=>{
   const crane=fixture('crane');
@@ -111,7 +104,7 @@ test('Linh thú · chỉ tính con xuất chiến kể cả khi xem con khác c�
   const {publicProfile}=await import('../scripts/accounts.mjs');
   const birds=[{id:'21bc30de-48d4-414c-99e2-100000000003',trait:1,tier:1,xp:0},
     {id:'21bc30de-48d4-414c-99e2-100000000004',trait:1,tier:4,xp:2000}];
-  const {player}=restorePlayer({tier:'truc-co-1',journeys:{hac:{slots:birds,activeId:birds[1].id}}});
+  const {player}=restorePlayer({tier:'truc-co-1',journeys:{hac:{era:petEra,slots:birds,activeId:birds[1].id}}});
   const [first,second]=player.journeys.hac.slots;
   const base=totalCombatPower(player);
   const power=a=>petStats(craneProfile(player,a),'crane').power;

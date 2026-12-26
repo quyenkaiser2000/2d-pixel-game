@@ -1,5 +1,4 @@
 import {arrivals} from '../npcs/people.js';
-import {groundBranches} from '../characters/mount-stable.js';
 import {craneFlockGuide} from '../characters/crane.js';
 import {huntCamps} from './regional-hunts.js';
 import {arrivalCourt} from './snow-expansion.js';
@@ -51,7 +50,6 @@ export function mapMarkers(id,world) {
   }
   if(id==='vong-trieu') add(tideExchange,'site',{left:false,dy:-20});
   if(id==='khe-truc') add(craneFlockGuide);
-  for(const branch of groundBranches) if(branch.map===id) add(branch.flockGuide);
   if(id==='tieu-vu') add({...spring,name:'Tâm Linh Trì'});
   if(id==='lien-vu') {
     add({x:pavilionAnchor[0],y:pavilionAnchor[1],name:'Bãi Vọng Liên'});

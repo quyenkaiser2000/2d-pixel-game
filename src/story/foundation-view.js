@@ -4,6 +4,7 @@ import {createLordView} from './lord-view.js';
 import {area as caveArea, drawCaveCourt, drawCaveLight} from './cave-court.js';
 import {caveMoves, caveSeat} from './cave-stage.js';
 import {area as magmaArea, columns, drawColumn, drawEmbers, drawMagmaCourt} from './magma-court.js';
+import {createMagmaBody} from './magma-art.js';
 import {magmaMoves} from './magma-stage.js';
 import {area as stormArea, drawStormCourt, drawStormSky, lightning} from './storm-court.js';
 import {stormMoves} from './storm-stage.js';
@@ -135,13 +136,14 @@ export function createCaveView(g, assets) {
 
 export function createMagmaView(g, assets) {
   const {art} = assets;
+  const body = createMagmaBody(g, art);
   let heat = 0;
   const flame = (x, y, w, h, beat) => {
     polygon(g, '#e4491580', [[x - w, y], [x - w * .7, y - h * .6], [x + beat, y - h], [x + w * .7, y - h * .5], [x + w, y]]);
     polygon(g, '#ffb23ccc', [[x - w * .6, y], [x - w * .3, y - h * .5], [x + beat * .6, y - h * .74], [x + w * .5, y - h * .4], [x + w * .6, y]]);
     polygon(g, '#fff2b4', [[x - w * .25, y], [x + beat * .3, y - h * .4], [x + w * .25, y]]);
   };
-  return createLordView(g, assets, {bounds:magmaArea, moves:magmaMoves,
+  return createLordView(g, assets, {bounds:magmaArea, moves:magmaMoves, drawBody:body,
     lead:(_,hero,height) => Math.max(-height*.26,Math.min(height*.33,(hero.y-275)*.88)), dry:() => true, tall:104, size:74, badge:['Mai cứng', '#d8c4ba'],
     rest:intro => intro > .3 ? 13 : undefined,
     court(state, time, still) {
@@ -185,8 +187,8 @@ export function createMagmaView(g, assets) {
       g.restore();
     },
     weather:(time, still) => drawEmbers(g, time, still, heat),
-    burst({shape, x, y, tx, ty, radius, inner}, t, still) {
-      if (shape === 'rush') return;
+    burst({shape, skill, x, y, tx, ty, radius, inner}, t, still) {
+      if (shape === 'rush' || skill === 'bite') return;
       g.save();
       g.globalAlpha = 1 - t;
       if (shape === 'jet') {
@@ -217,7 +219,7 @@ export function createMagmaView(g, assets) {
     },
     // Hỏa Quy lật lại được thì thôi đánh, nằm xuống ngủ tiếp.
     defeat(enemy, age, time, still) {
-      drawLord(g, art, {...enemy, hurt:0}, time, still, {frame:age < 1.1 ? 12 : 13});
+      body({...enemy, hurt:0}, null, [], time, still, age < 1.1 ? 12 : 13);
       if (age < 1.6 || still) return;
       g.save();
       g.fillStyle = '#ffe3b8';

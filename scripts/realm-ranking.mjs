@@ -1,5 +1,5 @@
 import {groundBranches} from '../src/characters/mount-stable.js';
-import {craneProfile,craneJourney} from '../src/characters/crane.js';
+import {craneProfile,craneJourney,petEra} from '../src/characters/crane.js';
 import {petStats} from '../src/characters/linh-thu.js';
 import {totalCombatPower} from '../src/characters/character-power.js';
 import {cultivationTiers,mortalTier} from '../src/characters/cultivation-tiers.js';
@@ -37,6 +37,14 @@ export function* saveRank(id,player,initial=false) {
   const conflict=initial?'nothing':'update set power=excluded.power,stage=excluded.stage where realm_rankings.power<>excluded.power or realm_rankings.stage<>excluded.stage';
   yield q('insert into @realm_rankings(account_id,power,stage) values(?,?,?) on conflict(account_id) do '+conflict,
     id,total,stage);
+}
+
+// Hạng tính từ linh thú trước đợt làm lại thì bỏ để tính lại, kể cả người chưa vào game từ hôm đó.
+export function* dropOldPetRanks() {
+  const stale=`select p.account_id from @pet_rankings p where p.power>0 and not exists
+    (select 1 from @quest_progress q where q.account_id=p.account_id and q.objective like '%"era":${petEra}%')`;
+  yield q(`delete from @realm_rankings where account_id in (${stale})`);
+  yield q(`delete from @pet_rankings where account_id in (${stale})`);
 }
 
 export function* rankingQuery(id,{order,initial}) {

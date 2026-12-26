@@ -20,18 +20,21 @@ test('Pháp khí bay qua sông, tán cây và ốc đảo, giữ biên giới',(
   assert.ok(Array.from({length:200},(_,i)=>oasis.y-i).some(y=>!desert(oasis.x,y) && desert(oasis.x,y,true)));
 });
 
-test('Uy áp đẩy quái thường chưa bị thương, quái bị đánh vẫn phản công',()=>{
+test('Quái thường đánh người Trúc Cơ y như đánh người Luyện Khí, không bỏ chạy',()=>{
   const area='rung-tuyet';
   const [x,y]=chapterCamps['han-nha-thu'].spawns[0];
-  const hunt=createRegionalHunts(new Map([[area,()=>true]]),{notify(){},hitPlayer(){}})
-    .nearby(area,{x,y}).find(mob=>mob.key==='han-nha-thu:1');
-  const p={realmId:'truc-co',state:{x:x+13,y},stats:{attack:4},accountId:1,health:{hp:100}};
-  const at=Date.now();
-  hunt.tick([p],at,.1);
-  assert.ok(hunt.snapshot(at).x<x);
-  assert.ok(hunt.hit(p,.5,at+1));
-  hunt.tick([p],at+2,.1);
-  assert.equal(hunt.snapshot(at+2).phase,'windup');
+  for (const realmId of ['luyen-khi','truc-co']) {
+    let bites=0;
+    const hunts=createRegionalHunts(new Map([[area,()=>true]]),{notify(){},hitPlayer(){bites++;return true;}});
+    const hunt=hunts.nearby(area,{x,y}).find(mob=>mob.key==='han-nha-thu:1');
+    const p={realmId,state:{x:x+13,y},stats:{attack:4},accountId:1,health:{hp:100}};
+    const at=Date.now();
+    hunt.tick([p],at,.1);
+    assert.equal(hunt.snapshot(at).phase,'windup',realmId);
+    assert.equal(hunt.snapshot(at).x,x);
+    for(let i=1;i<60;i++)hunt.tick([p],at+i*100,.1);
+    assert.ok(bites>1,realmId);
+  }
 });
 
 test('Auto chỉ chọn trong bãi, bỏ người chơi và tôn trọng ưu tiên',()=>{

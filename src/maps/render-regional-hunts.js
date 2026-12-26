@@ -10,7 +10,10 @@ import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
+import {drawCaterpillar} from '../npcs/thanh-dang.js';
 import {drawPhuAnh} from '../npcs/phu-anh.js';
+import {drawBeetle} from '../npcs/tuyet-dinh.js';
+import {drawLakeFish} from '../npcs/lien-dam.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
@@ -112,7 +115,10 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if (!species || !hunt.hp && !(hunt.downAge<fall)) continue;
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite && !species.own || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
+      const caterpillar=species.id==='thanh-dang-trung';
       const ghost=species.id==='phu-anh';
+      const beetle=species.id==='tuyet-dinh-tinh-anh';
+      const fish=species.id==='lien-dam-yeu-ngu';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
       const palace=species.area==='xich-diem';
       const thunder=species.area==='thien-loi';
@@ -129,7 +135,10 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=ghost?new URL('../../assets/npcs/regional-hunts/phu-anh-8.webp',import.meta.url).href:
+        image.src=caterpillar?new URL('../../assets/npcs/regional-hunts/thanh-dang-8.webp',import.meta.url).href:
+          ghost?new URL('../../assets/npcs/regional-hunts/phu-anh-8.webp',import.meta.url).href:
+          beetle?new URL('../../assets/npcs/regional-hunts/tuyet-dinh-8.webp',import.meta.url).href:
+          fish?new URL('../../assets/npcs/regional-hunts/lien-dam-8.webp',import.meta.url).href:
           tomb && !boss?new URL('../../assets/maps/kiem-trung/yeu-thu.webp?v=3dea4b8',import.meta.url).href:
           atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
           boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
@@ -154,10 +163,10 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
       if (!hunt.hp) ctx.globalAlpha=fall===540?Math.max(0,1-hunt.downAge/540):Math.min(1,(fall-hunt.downAge)/500);
-      const swim=hunt.swimming;
+      const swim=fish || hunt.swimming;
       const dip=swim?Math.round(size*.39+Math.sin(now/310+hunt.x)*1.3):0;
       if(boss)bossShadow(ctx,size*(dragon?.42:.38),hunt.lift);
-      else {
+      else if(!fish) {
         ctx.fillStyle=swim?'#082c3b9a':'#12232a70';
         ctx.beginPath();
         ctx.ellipse(0,1,size*.33,5,0,0,Math.PI*2);
@@ -217,7 +226,10 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         if(tomb)guardAura(ctx,species,size,hunt,reduced?0:now/1000);
         const body=()=>{
           ctx.imageSmoothingEnabled=false;
+          if(caterpillar) return drawCaterpillar(ctx,image,hunt,now,attack,reduced,size);
           if(ghost) return drawPhuAnh(ctx,image,hunt,now,attack,reduced,size);
+          if(beetle) return drawBeetle(ctx,image,hunt,now,attack,reduced,size);
+          if(fish) return drawLakeFish(ctx,image,hunt,now,attack,reduced,size);
           if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
           const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
           if(dragon){
@@ -333,7 +345,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         ctx.strokeText(species.name,0,top-4);
         ctx.fillStyle=color;
         ctx.fillText(species.name,0,top-4);
-        if (attack && !ghost && hunt.phase==='windup') {
+        if (attack && !caterpillar && !ghost && !beetle && !fish && hunt.phase==='windup') {
           ctx.strokeText(attack.name,0,top-17);
           ctx.fillText(attack.name,0,top-17);
         }

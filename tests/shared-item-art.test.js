@@ -22,10 +22,3 @@ test('Hunt frames, jade fins and forge hammer keep their animation canvas', () =
     checkCanvas('loot/' + id, 160);
   }
 });
-
-test('Crane materials use the same art as the mount panel', () => {
-  for (const [id, path] of [
-    ['hac-vuot-gio', 'mounts/vu.webp'], ['hac-tien-vu', 'mounts/vu.webp'],
-    ['hac-van-thach', 'loot/trieu-ngoc.png'], ['hac-bi-kip-dan-phong', 'mounts/bi-kip.webp']
-  ]) assert.ok(new URL(materialIconUrl(id)).pathname.endsWith('/' + path), id);
-});

@@ -12,13 +12,13 @@ const art = name => new URL('../../assets/ui/dungeons/'+name+'.webp'+trialArtVer
 // Bảng thưởng của từng bí cảnh. Phần thưởng cộng thêm nhân tỷ lệ theo độ khó.
 const dungeonSource=id=>id===iceVeinMapId ? 'ice-boss' : id;
 const scaledSources=new Set(['ice-boss',...trials.map(({id})=>id)]);
-export const modeOdds=(source,odds)=>scaledSources.has(source) ? difficultyModes.map(({rare})=>odds*rare) : [odds];
+export const modeOdds=(source,odds,flat=false)=>scaledSources.has(source) && !flat ? difficultyModes.map(({rare})=>odds*rare) : [odds];
 // Đồ rơi của một bí cảnh ở một độ khó. Không có odds là luôn nhận được, foundation là chỉ rơi khi đã Trúc Cơ.
 export function dungeonDrops(id,mode=0) {
   const key=dungeonSource(id), source=lootSources[key];
   return [
     ...foundationDrops(source).map(({gift,odds})=>({...gift,odds:atMode(odds,mode),foundation:true})),
-    ...source.bonus.map(({gift,odds})=>({...gift,odds:modeOdds(key,odds)[mode]})),
+    ...source.bonus.map(({gift,odds,flat})=>({...gift,odds:modeOdds(key,odds,flat).at(flat?0:mode)})),
     ...source.guaranteed
   ];
 }

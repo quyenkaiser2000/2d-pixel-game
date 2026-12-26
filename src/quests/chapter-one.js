@@ -8,12 +8,23 @@ import { alchemyMaterials, brewOdds, pillCount } from '../characters/alchemy.js'
 import { canPracticeBar, cultivationRootProgress, practiceAdvancePlan } from '../characters/intro-cultivation.js';
 import { getSpiritRoot } from '../characters/spirit-roots.js';
 import { encounterFlags } from './encounter-flags.js';
+import { mountStableSlots } from '../characters/mount-stable.js';
+import { petStone } from '../characters/pet-eggs.js';
 
 export const chapterOneKey = 'chuong-1';
 const sect = 'tong-mon';
 const forest = 'rung-tuyet';
+const bamboo = 'khe-truc';
+// Nhiệm vụ bắt Hạc: hạ ba Trúc Nha Thử lấy thức ăn, bắt một con, cho ăn rồi cho ra trận.
+export const petFoodCamp = 'truc-nha-thu';
+const petFoodTarget = 3;
+export const petQuestGifts = Object.freeze([
+  Object.freeze({id:'thuc-an-linh-thu', name:'Thức Ăn Linh Thú', count:5}), Object.freeze({id:petStone, name:'Thú Linh Thạch', count:2})]);
+const petFoodFlags = Array.from({length:petFoodTarget}, (_, i) => `camp/${petFoodCamp}/${i + 1}`);
+const petFoodKills = player => petFoodFlags.filter(flag => chapterState(player).flags.includes(flag)).length;
+const petQuestDone = player => chapterState(player).flags.includes('pet-care');
 const rewards = {drill:2, bridge:5, wolf:8, ice:6, compare:6, camp:7, report:9, breath:8, tablet:10, stability:0, pill:0,
-  'guide-skills':3, 'guide-collection':2, 'guide-hunts':3, 'guide-enhance':3, 'guide-tower':3, 'guide-mounts':3, 'guide-dungeons':4, 'guide-world-boss':4};
+  'guide-skills':3, 'guide-collection':2, 'guide-hunts':3, 'guide-enhance':3, 'guide-tower':3, 'guide-mounts':3, 'pet-master':4, 'pet-care':0, 'guide-dungeons':4, 'guide-world-boss':4};
 // Hồ sơ bắt đầu nhập môn từ bản có hướng dẫn mở dần tính năng. Hồ sơ cũ không có cờ này nên giữ mọi tính năng đang mở.
 export const guidedStartFlag = 'guided-start';
 const jobs = {
@@ -61,7 +72,7 @@ const campIds = Object.keys(camps);
 const spawnsOf = id => camps[id].spawns ?? ['1', '2', '3'];
 const campFlag = (id, spawn) => `camp/${id}/${spawn}`;
 const campByEvent = new Map(campIds.map(id => [camps[id].event, id]));
-const validFlags = [...Object.keys(rewards), ...encounterFlags, guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => spawnsOf(id).map(spawn => campFlag(id, spawn)))];
+const validFlags = [...Object.keys(rewards), ...encounterFlags, guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => spawnsOf(id).map(spawn => campFlag(id, spawn))), ...petFoodFlags];
 const validWork = Object.entries(jobs).flatMap(([id, {min}]) =>
   [1, 2, 3].filter(level => level >= min).map(level => `${id}/${level}`));
 const acceptedKey = work => `accepted/${work}`;
@@ -193,22 +204,36 @@ export const mainPath = Object.freeze([
     'Bấm Thông Thiên Tháp để tới tháp ở Tông Môn. Tháp có mười hộ vệ, thưởng lần đầu và thử thách đổi theo tuần. Vượt tầng nào cũng được, không bắt buộc để đi tiếp chính tuyến.',
     {control:'#tower-button', unlocks:['tower'], icon:'training'}),
   storyTask('snow-camp'),
-  guideStep('guide-mounts', 'Linh thú',
-    'Mở Linh thú để thuần hóa, bồi dưỡng và triệu một bạn đồng hành xuất chiến.',
-    {page:'mounts', control:'#mount-button', unlocks:['mounts'], icon:'snow'}),
   storyTask('sect-report'),
+  storyTask('sect-breath', {objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh. Từ Luyện Khí 1 có thể dùng Mảnh Linh căn để thức tỉnh thêm Linh căn trong bảng Linh căn.',
+    unlocks:['root-unlock']}),
+  reachLevel(4),
+  // Linh thú đầu tiên là Hạc, bắt ở Khê Trúc ngay khi lên tầng 4.
+  guideStep('pet-master', 'Hỏi chuyện đàn Hạc',
+    'Sang Khê Trúc gặp Võ sư để hỏi cách thuần hóa linh thú. Từ tầng 4 bạn được nuôi linh thú.',
+    {map:bamboo, unlocks:['mounts'], icon:'scroll'}),
+  guideStep('pet-food', 'Thức ăn cho Hạc', '',
+    {map:bamboo, complete:player => petFoodKills(player) >= petFoodTarget || petQuestDone(player), icon:'herbs',
+      describe:player => ({objective:`Hạ Trúc Nha Thử ở Khê Trúc để lấy Thức Ăn Linh Thú · ${petFoodKills(player)}/${petFoodTarget}`})}),
+  guideStep('pet-capture', 'Thuần hóa Dã Hạc',
+    'Tới Bãi Dã Hạc ở Khê Trúc. Bấm vào một con để khóa, lại gần rồi bấm Bắt và đứng yên tới khi xong.',
+    {map:bamboo, complete:player => mountStableSlots(player).some(Boolean) || petQuestDone(player), icon:'snow'}),
+  guideStep('pet-care', 'Bạn đồng hành đầu tiên', '',
+    {map:bamboo, page:'mounts', control:'#mount-button', server:true, gifts:petQuestGifts, icon:'snow',
+      describe:player => ({objective:mountStableSlots(player).some(pet => pet?.bond > 0)
+        ? 'Mở Linh thú và bấm Xuất chiến để linh thú theo bạn.'
+        : 'Mở Linh thú, vào Bồi dưỡng và cho ăn một lần. Sau đó bấm Xuất chiến để linh thú theo bạn.'})}),
+  storyTask('sect-tablet', {objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các để nhận đầu mối Lệnh bài dưới tuyết.'}),
+  // Hai bài dưới chỉ hiện khi đủ tầng mở tính năng.
   guideStep('guide-dungeons', 'Bí cảnh và tổ đội',
     'Mở Bí cảnh. Động Băng Mạch cho 1–3 người. Mỗi ngày có 3 lượt thưởng. Chủ động rời trước khi hạ boss mất 1 lượt và tự rời đội. Đội dùng chung lượt hồi sinh.',
     {control:'#dungeons-button', unlocks:['dungeons'], icon:'ice'}),
   guideStep('guide-world-boss', 'Boss thế giới',
     'Mở Boss thế giới để xem giờ xuất hiện. Boss dùng chung thanh máu cho mọi người, phần thưởng chia theo đóng góp.',
-    {control:'#world-boss-button', unlocks:['world-boss'], icon:'ice'}),
-  storyTask('sect-breath', {objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh. Từ Luyện Khí 1 có thể dùng Mảnh Linh căn để thức tỉnh thêm Linh căn trong bảng Linh căn.',
-    unlocks:['root-unlock']}),
-  reachLevel(4),
-  storyTask('sect-tablet', {objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các để nhận đầu mối Lệnh bài dưới tuyết.'})
+    {control:'#world-boss-button', unlocks:['world-boss'], icon:'ice'})
 ]);
-const mainEvents = new Set(mainPath.filter(step => !step.complete).map(step => step.event));
+// `server`: bước do máy chủ ghi khi đủ điều kiện, trình duyệt không tự ghi được.
+const mainEvents = new Set(mainPath.filter(step => !step.complete && !step.server).map(step => step.event));
 export const isMainEvent = event => mainEvents.has(event);
 
 const start = {step:'awakening', title:'Lễ thức tỉnh Linh căn', map:sect, objective:'Gặp Đệ tử dẫn đường ở Sơn Môn.'};
@@ -238,6 +263,9 @@ const levelOf = ({tier}) => tier === mortalTier ? 0 : Math.min(3, tier.realmId =
 function chapterState(player) {
   return player.journeys?.[chapterOneKey] ?? empty;
 }
+
+// Tính năng của bước chưa tới tầng mở thì bỏ qua, khi đủ tầng bước đó mới hiện.
+const stepOpen = (player, step) => !step.unlocks || step.unlocks.some(feature => featureUnlocked(player, feature));
 
 function mainStepDone(player, step) {
   return step.complete ? step.complete(player) : chapterState(player).flags.includes(step.event);
@@ -382,7 +410,7 @@ export function chapterOneView(player, {journal = false} = {}) {
   const lesson = mortal && [...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson].find(stage => !completed(stage));
   const retreatLesson = mortal && (completed(retreatEntranceLesson) ? retreatPracticeLesson : retreatEntranceLesson);
   const tutorial = !awakened ? start : !initiation.learned ? guidance : mortal ? lesson || retreatLesson : undefined;
-  const mainStep = active && !tutorial ? mainPath.find(step => !mainStepDone(player, step)) : undefined;
+  const mainStep = active && !tutorial ? mainPath.find(step => !mainStepDone(player, step) && stepOpen(player, step)) : undefined;
   const task = tutorial || mainStep || end;
   const availableWork = active && featureUnlocked(player, 'errands') ? Object.keys(jobs).filter(id => {
     const job = jobs[id];
@@ -393,13 +421,13 @@ export function chapterOneView(player, {journal = false} = {}) {
   const objective = task === start && journey?.shownStone ? 'Đến Đá Thử Linh ở quảng trường Thiên Môn Phong. Chạm vào đá để thức tỉnh Linh Căn.' : currentObjective(player, task);
   const guide = mainStep?.describe?.(player) ?? {};
   const view = {step:task.step, title:task.title, objective:guide.objective ?? objective, targetMap:task.map, page:guide.page ?? task.page,
-    control:guide.control ?? task.control, main:Boolean(mainStep), hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], active, tutorial, availableWork, acceptedWork,
+    control:guide.control ?? task.control, main:Boolean(mainStep), hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], gifts:task.gifts, active, tutorial, availableWork, acceptedWork,
     work:availableWork.map(id => ({id,...jobs[id],objective:currentObjective(player, {event:id,objective:jobs[id].objective}),
       accepted:acceptedWork.includes(id),reward:workReward(level, id)}))
   };
   if (!journal) return view;
   const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, ...mainPath].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
-    objective:stage === task ? guide.objective ?? objective : stage.objective,icon:stage.icon ?? stageIcons[stage.step],reward:rewards[stage.event],
+    objective:stage === task ? guide.objective ?? objective : stage.objective,icon:stage.icon ?? stageIcons[stage.step],reward:rewards[stage.event],gifts:stage.gifts,
     done:stage === start ? awakened : stage === guidance ? initiation.learned :
       stage === retreatEntranceLesson ? !mortal || completed(stage) : stage === retreatPracticeLesson ? !mortal : stage === intro ? Boolean(journey?.sealed) :
       mainPath.includes(stage) ? !mortal && mainStepDone(player, stage) : completed(stage), current:stage === task}));
@@ -410,7 +438,23 @@ export function chapterOneView(player, {journal = false} = {}) {
   return {...view, stages, completedWork};
 }
 
+// Con nào cũng được tính, mỗi lần hạ đánh dấu một ô.
+export function recordPetFoodKill(player) {
+  if (chapterOneView(player).step !== 'pet-food') return false;
+  const state = player.journeys[chapterOneKey] ??= restoreChapterOne();
+  state.flags.push(petFoodFlags.find(flag => !state.flags.includes(flag)));
+  return true;
+}
+
+// Máy chủ gọi sau mỗi thao tác linh thú: đã cho ăn và đang ra trận thì ghi xong và trả phần thưởng.
+export function finishPetQuest(player) {
+  if (chapterOneView(player).step !== 'pet-care' || !mountStableSlots(player).some(pet => pet?.deployed && pet.bond > 0)) return;
+  player.journeys[chapterOneKey].flags.push('pet-care');
+  return petQuestGifts;
+}
+
 export function recordChapterCampDefeat(player, id, spawnId) {
+  if (id === petFoodCamp) return recordPetFoodKill(player);
   if (!campIds.includes(id) || !spawnsOf(id).includes(String(spawnId))) return false;
   const {event} = camps[id];
   const view = chapterOneView(player);

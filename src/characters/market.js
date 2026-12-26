@@ -13,8 +13,7 @@ const limits=new Map();
 function band(min,max,daily,ids) {
   for (const id of ids.split(' ')) limits.set(id,{min,max,daily});
 }
-band(3,12,10,'son-loc-thao ho-nha-thach thuy-lan');
-band(2,8,12,'fang hide truc-bi tung-moc-tam long-hac-rung thuc-an-linh-thu');
+band(2,8,12,'fang hide truc-bi tung-moc-tam thuc-an-linh-thu');
 band(2,10,10,'linh-lo da-suong-bi thanh-lien-tu vu-lan hai-diem vo-hai-loa vun-linh-thiet');
 band(3,14,10,'frost moon thorn scale day-hai-dang thuy-tuc-nang sa-thiet xich-sa-thach');
 band(4,18,8,'linh-thiet hoa-tinh hac-dieu-thach giap-xich-nham lam-trieu-sa trieu-ngoc');
@@ -23,7 +22,8 @@ band(8,32,4,'loi-van-thiet tang-kiem-thiet');
 band(10,40,3,'lien-tam-chau thanh-phong-linh-phan hai-linh-chau an-chuyen-ren phu-ho-ren');
 band(16,64,2,'bang-mach-tinh-hach dung-hoa-tam han-suong-bang-tam cuc-linh-tuy');
 band(25,90,1,'nguyet-hoa-linh-lo vay-con-to');
-band(150,600,2,'tan-quyen-kiem-vuc');
+band(60,240,2,'trung-loc');
+band(150,600,2,'tan-quyen-kiem-vuc trung-ho trung-con');
 band(2,6,12,'alchemy:herb');
 band(4,14,6,'alchemy:core alchemy:frost');
 band(12,48,3,'alchemy:loi-tuy');
@@ -95,6 +95,8 @@ export function marketItem(id) {
   return {id,name:herb||supply?.name||material.label,kind,grade,
     description:supply?.description||material?.source||'Đan Phòng',...limits.get(id)};
 }
+// Lịch sử và thư còn nhắc tới món đã bỏ khỏi game thì vẫn đọc được số tiền.
+export const pastMarketItem=id=>marketItem(id)??{id,name:'Vật phẩm đã gỡ bỏ',kind:'Nguyên liệu',grade:'',description:'',min:0,max:0};
 export function marketStock(player) {
   const {equipment:e,cultivation:c}=player;
   const stock=new Map();

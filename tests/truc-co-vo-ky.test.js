@@ -186,15 +186,15 @@ test('Tàn Quyển rơi từ đúng boss và động phủ cổ theo tỷ lệ, 
   for (const [id, source] of Object.entries(from)) {
     assert.ok(equipmentMaterials.some(m => m.id === id), id);
     assert.deepEqual(Object.keys(lootSources).filter(key => lootSources[key].scroll?.gift.id === id).sort(), source === 'kiem-trung' ? ['dong-phu-kiem-tu', source] : [source]);
-    const {odds, counts} = foundationDrops(lootSources[source]).find(({gift}) => gift.id === id);
-    assert.deepEqual([odds, counts], [source === 'hau-tho-thach-quan' ? [35] : [30, 45, 60], [1]]);
+    const {odds, gift} = foundationDrops(lootSources[source]).find(({gift}) => gift.id === id);
+    assert.deepEqual([odds, gift.count], [source === 'hau-tho-thach-quan' ? [35] : [30, 45, 60], 1]);
     assert.ok(scrollManuals(id).length, id);
   }
   const [cave] = foundationDrops(lootSources['dong-phu-kiem-tu']);
-  assert.deepEqual([cave.odds, cave.counts], [[30], [1]]);
+  assert.deepEqual([cave.odds, cave.gift.count], [[30], 1]);
   const drops = roll => foundationGifts(lootSources['kiem-trung'], 2, () => roll).map(g => [g.id, g.count]);
-  assert.deepEqual(drops(0), [['tang-kiem-thiet', 9], ['alchemy:tinh-kim', 5], ['tan-quyen-tang-kiem', 1]]);
-  assert.deepEqual(drops(.7), [['tang-kiem-thiet', 9], ['alchemy:tinh-kim', 5]]);
+  assert.deepEqual(drops(0), [['tang-kiem-thiet', 1], ['alchemy:tinh-kim', 1], ['tan-quyen-tang-kiem', 1]]);
+  assert.deepEqual(drops(.7), [['tang-kiem-thiet', 1], ['alchemy:tinh-kim', 1]]);
   assert.deepEqual(drops(.9), []);
 });
 

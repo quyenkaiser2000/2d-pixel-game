@@ -348,7 +348,7 @@ export function bindItemWorkspace(dialog, actions) {
     };
     const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(gift=>drop(gift));
     const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>drop(gift,odds));
-    chances.unshift(...foundationDrops(source).map(({gift,odds,counts})=>drop({...gift,count:atMode(counts,0),name:'Trúc Cơ · '+gift.name},atMode(odds,0))));
+    chances.unshift(...foundationDrops(source).map(({gift,odds})=>drop({...gift,name:'Trúc Cơ · '+gift.name},atMode(odds,0))));
     const eligibility=lootEligibility(source);
     if (eligibility) detail.append(node('p',eligibility));
     const suggested=cultivationTiers.find(tier=>tier.id===camp.suggestedTier);

@@ -63,6 +63,9 @@ test('Đồ quý của cơ duyên chỉ rơi theo tỷ lệ', () => {
     const {guaranteed, bonus, limit} = lootSources[loot];
     assert.equal(limit, 1, loot);
     for (const {id} of guaranteed) assert.ok(plain.has(id), `${loot} ${id}`);
+    // Món nào rơi cũng chỉ một phần, trừ Linh Thạch.
+    const gifts = [...guaranteed, ...[...bonus, ...foundationDrops(lootSources[loot])].map(({gift}) => gift)];
+    for (const {id, count} of gifts) assert.ok(id === 'linh-thach' || count === 1, `${loot} ${id} ×${count}`);
     for (const {odds} of bonus) assert.ok(odds > 0 && odds <= 70, loot);
     for (const {odds} of foundationDrops(lootSources[loot])) assert.ok(odds.length === 1 && odds[0] <= 50, loot);
   }

@@ -94,7 +94,7 @@ async function earthCores(store, t) {
   const cores = gifts => gifts.filter(gift => gift.id === 'alchemy:tinh-tho').map(gift => gift.count);
   const [early, late] = await reward(1);
   assert.ok(early.some(gift => gift.id === 'sa-giap-hach'));
-  assert.deepEqual([cores(early), cores(late)], [[], [3]]);
+  assert.deepEqual([cores(early), cores(late)], [[], [1]]);
   const scrolls = gifts => gifts.filter(gift => gift.id === 'tan-quyen-tho-cuong').map(gift => gift.count);
   assert.deepEqual([scrolls(early), scrolls(late)], [[], [1]]);
   Math.random.mock.mockImplementation(() => .9);

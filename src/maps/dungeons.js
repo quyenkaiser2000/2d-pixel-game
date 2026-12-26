@@ -17,7 +17,7 @@ export const modeOdds=(source,odds)=>scaledSources.has(source) ? difficultyModes
 export function dungeonDrops(id,mode=0) {
   const key=dungeonSource(id), source=lootSources[key];
   return [
-    ...foundationDrops(source).map(({gift,odds,counts})=>({...gift,count:atMode(counts,mode),odds:atMode(odds,mode),foundation:true})),
+    ...foundationDrops(source).map(({gift,odds})=>({...gift,odds:atMode(odds,mode),foundation:true})),
     ...source.bonus.map(({gift,odds})=>({...gift,odds:modeOdds(key,odds)[mode]})),
     ...source.guaranteed
   ];

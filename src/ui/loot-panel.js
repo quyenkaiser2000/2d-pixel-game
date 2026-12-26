@@ -1,5 +1,5 @@
 import {foundationDrops,lootSources} from '../characters/loot-catalog.js';
-import {foundationQuantity,itemDetailButton,lootEligibility,oddsText} from './item-detail.js';
+import {itemDetailButton,lootEligibility,oddsText} from './item-detail.js';
 
 export function bindLootPanel(container,{sources,filter,rewards,exchange,player,load,online}) {
   const details = document.createElement('details');
@@ -19,12 +19,12 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
     mark(list);
     const drops = [
       ...(source.guaranteed??[]).map(gift=>({gift})),
-      ...foundationDrops(source).map(drop=>({gift:drop.gift,amount:foundationQuantity(drop),share:oddsText(drop.odds)})),
+      ...foundationDrops(source).map(drop=>({gift:drop.gift,share:oddsText(drop.odds)})),
       ...source.separate??[],...source.bonus??[]
     ];
-    for (const {gift,odds,amount,share} of drops) {
+    for (const {gift,odds,share} of drops) {
       const row = document.createElement('li');
-      const label = `${gift.name} ${amount??'×'+gift.count}`;
+      const label = `${gift.name} ×${gift.count}`;
       row.append(itemDetailButton(gift.id,player,label));
       const chance = document.createElement('span');
       chance.textContent = share?'Trúc Cơ · '+share:odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';

@@ -645,7 +645,7 @@ test('Bí cảnh dùng chung ba rương, thưởng lần đầu từng độ kh�
   assert.equal(await clear(2,4,start+60000),65);
 });
 
-test('Boss bí cảnh rơi Tinh theo tỷ lệ của độ khó, chỉ khi đã Trúc Cơ',async t=>{
+test('Boss bí cảnh rơi Tinh theo tỷ lệ của độ khó, độ khó nào cũng chỉ một phần, chỉ khi đã Trúc Cơ',async t=>{
   const {store,db,playerAccount}=await fixture(t);
   let roll=0;
   t.mock.method(Math,'random',()=>roll);
@@ -659,15 +659,15 @@ test('Boss bí cảnh rơi Tinh theo tỷ lệ của độ khó, chỉ khi đã 
     const [{gifts}]=await store.settleIceDungeon(run,[who],at);
     return gifts.filter(g=>/alchemy:(tinh-|loi-tuy)/.test(g.id)).map(g=>[g.id.slice(8),g.count]);
   }
-  for (const [day,[dungeon,gift,counts]] of [['van-moc','tinh-moc',[3,4,5]],['xich-diem','tinh-hoa',[3,4,5]],['dong-bang-mach','tinh-thuy',[3,4,5]],
-    ['kiem-trung','tinh-kim',[3,4,5]],['thien-loi','loi-tuy',[4,6,9]]].entries()) {
-    for (const mode of [0,1,2]) assert.deepEqual(await clear(dungeon,mode,id,day),[[gift,counts[mode]]],dungeon);
+  for (const [day,[dungeon,gift]] of [['van-moc','tinh-moc'],['xich-diem','tinh-hoa'],['dong-bang-mach','tinh-thuy'],
+    ['kiem-trung','tinh-kim'],['thien-loi','loi-tuy']].entries()) {
+    for (const mode of [0,1,2]) assert.deepEqual(await clear(dungeon,mode,id,day),[[gift,1]],dungeon);
   }
   assert.deepEqual(await clear('van-moc',0,low,0),[]);
   // Cùng một lần quay 60: Thường (50%) trượt, Khó (65%) và Cực hạn (80%) trúng.
   roll=.6;
   assert.deepEqual([await clear('kiem-trung',0,id,10),await clear('kiem-trung',1,id,11),await clear('kiem-trung',2,id,12)],
-    [[],[['tinh-kim',4]],[['tinh-kim',5]]]);
+    [[],[['tinh-kim',1]],[['tinh-kim',1]]]);
 });
 
 test('Ba bí cảnh mới dùng chung hạn mức với Băng Mạch và chỉ nhận một lần mỗi lượt',async t=>{

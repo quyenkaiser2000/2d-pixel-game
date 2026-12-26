@@ -78,7 +78,6 @@ export function dropQuantity(sourceId,gift){
 }
 // Tỷ lệ và số lượng trong bí cảnh ghi theo Thường / Khó / Cực hạn.
 export const oddsText=list=>list.map(odds=>percent.format(odds)).join('/')+'%';
-export const foundationQuantity=({counts})=>'×'+counts.join('/');
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
@@ -112,7 +111,7 @@ export function describeItem(id,player) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
     for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${oddsText(modeOdds(key,odds))} · ${dropQuantity(key,gift)}`);
-    for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`${oddsText(drop.odds)} · ${foundationQuantity(drop)} khi đã Trúc Cơ`);
+    for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`${oddsText(drop.odds)} · ×${drop.gift.count} khi đã Trúc Cơ`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area ?? sourceMaps[key];

@@ -10,6 +10,7 @@ import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
+import {drawPhuAnh} from '../npcs/phu-anh.js';
 import {drawStunMark} from '../effects/stun-mark.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
@@ -111,6 +112,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if (!species || !hunt.hp && !(hunt.downAge<fall)) continue;
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite && !species.own || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
+      const ghost=species.id==='phu-anh';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
       const palace=species.area==='xich-diem';
       const thunder=species.area==='thien-loi';
@@ -127,7 +129,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=tomb && !boss?new URL('../../assets/maps/kiem-trung/yeu-thu.webp?v=3dea4b8',import.meta.url).href:
+        image.src=ghost?new URL('../../assets/npcs/regional-hunts/phu-anh-8.webp',import.meta.url).href:
+          tomb && !boss?new URL('../../assets/maps/kiem-trung/yeu-thu.webp?v=3dea4b8',import.meta.url).href:
           atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
           boss?trialArt(species.trial,pose):new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
         images.set(key,image);
@@ -214,6 +217,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         if(tomb)guardAura(ctx,species,size,hunt,reduced?0:now/1000);
         const body=()=>{
           ctx.imageSmoothingEnabled=false;
+          if(ghost) return drawPhuAnh(ctx,image,hunt,now,attack,reduced,size);
           if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
           const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
           if(dragon){
@@ -295,7 +299,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if (!hunt.hp) { ctx.restore(); continue; }
       if (hunt.phase==='stunned') drawStunMark(ctx,0,-Math.round(size*(existing ? .62 : .95))-9+dip,now,Math.max(16,size*.4));
       if(boss){
-        const skill=attack && !attack.basic && hunt.phase==='windup';
+        const skill=attack && !ghost && hunt.phase==='windup';
         bossTitle(ctx,{name:species.name,hp:hunt.hp,maxHp:hunt.maxHp,rage:hunt.hp*2<=hunt.maxHp,light:'#f6ebff',
           bar:species.color,top:-Math.round(size*(dragon?1:.92))-(dragon?66:80)-Math.round(hunt.lift??0),tip:skill && skillTip(attack)});
         ctx.restore();
@@ -309,7 +313,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         const dx=Math.abs(hero.x-x),dy=hero.y-y;
         if(named) {
           if(dx<92 && top>dy-71 && top<dy+9) top=dy-71;
-        } else {
+        } else if(!ghost) {
           // An ordinary creature only needs a short bar. Keep it tied to
           // its feet when the two actors overlap instead of moving with the hero.
           top=Math.round(-size*.44)-2;
@@ -329,7 +333,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         ctx.strokeText(species.name,0,top-4);
         ctx.fillStyle=color;
         ctx.fillText(species.name,0,top-4);
-        if (attack && hunt.phase==='windup') {
+        if (attack && !ghost && hunt.phase==='windup') {
           ctx.strokeText(attack.name,0,top-17);
           ctx.fillText(attack.name,0,top-17);
         }

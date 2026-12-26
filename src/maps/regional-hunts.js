@@ -20,7 +20,7 @@ const profiles={
   'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
   'lien-dam-yeu-ngu':[line('Sóng quét',128,24,870,1250),circle('Nước xoáy',42,1000,1380,{aim:104})],
   'thanh-dang-trung':[circle('Phun nhựa độc',30,740,1020,{aim:78}),line('Húc gai',46,13,600,1000,{charge:30})],
-  'phu-anh':[line('Lá bùa đỏ',104,13,720,1050),circle('Mực loang',52,860,1200)],
+  'phu-anh':[line('Cào',44,16,460,1350,{basic:true})],
   'nguyet-anh-chu':[circle('Phun tơ độc',31,760,1000,{aim:81})],
   'phong-nha-tru':[line('Xé cát',90,16,720,1200,{charge:68})],
   'sa-giap-hat':[line('Chích độc',30,13,485,850)],

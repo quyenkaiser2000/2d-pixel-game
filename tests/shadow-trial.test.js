@@ -58,6 +58,9 @@ test('Người học Kiếm Vực từ trước được tính bậc Trung, ch�
 });
 
 test('Bóng chép đúng chỉ số người khiêu chiến và cả hai bên đều mất máu, trận luôn phân thắng bại',t=>{
+  // Cố định cả quyết định của bóng và chí mạng để hai bên có cùng cơ hội ra đòn mỗi lần chạy.
+  let seed=5;
+  t.mock.method(Math,'random',()=>(seed=seed*16807%2147483647)/2147483647);
   const run=clock(t);
   const player=hero();
   const duel=createShadowTrial(player,{rank:1});

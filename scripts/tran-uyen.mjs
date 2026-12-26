@@ -4,7 +4,7 @@ import {scrollRules} from '../src/skills/tuyet-hoc.js';
 import {createTide,slowEnemy,strike,stunEnemy} from '../src/maps/tran-uyen/tide.js';
 import {bodyRadius,roster} from '../src/maps/tran-uyen/enemies.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {strikeBlocked} from '../src/engine/walk-collision.js';
+import {strikeReaches} from '../src/engine/walk-collision.js';
 import {pveSwordOffense} from './sword-dao.mjs';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
@@ -158,9 +158,9 @@ export function createInvasion({hurt,reward,bonus=()=>{},scrolls=()=>{},announce
   }
   function encounter(m,owner){
     const key=keyOf(m),r=radius(m),defense=roster[m.kind].boss?36:12;
-    function hit(player,power,now,{direct=true,opening=direct,from=player.state,reflected}={}){
+    function hit(player,power,now,{direct=true,opening=direct,from=player.state,over,area,reflected}={}){
       if(!m.hp||owner!==run||status!=='running'||player.map!==tideId||player.health.deadUntil||
-        !from||distance(from,m)>380+r||strikeBlocked(battlefield.canWalk,from,m,r))return false;
+        !from||!strikeReaches(battlefield.canWalk,{from,to:m,radius:r,range:380+r,over,area}))return false;
       const id=Number(player.accountId);
       function apply(amount,at,critical){
         if(!m.hp||owner!==run||status!=='running'||!Number.isFinite(amount)||amount<=0)return;

@@ -1442,13 +1442,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (cast.heal) void healthStore.flush(player.health);
   }
 
-  // over: chỗ chiêu giáng xuống hoặc nổ, khi nó không đánh thẳng từ người ra.
-  function* worldBossTargets(player,now,cast,from=player.state,over) {
+  // over: chỗ chiêu giáng xuống hoặc nổ, khi nó không đánh thẳng từ người ra. area: chiêu phủ kín cả vùng.
+  function* worldBossTargets(player,now,cast,from=player.state,over,area) {
     for(const {key,encounter} of pveEncounters(player,from)) {
       const target=encounter.target(from);
       if (!target) continue;
       function hit(multiplier,direct=false,opening=direct,center=over) {
-        const strike=()=>encounter.hit(player,multiplier,now,{direct,opening,from,over:center});
+        const strike=()=>encounter.hit(player,multiplier,now,{direct,opening,from,over:center,area});
         if (cast ? duringElementCast(player,cast,now,strike) : strike()) {
           markCombat(player,now);
           practiceSword(player,cast,key,multiplier,direct);
@@ -1476,7 +1476,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const {key,encounter} of pveEncounters(player,center)) {
       const target=encounter.target(center);
       if (!target || !areaSamples(center,target,target.radius).some(point=>elementBurstContains(center,point))) continue;
-      if (encounter.hit(player,convergence.damage,now,{direct:false,from:center})) {
+      if (encounter.hit(player,convergence.damage,now,{direct:false,from:center,area:true})) {
         if (player.dungeonRoom) encounter.stun?.(now,convergence.stunMs);
         markCombat(player,now);
       }
@@ -2468,6 +2468,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       swordDomainContains(domain,other.state));
   }
 
+  // Trận đứng yên tại chỗ mở, người ra chiêu đi khỏi thì quái ngoài đồng và Trấn Uyên vẫn tính theo tâm trận.
+  function domainTargets(domain, now) {
+    const {player,map}=domain;
+    return worldBossTargets(player,now,domain,sharedPveMaps.has(map) && map!==tideId ? player.state : domain,domain,true);
+  }
+
   function tickSwordDomains(now) {
     for (let index = domains.length - 1; index >= 0; index--) {
       const domain = domains[index], {grade} = domain;
@@ -2477,7 +2483,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
         const pulse = domain.pulsed++;
         if (!alive) continue;
-        for (const boss of worldBossTargets(domain.player,now,domain,domain.player.state,domain)) {
+        for (const boss of domainTargets(domain,now)) {
           if (!areaSamples(domain,boss,boss.radius).some(point => swordDomainContains(domain,point))) continue;
           if (firstDirectHit(domain,boss.key)) {
             if (!boss.hitDirect(pulseMultiplier)) continue;
@@ -2513,7 +2519,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
-        if (alive) for (const boss of worldBossTargets(domain.player,now,domain,domain.player.state,domain)) {
+        if (alive) for (const boss of domainTargets(domain,now)) {
           if (swordDomainContains(domain,boss)) boss.hitWolf(explosionMultiplier);
         }
         const wolf=alive && wolfElementTarget(domain.player,domain.player.wolfBattle?.domain(),domain,now);

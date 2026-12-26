@@ -8,7 +8,7 @@ import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {blastBlocked, strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
+import {strikeBlocked, strikeReaches, traceWalk} from '../src/engine/walk-collision.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {elementHit} from './five-elements.mjs';
 import {lootSources} from '../src/characters/loot-catalog.js';
@@ -270,11 +270,9 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     deadline=now+attack.windup;
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,reflected}={}) {
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,area,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
-        // Trong bí cảnh vẫn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
-        (over && !trial ? blastBlocked(clear,over,state,radius) : covered(from))) return false;
+        !strikeReaches(clear,{from,to:state,radius,range:strikeRange,over,area,home,homeRange:leash+strikeMargin,sealed:trial})) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;

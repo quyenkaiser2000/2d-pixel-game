@@ -29,6 +29,19 @@ export function blastBlocked(canWalk, center, to, radius = 0) {
   return strikeBlocked(canWalk, {x:center.x + dx * edge / distance, y:center.y + dy * edge / distance}, to, radius);
 }
 
+// Chiêu của người chơi có tới được con quái không. Quái ngoài đồng, quái bí cảnh và Trấn Uyên dùng chung,
+// sửa luật trúng thì chỉ sửa ở đây.
+// from: chỗ ra chiêu, xa nhất range. over: chỗ chiêu giáng xuống hoặc nổ, vật chặn xét từ đó.
+// area: chiêu phủ kín cả vùng, nơi gọi đã xét quái nằm trong vùng nên trúng luôn.
+// home, homeRange: tổ quái, đứng quá xa tổ thì không đánh được.
+// sealed: trong bí cảnh luôn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
+export function strikeReaches(canWalk, {from, to, radius, range, over, area, home, homeRange, sealed = false}) {
+  if (area && !sealed) return true;
+  const gap = point => Math.hypot(point.x - from.x, point.y - from.y);
+  if (gap(to) > range || home && gap(home) > homeRange) return false;
+  return !(over && !sealed ? blastBlocked(canWalk, over, to, radius) : strikeBlocked(canWalk, from, to, radius));
+}
+
 // A network step can include a turn along an obstacle between two updates.
 export function clearAxisTurn(canWalk, previous, dx, dy) {
   for (const xFirst of [true, false]) {

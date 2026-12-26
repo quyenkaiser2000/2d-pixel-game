@@ -52,16 +52,16 @@ test('Nhập định Linh Trì, chỉ nhận một lần, không tiêu đá hay 
   fake.journeys.realm.kept=['dungeons'];
   assert.deepEqual(protectCultivation(exit.progress,fake).journeys.realm,exit.progress.journeys.realm);
   const back=play('claim',121000);
-  assert.equal(back.view.progress,.12);
+  assert.equal(back.view.progress,.2);
   assert.equal(back.view.stoneTime,10);
   assert.equal(back.view.offlineRemaining,3480000);
-  assert.equal(play('sync',130000).view.progress,.12);
+  assert.equal(play('sync',130000).view.progress,.2);
   play('start',130000);
   play('disconnect',130000);
   const full=play('claim',4130000);
   assert.equal(full.view.progress,1);
   assert.equal(full.view.tierId,'luyen-khi-1');
-  assert.equal(full.view.offlineRemaining,2600000);
+  assert.equal(full.view.offlineRemaining,3000000);
 });
 
 test('Hết hạn mức trước 0h Việt Nam và chỉ tính đúng phần sau nửa đêm',()=>{

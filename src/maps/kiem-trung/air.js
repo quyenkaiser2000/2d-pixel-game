@@ -1,4 +1,5 @@
-import {local,entry,crossing,valley,spring,forest,forge,tomb,lock,summit} from './layout.js';
+import {local,entry,crossing,valley,spring,forest,forge,tomb,lock,summit,paths} from './layout.js';
+import {project} from './elevation.js';
 import {graphics} from '../../engine/graphics.js';
 import {polygon,randomFrom} from '../../engine/pixels.js';
 import {diamond,wash} from '../tong-mon/inlay-art.js';
@@ -30,14 +31,21 @@ const lights=[
   [...local(entry,-125,-61),1],[...local(entry,250,-96),1],[...local(crossing,-180,42),0],
   [...local(valley,16,6),3],[...local(spring,90,-34),0],[...local(forest,-210,80),0],
   [...local(forest,270),0],[...local(tomb,0,-34),2],[...local(lock,-60,26),2],
-  [...local(summit,200,60),0],[...local(crossing,-840,-42),1],[...local(crossing,1110,18),0],
-  [...local(forge,-132,654),1],[...local(tomb,309,954),2],[...local(forest,105,642),0]
-];
+  [...local(summit,200,60),0],
+  ...paths.filter(path=>path.length>6).map(path=>[...path[path.length>>1],0])
+].map(([x,y,i])=>[...project(x,y),i]);
+const [tombX,tombY]=project(...local(tomb));
+const embers=[entry,valley,forge].map(site=>project(...local(site)));
+// The lower sentinels stand on the descending shoulder of the eastern tomb.
+const veils=Array.from({length:33},(_,i)=>{
+  const phase=i*2.4;
+  return [...project(tombX+530*cos(phase),tomb[2]-260+(i*173)%1130),phase];
+});
 export function drawAir(g,x,y,w,h,t,reduced){
-  if(x<tomb[1]+800&&x+w>tomb[1]-800&&y<tomb[2]+960&&y+h>tomb[2]-460){
-    for(let i=0;i<33;i++){
-      const phase=i*2.4,age=(i*.618+t*.055)%1;
-      const u=tomb[1]+530*cos(phase)+65*sin(t*.18+i),v=tomb[2]-260+(i*173)%1130;
+  if(x<tombX+800&&x+w>tombX-800&&y<tombY+1100&&y+h>tombY-460){
+    for(let i=0;i<veils.length;i++){
+      const [base,v,phase]=veils[i],age=(i*.618+t*.055)%1;
+      const u=base+65*sin(t*.18+i);
       if(graphics.mist)wash(g,u,v,171,18+8*sin(phase),"#c0abe842");
       if(graphics.particles&&!reduced){
         g.save();g.globalAlpha=.72*sin(age*Math.PI);
@@ -65,8 +73,10 @@ export function drawAir(g,x,y,w,h,t,reduced){
       for(let i=Math.floor((x-84)/120);i<=(x+w+30)/120;i++){
         const k=i*11+j*79,f=(t*.13+k*.309)%1;
         if(k%100>=graphics.particles)continue;
-        const u=i*120+60+38*cos(k)+f*38,v=j*120-145*f+43*sin(k);
-        const red=u<valley[1]+804||v>entry[2]-444,blue=u>tomb[1]-831&&v<tomb[2]+834;
+        const originX=i*120+60+38*cos(k),originY=j*120+43*sin(k);
+        const u=originX+f*38,v=originY-145*f;
+        const red=embers.some(([a,b])=>(originX-a)**2+1.6*(originY-b)**2<850**2);
+        const blue=Math.abs(originX-tombX)<831&&Math.abs(originY-tombY)<954;
         g.globalAlpha=.76*sin(f*Math.PI)**2;
         if(red&&k%3){
           g.save();g.translate(u,v+240*f-120);g.rotate(k+t*2);

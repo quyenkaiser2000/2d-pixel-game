@@ -1,6 +1,6 @@
-import {leavePool,claimRetreat,remaining} from '../src/characters/offline-retreat.js';
+import {leavePool,claimRetreat,poolLeft,practiceSpan,remaining} from '../src/characters/offline-retreat.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
-import {barSeconds,advancePreview,advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cultivationRootProgress, practiceAdvancePlan, practiceCultivation,
+import {barSeconds,advancePreview,advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cultivationRootProgress, practiceAdvancePlan,
   selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining, featureUnlocked} from '../src/quests/chapter-one.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
@@ -58,12 +58,18 @@ export function applyPlayAction(previous, saved, {accountId,hash,tab,action,now,
   // Old sessions accrued at the single-root rate. Settle that time before changing their rate.
   const priorRootCount = active ? state.rateRootCount ?? 1 : rootCount;
   const rateChanged = active && priorRootCount !== rootCount;
-  const gained=active && practiceCultivation(player,Math.max(0,until-state.started)/1000,state.inPool ?? true,priorRootCount);
-  const commitGain=active && (rateChanged || expired || interrupted || (edits || ['stop','release','revoke','disconnect','advance'].includes(action)) ||
+  const span=active ? practiceSpan(player,state.started,Math.max(state.started,until),state.inPool ?? true) : undefined;
+  const gained=span?.gained ?? false;
+  // Vừa dùng hết 3 giờ trong ngày: chốt tu vi, đóng lượt và giữ kết quả tới khi màn hình hỏi.
+  const spent=active && (state.inPool ?? true) && player.cultivation.progress<1 && poolLeft(player,until)===0;
+  if (spent) state.poolDone={element:initiation.element,from:state.from ?? original,to:player.cultivation.progress};
+  const commitGain=active && (spent || rateChanged || expired || interrupted || (edits || ['stop','release','revoke','disconnect','advance'].includes(action)) ||
     player.cultivation.progress===1);
   let changed=commitGain && gained;
   const leaving=expired || releasing || action==='revoke';
-  if (active && leaving && !interrupted && state.inPool && leavePool(player,end)) changed=true;
+  // Hết giờ online thì không ngồi vận công được nữa, nên chỉ cần thoát lúc đứng trong nước là vẫn được tu offline.
+  const mayRetreat=active ? state.inPool : inPool && poolLeft(player,end)===0;
+  if (state && leaving && !interrupted && mayRetreat && leavePool(player,end)) changed=true;
   // A release can follow a socket disconnect. Consume the marker only on return.
   const staying=claim || (current && !leaving);
   const offline=staying ? claimRetreat(player,now) : undefined;
@@ -72,12 +78,14 @@ export function applyPlayAction(previous, saved, {accountId,hash,tab,action,now,
   const fused=commitGain || offline ? settleFusion(player) : undefined;
   if (fused) changed=true;
   // Số giây vận công vừa được chốt, để Nhật Vụ tính việc Tĩnh tu.
-  const practiced=commitGain && gained ? Math.floor(Math.max(0,until-state.started)/1000) : 0;
+  const practiced=commitGain && gained ? Math.floor((spent ? span.ms : Math.max(0,until-state.started))/1000) : 0;
   if (commitGain) delete state.started;
-  if (expired || interrupted || ['stop','release','revoke','disconnect','advance'].includes(action) || player.cultivation.progress===1 || fused) active=false;
-  if (starting && canAct && canCultivateTier(player) && player.cultivation.progress<1 && !active) {
+  if (spent || expired || interrupted || ['stop','release','revoke','disconnect','advance'].includes(action) || player.cultivation.progress===1 || fused) active=false;
+  const poolClosed=starting && !active && inPool && player.cultivation.progress<1 && poolLeft(player,now)===0;
+  if (starting && !poolClosed && canAct && canCultivateTier(player) && player.cultivation.progress<1 && !active) {
     active=true;
     state.started=now;
+    state.from=player.cultivation.progress;
     state.inPool=inPool;
     state.element=initiation.element;
     state.rateRootCount=rootCount;
@@ -207,11 +215,17 @@ export function applyPlayAction(previous, saved, {accountId,hash,tab,action,now,
 
   // Cơ duyên của ngày: rút lúc vào game, hoặc ở lần đồng bộ đầu tiên sau 0 giờ.
   if (staying && accountId!==undefined && drawEncounters(player,accountId,now)) changed=true;
+  // Nhịp kiểm tra của máy chủ không tới được màn hình, nên chỉ giao kết quả cho lệnh do trang gửi.
+  let poolDone;
+  if (state?.poolDone && !['pulse','disconnect','release','revoke'].includes(action)) {
+    ({poolDone}=state);
+    delete state.poolDone;
+  }
   const keep=!['release','revoke'].includes(action);
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
   return {status:200,state:next,progress,practiced,...(gathered?{gathered}:{}),view:{
-    at:now, active, offlineMs:offline?.ms, offline, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
+    at:now, active, offlineMs:offline?.ms, offline, offlineRemaining:remaining(player,now), poolRemaining:poolLeft(player,now), ...(poolDone && {poolDone}), ...(poolClosed && {poolClosed}), spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     rootFailures:initiation.rootFailures??{}, foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id, barSeconds:barSeconds(player), daoCo:initiation.daoCo ?? null, rootGrades:initiation.rootGrades ?? null, ...(fused && {fused}),
     encounters:encounterDraw(player) ?? null, alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
@@ -223,7 +237,7 @@ export function applyPlayAction(previous, saved, {accountId,hash,tab,action,now,
     ...(action==='advance'?{tier:player.tier.id,catchUp:false,breakthroughCount:player.cultivation.breakthroughCount,
       ...(outcome?{outcome,preview}:{}),foundationFailures:initiation.foundationFailures ?? 0}:{}),
     ...(reason ? {reason} : {}),
-    ...(starting && !active?{reason:original===1?'Tu vi tầng này đã đầy.':'Cần học Pháp quyết vận công và dừng giao tranh trước khi bắt đầu.'}:{})
+    ...(starting && !active?{reason:original===1?'Tu vi tầng này đã đầy.':poolClosed?'Hôm nay đã tu đủ 3 giờ trong Linh Trì. 0 giờ đặt lại.':'Cần học Pháp quyết vận công và dừng giao tranh trước khi bắt đầu.'}:{})
   }};
 }
 

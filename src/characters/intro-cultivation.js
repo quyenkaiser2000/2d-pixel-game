@@ -1,7 +1,7 @@
 import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { advanceCultivation } from './cultivation.js';
 import { cultivationTiers, falseCoreTier, foundationTier, foundationTiers, mortalTier, perfectedTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
-import { daoBarId, daoCoOf, fusionOf, fusionStages, heartCleared, heartGate, inFoundation, layerHours, restoreDaoCo } from './dao-co.js';
+import { daoBarId, daoCoOf, foundationStage, fusionOf, fusionStages, heartCleared, heartGate, inFoundation, layerHours, restoreDaoCo } from './dao-co.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import { pillGrades, bestPillQuality, foundationPillId, pillCount, pillEffects, pillEffectValue, protectionPillId, requiredPill, restoreAlchemy, takePills } from './alchemy.js';
 import { refreshPlayerStats } from './player.js';
@@ -10,10 +10,13 @@ import { restoreRootGrades } from './root-grade.js';
 export const starterStones = 3;
 export const stoneDuration = 60;
 export const stoneMultiplier = 1.5;
-// Một thanh Luyện Khí đầy sau 1000 giây trong Linh Trì. Thanh Trúc Cơ dài hơn, tính bằng giờ (dao-co.js).
-export const qiRefiningBarSeconds = 1000;
-export const poolCultivationPerSecond = .001;
-export const fieldCultivationPerSecond = .00001;
+// Phút vận công trong Linh Trì cho mỗi tầng của một Linh căn, theo kỳ: Sơ, Trung, Hậu.
+// Thanh Trúc Cơ dài hơn, tính bằng giờ (layerHours ở dao-co.js).
+export const qiRefiningMinutes = Object.freeze([10, 15, 25]);
+// Phàm Nhân lên Luyện Khí bằng Nhập Môn Đan, thanh này chỉ để làm quen.
+const mortalBarSeconds = 1000;
+// Ngoài Linh Trì chậm hơn chừng này lần.
+export const fieldSlowdown = 100;
 export const formatCultivationPercent = progress => `${progress === 1 ? 100 : Math.min(99, Math.floor(progress * 100 + 1e-10))}%`;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 
@@ -41,13 +44,22 @@ export function cultivationTimeMultiplier() {
 
 // Số giây trong Linh Trì để đầy thanh đang tu.
 export function barSeconds(player) {
-  if (!inFoundation(player)) return qiRefiningBarSeconds;
+  if (player.tier === mortalTier) return mortalBarSeconds;
+  if (!inFoundation(player)) return 60 * qiRefiningMinutes[Math.floor((rootCultivationLevel(player) - 1) / 3)];
   const fusion = fusionOf(player);
-  return 3600 * (fusion && player.cultivation.initiation.element === fusion.id ? fusionStages[fusion.stage].hours : layerHours);
+  return 3600 * (fusion && player.cultivation.initiation.element === fusion.id ? fusionStages[fusion.stage].hours : layerHours[foundationStage(player.tier)]);
 }
 
-export function cultivationRate(inPool, seconds = qiRefiningBarSeconds) {
-  return (inPool ? poolCultivationPerSecond : fieldCultivationPerSecond) * (qiRefiningBarSeconds / seconds);
+export function cultivationRate(inPool, seconds) {
+  return 1 / (inPool ? seconds : seconds * fieldSlowdown);
+}
+
+// Còn bao nhiêu giây trong Linh Trì nữa thì đầy thanh đang tu, tính cả Linh Thạch tăng tốc còn lại.
+export function secondsToFull(player) {
+  const {progress, initiation} = player.cultivation;
+  const rate = cultivationRate(true, barSeconds(player)), rest = 1 - progress;
+  const boosted = initiation.stoneTime * rate * stoneMultiplier;
+  return boosted >= rest ? rest / (rate * stoneMultiplier) : initiation.stoneTime + (rest - boosted) / rate;
 }
 
 export const cultivationRank = tier => cultivationTiers.indexOf(tier) + 1;

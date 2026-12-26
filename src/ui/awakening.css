@@ -86,6 +86,8 @@
 }
 .cultivation-body p { margin: .35rem 0 .85rem; line-height: 1.4; }
 .cultivation-body :is([data-practice-source], [data-practice-stone-note], [data-practice-pill]) { color: #b9d4ce; }
+.cultivation-body .practice-quota:not([hidden]) { color: #ffe2a8; font-weight: 600; }
+.cultivation-body .practice-quota[data-spent="true"] { color: #ffb59c; }
 .cultivation-body p:empty { display: none; }
 .cultivation-footer {
   display: flex;

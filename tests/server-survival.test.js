@@ -6,6 +6,7 @@ import test from 'node:test';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
 import {fiveElements} from '../src/skills/five-elements.js';
+import {crossing} from '../src/maps/kiem-trung/layout.js';
 
 // Phòng bí cảnh chỉ nằm trong bộ nhớ: máy chủ sập là cả đội phải đánh lại từ đầu. Các bài này giữ cho nó không sập.
 async function open(t,identify,persistence,options) {
@@ -78,7 +79,7 @@ test('Chiêu của một người bị lỗi thì chỉ người đó mất chi�
 });
 
 test('Rớt mạng trong bí cảnh rồi nối lại khi kết nối cũ còn treo: đứng đúng chỗ, không để lại bóng',async t=>{
-  const map='kiem-trung', entered={x:3381,y:4584};
+  const map='kiem-trung', entered={x:crossing[1]-80,y:crossing[2]};
   const run={id:'run',mode:0,size:1,revives:5,expiresAt:Date.now()+3_600_000,position:entered};
   const {join}=await open(t,async()=>({accountId:1,name:'a',play:{hash:'h',tab:'t'},cultivationPoints:20,location:{map},
     stats:{attack:1,defense:9000,maxHp:900000,maxQi:100,maxStamina:100}}),{play:async()=>({status:200}),enterDungeonRun:async()=>true,

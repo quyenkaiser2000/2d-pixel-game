@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {readFile, writeFile} from 'node:fs/promises';
-import {dirname, relative, resolve, sep} from 'node:path';
+import {dirname, normalize, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {brotliCompress, constants as zlib, gzip} from 'node:zlib';
@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const source = resolve(root, 'src') + sep;
 const assets = resolve(root, 'assets');
 const styleEntry = 'virtual:game-style.css';
-const styleLinks = /(?:^[ \t]*<link rel="stylesheet" href="\.\/src\/[^>]+>\n)+/gm;
+const styleLinks = /(?:^[ \t]*<link rel="stylesheet" href="\.\/src\/[^>]+>\r?\n)+/gm;
 const startScript = '<script src="./src/start.js"></script>';
 // Vite bỏ qua địa chỉ có tên miền, nên ảnh trong CSS mượn tên miền này tới lúc ghi file.
 const assetHost = 'https://game-assets.invalid/';
@@ -37,7 +37,8 @@ function assetUrls() {
     name: 'game-asset-urls',
     enforce: 'pre',
     transform(code, id) {
-      const file = id.split('?')[0];
+      // Vite uses forward slashes for module IDs on Windows too.
+      const file = normalize(id.split('?')[0]);
       if (!file.startsWith(source) || !file.endsWith('.js') || !code.includes('import.meta.url')) return;
       // Mỗi import.meta.url phải thuộc một trong hai kiểu trên, nếu không ảnh sẽ lỗi lúc chơi.
       if (count(code, /import\.meta\.url/g) !== count(code, assetUrl) + count(code, workerUrl)) {
@@ -81,7 +82,7 @@ function gamePage() {
       }
       const style = files.filter(file => file.fileName.endsWith('.css'));
       const start = files.find(file => file.type === 'chunk' && file.isEntry && file.name === 'start');
-      const main = files.find(file => file.type === 'chunk' && file.facadeModuleId === resolve(root, 'src/main.js'));
+      const main = files.find(file => file.type === 'chunk' && normalize(file.facadeModuleId ?? '') === resolve(root, 'src/main.js'));
       if (style.length !== 1 || !start || !main) this.error('Không tìm thấy đủ file CSS, start.js và main.js đã gói.');
       const preload = [main.fileName, ...main.imports]
         .map(name => `  <link rel="modulepreload" href="./${name}">\n`).join('');

@@ -258,12 +258,12 @@ test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhi�
   assert.equal(canCultivateTier(player),true);
 });
 
-test('Tốc độ Linh Trì đồng nhất theo phần trăm ở Luyện Khí', () => {
-  for (const level of [1,9]) {
+test('Luyện Khí mỗi kỳ một mức: 10, 15 rồi 25 phút đầy một thanh', () => {
+  for (const [level,minutes] of [[1,10],[3,10],[4,15],[6,15],[7,25],[9,25]]) {
     const {player}=sectFixture(level);
     selectCultivationElement(player,player.spiritRoots.rootIds[0]);
-    assert.equal(practiceCultivation(player,10,true),true);
-    assert.equal(player.cultivation.progress,.01);
+    assert.equal(practiceCultivation(player,minutes*15,true),true);
+    assert.ok(Math.abs(player.cultivation.progress-.25)<1e-12);
     const restored=restorePlayer(snapshotPlayer(player)).player;
     assert.equal(restored.cultivation.progress,player.cultivation.progress);
   }

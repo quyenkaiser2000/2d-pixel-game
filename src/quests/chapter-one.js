@@ -262,7 +262,7 @@ export const featureUnlocked = realmAllows;
 
 export function restoreRealm(player, saved) {
   if (saved && Array.isArray(saved.kept)) return {kept:lockedFeatures.filter(key=>saved.kept.includes(key)),
-    ...(saved.retreat && {retreat:saved.retreat})};
+    ...(saved.retreat && {retreat:saved.retreat}), ...(saved.pool && {pool:saved.pool})};
   if (!guidedProfile(player)) return;
   if (player.tier === mortalTier) return {kept:[]};
   // Freeze previous permissions once. Later optional errands must never grant access.

@@ -1,8 +1,7 @@
 import {spawn} from './layout.js';
-import {inscription} from './inscriptions.js';
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {arc,beveled,diamond,outline,path,TAU,wash} from '../tong-mon/inlay-art.js';
-import {etch,jewel,mirrored,scroll,stoneCourse} from '../tong-mon/seal-stone-art.js';
+import {arc,beveled,diamond,path,TAU,wash} from '../tong-mon/inlay-art.js';
+import {jewel,mirrored,scroll,stoneCourse} from '../tong-mon/seal-stone-art.js';
 import {bronze as brass,carve,gold,ink,line,pearl,sample,schist,shape,tint} from '../dong-bang-mach/halls-stone.js';
 import {paintBoulder} from '../dong-bang-mach/frost-boulder.js';
 
@@ -115,39 +114,6 @@ function chips(g,x,y,r,n,rand){
   }
 }
 
-function great(g,v){
-  const rand=randomFrom(861+v);
-  tier(g,35,24,0,5,iron);
-  tier(g,31,21,5,15,schist);
-  tier(g,32,23,15,18,brass);
-  tier(g,27,21,18,23,iron);
-  mirrored(g,()=>{
-    etch(g,[[1,0],[7,3],[13,3],[16,0],[13,-2],[10,0]]);
-  });
-  jewel(g,0,0,4,4.8,seals[v]);
-  ellipse(g,ink,0,-22,13,4);
-  g.save();g.translate(0,-14);
-  g.rotate([0,.066,.112,.09,.04,.13][v]);
-  g.scale(1.22,.82);
-  jian(g,v,true);
-  if(v%3!==2)ribbon(g,v%3?17:12,-174,84+21*(v%2),v===0);
-  g.restore();
-  chips(g,0,-19,13,16,rand);
-  chips(g,21,6,13,8,rand);
-  chips(g,-27,5,9,9,rand);
-}
-
-function sword(g,v){
-  const rand=randomFrom(2446+v*331);
-  const k=.185+rand()*.13;
-  ellipse(g,'#111421cc',0,0,7,2.5);
-  g.save();g.rotate(.225+rand()*.075);
-  g.scale(k*1.34,k);
-  jian(g,v%6,true);
-  if(v%3===1)ribbon(g,17,-174,115,v%2);
-  g.restore();
-  chips(g,0,-1,5,7,rand);
-}
 function cairn(g,v){
   const rand=randomFrom(3148+v*93);
   g.save();g.translate(1,-11);g.scale(1.33,.8);
@@ -170,36 +136,6 @@ function cairn(g,v){
   }
   chips(g,0,6,67,52,rand);
 }
-function stele(g,v){
-  const rand=randomFrom(4817+v);
-  tier(g,28,21,1,5,iron);
-  tier(g,25,19,5,11,schist);
-  tier(g,27,20,11,14,iron);
-  g.save();g.translate(0,-11);
-  g.rotate(v*.021);
-  const h=49+v*3;
-  const lip=[[-17,-h+6],[-9,-h-1],[6,-h],[12,-h+5]];
-  const top=[...lip,[17,-h+1],[12,-h-4],[-5,-h-6]];
-  shape(g,top,schist[3]);
-  shape(g,[lip[3],top[4],[19,-6],[14,0]],iron[2]);
-  shape(g,[[-19,0],...lip,[14,0]],tint(g,-16,0,14,0,'#617688','#304657','#35455a'));
-  line(g,lip,schist[4],1.1);
-  const face=beveled(-2,-h*.45,10,h*.41,3);
-  shape(g,face,'#182635');outline(g,face,'#97835d',1.2);
-  inscription(g,v,-2,-h*.45,18,v%2?gold:'#9ce4db');
-  for(const x of [-15,11]){
-    clasp(g,x,-h+10,1.5,gold);clasp(g,x,-6,1.5,gold);
-  }
-  line(g,[[-12,-h+3],[-9,-h+10],[-14,-h+15],[-12,-h+18]],ink,1.3);
-  for(let i=0;i<80;i++)pixel(g,-16+rand()*27,-rand()*h,1+rand(),1,'#829c992e');
-  g.restore();
-  chips(g,-17,2,12,14,rand);
-  for(let i=0;i<14;i++){
-    const x=10+rand()*16,y=3+rand()*4;
-    polygon(g,i%2?'#456755':'#719070',[[x,y],[x+rand()*7-2,y-rand()*14],[x+2,y]]);
-  }
-}
-
 function lamp(g){
   tier(g,18,16,0,5,iron);tier(g,14,12,5,9,schist);
   tier(g,12,11,9,12,brass);tier(g,8,8,12,32,iron);
@@ -222,11 +158,11 @@ function lamp(g){
   clasp(g,0,-78,4.7,jade);
   jewel(g,0,-33,3,4.5,jade);
 }
-const monuments={great:[158,218,great],sword:[102,86,sword],cairn:[244,154,cairn],
-  stele:[82,90,stele],lamp:[64,90,lamp]};
+const monuments={cairn:[244,154,cairn],
+  lamp:[64,90,lamp]};
 const cache=new Map();
 export function relic(g,kind,variant=0){
-  const v=kind==='lamp'?0:variant%(kind==='sword'?18:6),key=kind+v;
+  const v=kind==='lamp'?0:variant%6,key=kind+v;
   if(!cache.has(key)){
     const [w,h,paint]=monuments[kind];
     cache.set(key,carve(w,h,20,ctx=>paint(ctx,v)));

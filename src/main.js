@@ -18,7 +18,7 @@ import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
-import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
+import {bindHuntSettings, poolClosedText, showPoolReport, showRetreatReport} from './ui/phase-two.js';
 import {isStaleCodeError, staleCodeMessage} from './ui/stale-code.js';
 import {canAutoReload, newerBuildAvailable, reloadInto, takeResume} from './net/build-check.js';
 import {bindDungeonFollow} from './ui/dungeon-follow.js';
@@ -38,13 +38,13 @@ import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
-import {claimRetreat, leavePool, remaining} from './characters/offline-retreat.js';
+import {claimRetreat, leavePool, poolLeft, poolQuota, practiceSpan, remaining, sameDay} from './characters/offline-retreat.js';
 import {featureLevels, maxRealmLevel, milestoneLevels, milestones, realmLevel} from './characters/realm.js';
 import {carvePattern, daoBarId, daoGrade, fusionOf, fusionShare, heartTrial, inFoundation, pendingPatterns} from './characters/dao-co.js';
 import {settleFusion, startFusion} from './characters/dao-fusion.js';
 import {raiseRootGrade} from './characters/root-grade.js';
 import {choosePills,showRiteResult} from './ui/advance.js';
-import { advancePreview,advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import { advancePreview,advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
@@ -210,18 +210,21 @@ featureDialog.addEventListener('close', () => {
   }
 });
 const practiceKeeper=createPracticeKeeper(action=>void accounts.play(action));
+let guestPracticeFrom=0;
 let onlineRootLayers, onlinePractice, resumingPractice=false, playBlocked=false, checkingFull=false;
 
 function projectOnlinePractice() {
   if (!player || !onlinePractice?.view.active) return;
   const {view,at}=onlinePractice;
-  const elapsed=Math.max(0,(performance.now()-at)/1000);
+  // Hết 3 giờ trong ngày thì thanh đứng lại và hỏi máy chủ để chốt.
+  const passed=Math.max(0,(performance.now()-at)/1000), limit=view.inPool ? (view.poolRemaining ?? Infinity)/1000 : Infinity;
+  const elapsed=Math.min(passed,limit);
   const {progress,stoneTime}=cultivationTick(view.progress,view.stoneTime,elapsed,view.inPool,view.barSeconds);
   player.cultivation.progress=progress;
   player.cultivation.initiation.rootProgress[view.element]=progress;
   growFusion();
   player.cultivation.initiation.stoneTime=stoneTime;
-  if (player.cultivation.progress===1 && !checkingFull) {
+  if ((player.cultivation.progress===1 || passed>=limit) && !checkingFull) {
     checkingFull=true;
     void accounts.play('sync').finally(()=>{ checkingFull=false; });
   }
@@ -239,13 +242,36 @@ function growFusion() {
   refreshHeroHud();
 }
 
-let lastRetreat, retreatWaiting=false, retreatTimer;
-// Bảng tu offline chờ bảng khác đóng rồi mới hiện, không chen ngang.
+// Còn bao nhiêu mili giây tu online trong Linh Trì hôm nay. Tab mở qua 0 giờ thì có quỹ mới.
+function poolTimeLeft() {
+  if (!onlineAccount) return poolLeft(player,Date.now());
+  const {view,at}=onlinePractice ?? {};
+  if (view?.poolRemaining===undefined) return poolQuota;
+  const passed=performance.now()-at;
+  if (!sameDay(view.at,view.at+passed)) return poolQuota;
+  return Math.max(0,view.poolRemaining-(view.active && view.inPool ? passed : 0));
+}
+
+function stopPractice() {
+  if (!liveHero?.cultivationIntent) return;
+  liveHero.cultivationIntent=false;
+  practiceKeeper.forget();
+  game?.stopMeditation();
+}
+
+let lastRetreat, poolReport, retreatWaiting=false, retreatTimer;
+// Bảng tu offline và bảng hết giờ chờ bảng khác đóng rồi mới hiện, không chen ngang. Bảng Tu Vi thì được mở đè lên.
 function reportRetreat() {
   clearTimeout(retreatTimer);
-  if (!retreatWaiting) return;
-  if (!liveHero || !game || pendingMap || document.hidden || isDialogOpen()) {
+  if (!retreatWaiting && !poolReport) return;
+  if (!liveHero || !game || pendingMap || document.hidden || isDialogOpen() && !(poolReport && quietSeatDialog.open && !document.querySelector('#retreat-report'))) {
     retreatTimer=setTimeout(reportRetreat,800);
+    return;
+  }
+  if (poolReport) {
+    showPoolReport(player,poolReport,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
+    poolReport=undefined;
+    if (retreatWaiting) retreatTimer=setTimeout(reportRetreat,800);
     return;
   }
   retreatWaiting=false;
@@ -296,6 +322,11 @@ function applyOnlinePractice(view) {
   onlineRootLayers=layers;
   if (view.balance!==undefined) player.currency.linhThach=view.balance;
   if (view.reason) showStatus(view.reason);
+  if (view.poolDone) {
+    poolReport=view.poolDone;
+    if (game) reportRetreat();
+  }
+  if (view.poolDone || view.poolClosed) stopPractice();
   if (view.fused) announceFusion(view.fused);
   if (wasPracticing && !view.active && view.progress === 1 && liveHero?.cultivationIntent) {
     liveHero.cultivationIntent = false;
@@ -337,6 +368,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
   getHero:()=>liveHero,
   isCultivating,
   inPool:atCultivationSeat,
+  poolLeft:poolTimeLeft,
   inRetreat:()=>activeMap===retreatMapId,
   canAdvanceHere,
   async selectElement(element) {
@@ -362,8 +394,15 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
       return;
     }
     if (!canCultivateTier(player) || player.cultivation.progress >= 1) return;
+    if (atCultivationSeat() && poolTimeLeft()<=0) {
+      showStatus(poolClosedText);
+      return;
+    }
     if (liveHero.meditating) game.stopMeditation();
-    if (game.toggleMeditation()) liveHero.cultivationIntent = true;
+    if (game.toggleMeditation()) {
+      liveHero.cultivationIntent = true;
+      guestPracticeFrom = player.cultivation.progress;
+    }
   },
   // Tâm Ma: trận với bóng của chính mình trước cửa ải Trúc Cơ, vào từ bảng Tu Vi khi ở Linh Trì.
   async faceHeart() {
@@ -3084,7 +3123,8 @@ function tick(now, simulationOnly = false) {
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();
-      if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
+      const guestSeat=!onlineAccount && isCultivating() && atCultivationSeat(), guestNow=Date.now();
+      if (!onlineAccount && isCultivating() && practiceSpan(player,guestNow-practiceSeconds*1000,guestNow,guestSeat).gained) {
         const fused=settleFusion(player);
         growFusion();
         if (fused) {
@@ -3095,6 +3135,11 @@ function tick(now, simulationOnly = false) {
           game.stopMeditation();
           liveHero.cultivationIntent = false;
           hud.onCultivationReady();
+        } else if (guestSeat && !fused && poolLeft(player,guestNow)===0) {
+          poolReport={element:player.cultivation.initiation.element,from:guestPracticeFrom,to:player.cultivation.progress};
+          stopPractice();
+          saveGuestJourney();
+          reportRetreat();
         } else if (now-lastPracticeSave >= 5000) {
           lastPracticeSave = now;
           saveGuestJourney();
@@ -3180,7 +3225,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => {
-  if (!onlineAccount && isCultivating() && atCultivationSeat()) leavePool(player,Date.now());
+  if (!onlineAccount && atCultivationSeat() && (isCultivating() || poolLeft(player,Date.now())===0)) leavePool(player,Date.now());
   saveGuestJourney();
 });
 window.addEventListener('hashchange', showMapFromHash);

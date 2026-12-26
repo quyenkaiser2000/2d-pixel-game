@@ -174,7 +174,7 @@ export function bindDaoCoPanel(host, {carve, fuse, practice, recipe}) {
     if (!quote.owned) costs.replaceChildren(...[
       ['Mảnh Linh Căn', `${quote.fragments}/${quote.cost.fragments}`, quote.fragments >= quote.cost.fragments],
       [quote.pill.name, `${quote.pills}/${quote.cost.pills}`, quote.pills >= quote.cost.pills],
-      ['Vận công trong Linh Trì', `${quote.cost.hours} giờ`]
+      ['Vận công trong Linh Trì · tính vào 3 giờ mỗi ngày', `${quote.cost.hours} giờ`]
     ].map(([label, value, enough]) => {
       const row = document.createElement('li'), amount = document.createElement('strong');
       amount.textContent = value;

@@ -3,8 +3,10 @@ import {canvas,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {graphics} from '../../engine/graphics.js';
 import {arc,diamond,outline,path,TAU,wash} from '../tong-mon/inlay-art.js';
 import {paintBoulder} from '../dong-bang-mach/frost-boulder.js';
-import {blade} from './relics.js';
+import {drawSpringSword} from './giant-swords.js';
 import {lakeDepth,creekEnd,creekX,bridge,dock,pool} from './layout.js';
+import {windAt} from './wind.js';
+import {smallSprite} from '../tong-mon/static-sprite.js';
 
 const {sin,cos,PI}=Math;
 const line=(g,p,c,w=1)=>outline(g,p,c,w,false);
@@ -61,15 +63,28 @@ function basin(g,rim,rand){
 function rushes(g,x,y,h,rand){
   ellipse(g,'#09252499',x,y,14,4);
   for(let i=-5;i<=5;i++){
-    const u=x+i*1.3,v=y+rand()*3,w=u+i*(rand()*2+2),b=v-h*(.4+rand()*.6);
-    polygon(g,'#164e49',[[u-3,v],[u+2,v],[w,b]]);
-    polygon(g,i%3?'#5eb481':'#bdd779',[[u-2,v-4],[u,v-3],[w,b]]);
-    if(i%4===0&&h>16){
-      ellipse(g,'#d87358',w,b,1.8,4);
-      pixel(g,w-1,b-4,2,3,'#ffda80');
-    }
+    const u=x+i*1.3,v=y+rand()*3,w=u+i*(rand()*2+1),b=v-h*(.22+rand()*.42);
+    const tip=[w,b],mid=[(w+u)*.5-2,b-1];
+    polygon(g,'#103845',[[u-3,v],mid,tip,[(u+w)*.5+2,b+2],[u+2,v]]);
+    polygon(g,i%3?'#278570':'#74ba8a',[[u-2,v],mid,tip,[mid[0]+2,b+2]]);
   }
 }
+
+const onBank=([x,y])=>!(y< -131&&Math.abs(x)<303||x>203&&x<356&&y>0||y>150&&Math.abs(x+84)<112);
+let reeds;
+const reedHeads=Array.from({length:4},(_,i)=>smallSprite(54,44,6,g=>{
+  const rand=randomFrom(4831+i*29);
+  for(let j=-3;j<=3;j++){
+    const u=j*5+rand()*4-2,v=-17-rand()*15;
+    line(g,[[j,0],[j*2,v*.6],[u,v]],'#34826d',1.7);
+    polygon(g,'#65b78a',[[j,-2],[u-3,v*.63],[u+4,v-3],[u+1,v*.6]]);
+    if(j%3===0){
+      ellipse(g,'#784646',u,v,2.1,5);
+      ellipse(g,'#de955b',u-.7,v-1,1.5,3.6);
+      pixel(g,u-1,v-4,1,2,'#fff6bb');
+    }
+  }
+},{density:1.5}));
 
 function outcrop(g,x,y,s,variant){
   g.save();g.translate(x,y);g.scale(s,Math.abs(s));
@@ -207,8 +222,7 @@ function landscapeArt(g){
   basin(g,rim,rand);
   headwall(g,rand);
   for(const f of falls)cascade(g,...f,rand);
-  for(const [x,y] of rim){
-    if(y<-131&&Math.abs(x)<303||x>203&&x<356&&y>0||y>150&&Math.abs(x+84)<112)continue;
+  for(const [x,y] of rim.filter(onBank)){
     if(rand()<.56)outcrop(g,x,y,(.12+rand()**2*.44)*(rand()>.5?1:-1),Math.floor(rand()*6));
     if(rand()<.33)rushes(g,x,y,12+rand()*21,rand);
   }
@@ -263,6 +277,12 @@ export function drawSpring(g,time,reduced){
     }
     g.globalAlpha=1;
   }
-  g.translate(0,10);g.scale(.81,.81);blade(g,0);
+  reeds??=trace().filter(onBank).filter((_,i)=>i%9===3||i%13===4);
+  for(const [i,[x,y]] of reeds.entries()){
+    const bend=graphics.foliage&&!reduced?windAt(x+pool.x,y+pool.y,time)*.17:0;
+    g.save();g.translate(x,y);g.transform(1,0,-bend,1,0,0);
+    reedHeads[i%4](g,0,0);g.restore();
+  }
+  g.translate(0,10);drawSpringSword(g,t,reduced);
   g.restore();
 }

@@ -54,7 +54,7 @@ function frieze(g,x,y) {
   jewel(g,x,y,3.2,4.6,aqua);
 }
 
-const beacon=smallSprite(68,68,18,g=>{
+export const beacon=smallSprite(68,68,18,g=>{
   g.lineJoin='round';
   wash(g,4,1,16,6,'#283850cb');
   slab(g,project,-8,8,-8,8,0,5,granite,3);

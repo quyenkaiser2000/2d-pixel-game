@@ -136,7 +136,7 @@ function acrossStone(g,[x,y],[u,v],[endX,endY]) {
 // Each tread is a horizontal stone slab. Project its two long edges at
 // the same height, then lower the next slab. Back-facing risers disappear
 // behind the tread above them; the near flight exposes its risers.
-function stair(g,{point,width,apronPoint,count},rand,lift) {
+function stair(g,{point,width,apronPoint,count},rand,lift,winter=true) {
   const at=(t,v,drop=t*lift)=>{
     const [x,y]=point(t,v);
     return [x-arrivalCourt.x,y-arrivalCourt.y+drop];
@@ -158,7 +158,7 @@ function stair(g,{point,width,apronPoint,count},rand,lift) {
     wash(g,x+3,y+3,width(1)+20,15,'#102a4dd4');
     for(const s of [-1,1]) {
       const [u,v]=edge(1,s);
-      frost(g,[[u-9,v-4],[u-6,v-7],[u-2,v-6],[u+3,v-8],
+      if(winter) frost(g,[[u-9,v-4],[u-6,v-7],[u-2,v-6],[u+3,v-8],
         [u+9,v-4],[u+5,v],[u-6,v+2]],1.3);
     }
   }
@@ -171,7 +171,7 @@ function stair(g,{point,width,apronPoint,count},rand,lift) {
     line(g,[between(slab[0],slab[1],.08),between(slab[3],slab[2],.08)],'#bed6dc',.67);
     if(j!==1) {
       const s=j-1;
-      frost(g,[footPoint(.3,s),footPoint(1,s*1.16),footPoint(1.13,s*.45),
+      if(winter) frost(g,[footPoint(.3,s),footPoint(1,s*1.16),footPoint(1.13,s*.45),
         footPoint(.76,s*.56),footPoint(.65,s*.8)],.6);
     }
   }
@@ -248,7 +248,7 @@ function stair(g,{point,width,apronPoint,count},rand,lift) {
     line(g,[between(u,q,.11),between(v,p,.11)],back?'#c2d4cf':'#e1ede0',.93);
     if(i===count-1) {
       const drift=(t,d)=>at(t,width(t)-d,z);
-      frost(g,[drift(a,1),drift((a+b)/2,3.1),drift(b,4.5),drift(b,1)],.5);
+      if(winter) frost(g,[drift(a,1),drift((a+b)/2,3.1),drift(b,4.5),drift(b,1)],.5);
     }
   }
 
@@ -289,6 +289,7 @@ function stair(g,{point,width,apronPoint,count},rand,lift) {
         line(g,offset([cap[0],cap[3]],-1),'#d2ddd1',.76);
         line(g,[cap[0],cap[3]],ink,.96);
       }
+      if(!winter)return;
       const [x,y]=edge(0,s);
       for(const [level,r,color] of [[1,5.6,ink],[3,5,'#54717c'],[5,4.5,'#264353'],
           [7,5.4,gold],[8,5.7,ink],[9,4.9,'#88a8ad']]) {
@@ -330,7 +331,7 @@ function stair(g,{point,width,apronPoint,count},rand,lift) {
       // Loose snow over the joint between the stair foot and the path.
       const drift=[[x-6,y+.7],[x-3,y-.7],[x+4,y-.5],[x+6.3,y+1],
         [x+2,y+2.4],[x-3.6,y+2.2]];
-      frost(g,drift,.84);
+      if(winter) frost(g,drift,.84);
     }
     const cap=beveled(x,y-5,sideView?3.4:4.3,2.65,1.52);
     polygon(g,ink,offset(cap,5.8));
@@ -340,7 +341,7 @@ function stair(g,{point,width,apronPoint,count},rand,lift) {
     polygon(g,'#708a99',cap);
     outline(g,cap,ink,1);
     gem(g,x,y-5,sideView?3:3.7);
-    if(t) frost(g,[[x-4,y-5],[x-2,y-7.4],[x+1,y-7.5],[x+4,y-6],[x+.5,y-5.4]],.83);
+    if(t && winter) frost(g,[[x-4,y-5],[x-2,y-7.4],[x+1,y-7.5],[x+4,y-6],[x+.5,y-5.4]],.83);
   }
 }
 
@@ -372,7 +373,7 @@ function snow(g,rand) {
   }
 }
 
-function court(g,lift,winter=true) {
+function court(g,lift,winter=true,opening=0) {
   const rand=randomFrom(19037);
   g.lineJoin='round';g.lineCap='round';
   if(lift) drawFoundation(g,frame,lift,randomFrom(19037),winter);
@@ -380,10 +381,27 @@ function court(g,lift,winter=true) {
   const [west,north,east]=arrivalStairs;
   g.save();
   if(!winter)g.translate(arrivalCourt.x-north.point(0,0)[0],0);
-  stair(g,north,randomFrom(192),lift);
+  if(!opening)stair(g,north,randomFrom(192),lift);
   g.restore();
   floor(g,rand);
+  // Leave a level stone threshold where the landing opens onto the lake.
+  if(opening){
+    // The floor normally stops under the trim. Complete the exposed paving.
+    for(let i=-2;i<2;i++){
+      const u=i*opening/2;
+      const slab=[[u+.4,-h],[u+opening/2-.4,-h],[u+opening/2-.4,-78.5],[u+.4,-78.5]];
+      polygon(g,i%2?'#728d8f':'#678489',slab);
+      line(g,[slab[3],slab[0]],'#bacac0',.6);
+      line(g,[slab[3],slab[2]],'#405c66',.75);
+    }
+    g.save();
+    g.beginPath();
+    g.rect(-w-2,-h-2,2*w+4,2*h+4);
+    g.rect(-opening,-h-2,opening*2,20);
+    g.clip('evenodd');
+  }
   edging(g);
+  if(opening)g.restore();
   for(const side of [-1,1]) {
     for(const half of [-1,1]) {
       g.save();
@@ -398,6 +416,32 @@ function court(g,lift,winter=true) {
   stair(g,east,randomFrom(194),lift);
 }
 
+// The lake flight cuts through the rear trim. The last two treads dip
+// below the surface, so fade the stone and side rails together.
+export const drawLakeCourt=smallSprite(310,154,112,g=>{
+  const head=-h,run=66;
+  const width=t=>54-10*t;
+  const point=(t,v)=>[arrivalCourt.x+v,arrivalCourt.y+head-run*t];
+  const apronPoint=(t,v)=>point(1+t*.14,v*(width(1)-3*t));
+  const fade=g.createLinearGradient(0,head-8,0,head-run+rise-7);
+  fade.addColorStop(0,'#fff');
+  fade.addColorStop(.52,'#ffffff85');
+  fade.addColorStop(1,'#ffffff00');
+  g.save();
+  stair(g,{point,width,apronPoint,count:5},randomFrom(192),rise,false);
+  g.globalCompositeOperation='destination-in';
+  g.fillStyle=fade;
+  g.fillRect(-155,-154,310,266);
+  g.restore();
+  // The deck is nearest the camera and hides the top riser.
+  court(g,rise,false,width(0));
+  line(g,[[-54,head],[54,head]],'#d7e7db',1.15);
+  for(const side of [-1,1]){
+    const u=side*width(0);
+    line(g,[[u,head],[u,head+16]],ink,2.5);
+    line(g,[[u,head],[u,head+16]],gold,1);
+  }
+});
 export const drawForestCourt=smallSprite(418,134,140,g=>court(g,rise,false));
 const plate=smallSprite(418,134,140,g=>court(g,rise));
 export function drawArrivalCourt(g,x,y,overview=false) {

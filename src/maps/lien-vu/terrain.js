@@ -1,8 +1,9 @@
-import {canvas,clamp,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {canvas,clamp,polygon,randomFrom} from '../../engine/pixels.js';
 import {
-  cliffBase,deepChannels,dock,dockSteps,dryShapes,fallsShelf,inside,islands,mapHeight,mapWidth,
+  cliffBase,deepChannels,dryShapes,fallsShelf,inside,islands,mapHeight,mapWidth,
   pavilionAnchor,shoreline,trees,waterAt
 } from './layout.js';
+import {landingLamps} from './landing.js';
 import {drawMoonLantern,drawMoonLanternGroundLight} from '../tong-mon/moon-lantern-art.js';
 import {garden,lakeTree,createLilies,meadow,rock} from './garden.js';
 import {fieldRow,field} from '../tong-mon/terrain-field.js';
@@ -159,31 +160,6 @@ const flowerBeds=[
   [2401,516,132,165,48],[2481,1150,92,165,40],[2490,1545,93,163,47]
 ];
 
-function drawDock(g,random) {
-  polygon(g,'#495f52',dock.map(([x,y])=>[x,y+5]));
-  polygon(g,'#303f40',dock);
-  g.save();
-  g.clip();
-  for(let y=1795;y<1896;y+=13){
-    const shift=((y-1808)/13%2)*13;
-    for(let x=1193+shift;x<1415;x+=26){
-      const color=['#74857a','#657970','#899184','#687c74'][Math.floor(random()*4)];
-      polygon(g,color,[[x+2,y],[x+23,y],[x+25,y+2],[x+25,y+10],[x+22,y+12],[x+1,y+12],[x,y+9],[x,y+2]]);
-      pixel(g,x+1,y,23,1,'#d1c4a482');
-      pixel(g,x+1,y+10,23,1,'#344b4687');
-      for(let i=0;i<3;i++) pixel(g,x+random()*21,y+2+random()*7,1+random()*4,1,'#50695b75');
-    }
-  }
-  g.restore();
-  const [[x],[,y],[right]]=dockSteps;
-  for(let i=0;i<9;i++){
-    const width=right-x;
-    pixel(g,x,y+i*4,width,4,i<6?['#6893859c','#739782b6','#7d977fdc'][Math.floor(i/2)]:'#9c9b83');
-    pixel(g,x,y+i*4,width,1,i<6?'#bad4b7a0':'#d3c6a1');
-    pixel(g,x,y+i*4+3,width,1,i<6?'#325e5796':'#4d6054');
-  }
-}
-
 function reflections(g,objects){
   for(const item of objects){
     if(item.h<48) continue;
@@ -215,8 +191,8 @@ export function createTerrain(sheet){
   const [px,py]=pavilionAnchor;
   const foliage=trees.map(tree=>lakeTree(stamp,tree));
   const pavilion={x:px,y:py-7,w:83,h:117,draw:drawPavilion};
-  const lamps=[[1255,1834],[1369,1833],[445,1539]];
-  const objects=[...foliage,pavilion,
+  const lamps=[[445,1539]];
+  const objects=[...foliage,pavilion,...landingLamps,
     ...lamps.map(([x,y])=>({x,y,w:32,h:64,draw:c=>drawMoonLantern(c,{x,y},0,true)}))
   ].sort((a,b)=>a.y-b.y);
   reflections(wet,objects);
@@ -230,7 +206,6 @@ export function createTerrain(sheet){
     if(inside(x,y,fallsShelf))meadow(stamp,g,x,y,6+random()*14,i%2);
   }
   northernRidge(g,stamp);
-  drawDock(g,random);
   drawPavilionFooting(g);
   for(const [x,y] of lamps)drawMoonLanternGroundLight(g,{x,y});
   for(const [x,y] of [[1224,1840],[1399,1851],[1377,1889],[1245,1891],[460,1532],[345,1516]]){

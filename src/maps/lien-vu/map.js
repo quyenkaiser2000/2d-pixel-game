@@ -8,6 +8,7 @@ import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
 import {forestLight} from '../van-moc/forest-light.js';
+import {createLanding} from './landing.js';
 import {createTerrain} from './terrain.js';
 import {drawStoryMark} from '../story-props.js';
 import {drawGiaoShadow,drawTribulation,storyScenery} from './story-art.js';
@@ -57,6 +58,7 @@ export function createMap(ctx,atlases={}) {
   const wildCranes=()=>flockView(presence.me()?.wildCranes,performance.now());
   const drawFish=createConRenderer(ctx,atlases);
   const {art,objects:scenery,drawWater,drawLilies,stamp}=createTerrain(atlases.lakeFlora);
+  const landing=createLanding();
   const motion={time:0,still:true};
   const objects=[...scenery,...storyScenery(atlases,motion,stamp)].sort((a,b)=>a.y-b.y);
   let story;
@@ -68,6 +70,7 @@ export function createMap(ctx,atlases={}) {
     g.drawImage(art,0,0);
     drawWater(g,0,0,0,mapWidth,mapHeight);
     drawLilies(g,0,0,mapWidth,mapHeight);
+    landing.draw(g,0,0,0,mapWidth,mapHeight);
     for(const item of objects) item.draw(g);
     return overview;
   }
@@ -104,6 +107,7 @@ export function createMap(ctx,atlases={}) {
       motion.story=story?.scenery();
       forestLight(ctx,{x:left,y:top,width,height},reduced?0:time,reduced,lakeLight);
       drawLilies(ctx,left,top,width,height);
+      landing.draw(ctx,reduced?0:time,left,top,width,height);
       effects.drawExposedGround(left,top,width,height);
       if(motion.story?.storm) drawGiaoShadow(ctx,time,reduced);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
@@ -169,7 +173,7 @@ export function createMap(ctx,atlases={}) {
 
   return {
     title:'Liên Vụ Đàm',mapWidth,mapHeight,spawn,canWalk,movementSpeedAt,zoneAt,objects,trainingPosts:[],terrainNoise,
-    wildCranes,createOverview,createRenderer,leavesFootprint:()=>false,emitsDashDust:dryGround,
+    wildCranes,createOverview,startTransit:landing.start,createRenderer,leavesFootprint:()=>false,emitsDashDust:dryGround,
     createActivities({hero},hud) {
       story=createLakeStory(hero,hud);
       this.chapterDestination=story.chapterDestination;

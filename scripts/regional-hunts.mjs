@@ -270,11 +270,15 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     deadline=now+attack.windup;
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,reflected}={}) {
+  // Trong bí cảnh luôn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
+  const outOfReach=(from,over)=>distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
+    (over && !trial ? blastBlocked(clear,over,state,radius) : covered(from));
+
+  // area: chiêu phủ kín cả vùng (Kiếm Vực, Ngũ Hành Quy Nguyên). Nơi gọi đã xét quái nằm trong vùng,
+  // nên ngoài đồng cây đá không che được và không giới hạn theo tổ quái.
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,area,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
-        // Trong bí cảnh vẫn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
-        (over && !trial ? blastBlocked(clear,over,state,radius) : covered(from))) return false;
+        !(area && !trial) && outOfReach(from,over)) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;

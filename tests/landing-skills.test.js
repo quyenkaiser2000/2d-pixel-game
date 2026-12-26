@@ -10,6 +10,9 @@ import {strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
 import {sealRuin} from '../src/maps/snow-camp-layout.js';
 import {trialSpawns, trials} from '../src/maps/trials.js';
 import {heavenSwordSkill} from '../src/skills/heaven-sword.js';
+import {elementBurstContains, swordDomainContains, swordDomainSkillId} from '../src/skills/sword-domain.js';
+import {convergence, fiveElements} from '../src/skills/five-elements.js';
+import {huntCamps} from '../src/maps/regional-hunts.js';
 
 const map = 'rung-tuyet';
 // Đúng thế đứng bị báo lỗi: người ở phía đông Bãi Phù Tàn, cụm cây nằm giữa người và cả bốn con Phù Ảnh.
@@ -92,4 +95,84 @@ test('Máy chủ: Thiên Kiếm Liệt Địa qua cụm cây làm Phù Ảnh m�
 
 test('Đi thẳng qua cụm cây vẫn không được', () => {
   assert.equal(traceWalk(snowCanWalk, stand.x, stand.y, landing.x - stand.x, landing.y - stand.y).blocked, true);
+});
+
+// Đúng chỗ đứng trong ảnh báo lỗi: gần Vọng Tuyết Lĩnh, ba Tuyết Đinh Trùng phía tây và Hàn Sơn Trư Vương phía đông đều khuất sau cây, tinh thể băng.
+const ridge = {x:2070, y:506};
+const homes = huntCamps.get(map).flatMap(({points}) => points.map(([x, y]) => ({x, y})));
+
+test('Kiếm Vực và Ngũ Hành Quy Nguyên: quái ngoài đồng đứng trong vòng là trúng, dù khuất cây đá hay xa tổ', () => {
+  let shaded = 0, far = 0;
+  for (const home of homes) for (let a = 0; a < 24; a++) for (const reach of [90, 180, 250, 300]) {
+    const center = {x:home.x + reach * Math.cos(a * Math.PI / 12), y:home.y + reach * .64 * Math.sin(a * Math.PI / 12)};
+    if (!snowCanWalk(center.x, center.y)) continue;
+    const unit = field().nearby(map, center).find(({home:{x, y}}) => x === home.x && y === home.y);
+    if (!unit.hit(hero(center), 1, 0, {over:center, reflected:1e-9})) reach > 240 ? far++ : shaded++;
+    assert.equal(unit.hit(hero(center), 1, 0, {over:center, area:true, reflected:1e-9}), true);
+  }
+  assert.ok(shaded > 50 && far > 50, `${shaded} ${far}`);
+});
+
+test('Trong bí cảnh, chiêu phủ vùng vẫn không đánh vọng qua cửa phong ấn', () => {
+  const plan = trials[0], trial = createTrialRoom(plan, {mode:0}, 1, () => true, () => 1, () => {});
+  let sealed = 0;
+  for (const spawn of trialSpawns(plan).slice(0, -1)) for (const unit of trial.nearby(spawn)) {
+    const {x, y} = unit.target() ?? {};
+    for (let a = 0; a < 24 && x !== undefined; a++) {
+      const from = {x:x + 150 * Math.cos(a * Math.PI / 12), y:y + 150 * Math.sin(a * Math.PI / 12)};
+      const direct = unit.hit(hero(from), 1, 0, {reflected:1e-9});
+      assert.equal(unit.hit(hero(from), 1, 0, {over:from, area:true, reflected:1e-9}), direct);
+      if (!direct) sealed++;
+    }
+  }
+  assert.ok(sealed > 20, `${sealed}`);
+});
+
+async function ridgeFight(t, attack) {
+  let offset = 0;
+  const real = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => real() + offset);
+  const server = createServer();
+  const service = attachPresence(server, async () => ({accountId:7, name:'kiem', realmId:'truc-co', learnedSkills:[heavenSwordSkill.id, swordDomainSkillId],
+    spiritRoots:{awakened:true, convergenceAwakened:true, rootIds:fiveElements.map(({id}) => id)},
+    stats:{maxHp:90000, maxQi:90, maxStamina:100, attack, defense:0}}));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}/ws`), packs = [];
+  let step;
+  t.after(() => { ws.close(); service.close(); server.close(); });
+  ws.on('message', raw => { const e = JSON.parse(raw); if (e.t === 'w' && e.hunts) { packs.push(e.hunts); step = e.me; } });
+  await new Promise(resolve => ws.on('open', resolve));
+  const send = message => ws.send(JSON.stringify(message)), stay = () => send({t:'s', m:map, ...ridge, d:1, st:0});
+  const until = async (ready, ms = 3000) => { for (const end = real() + ms; real() < end;) { stay(); if (ready()) return true; await new Promise(resolve => setTimeout(resolve, 40)); } return false; };
+  assert.ok(await until(() => packs.at(-1)?.length >= 4));
+  return {send, until, now:() => packs.at(-1), me:() => step, skip:ms => { offset += ms; }};
+}
+
+test('Máy chủ: Kiếm Vực ở Vọng Tuyết Lĩnh trúng cả bốn con khuất sau cây và tinh thể', async t => {
+  const {send, until, now} = await ridgeFight(t, 20);
+  const inside = now().filter(unit => swordDomainContains(ridge, unit)).map(({id}) => id);
+  assert.equal(inside.length, 4);
+  for (const id of inside) { const {x, y} = now().find(unit => unit.id === id); assert.equal(strikeBlocked(snowCanWalk, ridge, {x, y}, 12), true); }
+  send({t:'sdc', m:map, c:1});
+  assert.ok(await until(() => inside.every(id => { const unit = now().find(entry => entry.id === id); return unit.hp < unit.maxHp; })),
+    JSON.stringify(now().map(({id, hp, maxHp}) => [id, hp, maxHp])));
+});
+
+test('Máy chủ: Ngũ Hành Quy Nguyên nổ trúng cả bầy khuất sau cây, dù chỉ đánh con phía đông để tích hành', async t => {
+  const {send, until, now, me, skip} = await ridgeFight(t, 6);
+  const boar = () => now().find(({species}) => species === 'han-son-tru');
+  const west = () => now().filter(({species}) => species === 'tuyet-dinh-trung');
+  for (let step = 1; step <= 5; step++) {
+    skip(heavenSwordSkill.cooldown * 1000 + 100);
+    await until(() => false, 90);
+    const {x, y} = boar();
+    send({t:'heaven-sword', m:map, x, y});
+    assert.ok(await until(() => step < 5 ? me().ng === step : me().ngBurst), `hành ${step} ${me().ng}`);
+  }
+  const packed = west().filter(unit => elementBurstContains(ridge, unit)).map(({id}) => id);
+  assert.equal(packed.length, 3);
+  assert.ok(west().every(({hp, maxHp}) => hp === maxHp));
+  skip(convergence.windupMs);
+  assert.ok(await until(() => packed.every(id => { const unit = now().find(entry => entry.id === id); return unit.hp < unit.maxHp; })),
+    JSON.stringify(west().map(({id, hp}) => [id, hp])));
 });

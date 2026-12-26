@@ -10,6 +10,7 @@ import {wake,spray} from './van-moc/water-combat.js';
 import {trialArt} from './trials.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {drawWildDetails} from '../npcs/snow-wild-art.js';
+import {drawCaterpillar} from '../npcs/thanh-dang.js';
 import {drawPhuAnh} from '../npcs/phu-anh.js';
 import {drawBeetle} from '../npcs/tuyet-dinh.js';
 import {drawStunMark} from '../effects/stun-mark.js';
@@ -113,6 +114,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       if (!species || !hunt.hp && !(hunt.downAge<fall)) continue;
       const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite && !species.own || species.area===iceVeinMapId;
       const boss=species.rank==='boss';
+      const caterpillar=species.id==='thanh-dang-trung';
       const ghost=species.id==='phu-anh';
       const beetle=species.id==='tuyet-dinh-tinh-anh';
       const pose=hunt.phase==='windup'?1:hunt.phase==='recovery' && hunt.attack && hunt.attack.remaining>(hunt.attack.duration??species.attacks[hunt.attack.index].recovery)-300?2:0;
@@ -131,7 +133,8 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
       let image=images.get(key);
       if (!image) {
         image=new Image();
-        image.src=ghost?new URL('../../assets/npcs/regional-hunts/phu-anh-8.webp',import.meta.url).href:
+        image.src=caterpillar?new URL('../../assets/npcs/regional-hunts/thanh-dang-8.webp',import.meta.url).href:
+          ghost?new URL('../../assets/npcs/regional-hunts/phu-anh-8.webp',import.meta.url).href:
           beetle?new URL('../../assets/npcs/regional-hunts/tuyet-dinh-8.webp',import.meta.url).href:
           tomb && !boss?new URL('../../assets/maps/kiem-trung/yeu-thu.webp?v=3dea4b8',import.meta.url).href:
           atlas?new URL('../../assets/maps/'+atlas+'.webp',import.meta.url).href:
@@ -220,6 +223,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         if(tomb)guardAura(ctx,species,size,hunt,reduced?0:now/1000);
         const body=()=>{
           ctx.imageSmoothingEnabled=false;
+          if(caterpillar) return drawCaterpillar(ctx,image,hunt,now,attack,reduced,size);
           if(ghost) return drawPhuAnh(ctx,image,hunt,now,attack,reduced,size);
           if(beetle) return drawBeetle(ctx,image,hunt,now,attack,reduced,size);
           if (boss?hunt.dx>0:hunt.dx<0) ctx.scale(-1,1);
@@ -337,7 +341,7 @@ export function createHuntRenderer(ctx,hero,reducedEffects) {
         ctx.strokeText(species.name,0,top-4);
         ctx.fillStyle=color;
         ctx.fillText(species.name,0,top-4);
-        if (attack && !ghost && !beetle && hunt.phase==='windup') {
+        if (attack && !caterpillar && !ghost && !beetle && hunt.phase==='windup') {
           ctx.strokeText(attack.name,0,top-17);
           ctx.fillText(attack.name,0,top-17);
         }

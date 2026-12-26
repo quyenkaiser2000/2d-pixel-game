@@ -19,7 +19,7 @@ const profiles={
   'thuy-tuc-oa':[circle('Nhảy đập nước',32,720,1040,{aim:74})],
   'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
   'lien-dam-yeu-ngu':[line('Sóng quét',128,24,870,1250),circle('Nước xoáy',42,1000,1380,{aim:104})],
-  'thanh-dang-trung':[circle('Phun nhựa độc',30,740,1020,{aim:78}),line('Húc gai',46,13,600,1000,{charge:30})],
+  'thanh-dang-trung':[line('Húc gai',46,13,600,1000,{charge:30,basic:true})],
   'phu-anh':[line('Cào',44,16,460,1350,{basic:true})],
   'nguyet-anh-chu':[circle('Phun tơ độc',31,760,1000,{aim:81})],
   'phong-nha-tru':[line('Xé cát',90,16,720,1200,{charge:68})],
@@ -119,7 +119,7 @@ export const huntCamps=new Map([
     camp('thuy-tuc-oa','Thủy Tức Oa','han-nha-thu','lien-vu',82,13,6,[[1281,1660],[1432,1704]]),
     camp('vu-lan-ngu','Vụ Lân Ngư','tuyet-dinh-trung','lien-vu',108,16,7,[[1170,1530],[1352,1519]]),
     camp('lien-dam-yeu-ngu','Liên Đàm Yêu Ngư','tuyet-dinh-trung','lien-vu',440,24,10,[[1048,1411]],true),
-    camp('thanh-dang-trung','Thanh Đằng Trùng','thanh-dang-trung','lien-vu',150,18,8,[[1262,612],[1338,584],[1404,630],[1318,664]],false,{level:5,scale:1.2}),
+    camp('thanh-dang-trung','Thanh Đằng Trùng','thanh-dang-trung','lien-vu',150,18,8,[[1262,612],[1338,584],[1404,630],[1318,664]],false,{level:5,scale:1.2,aggro:88}),
     camp('nguyet-anh-chu','Nguyệt Ảnh Chu','tuyet-dinh-trung','lien-vu',680,67,25,[[1960,1280],[2040,1310]])
   ]],
   ['sa-mac',[

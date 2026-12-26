@@ -1,44 +1,155 @@
 import {field} from '../maps/tong-mon/terrain-field.js';
-import {cloudMark} from '../maps/tong-mon/inlay-art.js';
+import {wash} from '../maps/tong-mon/inlay-art.js';
 import {inscription} from '../maps/kiem-trung/inscriptions.js';
-import {at,lantern} from './craft.js';
-import {line,gold,ink} from '../maps/dong-bang-mach/halls-stone.js';
 import {canvas, ellipse, polygon, randomFrom} from '../engine/pixels.js';
 
-// Mực cảnh trong sổ trực: nền giấy cũ kẻ cột son, chữ mực mờ và con dấu giả khổng lồ ở giữa.
 const area = {left:-260, top:-70, width:1480, height:820}, density = 2;
-const seal = {x:480, y:322, size:206};
+const seal = {x:480, y:322, size:208};
 
-// Matched lacquer spindles and the frayed silk binding of the ledger.
-function binding(g,side){
-  at(g,480+side*395,320,1,()=>{
-    const shade=g.createLinearGradient(-25,0,25,0);
-    ['#160f1d','#974531','#e39854','#632235','#1b1426'].forEach((c,i)=>shade.addColorStop(i/4,c));
-    g.fillStyle=shade;g.fillRect(-25,-318,50,636);
-    for(const h of [-282,-250,246,278]){
-      for(let i=0;i<5;i++)line(g,[[-27,h+i*4],[27,h+i*4]],i%2?gold:ink,3);
-    }
-    for(let i=0;i<22;i++){
-      const y=-218+i*21;
-      line(g,[[0,y],[-12,y+10],[0,y+21],[12,y+10],[0,y]],gold,1.3);
-    }
-    lantern(g,side*37,-182,'#ff5131');
-  });
+function gradient(g,x,y,w,h,colors) {
+  const fill=g.createLinearGradient(x,y,x+w,y+h);
+  colors.forEach((color,i)=>fill.addColorStop(i/(colors.length-1),color));
+  return fill;
 }
 
+// Nhuộm riêng bản in trên lụa, giữ nguyên ảnh gốc ở Tông Môn.
+function print(image,ink) {
+  const sheet=canvas(image.width,image.height), g=sheet.getContext('2d');
+  g.drawImage(image,0,0);
+  g.globalCompositeOperation='source-atop';
+  g.fillStyle=ink;
+  g.fillRect(0,0,image.width,image.height);
+  return sheet;
+}
+
+// Dải núi vẽ theo từng nét dọc. Chân núi tan vào sương trên mặt giấy.
+function ridge(g,random,pine,seed,base,height,fade,ink) {
+  const top=x=>base-height*(field(x/92,0,seed)*.8+field(x/31,0,seed)*.32+
+    field(x/9,0,seed)*.105+field(x/2,0,seed)*.05);
+  const opacity=g.globalAlpha;
+  g.save();
+  g.fillStyle=gradient(g,0,base-height,0,height+fade,[ink,ink+'ed',ink+'aa',ink+'00']);
+  for(let x=area.left;x<area.left+area.width;x++){
+    const y=Math.floor(top(x)+random()*3);
+    g.globalAlpha=opacity*(.64+.28*field(x/7,1,seed)+.08*random());
+    g.fillRect(x,y,1,base+fade-y);
+    if(random()<.15){
+      const w=height*(.04+.13*field(x/32,4,seed))*random();
+      g.drawImage(pine,x-w*.5,y-w*.45,w,w*.62);
+    }
+  }
+  g.restore();
+}
+
+function sky(g,random,{pine,tower}) {
+  g.fillStyle=gradient(g,0,-60,0,700,['#497071','#f6ddb2','#d1d2b6','#c8c8ab','#628781']);
+  g.fillRect(-260,-70,1480,820);
+  wash(g,691,135,225,165,'#fff4c9');
+
+  g.save();
+  g.globalAlpha=.39;
+  ridge(g,random,pine,54,188,160,68,'#56726c');
+  g.globalAlpha=.9;
+  ellipse(g,'#db5032',712,144,36,36);
+  g.globalAlpha=.76;
+  g.drawImage(tower,143,68,153,82);
+  g.fillStyle=gradient(g,0,137,0,104,['#223d3e','#426059a8','#56726c00']);
+  for(let x=95;x<345;x++){
+    const distance=Math.max(0,Math.abs(x-219)-73);
+    const y=134+distance*1.65+field(x/13,0,28)*9+field(x/3,0,9)*3;
+    g.fillRect(x,y,1,242-y);
+    if(x%11===0)g.drawImage(pine,x-10,y-9,19,12);
+  }
+  g.restore();
+  ridge(g,random,pine,31,230,105,55,'#486861');
+  for(let i=0;i<120;i++){
+    const x=random()*1040,y=126+random()*130;
+    ellipse(g,'#fff6da38',x,y,random()*88,.25+random()*.92);
+  }
+  for(const [x,y,w] of [[551,147,10],[578,129,8],[593,142,6],[617,126,5],[538,163,5],[564,158,4]]){
+    polygon(g,'#283b3c',[[x-w,y-3],[x-3,y-3],[x,y],[x+w*.5,y-5],[x+w,y-6],[x,y+2]]);
+  }
+  ridge(g,random,pine,78,623,114,105,'#345655');
+  ridge(g,random,pine,12,726,179,42,'#142f36');
+}
+
+function binding(g,x) {
+  g.save();g.translate(x,0);
+  g.fillStyle=gradient(g,-25,0,50,0,['#07172000','#081a2499','#07172000']);
+  g.fillRect(-25,-40,50,720);
+  const jade=gradient(g,-10,0,20,0,['#0b1922','#356161','#193337','#12212a','#080f17']);
+  const gold=gradient(g,-11,0,22,0,['#795136','#ffe1a0','#ba8345','#71402a']);
+  g.fillStyle=jade;g.fillRect(-10,-30,20,700);
+  g.fillStyle=gold;
+  for(const y of [60,64,73,567,576,580])g.fillRect(-12,y,24,2);
+  g.fillRect(-9,-30,.65,700);
+  g.restore();
+}
+
+function landscape(g,random,art) {
+  const pine=print(art.pine,'#0a2027df'), tower=print(art.tower,'#183436df');
+  sky(g,random,{pine,tower});
+  for(const side of [-1,1]){
+    g.save();
+    g.translate(480,0);g.scale(side,1);
+    g.fillStyle=gradient(g,210,0,410,0,['#06233300','#1233332a','#071c26c9','#071523']);
+    g.fillRect(210,-70,530,820);
+    g.fillStyle='#0b2436a0';g.fillRect(410,-70,330,820);
+    for(let i=0;i<16;i++){
+      const w=68+random()*175;
+      g.globalAlpha=.25+random()*.6;
+      g.drawImage(pine,425+random()*240,random()*720-70,w,w*.65);
+    }
+    g.globalAlpha=1;
+    wash(g,523,262,132,333,'#64989046');
+    binding(g,405);
+    for(const [x,y,w] of [[334,-74,298],[255,493,224],[370,377,312],[411,71,346]]){
+      g.drawImage(pine,x,y,w,w*.66);
+    }
+    // Những cánh hoa son còn vương ngoài mép sổ.
+    const petals=randomFrom(side+77);
+    for(const [x,y] of [[442,125],[470,158],[533,118],[512,448],[482,478],[344,542]]){
+      for(let j=0;j<52;j++){
+        const a=petals()*6.28,r=petals()**2*42,u=x+r*Math.cos(a),v=y+r*Math.sin(a)*.6;
+        ellipse(g,['#841f20','#c3412c','#f9794c','#ffca85'][j%4],u,v,petals()*2+.45,1.1);
+      }
+    }
+    g.restore();
+  }
+}
+
+// Vân giấy và các thớ mực khô phủ chung lên cả tranh lẫn dấu son.
+function grain(g,random){
+  const {width,height,left,top}=area, layer=canvas(width,height), ctx=layer.getContext('2d');
+  const data=ctx.createImageData(width,height);
+  for(let y=0,i=0;y<height;y++){
+    for(let x=0;x<width;x++,i+=4){
+      const v=(field(x/48,y/27,3)-.5)*31+(field(x/7,y/5,9)-.5)*21+(random()-.5)*25;
+      if(v>0)data.data[i]=data.data[i+1]=data.data[i+2]=255;
+      data.data[i+3]=Math.abs(v);
+    }
+  }
+  ctx.putImageData(data,0,0);
+  g.imageSmoothingEnabled=false;
+  g.drawImage(layer,left,top);
+  for(let i=0;i<5200;i++){
+    g.fillStyle=i%2?'#30221216':'#ffefd72e';
+    g.fillRect(random()*960,random()*640,random()*4,.5);
+  }
+}
 function paintSeal(g, random) {
-  const {x, y, size} = seal, half = size / 2, red = '#a3271f';
+  const {x, y, size} = seal, half = size/2, red = '#a3271f';
   g.save();
   g.translate(x, y);
-  g.scale(1, .62);
-  g.globalAlpha = .3;
+  g.rotate(-.055); g.scale(.76, .47);
+  g.globalAlpha = .25;
   g.lineJoin = 'round';
   g.strokeStyle = red;
   for (const [pad, width] of [[0, 9], [-15, 3]]) {
     g.lineWidth = width;
     g.strokeRect(-half - pad, -half - pad, size + pad * 2, size + pad * 2);
   }
-  g.globalAlpha=.6;
+  g.globalAlpha=.21;
   for(const [i,u,v] of [[0,42,-43],[5,42,43],[4,-42,-43],[3,-42,43]])
     inscription(g,i,u,v,69,red);
   // Mực son loang lỗ chỗ.
@@ -47,127 +158,48 @@ function paintSeal(g, random) {
   g.restore();
 }
 
-let paper;
-function sheet() {
-  if (paper) return paper;
-  paper = canvas(area.width * density, area.height * density);
-  const g = paper.getContext('2d'), random = randomFrom(2207);
-  g.scale(density, density);
-  g.translate(-area.left, -area.top);
-  const base = g.createRadialGradient(480, 320, 120, 480, 320, 800);
-  base.addColorStop(0, '#eadbb4');
-  base.addColorStop(.55, '#d8c493');
-  base.addColorStop(1, '#8d7a55');
-  g.fillStyle = base;
-  g.fillRect(area.left, area.top, area.width, area.height);
-  for (let i = 0; i < 5200; i++) {
-    g.globalAlpha = .08 + random() * .1;
-    g.fillStyle = i % 2 ? '#7c6437' : '#fff6d8';
-    g.fillRect(area.left + random() * area.width, area.top + random() * area.height, 2 + random() * 9, .7);
-  }
-  // Vết ố và nếp gấp của cuốn sổ cũ.
-  for (let i = 0; i < 16; i++) {
-    g.globalAlpha = .05;
-    ellipse(g, '#5d441f', area.left + random() * area.width, area.top + random() * area.height, 40 + random() * 90, 24 + random() * 46);
-  }
-  g.globalAlpha = .16;
-  for (const x of [100, 480, 860]) {
-    const fold = g.createLinearGradient(x - 16, 0, x + 16, 0);
-    fold.addColorStop(0, '#6b512900');
-    fold.addColorStop(.5, '#4a3517');
-    fold.addColorStop(.52, '#fff3cf');
-    fold.addColorStop(1, '#fff3cf00');
-    g.fillStyle = fold;
-    g.fillRect(x - 16, area.top, 32, area.height);
-  }
-  g.globalAlpha = .5;
-  g.fillStyle = '#a8483a';
-  for (let x = area.left + 14; x < area.left + area.width; x += 76) g.fillRect(x, area.top, 1.2, area.height);
-  for (const y of [70, 572]) { g.fillRect(area.left, y, area.width, 2.4); g.fillRect(area.left, y + (y < 300 ? -6 : 7), area.width, 1); }
-  // Indigo silk backing beyond the two lacquered rollers.
-  for(const side of [-1,1])at(g,480+395*side,320,1,()=>{
-    g.scale(side,1);
-    g.globalAlpha=1;
-    g.fillStyle='#171829';
-    g.fillRect(0,-390,360,830);
-    for(let i=0;i<120;i++){
-      const x=random()*330,y=random()*780-370;
-      cloudMark(g,x,y,13+random()*35,'#87709052');
-    }
-    for(const x of [39,44,67])line(g,[[x,-390],[x,430]],'#bd9657',1.3);
-  });
-  // Two banks in ink, with a distant pass between the nearer silhouettes.
-  for(const side of [-1,1])at(g,480,320,1,()=>{
-    g.scale(side,1);
-    for(let k=0;k<4;k++){
-      const peaks=[];
-      for(let x=0;x<=393;x+=2){
-        const foot=276-x*.19;
-        const crest=field(x/93,k*3.2,91)*118+field(x/23,k,8)*46+random()*7;
-        const y=foot-crest*(.29+x/380)+k*42;
-        peaks.push([x,y]);
-        g.globalAlpha=.15;
-        line(g,[[x,y],[x+7,y+random()*53]],'#372936',1);
-      }
-      g.globalAlpha=.18+k*.1;
-      polygon(g,'#302638',[[0,380],...peaks,[393,380]]);
-      line(g,peaks,'#332437',1.5);
-    }
-    for(let j=0;j<12;j++){
-      g.globalAlpha=.22;
-      cloudMark(g,110+random()*243,118+random()*95,14+random()*42,'#e7c898');
-    }
-  });
-  g.globalAlpha=.72;
-  for(const [x,letters] of [[157,[0,5]],[233,[4,3]],[727,[0,2]],[803,[0,1]]]){
-    letters.forEach((index,j)=>inscription(g,index,x,117+j*49,35,'#352e2d'));
-    g.fillStyle='#a03d2a';
-    g.fillRect(x-7,202,14,17);
-    inscription(g,4,x,210,11,'#ffe5ba');
+function sheet(art) {
+  const random=randomFrom(1322), page=canvas(area.width*density,area.height*density);
+  const g=page.getContext('2d');
+  g.scale(density,density);
+  g.translate(-area.left,-area.top);
+  landscape(g,random,art);
+  g.fillStyle=gradient(g,0,155,0,420,['#97371900','#97371938','#97371922','#97371900']);
+  for(let x=125;x<=835;x+=44)g.fillRect(x,155,.7,420);
+  g.globalAlpha=.45;
+  for(const [x,y,id] of [[150,227,0],[193,254,3],[810,211,4],[766,256,5]]){
+    for(let j=0;j<3;j++)inscription(g,id+j,x,y+j*23,18,'#273837');
+    g.fillStyle='#a22f19';
+    g.fillRect(x-5,y+64,10,13);
   }
   g.globalAlpha=1;
   paintSeal(g,random);
-  const dark = g.createRadialGradient(480, 320, 430, 480, 320, 860);
-  dark.addColorStop(0, '#12131c00');
-  dark.addColorStop(.42, '#12131ce0');
-  dark.addColorStop(1, '#0c0d14');
-  g.fillStyle = dark;
-  g.fillRect(area.left, area.top, area.width, area.height);
-  // Layered ink wash peaks behind the scroll.
-  for(let k=0;k<3;k++){
-    const ridge=[];
-    for(let x=-260;x<1230;x+=4){
-      const y=-65+k*36+18*Math.sin(x*.043)+26*Math.cos(x*.018+k)+random()*10;
-      ridge.push([x,y]);
-      g.fillStyle='#17162738';g.fillRect(x,y,3,random()*24);
-    }
-    polygon(g,['#8e725b','#51434a','#242333'][k],[[-260,-90],...ridge,[1230,-90]]);
-  }
-  for(const y of [64,571])for(let x=124;x<855;x+=44){
-    cloudMark(g,x,y,16,'#925237');
-  }
-  for(const side of [-1,1])binding(g,side);
-  return paper;
+  grain(g,random);
+  return page;
 }
 
-export function drawLedgerCourt(g, time, still) {
-  g.fillStyle = '#0c0d14';
-  g.fillRect(-700, -500, 2400, 1700);
-  g.imageSmoothingEnabled = true;
-  g.drawImage(sheet(), area.left, area.top, area.width, area.height);
-  // Con dấu giả đập như mạch.
-  const beat = still ? .3 : .5 + .5 * Math.sin(time * 1.8), glow = g.createRadialGradient(seal.x, seal.y, 8, seal.x, seal.y, 190);
-  glow.addColorStop(0, `rgba(226,58,40,${.1 + beat * .14})`);
-  glow.addColorStop(1, 'rgba(226,58,40,0)');
-  g.fillStyle = glow;
-  g.fillRect(seal.x - 190, seal.y - 190, 380, 380);
-  if (still) return;
-  for (let i = 0; i < 34; i++) {
-    const t = (time * (.1 + i % 5 * .02) + i * .137) % 1, x = 120 + i * 197 % 720 + Math.sin(time + i) * 10, y = 560 - t * 470;
-    g.globalAlpha = Math.sin(t * Math.PI) * .6;
-    ellipse(g, i % 6 ? '#22222e' : '#b0342a', x, y, 1.6 + i % 3 * .8, 2 + i % 3);
-  }
-  g.globalAlpha = 1;
+export function ledgerGround(art){
+  let paper;
+  return (g,time,still)=>{
+    paper??=sheet(art);
+    g.fillStyle = '#0c0d14';
+    g.fillRect(-700, -500, 2400, 1700);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(paper, area.left, area.top, area.width, area.height);
+    // Con dấu giả đập như mạch.
+    const beat = still ? .3 : .5 + .5 * Math.sin(time * 1.8), glow = g.createRadialGradient(seal.x, seal.y, 8, seal.x, seal.y, 190);
+    glow.addColorStop(0, `rgba(226,58,40,${.04 + beat * .07})`);
+    glow.addColorStop(1, 'rgba(226,58,40,0)');
+    g.fillStyle = glow;
+    g.fillRect(seal.x - 190, seal.y - 190, 380, 380);
+    if (still) return;
+    for (let i = 0; i < 34; i++) {
+      const t = (time * (.1 + i % 5 * .02) + i * .137) % 1, x = 120 + i * 197 % 720 + Math.sin(time + i) * 10, y = 560 - t * 470;
+      g.globalAlpha = Math.sin(t * Math.PI) * .6;
+      ellipse(g, i % 6 ? '#22222e' : '#b0342a', x, y, .8 + i % 3 * .35, 1 + i % 3);
+    }
+    g.globalAlpha = 1;
+  };
 }
 
 // Vệt mực và ánh son quấn dưới chân kiếm tu ấn giả.

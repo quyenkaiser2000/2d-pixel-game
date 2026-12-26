@@ -1,6 +1,5 @@
 import {terrace,crest} from './seal-work.js';
 import {valley} from './valley.js';
-import {paintSnow} from './snow-ground.js';
 import {ellipse,randomFrom} from '../engine/pixels.js';
 import {ink,line} from '../maps/dong-bang-mach/halls-stone.js';
 import {wash,outline,beveled} from '../maps/tong-mon/inlay-art.js';
@@ -56,26 +55,6 @@ export function dam(g,upper){
     }
     waveSeal(g,480,334,104,.6,12,hue);
   }
-}
-
-export function frozenSeal(g){
-  const random=randomFrom(302);
-  const snow=paintSnow({left:-246,top:-92,width:1452,height:822,seed:291});
-  g.drawImage(snow.sheet,-246,-92,1452,822);
-  valley(g,'frost');
-  at(g,480,320,1,()=>{
-    terrace(g,true,random);
-    for(let j=0;j<12;j++){
-      const a=j*Math.PI/6;
-      const p=[];
-      for(let i=0;i<30;i++){
-        const angle=a+.033*Math.sin(i*.33)+random()*.026;
-        p.push([Math.cos(angle)*(170+i*7),Math.sin(angle)*(170+i*7)*.58]);
-      }
-      line(g,p,'#1a3048',4);line(g,p,'#aeeaff91',1.5);
-    }
-    crest(g,193,true);
-  });
 }
 
 export function swordHall(g){

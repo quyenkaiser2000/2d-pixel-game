@@ -1443,12 +1443,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (cast.heal) void healthStore.flush(player.health);
   }
 
-  function* worldBossTargets(player,now,cast,from=player.state) {
+  // over: chỗ chiêu giáng xuống hoặc nổ, khi nó không đánh thẳng từ người ra.
+  function* worldBossTargets(player,now,cast,from=player.state,over) {
     for(const {key,encounter} of pveEncounters(player,from)) {
       const target=encounter.target(from);
       if (!target) continue;
-      function hit(multiplier,direct=false,opening=direct) {
-        const strike=()=>encounter.hit(player,multiplier,now,{direct,opening,from});
+      function hit(multiplier,direct=false,opening=direct,center=over) {
+        const strike=()=>encounter.hit(player,multiplier,now,{direct,opening,from,over:center});
         if (cast ? duringElementCast(player,cast,now,strike) : strike()) {
           markCombat(player,now);
           practiceSword(player,cast,key,multiplier,direct);
@@ -1458,7 +1459,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       yield {...target,key,pull:encounter.pull,stun:encounter.stun && (ms=>encounter.stun(now,ms)),
         slow:encounter.slow && ((ms,fraction)=>encounter.slow(now,ms,fraction)),generation:encounter.generation?.(),
-        hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
+        hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening),blast:(multiplier,center)=>hit(multiplier,false,false,center)};
     }
   }
 
@@ -1964,8 +1965,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
 
-  function* areaSkillTargets(player, now, cast) {
-    for(const boss of worldBossTargets(player,now,cast)) {
+  function* areaSkillTargets(player, now, cast, over) {
+    for(const boss of worldBossTargets(player,now,cast,player.state,over)) {
       for(const point of areaSamples(player.state,boss,boss.radius)) yield {...boss,...point};
     }
     if (safeMaps.has(player.map)) return;
@@ -2134,7 +2135,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function* artTargets(player,cast,now,at=now,from=cast.origin) {
-    yield* worldBossTargets(player,now,cast,from);
+    yield* worldBossTargets(player,now,cast,from,cast.marks ? undefined : cast);
     if (safeMaps.has(player.map)) return;
     const wolf=wolfElementTarget(player,player.wolfBattle?.target(),cast,now);
     if (wolf) yield wolf;
@@ -2232,7 +2233,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const cast = player.heavenSword;
     if (!cast) return;
     if (player.health.deadUntil) { player.heavenSword = null; return; }
-    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now,cast),({target,hitWolf,hitDirect},stage) => {
+    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now,cast,cast),({target,hitWolf,hitDirect},stage) => {
       const {damageMultiplier,isShock} = stage;
       if (hitWolf) {
         (isShock ? hitWolf : hitDirect)(damageMultiplier);
@@ -2347,7 +2348,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       ...nearestInArea({x:cast.x,y:cast.y},target,target.radius)}));
     cast.update(tickMs/1000,targets,{
       hit:(_blade,target)=>target.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,target.key)),
-      explode:(_center,caught)=>{ for (const target of caught) target.hitWolf(flyingSwordEffect.explosionMultiplier); }
+      explode:(center,caught)=>{ for (const target of caught) target.blast(flyingSwordEffect.explosionMultiplier,center); }
     });
   }
 
@@ -2477,7 +2478,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
         const pulse = domain.pulsed++;
         if (!alive) continue;
-        for (const boss of worldBossTargets(domain.player,now,domain)) {
+        for (const boss of worldBossTargets(domain.player,now,domain,domain.player.state,domain)) {
           if (!areaSamples(domain,boss,boss.radius).some(point => swordDomainContains(domain,point))) continue;
           if (firstDirectHit(domain,boss.key)) {
             if (!boss.hitDirect(pulseMultiplier)) continue;
@@ -2513,7 +2514,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
-        if (alive) for (const boss of worldBossTargets(domain.player,now,domain)) {
+        if (alive) for (const boss of worldBossTargets(domain.player,now,domain,domain.player.state,domain)) {
           if (swordDomainContains(domain,boss)) boss.hitWolf(explosionMultiplier);
         }
         const wolf=alive && wolfElementTarget(domain.player,domain.player.wolfBattle?.domain(),domain,now);

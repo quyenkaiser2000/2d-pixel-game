@@ -8,7 +8,7 @@ import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
+import {blastBlocked, strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {elementHit} from './five-elements.mjs';
 import {lootSources} from '../src/characters/loot-catalog.js';
@@ -17,6 +17,8 @@ import {mapLandings} from '../src/maps/travel.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const radiusFor=species=>species.elite?27:species.leader?20:13;
 const leash=huntLeash;
+// Uy áp: quái lùi ra khỏi vòng trong, rồi đứng nhìn chứ không quay lại chừng nào người còn trong vòng ngoài.
+const aweRadius=58, aweWatch=84;
 // Người chơi đánh trúng được quái từ ngoài tầm giữ thêm chừng này, và cách quái không quá strikeRange.
 const strikeMargin=85, strikeRange=320;
 // Quái bí cảnh đang bị thương chỉ bỏ cuộc và hồi máu sau chừng này không còn giao tranh, như Hàn Băng Huyền Thú.
@@ -200,12 +202,24 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
       if (wounded && now-foughtAt<trialGraceMs) { state.phase='idle'; return; }
-      const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
-      if (source && distance(state,home)<leash-8) {
-        state.phase='chase';
-        const dx=state.x-source.state.x,dy=state.y-source.state.y;
-        move({x:state.x+(dx||1),y:state.y+dy},48,dt);
-        return;
+      const source=players.filter(p=>suppressed(p) && distance(p.state,state)<aweWatch)
+        .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
+      if (source) {
+        const dx=state.x-source.x,dy=state.y-source.y;
+        if (distance(source,state)<aweRadius && distance(state,home)<leash-8) {
+          state.phase='chase';
+          move({x:state.x+(dx||1),y:state.y+dy},48,dt);
+          return;
+        }
+        // Về ổ mà phải đi ngược vào người thì thôi, không thì cứ lùi ra lại chạy vào mãi.
+        if (dx*(home.x-state.x)+dy*(home.y-state.y)<0) {
+          state.phase='idle';
+          retreatAt=0;
+          const gap=Math.hypot(dx,dy);
+          state.dx=-dx/gap;
+          state.dy=-dy/gap;
+          return;
+        }
       }
       state.phase='idle';
       if(patrol && state.hp===species.hp){
@@ -279,9 +293,11 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     deadline=now+attack.windup;
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,over,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange || covered(from)) return false;
+        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
+        // Trong bí cảnh vẫn xét từ người ra chiêu, để không đánh vọng qua cửa phong ấn.
+        (over && !trial ? blastBlocked(clear,over,state,radius) : covered(from))) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;

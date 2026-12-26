@@ -2,7 +2,7 @@ import {clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawLord} from './lord-art.js';
 import {createLordView} from './lord-view.js';
 import {area as caveArea, drawCaveCourt, drawCaveLight} from './cave-court.js';
-import {caveHall, caveMoves, caveSeat} from './cave-stage.js';
+import {caveMoves, caveSeat} from './cave-stage.js';
 import {area as magmaArea, columns, drawColumn, drawEmbers, drawMagmaCourt} from './magma-court.js';
 import {magmaMoves} from './magma-stage.js';
 import {area as stormArea, drawRock, drawStormCourt, drawStormSky, lightning, rocks} from './storm-court.js';
@@ -38,18 +38,22 @@ function lightBlade(g, x, y, angle, length, width, alpha = 1) {
   g.restore();
 }
 
-// Kiếm cắm ven sảnh, chừa chỗ cho bốn dáng người múa kiếm khắc trên vách bắc.
-const plantedAt = [258, 505].flatMap((y,i) =>
-  [[caveHall.left-26,y,i+1],[caveHall.right+26,y,4-i]]);
+// Tọa độ các khe trên mặt đá ở hai vách của sảnh, ngoài sân kiếm trận.
+const plantedAt = [[41,219,.14],[925,221,-.18],[30,476,.21],[917,474,-.12]];
 
 export function createCaveView(g, assets) {
-  const {art} = assets, relic = (index, x, y, scale = .5) => g.drawImage(art['dong-phu'], index * 264, 0, 264, 272, x - 132 * scale, y - 252 * scale, 264 * scale, 272 * scale);
+  const {art} = assets, relics = art['cave-relics'];
   return createLordView(g, assets, {bounds:caveArea, moves:caveMoves, dry:() => true, tall:112, size:44,
     court:() => drawCaveCourt(g,art),
     props(state, time, still) {
       const boss = lord(state), roused = !state.won && boss?.phase > 1, casting = boss?.skill === 'array' || boss?.skill === 'cross';
-      return [{y:caveSeat.y + 40, draw() { g.imageSmoothingEnabled = true; relic(0, caveSeat.x, caveSeat.y + 35, .48); }},
-        ...plantedAt.map(([x, y, index], i) => ({y, draw() {
+      return [{y:caveSeat.y + 40, draw() {
+          const x = caveSeat.x, y = caveSeat.y + 37;
+          ellipse(g, '#170e12b0', x, y - 4, 56, 8);
+          g.imageSmoothingEnabled = true;
+          g.drawImage(relics, 0, 0, 512, 512, x - 55, y - 100, 110, 100);
+        }},
+        ...plantedAt.map(([x, y, tilt], i) => ({y, draw() {
           const beat = still ? .6 : .55 + .45 * Math.sin(time * 4 + i), shake = casting && !still ? Math.sin(time * 60 + i * 2) * 1.2 : 0;
           if (roused) {
             const glow = g.createRadialGradient(x, y - 26, 2, x, y - 26, 40);
@@ -59,9 +63,16 @@ export function createCaveView(g, assets) {
             g.fillRect(x - 40, y - 66, 80, 80);
           }
           g.imageSmoothingEnabled = true;
-          ellipse(g,'#21191a',x,y,15,5);
-          relic(index, x + shake, y-4,.43);
-          polygon(g,'#8e7352',[[x-15,y-1],[x-10,y+5],[x+10,y+5],[x+15,y-1]]);
+          g.save();
+          g.translate(x, y);
+          polygon(g, '#100c11da', [[-11,2],[-4,-2],[7,-2],[12,-4],[6,1],[-3,3]]);
+          g.rotate(tilt);
+          // Tua kiếm hướng vào sân, lưỡi rung quanh điểm cắm khi thi triển kiếm trận.
+          g.transform(1, 0, -shake / 80, 1, 0, 0);
+          if (x > caveSeat.x) g.scale(-1, 1);
+          g.drawImage(relics, 512, 0, 256, 391, -23, -78, 51.2, 78.2);
+          polygon(g, '#26191a', [[-6,0],[-2,-2],[2,0],[6,-1],[4,2],[-5,2]]);
+          g.restore();
         }}))];
     },
     weather:(time, still) => drawCaveLight(g, time, still),

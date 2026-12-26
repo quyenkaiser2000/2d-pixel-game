@@ -7,11 +7,16 @@ import {mountZoomTarget} from '../mount-camera.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
+import {forestLight} from '../van-moc/forest-light.js';
 import {createTerrain} from './terrain.js';
 import {drawStoryMark} from '../story-props.js';
 import {drawGiaoShadow,drawTribulation,storyScenery} from './story-art.js';
 import {createLakeStory} from './story.js';
 
+const lakeLight={rays:[
+  [253,614],[368,1521,true],[756,1209],[954,862,true],[1171,1832,true],[1316,1293],
+  [1465,408],[1709,740,true],[1970,1341],[2089,685],[2231,1651,true],[2418,1092]
+]};
 const dryGround=(x,y)=>!waterAt(x,y) && canWalk(x,y);
 
 function terrainNoise(x,y) {
@@ -51,9 +56,9 @@ export function createMap(ctx,atlases={}) {
   const flockView=createWildCraneView();
   const wildCranes=()=>flockView(presence.me()?.wildCranes,performance.now());
   const drawFish=createConRenderer(ctx,atlases);
-  const {art,objects:scenery,drawWater}=createTerrain();
+  const {art,objects:scenery,drawWater,stamp}=createTerrain(atlases.lakeFlora);
   const motion={time:0,still:true};
-  const objects=[...scenery,...storyScenery(atlases,motion)].sort((a,b)=>a.y-b.y);
+  const objects=[...scenery,...storyScenery(atlases,motion,stamp)].sort((a,b)=>a.y-b.y);
   let story;
 
   function createOverview() {
@@ -96,6 +101,7 @@ export function createMap(ctx,atlases={}) {
       motion.time=time;
       motion.still=reduced;
       motion.story=story?.scenery();
+      forestLight(ctx,{x:left,y:top,width,height},reduced?0:time,reduced,lakeLight);
       effects.drawExposedGround(left,top,width,height);
       if(motion.story?.storm) drawGiaoShadow(ctx,time,reduced);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
@@ -145,7 +151,7 @@ export function createMap(ctx,atlases={}) {
         }
         if(item.x+item.w<left || item.x-item.w>left+width ||
           item.y+14<top || item.y-item.h>top+height) continue;
-        item.draw(ctx);
+        item.draw(ctx,hero);
       }
       if(!heroDrawn) drawHero();
       if(motion.story?.storm) drawTribulation(ctx,time,reduced);

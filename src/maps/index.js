@@ -59,6 +59,7 @@ export const maps = new Map([
     highRes:true,
     load:()=>import('./lien-vu/map.js'),
     assets:{storyProps,storyPatrol,storyRoots,
+      lakeFlora:new URL('../../assets/maps/lien-vu/thuy-moc.webp',import.meta.url).href,
       passageLotus:new URL('../../assets/story/sen-lien-vu.webp',import.meta.url).href}
   }],
   ['vong-trieu',{

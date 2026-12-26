@@ -2,7 +2,8 @@ import {omen} from '../encounter-signs.js';
 import {arc, wash} from '../tong-mon/inlay-art.js';
 import {drawLotusBank} from './reeds.js';
 import {drawPassage} from './lotus-passage.js';
-import {drawLotus} from './foliage.js';
+import {rock,meadow} from './garden.js';
+import {lotus} from '../van-moc/banks.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
 import {canvas, clamp, ellipse, polygon} from '../../engine/pixels.js';
 import {drawStoryProp} from '../story-props.js';
@@ -81,7 +82,7 @@ function drawNest(g, sheet, kind, x, y, time, still) {
 }
 
 // Các vật dựng sẵn trên hồ, xếp lớp theo y cùng cây và nhân vật. motion.story: nhiệm vụ đã tới đâu.
-export function storyScenery({storyProps:sheet, storyPatrol, storyRoots, passageLotus}, motion) {
+export function storyScenery({storyProps:sheet, storyPatrol, storyRoots, passageLotus}, motion, stamp) {
   const item = (x, y, h, draw) => ({x, y, w:60, h, draw:g => draw(g, motion.time, motion.still)});
   return [
     {...item(vineGate.x,vineGate.y-18,80,(g,time,still)=>{
@@ -91,13 +92,12 @@ export function storyScenery({storyProps:sheet, storyPatrol, storyRoots, passage
       standInWater(g, sheet, art, x, y, 13, time, index * .4, still);
       drawCloth(g, x + 3, y - 63, time + index, still);
     })),
-    ...riverRocks.map(({x,y,art},index)=>{
+    ...riverRocks.map(({x,y},index)=>{
       const bank=smallSprite(90,60,20,g=>{
         const side=index===0?-1:1;
-        drawLotusBank(g,side*13,-2,.87,74+index);
-        drawStoryProp(g,sheet,art,0,0,{scale:[.86,1,.77][index]});
-        ellipse(g,'#266063aa',0,0,18,3);
-        drawLotus(g,-side*13,3,.82,index+63);
+        meadow(stamp,g,side*13,-2,22,index===1);
+        rock(stamp,g,0,0,[38,43,34][index],index===1,true);
+        lotus(g,-side*13,3,6,false,true);
       });
       return item(x,y,64,g=>bank(g,x,y));
     }),

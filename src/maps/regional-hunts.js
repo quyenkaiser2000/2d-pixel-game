@@ -18,7 +18,7 @@ const profiles={
   'tuyet-dinh-tinh-anh':[line('Húc sừng',80,21,460,1350,{basic:true})],
   'thuy-tuc-oa':[circle('Nhảy đập nước',32,720,1040,{aim:74})],
   'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
-  'lien-dam-yeu-ngu':[line('Sóng quét',128,24,870,1250),circle('Nước xoáy',42,1000,1380,{aim:104})],
+  'lien-dam-yeu-ngu':[line('Lao cắn',80,24,520,1250,{basic:true})],
   'thanh-dang-trung':[line('Húc gai',46,13,600,1000,{charge:30,basic:true})],
   'phu-anh':[line('Cào',44,16,460,1350,{basic:true})],
   'nguyet-anh-chu':[circle('Phun tơ độc',31,760,1000,{aim:81})],

@@ -1,4 +1,4 @@
-import {canvas,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {playCombatCue} from '../../effects/combat-sound.js';
 
 const tau=Math.PI*2;
@@ -46,21 +46,6 @@ function positionAlong({segments,length},distance,offset=0) {
   const tx=segment.tx+(previous.tx-segment.tx)*nearStart*.5+(next.tx-segment.tx)*nearEnd*.5;
   const ty=segment.ty+(previous.ty-segment.ty)*nearStart*.5+(next.ty-segment.ty)*nearEnd*.5;
   return {x:segment.x+segment.tx*s-ty*offset,y:segment.y+segment.ty*s+tx*offset};
-}
-
-function nearestOn(channel,x,y) {
-  let closest=Infinity, tx=0, ty=0;
-  for (const segment of channel.segments) {
-    const dx=x-segment.x, dy=y-segment.y;
-    const s=clamp(dx*segment.tx+dy*segment.ty,0,segment.size);
-    const distance=(dx-segment.tx*s)**2+(dy-segment.ty*s)**2;
-    if (distance<closest) {
-      closest=distance;
-      tx=segment.tx;
-      ty=segment.ty;
-    }
-  }
-  return {distance:closest,tx,ty};
 }
 
 const textureSize=256;
@@ -130,112 +115,6 @@ export function createLavaCrustSampler() {
     const y0=(iy&textureMask)*textureSize, y1=((iy+1)&textureMask)*textureSize;
     const u=x-ix, v=y-iy;
     return sampleTexture(colors,x0,x1,y0,y1,u,v)*.54+sampleTexture(seams,x0,x1,y0,y1,u,v)*.64;
-  };
-}
-
-function createSurface(channels,{x:originX,y:originY,width,height},highDetail) {
-  const scale=highDetail?2.25:5, framesPerSecond=18;
-  const art=canvas(Math.ceil(width/scale),Math.ceil(height/scale)), ctx=art.getContext('2d');
-  const img=ctx.createImageData(art.width,art.height), data=img.data;
-  const {colors,seams}=lavaCrust();
-  const count=art.width*art.height;
-  const u=new Float32Array(count), v=new Float32Array(count);
-  const dx=new Float32Array(count), dy=new Float32Array(count);
-  const base=new Float32Array(count), radiance=new Float32Array(count), swirl=new Float32Array(count);
-  for (let row=0;row<art.height;row++) {
-    const y=originY+(row+.5)*height/art.height;
-    const nearby=channels.filter(channel=>y>=channel.top && y<=channel.bottom);
-    for (let col=0;col<art.width;col++) {
-      const i=row*art.width+col;
-      const x=originX+(col+.5)*width/art.width;
-      let best=0, hottest=0, vx=0, vy=0, total=0;
-      for (const channel of nearby) {
-        if (x<channel.left || x>channel.right) continue;
-        const {distance,tx,ty}=nearestOn(channel,x,y);
-        const proximity=1/(1+distance*channel.ambientFalloff);
-        const distanceFromCore=distance*channel.coreFalloff;
-        const core=1/(1+distanceFromCore);
-        const warm=(.35+channel.speed*.010)*channel.heat;
-        const weight=proximity**3;
-        best=Math.max(best,proximity);
-        hottest=Math.max(hottest,warm*(core*.78+proximity*.22));
-        vx+=weight*tx*channel.speed;
-        vy+=weight*ty*channel.speed;
-        total+=weight;
-      }
-      const local=noise(x/108+3,y/150+1,63);
-      const coldTongue=smooth(clamp((noise(x/141+35,y/59+11,63)-.28)*2.2,0,1));
-      const tileX=4.2, tileY=4.7;
-      // Lava away from defined channels circulates more slowly through broad red pools.
-      const basin=noise(x/281+20,y/238+9,63);
-      const direction=.96+(noise(x/287+6,y/246+37,63)-.46)*4.8;
-      const drift=(1-best)*(12+17*basin);
-      const pressure=(1-best)*(.06+coldTongue*.19);
-      const temp=clamp(.29+basin*.29+local*.12+hottest*.83-pressure,.24,1.29);
-      const channelVelocity=(.13+best*.74)/Math.max(.025,total);
-      dx[i]=(vx*channelVelocity+Math.cos(direction)*drift)/tileX;
-      dy[i]=(vy*channelVelocity+Math.sin(direction)*drift)/tileY;
-      base[i]=12+temp*92;
-      radiance[i]=.12+temp*.58;
-      u[i]=x/tileX+(noise(x/63,y/63,63)-.5)*8;
-      v[i]=y/tileY+(noise(x/70+24,y/70+20,63)-.5)*9;
-      swirl[i]=(noise(x/76,y/76,63)-.5)*.34;
-      data[i*4+3]=255;
-    }
-  }
-  const sx=art.width/width, sy=art.height/height;
-  let frame, rendered;
-  return (g,t,bounds)=>{
-    const update=Math.floor(t*framesPerSecond);
-    // Render only the visible surface, with enough padding to reuse the patch while the camera moves.
-    const left=bounds?clamp(Math.floor((bounds.x-originX)*sx)-2,0,art.width):0;
-    const top=bounds?clamp(Math.floor((bounds.y-originY)*sy)-2,0,art.height):0;
-    const right=bounds?clamp(Math.ceil((bounds.x+bounds.width-originX)*sx)+2,0,art.width):art.width;
-    const bottom=bounds?clamp(Math.ceil((bounds.y+bounds.height-originY)*sy)+2,0,art.height):art.height;
-    if (left>=right || top>=bottom) return;
-    if (frame!==update || left<rendered.x || top<rendered.y || right>rendered.right || bottom>rendered.bottom) {
-      frame=update;
-      const x=Math.max(0,left-12), y=Math.max(0,top-12);
-      const endX=Math.min(art.width,right+12), endY=Math.min(art.height,bottom+12);
-      rendered={x,y,right:endX,bottom:endY};
-      const at=update/framesPerSecond;
-      // Two staggered advection samples cross-fade when one reaches the end of its local displacement.
-      const a=(at*.46)%1;
-      for (let row=y;row<endY;row++) {
-        const start=row*art.width;
-        for (let i=start+x;i<start+endX;i++) {
-          const phase=a+swirl[i];
-          const phaseA=phase<0?phase+1:phase>=1?phase-1:phase;
-          const phaseB=phaseA<.5?phaseA+.5:phaseA-.5;
-          const fade=smooth(Math.abs(phaseA*2-1));
-          const ax=u[i]-dx[i]*phaseA*1.65, ay=v[i]-dy[i]*phaseA*1.65;
-          const bx=u[i]-dx[i]*phaseB*1.65, by=v[i]-dy[i]*phaseB*1.65;
-          const axFloor=Math.floor(ax), ayFloor=Math.floor(ay);
-          const bxFloor=Math.floor(bx), byFloor=Math.floor(by);
-          const ax0=axFloor&textureMask, ax1=(axFloor+1)&textureMask;
-          const bx0=bxFloor&textureMask, bx1=(bxFloor+1)&textureMask;
-          const ay0=(ayFloor&textureMask)*textureSize, ay1=((ayFloor+1)&textureMask)*textureSize;
-          const by0=(byFloor&textureMask)*textureSize, by1=((byFloor+1)&textureMask)*textureSize;
-          const sampleAU=ax-axFloor, sampleAV=ay-ayFloor, sampleBU=bx-bxFloor, sampleBV=by-byFloor;
-          const grainA=sampleTexture(colors,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
-          const grainB=sampleTexture(colors,bx0,bx1,by0,by1,sampleBU,sampleBV);
-          const brightA=sampleTexture(seams,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
-          const brightB=sampleTexture(seams,bx0,bx1,by0,by1,sampleBU,sampleBV);
-          const grain=grainA+(grainB-grainA)*fade;
-          const bright=brightA+(brightB-brightA)*fade;
-          // A darker crust and a tight luminous core stay distinct when viewed up close.
-          const molten=base[i]+grain*.57+bright*(.53+bright/255)*radiance[i];
-          const c=shades[clamp(Math.round(molten),0,255)];
-          const n=i*4;
-          data[n]=c[0]; data[n+1]=c[1]; data[n+2]=c[2];
-        }
-      }
-      ctx.putImageData(img,0,0,x,y,endX-x,endY-y);
-    }
-    g.save();
-    g.imageSmoothingEnabled=!highDetail;
-    g.drawImage(art,originX,originY,width,height);
-    g.restore();
   };
 }
 
@@ -381,10 +260,9 @@ function createBubbles(sites,isLiquid) {
   };
 }
 
-export function createLava({width,height,channels,bubbleSites,isLiquid,surfaceBounds}) {
+export function createLava({channels,bubbleSites,isLiquid}) {
   const prepared=channels.map(prepareChannel);
   return {
-    surface:createSurface(prepared,surfaceBounds??{x:0,y:0,width,height},Boolean(surfaceBounds)),
     streams:createStreams(prepared),
     bubbles:createBubbles(bubbleSites,isLiquid)
   };

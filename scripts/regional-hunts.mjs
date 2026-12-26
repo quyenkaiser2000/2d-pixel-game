@@ -89,7 +89,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     for (const angle of [0,.65,-.65,1.2,-1.2]) {
       const next=traceWalk(travel,state.x,state.y,Math.cos(bearing+angle)*step,Math.sin(bearing+angle)*step);
       if (distance(next,state)<step*.45) continue;
-      if (base.id==='thanh-dang-trung' || base.id==='phu-anh' || base.id==='tuyet-dinh-tinh-anh') {
+      if (base.id==='thanh-dang-trung' || base.id==='phu-anh' || base.id==='tuyet-dinh-tinh-anh' || base.id==='lien-dam-yeu-ngu') {
         const length=distance(next,state);
         state.dx=(next.x-state.x)/length;
         state.dy=(next.y-state.y)/length;

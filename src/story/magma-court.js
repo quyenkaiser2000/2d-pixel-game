@@ -1,10 +1,9 @@
 import {drawFalls} from '../maps/xich-diem/lava-falls.js';
 import {falls, LAVA} from '../maps/xich-diem/layout.js';
 import {drawOre} from '../maps/xich-diem/basalt.js';
-import {drawBrazier} from '../maps/xich-diem/fire-art.js';
 import {area, basin} from './caldera-terrain.js';
 
-import {drawDais,lamps} from './caldera-dais.js';
+import {drawDais} from './caldera-dais.js';
 export {area};
 // Reuse individual vents from Xích Diễm in their own local coordinates.
 const outlets=[[2,68,181,.72],[0,480,57,.72],[3,892,181,.72]];
@@ -19,24 +18,22 @@ function drawOutlet(g,[index,x,y,scale],time,still){
   g.restore();
 }
 
-export function drawMagmaCourt(g,time,still,heat){
+export function drawMagmaCourt(g,slab,time,still,heat){
   g.save();
   g.imageSmoothingEnabled=false;
   g.drawImage(basin(),area.left,area.top);
   for(const outlet of outlets)drawOutlet(g,outlet,time,still);
   g.restore();
-  drawDais(g,time,still,heat);
+  drawDais(g,slab,time,still,heat);
 }
 
 export const columns=[
   [5,350,62],[955,350,62],
-  ...lamps
 ];
 export function drawColumn(g,[x,y,size],time,still){
   g.save();
   g.translate(x,y);
-  if(size)drawOre(g,{x,size,variant:Math.floor(y/17)},still?0:time,still);
-  else drawBrazier(g,still?0:time,still,0);
+  drawOre(g,{x,size,variant:Math.floor(y/17)},still?0:time,still);
   g.restore();
 }
 

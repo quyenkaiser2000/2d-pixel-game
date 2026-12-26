@@ -147,7 +147,7 @@ export function createMagmaView(g, assets) {
     court(state, time, still) {
       const target = state.won ? .1 : [.25, .6, 1][(lord(state)?.phase ?? 1) - 1];
       heat = still ? target : heat + (target - heat) * .03;
-      drawMagmaCourt(g, time, still, heat);
+      drawMagmaCourt(g, art.caldera, time, still, heat);
     },
     // Vũng dung nham còn cháy sau khi đá lửa rơi.
     ground({linger, resolved, age, windup, tx, ty, radius, id}, state, time, still) {

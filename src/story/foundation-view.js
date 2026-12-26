@@ -5,7 +5,7 @@ import {area as caveArea, drawCaveCourt, drawCaveLight} from './cave-court.js';
 import {caveMoves, caveSeat} from './cave-stage.js';
 import {area as magmaArea, columns, drawColumn, drawEmbers, drawMagmaCourt} from './magma-court.js';
 import {magmaMoves} from './magma-stage.js';
-import {area as stormArea, drawRock, drawStormCourt, drawStormSky, lightning, rocks} from './storm-court.js';
+import {area as stormArea, drawStormCourt, drawStormSky, lightning} from './storm-court.js';
 import {stormMoves} from './storm-stage.js';
 import {spray} from './water-court.js';
 
@@ -280,7 +280,7 @@ export function createStormView(g, assets) {
       return true;
     },
     props(state, time, still) {
-      const boss = lord(state), list = rocks.map(rock => ({y:rock[1], draw:() => drawRock(g, rock, time, still)}));
+      const boss = lord(state), list = [];
       if (boss?.hp > 0) list.push({y:boss.y + .5, draw:() => spray(g, boss.x, boss.y - 2, time, still, 16, 92)});
       return list;
     },

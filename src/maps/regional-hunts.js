@@ -15,7 +15,7 @@ const profiles={
   'bach-vi-thu':[line('Quẫy đuôi tuyết',34,14,520,880),circle('Sương mù hồ ảnh',38,760,1100)],
   'bang-tam':[line('Phun tơ băng',72,12,690,1000)],
   'han-son-tru':[line('Húc nanh',58,20,760,1150,{charge:30}),circle('Dậm đất băng',62,980,1500)],
-  'tuyet-dinh-tinh-anh':[line('Húc sừng',48,21,460,1350,{basic:true})],
+  'tuyet-dinh-tinh-anh':[line('Húc sừng',80,21,460,1350,{basic:true})],
   'thuy-tuc-oa':[circle('Nhảy đập nước',32,720,1040,{aim:74})],
   'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
   'lien-dam-yeu-ngu':[line('Sóng quét',128,24,870,1250),circle('Nước xoáy',42,1000,1380,{aim:104})],

@@ -71,6 +71,9 @@ test('Đồ hiếm của boss và bí cảnh không bao giờ rơi chắc chắn
     // Thắng boss vẫn luôn có phần thường, không ra tay trắng.
     if(source.minShare||source.minDamage||dungeonIds.has(id)) assert.ok(guaranteed.length,id);
   }
+  // Độ khó chỉ tăng tỷ lệ: món quay theo tỷ lệ trong bí cảnh lần nào rơi cũng một phần.
+  for(const id of dungeons.keys()) for(const mode of [0,1,2])
+    for(const drop of dungeonDrops(id,mode)) if(drop.odds!==undefined) assert.equal(drop.count,1,id+' · '+drop.name);
   for(const id of dungeons.keys()) for(const mode of [0,1,2])
     for(const drop of dungeonDrops(id,mode)) assert.equal(drop.odds===undefined,!drop.foundation && !rare.has(materialGrade(drop.id)) && drop.id!=='kiem-quang-bang-vu',id+' · '+drop.name);
 });

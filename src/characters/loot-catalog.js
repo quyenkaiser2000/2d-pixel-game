@@ -141,7 +141,7 @@ export const lootSources=Object.freeze({
     bonus:[huyen('dung-hoa-tam','Dung Hỏa Tâm'),fragment,chance(7,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'thien-loi':{name:'Cửu Thiên Lôi Long',guaranteed:[reward('linh-thach','Linh Thạch',30)],
     metal:metal('loi-van-thiet','Lôi Văn Thiết'),foundation:foundation('loi-tuy','Lôi Tủy'),scroll:scroll('tan-quyen-loi-tran','Tàn Quyển Lôi Trận'),
-    bonus:[dia('hai-linh-chau','Hải Linh Châu'),huyen('trieu-ngoc','Triều Ngọc',3),fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+    bonus:[dia('hai-linh-chau','Hải Linh Châu'),huyen('trieu-ngoc','Triều Ngọc'),fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'kiem-trung':{name:'Vạn Kiếm Khôi',guaranteed:[reward('linh-thiet','Linh Thiết',3),reward('linh-thach','Linh Thạch',30)],
     metal:metal('tang-kiem-thiet','Táng Kiếm Thiết'),foundation:foundation('tinh-kim','Canh Kim Tinh'),scroll:scroll('tan-quyen-tang-kiem','Tàn Quyển Táng Kiếm'),
     bonus:[fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
@@ -193,7 +193,7 @@ export const lootSources=Object.freeze({
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('linh-thach','Linh Thạch',15)],
     foundation:foundation('tinh-thuy','Quý Thủy Tinh'),
-    bonus:[dia('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),huyen('frost','Hàn tinh',2),huyen('alchemy:frost','Hàn Tinh Dược',2),fragment,chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),
+    bonus:[dia('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),huyen('frost','Hàn tinh'),huyen('alchemy:frost','Hàn Tinh Dược'),fragment,chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),
       chance(.5,token('kiem-quang-bang-vu','Kiếm Quang Băng Vũ'))]
   },
   // Mốc Nhật Vụ quên nhận ở ngày cũ, máy chủ chuyển vào Thưởng chờ nhận.

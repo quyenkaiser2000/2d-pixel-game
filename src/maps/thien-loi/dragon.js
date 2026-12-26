@@ -1,4 +1,4 @@
-import {enemyImage} from '../../characters/enemy-motion.js';
+import {enemyImage,enemyRect,huntPose} from '../../characters/enemy-motion.js';
 import {paintBody} from '../boss-title.js';
 // Paths are sampled in world coordinates so a stroke follows the sloped court.
 const tau=Math.PI*2;
@@ -192,7 +192,7 @@ export function drawDragon(g,hunt,image,size,now,charge,reduced,sheet,overlap){
   const raised=hunt.phase==='windup' && hunt.attack.index!==5;
   const index=dragonFrame(hunt,now,reduced);
   const [x,y,sw,sh,foot,ratio]=frames[index];
-  const airborne=hunt.phase==='chase'||index===1||index===11||index===12;
+  const airborne=hunt.hp>0 && (hunt.phase==='chase'||index===1||index===11||index===12);
   const beat=t*tau/(rage ? .74 : .92);
   const lift=airborne ? (reduced?42:Math.round(56-13*Math.cos(beat))) : 0;
   const scale=size/352*ratio;
@@ -208,14 +208,10 @@ export function drawDragon(g,hunt,image,size,now,charge,reduced,sheet,overlap){
     }
   }
   const extra=enemyImage('loi-long');
-  const resting=hunt.phase==='idle'||hunt.phase==='stunned';
-  if(extra && (resting||!hunt.hp)){
-    const cell=extra.naturalWidth/4;
-    const step=!hunt.hp?8+Math.min(3,Math.floor((hunt.downAge??0)/105)):
-      hunt.phase==='stunned'||hunt.flash?4+(reduced?0:Math.floor(now/130)%4):reduced?0:Math.floor(now/210)%4;
-    const side=Math.round(size*1.15);
-    paintBody(g,extra,[step%4*cell,Math.floor(step/4)*cell,cell,cell,
-      -Math.round(side/2),-side+4,side,side],overlap);
+  if(extra){
+    const pose=huntPose('loi-long',hunt,now,reduced,hunt.flash?0:-1);
+    g.imageSmoothingEnabled=false;
+    paintBody(g,extra,enemyRect(extra,pose,size*1.15,-lift),overlap);
   }else if(sheet?.naturalWidth){
     paintBody(g,sheet,[x,y,sw,sh,left,top,w,h],overlap);
   }else{

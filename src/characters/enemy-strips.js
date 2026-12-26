@@ -1,5 +1,5 @@
 // Attack order follows hunt profiles, story move keys or [basic, special].
-// 0 = base strike, 1 and 2 = first pair of casts, etc.
+// 0 = basic strike. Positive indices select the dedicated cast strips.
 export const enemyStrips = Object.freeze({
   'bach-vi-thu':[1, 2],
   'bang-linh':[0],
@@ -30,6 +30,7 @@ export const enemyStrips = Object.freeze({
   'lien-dam-yeu-ngu':[1, 2],
   'linh-oa':[0],
   'loi-hat':[0],
+  'loi-long':[1,2,3,4,5,0],
   'loi-ngu':[0],
   'loi-ve':[1, 2],
   'ma-quan':[1, 2],

@@ -116,21 +116,16 @@ export function createEnemyArt(art){
     if(motion){
       const impact=basics[kind].ranged ? .30 : .65;
       const windup=m.basic?m.basic.progress/impact:state==='cast'?1-m.timer/m.duration:undefined;
-      let pose=enemyPose(kind,time*1000,{
+      const dir=(Math.round(m.angle*4/Math.PI)+8)%8;
+      const pose=enemyPose(kind,time*1000,{
         reduced,moving:state==='move',skill:m.basic?0:1,
+        direction:[-1,1,0,1,-1,2,3,2][dir],stride:gait(m),
         windup:m.basic&&windup>=1?undefined:windup,
         release:m.basic?(m.basic.progress-impact)*basics[kind].cycle*1000:
           state==='hit'?(m.recovery-m.timer)*1000:undefined,
+        recovery:m.basic?(1-impact)*basics[kind].cycle*1000:m.recovery*1000,
         fallen:state==='dead'?(.35-m.timer)*1000:undefined,stunned:m.stun>0,hit:hitAge
       });
-      // Front, forward diagonal, rear diagonal and back follow the side strips.
-      const dir=(Math.round(m.angle*4/Math.PI)+8)%8;
-      const facing=[-1,1,0,1,-1,2,3,2][dir];
-      if(state==='move' && !m.basic && !m.stun && pose<3 && !reduced)pose=[0,1,2,1][Math.floor(gait(m)*4)]??0;
-      if(facing>=0 && pose<15){
-        const col=pose<3?pose:pose>=12?pose-12:pose<8||pose===9||pose===10?3:pose===8?4:5;
-        pose=18+6*facing+col;
-      }
       const rect=enemyRect(motion,pose,size*ratio);
       paint=()=>g.drawImage(motion,...rect);
     }else{

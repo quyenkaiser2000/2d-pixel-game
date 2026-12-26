@@ -109,7 +109,7 @@ export function createCaveView(g, assets) {
     // Kiếm ý thu kiếm, cúi chào rồi tan thành đốm sáng bay về phía đài.
     defeat(enemy, age, time, still) {
       const fade = clamp((age - 1.7) / 1.1, 0, 1);
-      if (fade < 1) drawLord(g, art, {...enemy, fallAge:age*1000, hurt:0}, time, still, {frame:age < .7 ? 9 : 10, alpha:1 - fade});
+      if (fade < 1) drawLord(g, art, {...enemy, hurt:0}, time, still, {frame:age < .7 ? 9 : 10, alpha:1 - fade});
       if (age < 1.4) return;
       g.save();
       for (let i = 0; i < 40; i++) {
@@ -206,7 +206,7 @@ export function createMagmaView(g, assets) {
     },
     // Hỏa Quy lật lại được thì thôi đánh, nằm xuống ngủ tiếp.
     defeat(enemy, age, time, still) {
-      drawLord(g, art, {...enemy, fallAge:age*1000, hurt:0}, time, still, {frame:age < 1.1 ? 12 : 13});
+      drawLord(g, art, {...enemy, hurt:0}, time, still, {frame:age < 1.1 ? 12 : 13});
       if (age < 1.6 || still) return;
       g.save();
       g.fillStyle = '#ffe3b8';
@@ -352,7 +352,7 @@ export function createStormView(g, assets) {
       const sink = clamp((age - 1.2) / 1.6, 0, 1);
       if (sink < 1) {
         spray(g, enemy.x, enemy.y, time, still, 22, 96);
-        drawLord(g, art, {...enemy, fallAge:age*1000, hurt:age > .3 && age < .55 ? 1 : 0}, time, still, {frame:age < .7 ? 9 : 7, sink:sink * .46});
+        drawLord(g, art, {...enemy, hurt:age > .3 && age < .55 ? 1 : 0}, time, still, {frame:age < .7 ? 9 : 7, sink:sink * .46});
       }
       if (age > .25 && age < .75 && !still) lightning(g, enemy.x, enemy.y - 120, Math.floor(age * 12), 1 - (age - .25) * 2, 520);
     }});

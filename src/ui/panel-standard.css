@@ -78,6 +78,9 @@ dialog > .hud-dialog-heading.hud-dialog-heading::after, :is(dialog > .hud-dialog
   text-align: center;
 }
 :is(.hud-dialog-close, .tt-close, [data-dao-close]):is(:hover, :focus-visible) { border-color: #ffe59a !important; filter: brightness(1.22) }
+/* Bảng kết quả thua thì tên bảng màu đỏ nhạt. */
+#dungeon-result[data-tone="loss"] > .hud-dialog-heading > h2, #ty-result:not([data-outcome="victory"]) > .hud-dialog-heading > h2 { color: #ffac92 !important }
+
 /* Nút X ở mép phải. Phần phụ (số lượng, ví, lượt còn lại) đẩy sang phải, đứng sát nút X. */
 .hud-dialog-close, .tt-close, [data-dao-close] { margin: 0 0 0 auto !important }
 .hud-dialog-heading > :is(.item-bag-count, .mt-wallet, [data-my-rank], .dungeon-count, .graphics-meter, .enhancement-wallet, form),
@@ -163,7 +166,7 @@ dialog > .hud-dialog-heading.hud-dialog-heading::after, :is(dialog > .hud-dialog
 }
 :is(.item-workspace-tabs, .chapter-filters, .dl-tabs, .forge-ranks, .forge-modes, .enhancement-filters, .dungeon-modes, .mount-tabs, #market-dialog > nav, .graphics-presets) button:enabled:hover:not([aria-pressed="true"]) { border-color: #ffe59a !important; filter: brightness(1.18) }
 :is(.forge-panel .forge-action [data-equipment-recipe], .alchemy-panel .alchemy-actions .alchemy-brew, .enhancement-panel .enhancement-action, .dungeon-enter, .world-boss-action,
-  #tide-dialog .ty-join, .appearance-equip:not(:disabled), .daily-dialog .daily-primary, #tower-dialog .tt-primary, .dl button.dl-primary, #dungeon-result [data-leave]) {
+  :is(#tide-dialog, #ty-result) .ty-join, .appearance-equip:not(:disabled), .daily-dialog .daily-primary, #tower-dialog .tt-primary, .dl button.dl-primary, #dungeon-result [data-leave]) {
   min-height: 42px !important;
   border: 1px solid #ffe39b !important;
   border-radius: 0 !important;
@@ -174,7 +177,7 @@ dialog > .hud-dialog-heading.hud-dialog-heading::after, :is(dialog > .hud-dialog
   text-shadow: none !important;
 }
 :is(.forge-panel .forge-action [data-equipment-recipe], .alchemy-panel .alchemy-actions .alchemy-brew, .enhancement-panel .enhancement-action, .dungeon-enter, .world-boss-action,
-  #tide-dialog .ty-join, .daily-dialog .daily-primary, #tower-dialog .tt-primary, .dl button.dl-primary):disabled { opacity: .55 }
+  :is(#tide-dialog, #ty-result) .ty-join, .daily-dialog .daily-primary, #tower-dialog .tt-primary, .dl button.dl-primary):disabled { opacity: .55 }
 
 /* 5. Nhân vật: tranh giấy giữ nguyên, nằm trong khung chuẩn */
 .ink-profile .ink-sheet { background: repeating-linear-gradient(88deg, #ac865009 0 1px, transparent 1px 4px), #f6edd6 !important }

@@ -1,13 +1,12 @@
-import {refract} from './water-light.js';
+import {createFerry,shore} from './escort-shore.js';
 import {frozenSeal} from './fortifications.js';
-import {ferry} from './wild-banks.js';
 import {canvas, clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawFlurries} from '../tower/bamboo-court.js';
-import {drawCurrent, drawWade, paintLake} from './lake-ground.js';
+import {drawWade} from './lake-ground.js';
 import {drawPatrol, patrolFrames} from './sprites.js';
 import {beastLift, drawBeast, drawFallen, drawShot} from './beast-art.js';
 import {drawThreats} from './threats.js';
-import {escortExit, escortWidth, laneAt, laneHalf, onLane} from './escort-stage.js';
+import {onLane} from './escort-stage.js';
 import {coldRules, markSeconds} from './beast-battle.js';
 
 const tau = Math.PI * 2;
@@ -61,32 +60,8 @@ const leaderMeter = state => state.enemies.filter(enemy => enemy.boss && enemy.h
 const waveLabel = state => state.wave.index < 0 ? 'Chuẩn bị' : `Đợt ${state.wave.index + 1}/${state.wave.count}`;
 
 /* Dìu người qua bến vắng: dải bãi khô chạy giữa đầm. */
-const shore = {left:-60, top:-196, width:escortWidth + 220, height:976};
-let shoreSheet;
-function shoreGround() {
-  if (shoreSheet) return shoreSheet;
-  const sandbars = [];
-  const from = shore.left - 20, to = shore.left + shore.width + 20;
-  for (let x = from; x <= to; x += 84) sandbars.push({x, y:laneAt(x), rx:86, ry:laneHalf * .78});
-  return shoreSheet = paintLake({...shore, finish:ferry, sandbars, bank:{at:laneAt, half:laneHalf, from, to}});
-}
-
-function lantern(g, x, y, time, still, near) {
-  polygon(g, '#3a2a1c', [[x - 2, y], [x + 2, y], [x + 2, y - 50], [x - 2, y - 50]]);
-  polygon(g, '#5e452c', [[x - 1, y], [x + 1, y], [x + 1, y - 50], [x - 1, y - 50]]);
-  polygon(g, '#3a2a1c', [[x, y - 52], [x + 15, y - 49], [x + 15, y - 47], [x, y - 49]]);
-  const flame = still ? 0 : Math.sin(time * 6 + x) * 2, glow = g.createRadialGradient(x + 13, y - 38, 2, x + 13, y - 38, 34 + flame);
-  glow.addColorStop(0, near ? '#ffe49acc' : '#ffcf7a88');
-  glow.addColorStop(1, '#ffb74a00');
-  g.fillStyle = glow;
-  g.fillRect(x - 26, y - 78, 78, 78);
-  polygon(g, '#7b2f22', [[x + 8, y - 46], [x + 18, y - 46], [x + 20, y - 38], [x + 17, y - 30], [x + 9, y - 30], [x + 6, y - 38]]);
-  polygon(g, '#ffce72', [[x + 10, y - 44], [x + 16, y - 44], [x + 17, y - 38], [x + 15, y - 32], [x + 11, y - 32], [x + 9, y - 38]]);
-}
-const lanterns = [1120, 820, 450, escortExit - 63];
-
 export function createEscortView(g, {art}) {
-  const sheet = shoreGround();
+  const ferry = createFerry();
   const beasts = createBeasts(g, art, {spark:'#c9f3e4', shot:'#a7e88a', mark(x, y, t, still) {
     g.save();
     g.strokeStyle = '#e4fff6';
@@ -122,19 +97,14 @@ export function createEscortView(g, {art}) {
   return {
     bounds:shore,
     drawGround(state, time, still, finished) {
-      g.fillStyle = '#28575b';
-      g.fillRect(shore.left - 300, shore.top - 200, shore.width + 600, shore.height + 400);
-      g.imageSmoothingEnabled = true;
-      g.drawImage(sheet, shore.left, shore.top, shore.width, shore.height);
-      drawCurrent(g, shore, time, still, onLane);
-      refract(g,[[145,506,181],[422,182,198],[679,486,203],[863,158,221],[1050,478,208],[1380,194,146]],time,still);
+      ferry.draw(g,time,still);
       if (finished) return;
       beasts.marks(state, still);
       beasts.threats(state, still);
     },
     items(state, time, still, {ending}) {
       const {ward} = state;
-      return [...lanterns.map(x => ({y:laneAt(x) - 58, draw:() => lantern(g, x, laneAt(x) - 58, time, still, Math.abs(ward.x - x) < 90)})),
+      return [...ferry.lights(g,time,still,ward),
         ...beasts.items(state, time, still, ending),
         {y:ward.y, draw:() => drawWard(ending === undefined ? ward : {...ward, moving:true, x:ward.x - ending * 40}, state, time, still)}];
     },

@@ -49,7 +49,7 @@ function drawWading(g,hero,reducedMotion) {
 }
 
 export function createMap(ctx,atlases={}) {
-  const {art,objects:scenery,drawWater,stamp}=createTerrain(atlases.lakeFlora);
+  const {art,objects:scenery,drawWater,drawLilies,stamp}=createTerrain(atlases.lakeFlora);
   const motion={time:0,still:true};
   const objects=[...scenery,...storyScenery(atlases,motion,stamp)].sort((a,b)=>a.y-b.y);
   let story;
@@ -60,6 +60,7 @@ export function createMap(ctx,atlases={}) {
     g.scale(width/mapWidth,height/mapHeight);
     g.drawImage(art,0,0);
     drawWater(g,0,0,0,mapWidth,mapHeight);
+    drawLilies(g,0,0,mapWidth,mapHeight);
     for(const item of objects) item.draw(g);
     return overview;
   }
@@ -95,6 +96,7 @@ export function createMap(ctx,atlases={}) {
       motion.still=reduced;
       motion.story=story?.scenery();
       forestLight(ctx,{x:left,y:top,width,height},reduced?0:time,reduced,lakeLight);
+      drawLilies(ctx,left,top,width,height);
       effects.drawExposedGround(left,top,width,height);
       if(motion.story?.storm) drawGiaoShadow(ctx,time,reduced);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);

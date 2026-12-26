@@ -9,7 +9,7 @@ const sheets = {
     ready:{fist:6, shard:8, halo:8, frost:8, charge:6}, strike:{fist:7, shard:8, halo:8, frost:8, charge:9}, stunned:10, calm:11},
   'kiem-y':{cell:[464, 456], foot:[236, 436], density:2.6, idle:[0, 1, 2, 3], pace:3.2, shadow:26, lift:152,
     ready:{arc:4, qi:6, ride:8, rain:7, array:7, cross:7}, strike:{arc:5, qi:6, ride:8, rain:7, array:7, cross:7}, stunned:9, calm:10},
-  'hoa-quy':{cell:[528, 440], foot:[286, 404], density:2.2, idle:[0, 0, 1, 1], walk:[2, 3, 4, 5], pace:2.6, shadow:88, lift:128,
+  'hoa-quy':{cell:[528, 440], foot:[286, 404], density:2.2, idle:[0, 0, 1, 1], walk:[2, 3, 4, 5], pace:2.6, shadow:88, lift:194,
     ready:{stomp:6, magma:8, ember:14, spin:10, heat:14}, strike:{stomp:7, magma:9, ember:14, spin:[10, 11], heat:14}, stunned:12, calm:13},
   'hac-giao':{cell:[544, 504], foot:[300, 462], density:2.45, idle:[0, 1, 2, 3], pace:3.4, shadow:74, lift:182,
     ready:{tail:8, maul:4, breath:4, whirl:9, orbs:9}, strike:{tail:5, maul:5, breath:6, whirl:9, orbs:9}, stunned:7}

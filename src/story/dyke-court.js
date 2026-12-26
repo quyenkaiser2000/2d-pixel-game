@@ -1,14 +1,13 @@
 import {ellipse} from '../engine/pixels.js';
 import {drawSwordsman} from '../maps/vong-trieu/story-art.js';
-import {area, courtSheet, drawRipples} from './water-court.js';
+import {drawDyke} from './dyke-ground.js';
 
 // Mặt đập Vọng Triều lúc luận kiếm. Tạ Hành đứng ngoài nhìn, chỉ có kiếm ý của ông vào sân.
 export const dykeGround = art => (g, time, still) => {
   g.fillStyle = '#1d3744';
   g.fillRect(-700, -500, 2400, 1700);
   g.imageSmoothingEnabled = true;
-  g.drawImage(courtSheet('dyke'), area.left, area.top, area.width, area.height);
-  drawRipples(g, time, still, '#cfe9ea');
+  drawDyke(g,time,still);
   drawSwordsman(g, art.swordsman, {x:480, y:84}, time, still);
 };
 

@@ -314,3 +314,21 @@ test('Món đã bỏ khỏi game tự rời sạp, người bán vẫn nhận ti
   assert.equal((await a.view()).payout,0);
   assert.equal(db.prepare('select count(*) as n from market_lots').get().n,0);
 });
+
+test('Trứng linh thú bán được, người mua mở ra linh thú, Thú Linh Thạch thì không',async t=>{
+  const {user,store}=await fixture(t);
+  const a=await user('bantrung',5,p=>Object.assign(p.equipment.materials,{'trung-ho':1,'thu-linh-thach':5}));
+  const b=await user('muatrung',4);
+  const sell={action:'sell',key:'trung-ho',price:150,qty:1};
+  assert.equal((await a.run({...sale,key:'thu-linh-thach',qty:1})).status,409);
+  assert.equal((await a.run({...sell,price:149})).status,409);
+  assert.equal((await a.run(sell)).status,200);
+  const lot=(await b.view()).lots[0].id;
+  assert.equal((await b.run({action:'buy',lot,qty:1,price:150})).status,200);
+  const bought=await b.read();
+  assert.equal(bought.progress.equipment.materials['trung-ho'],1);
+  const hatched=await store.loot(b.hash,tab,{action:'tiger',id:'hatch',revision:bought.revision});
+  assert.equal(hatched.status,200);
+  assert.ok((await b.read()).progress.journeys.ho.slots.some(Boolean));
+  assert.ok(!(await a.read()).progress.equipment.materials['trung-ho']);
+});

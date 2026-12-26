@@ -129,13 +129,12 @@ test('Tỷ lệ rơi: Thú Linh Thạch 45/67,5/90% theo độ khó, Trứng L�
   assert.equal(eggs,25);
 });
 
-test('Trứng và Thú Linh Thạch có hình riêng, không bán ở Phường Thị, nguyên liệu linh thú cũ không còn',()=>{
+test('Trứng và Thú Linh Thạch có hình riêng, chỉ trứng bán được ở Phường Thị, nguyên liệu linh thú cũ không còn',()=>{
   const ids=[petStone,...petEggs.map(({id})=>id)];
   assert.equal(new Set(ids.map(materialIconUrl)).size,4);
-  for (const id of ids) {
-    assert.ok(existsSync(new URL(materialIconUrl(id))),id);
-    assert.ok(!marketItem(id),id);
-  }
+  for (const id of ids) assert.ok(existsSync(new URL(materialIconUrl(id))),id);
+  assert.equal(marketItem(petStone),undefined);
+  assert.deepEqual(petEggs.map(({id})=>[marketItem(id).min,marketItem(id).max]),[[60,240],[150,600],[150,600]]);
   const old=['long-hac-rung','son-loc-thao','ho-nha-thach','thuy-lan','hac-van-thach','loc-an-tien','ho-an-than','an-hai-kinh','moi-thu-hac'];
   assert.ok(!equipmentMaterials.some(({id})=>old.includes(id)));
   const {player}=restorePlayer({tier:'truc-co-1',equipment:{materials:Object.fromEntries(old.map(id=>[id,9]))}});

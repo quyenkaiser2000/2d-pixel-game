@@ -17,8 +17,6 @@ import {mapLandings} from '../src/maps/travel.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const radiusFor=species=>species.elite?27:species.leader?20:13;
 const leash=huntLeash;
-// Uy áp: quái lùi ra khỏi vòng trong, rồi đứng nhìn chứ không quay lại chừng nào người còn trong vòng ngoài.
-const aweRadius=58, aweWatch=84;
 // Người chơi đánh trúng được quái từ ngoài tầm giữ thêm chừng này, và cách quái không quá strikeRange.
 const strikeMargin=85, strikeRange=320;
 // Quái bí cảnh đang bị thương chỉ bỏ cuộc và hồi máu sau chừng này không còn giao tranh, như Hàn Băng Huyền Thú.
@@ -196,31 +194,10 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     const wounded=(trial || field) && state.hp<species.hp;
     const reach=wounded ? leash+strikeMargin : leash;
     const aggro=wounded ? Math.max(strikeRange,reach) : base.passive && state.hp===species.hp ? 0 : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
-    // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
-    const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
-    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro && !covered(player.state))
+    const target=players.filter(player=>distance(player.state,home)<=reach && distance(player.state,state)<=aggro && !covered(player.state))
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
       if (wounded && now-foughtAt<trialGraceMs) { state.phase='idle'; return; }
-      const source=players.filter(p=>suppressed(p) && distance(p.state,state)<aweWatch)
-        .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
-      if (source) {
-        const dx=state.x-source.x,dy=state.y-source.y;
-        if (distance(source,state)<aweRadius && distance(state,home)<leash-8) {
-          state.phase='chase';
-          move({x:state.x+(dx||1),y:state.y+dy},48,dt);
-          return;
-        }
-        // Về ổ mà phải đi ngược vào người thì thôi, không thì cứ lùi ra lại chạy vào mãi.
-        if (dx*(home.x-state.x)+dy*(home.y-state.y)<0) {
-          state.phase='idle';
-          retreatAt=0;
-          const gap=Math.hypot(dx,dy);
-          state.dx=-dx/gap;
-          state.dy=-dy/gap;
-          return;
-        }
-      }
       state.phase='idle';
       if(patrol && state.hp===species.hp){
         const wave=Math.sin(now/1450+index);

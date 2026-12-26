@@ -21,7 +21,7 @@ export const milestones = [
   'Cộng hưởng Linh căn · Tăng 10% thiên phú · Tinh luyện',
   'Linh lực cực hạn · Luyện Trúc Cơ Đan',
   'Linh khí hội tụ · Đột phá tại Linh Trì',
-  'Trúc Cơ 1 · Uy áp đẩy lùi quái thường · Đạo Cơ, Đạo Văn và nâng bậc Linh căn',
+  'Trúc Cơ 1 · Đạo Cơ, Đạo Văn và nâng bậc Linh căn',
   'Trúc Cơ 2 · Khắc thêm một Đạo Văn',
   'Trúc Cơ 3 · Đủ ba Đạo Văn, mở được nội tại đầu tiên',
   'Trúc Cơ Trung kỳ · Trang bị Táng Kiếm, Linh căn bậc Thượng',

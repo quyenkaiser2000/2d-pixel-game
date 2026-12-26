@@ -55,30 +55,21 @@ test('Trong bí cảnh, chiêu giáng xuống không đánh vọng qua cửa pho
   assert.ok(tried > 20, `${tried}`);
 });
 
-test('Uy áp Trúc Cơ: quái lùi ra rồi đứng nhìn, không chạy ra chạy vào', () => {
-  for (const spot of [{x:304, y:1058}, {x:262, y:1040}, {x:350, y:1055}]) {
-    const hunts = field(), player = hero(spot), units = ghosts(hunts, spot), seen = new Map();
-    let now = Date.now(), turns = 0;
-    for (let i = 0; i < 200; i++) {
-      hunts.tick([player], now += 66, .066);
-      for (const unit of units) {
-        const {x, y, hp, maxHp} = unit.snapshot(now), gap = Math.hypot(x - spot.x, y - spot.y), last = seen.get(unit.key);
-        const way = Math.sign(Math.round((gap - (last?.gap ?? gap)) * 100));
-        if (way && last?.way && way !== last.way) turns++;
-        seen.set(unit.key, {gap, way:way || last?.way});
-        assert.equal(hp, maxHp);
-        if (i > 60) assert.ok(gap > 55, `${unit.key} còn ở ${gap}`);
-      }
-    }
-    assert.ok(turns <= 4, `đổi hướng ${turns} lần`);
-    // Người đi khỏi thì quái về đúng ổ.
-    Object.assign(player.state, {x:700, y:1300});
-    for (let i = 0; i < 90; i++) hunts.tick([player], now += 66, .066);
-    for (const unit of units) {
-      const {x, y} = unit.snapshot(now);
-      assert.ok(Math.hypot(x - unit.home.x, y - unit.home.y) <= 3);
-    }
+test('Phù Ảnh đứng yên cạnh người Trúc Cơ, bị đánh thì đánh lại', () => {
+  let bites = 0;
+  const hunts = createRegionalHunts(new Map([[map, snowCanWalk]]), {store:async () => {}, notify() {}, hitPlayer:() => { bites++; return true; }});
+  const spot = {x:304, y:1058}, player = hero(spot), units = ghosts(hunts, spot);
+  let now = Date.now();
+  const wait = seconds => { for (let i = 0; i < seconds * 15; i++) hunts.tick([player], now += 66, .066); };
+  wait(10);
+  for (const unit of units) {
+    const {x, y, phase} = unit.snapshot(now);
+    assert.deepEqual([x, y, phase], [unit.home.x, unit.home.y, 'idle']);
   }
+  assert.equal(bites, 0);
+  for (const unit of units) unit.hit(player, .1, now);
+  wait(10);
+  assert.ok(bites > 5, `${bites}`);
 });
 
 test('Máy chủ: Thiên Kiếm Liệt Địa qua cụm cây làm Phù Ảnh mất máu', async t => {

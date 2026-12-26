@@ -1,3 +1,4 @@
+import {DatabaseSync} from 'node:sqlite';
 import {pillGrades,pillRecipes,pillQualities} from '../src/characters/alchemy.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -7,11 +8,11 @@ import {join} from 'node:path';
 import {openAccountStore} from '../scripts/account-store.mjs';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {marketItem,marketStock,marketSlots,listingDuration} from '../src/characters/market.js';
+import {marketItem,marketStock,marketSlots,listingDuration,pastMarketItem} from '../src/characters/market.js';
 import {equipmentItems} from '../src/characters/equipment.js';
 const tab='a'.repeat(36);
 async function fixture(t,postgres=false) {
-  let store;
+  let store,db;
   if (postgres) {
     const {PGlite}=await import('@electric-sql/pglite');
     const pg=new PGlite();
@@ -30,7 +31,8 @@ async function fixture(t,postgres=false) {
   } else {
     const dir=await mkdtemp(join(tmpdir(),'market-'));
     store=await openAccountStore(join(dir,'game.sqlite'),join(dir,'legacy.json'));
-    t.after(async()=>{await store.close();await rm(dir,{recursive:true,force:true});});
+    db=new DatabaseSync(join(dir,'game.sqlite'));
+    t.after(async()=>{db.close();await store.close();await rm(dir,{recursive:true,force:true});});
   }
   async function user(name,level=5,setup=()=>{}) {
     const hash=name.padEnd(64,'a');
@@ -46,7 +48,7 @@ async function fixture(t,postgres=false) {
     const run=async(cmd,now)=>store.market(hash,tab,cmd&&{revision:(await read()).revision,...cmd},now);
     return {run,hash,read,view:async now=>(await run(undefined,now)).view};
   }
-  return {user,store};
+  return {user,store,db};
 }
 const sale={action:'sell',key:'fang',price:7,qty:5};
 for (const pg of [false,true]) test('Phường Thị · mua lẻ, tranh lô cuối, thuế và nhận đúng một lần '+(pg?'Postgres':'SQLite'),async t=>{
@@ -292,4 +294,23 @@ test('Giới hạn mua cùng người bán cộng dồn nhiều loại đan và 
   assert.equal((await buy(second,1)).status,200);
   assert.equal((await buy(second,1)).status,409);
   assert.equal((await b.view()).balance,479);
+});
+
+test('Món đã bỏ khỏi game tự rời sạp, người bán vẫn nhận tiền phần đã bán, bảng và lịch sử vẫn mở được',async t=>{
+  const {user,db}=await fixture(t);
+  const a=await user('cusap',9),b=await user('khach');
+  assert.equal((await a.run({...sale,qty:3})).status,200);
+  assert.equal((await a.run({...sale,qty:2})).status,200);
+  const [one,two]=(await b.view()).lots.map(({id})=>id);
+  assert.equal((await b.run({action:'buy',lot:one,qty:1,price:7})).status,200);
+  db.exec("update market_lots set item='long-hac-rung';update market_log set item='long-hac-rung'");
+  assert.equal((await b.run({action:'buy',lot:two,qty:1,price:7})).status,409);
+  const seen=await b.view();
+  assert.deepEqual(seen.lots,[]);
+  assert.equal(pastMarketItem(seen.history[0].item).name,'Vật phẩm đã gỡ bỏ');
+  const mine=await a.view();
+  assert.ok(mine.payout>0);
+  assert.equal((await a.run({action:'claim'})).status,200);
+  assert.equal((await a.view()).payout,0);
+  assert.equal(db.prepare('select count(*) as n from market_lots').get().n,0);
 });

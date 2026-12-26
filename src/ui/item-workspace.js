@@ -314,6 +314,7 @@ export function bindItemWorkspace(dialog, actions) {
         try {
           const result = await actions.submit({action:egg.kind,id:'hatch'});
           if (!result) throw new Error('Đăng nhập và chờ lưu tiến độ rồi thử lại.');
+          pending = false;
           const current = amount(row.id);
           openBagItem({...row,count:current,subtitle:`Đang có ${current}`},result.message);
         } catch (error) { feedback.textContent = error.message; }

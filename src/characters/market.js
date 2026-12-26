@@ -94,6 +94,8 @@ export function marketItem(id) {
   return {id,name:herb||supply?.name||material.label,kind,grade,
     description:supply?.description||material?.source||'Đan Phòng',...limits.get(id)};
 }
+// Lịch sử và thư còn nhắc tới món đã bỏ khỏi game thì vẫn đọc được số tiền.
+export const pastMarketItem=id=>marketItem(id)??{id,name:'Vật phẩm đã gỡ bỏ',kind:'Nguyên liệu',grade:'',description:'',min:0,max:0};
 export function marketStock(player) {
   const {equipment:e,cultivation:c}=player;
   const stock=new Map();

@@ -3296,11 +3296,13 @@ async function submitLoot(command) {
           (isHac?craneMounts[current.tier-1].id:branch.mountIds[current.tier-1]):undefined;
       }
     }
-    if (response.result.chapter) {
-      player.journeys[chapterOneKey]=response.result.chapter;
-      refreshQuestTracker();
-    }
+    if (response.result.chapter) player.journeys[chapterOneKey]=response.result.chapter;
     applyForgeSave(response);
+    // Bắt, cho ăn hay cho ra trận đều có thể đổi bước nhiệm vụ linh thú.
+    if (command.action==='crane' || groundByKind(command.action)) {
+      refreshQuestTracker();
+      if (featureDialog.open && !mountPanel.hidden) showFeature('mounts',liveHero,liveCombatPower);
+    }
     if (response.cultivation && ['brew','use','claim'].includes(command.action)) {
       Object.assign(player.cultivation,response.cultivation);
     }

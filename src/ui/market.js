@@ -1,5 +1,5 @@
 import {gradeMaterial} from './material-grade.js';
-import {marketItem,marketKinds,marketGrades,allowance,marketTax,pillPairLimit} from '../characters/market.js';
+import {pastMarketItem,marketKinds,marketGrades,allowance,marketTax,pillPairLimit} from '../characters/market.js';
 import {showItemImage} from './equipment-panel.js';
 import {materialIcon} from './loot-icons.js';
 
@@ -186,7 +186,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     const current=visible.find(m=>m.id===selected);
     function show(m) {
       selected=m.id;
-      const item=marketItem(m.item);
+      const item=pastMarketItem(m.item);
       for (const row of list.children) row.setAttribute('aria-pressed',String(row.dataset.id===m.id));
       info.replaceChildren(icon(item),el('h3',m.sold?'Bán thành công':'Mua thành công'),
         el('b',m.qty+' × '+displayName(item)),el('p','Đơn giá '+number(m.total/m.qty)+' LT'));
@@ -203,7 +203,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       info.scrollTop=0;
     }
     for (const m of visible) {
-      const item=marketItem(m.item);
+      const item=pastMarketItem(m.item);
       const row=button('',()=>{show(m);if (m.unread) load({read:m.id});},'mt-row');
       row.dataset.id=m.id;
       const subject=el('span',(m.sold?'Đã bán ':'Đã mua ')+item.name+' ×'+m.qty);
@@ -235,7 +235,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     let rows=history?view.history:selling?view.bag.filter(r=>r.free>0 && !r.reason):
       view.lots.filter(l=>l.qty>0 && (mine?l.mine:!l.mine && l.expires>now()));
     if (buying || selling) rows=rows.filter(r=>{
-      const item=marketItem(r.item??r.id);
+      const item=pastMarketItem(r.item??r.id);
       return norm(r.label??item.name).includes(norm(search.value.trim())) &&
         (!kind.value || item?.kind===kind.value) && (!grade.value || item?.grade===grade.value) &&
         (!buying || ((!low.value || r.price>=Number(low.value)) && (!high.value || r.price<=Number(high.value))));
@@ -249,7 +249,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       detail(r,item);
     }
     for (const r of visible) {
-      const item=marketItem(r.item??r.id);
+      const item=pastMarketItem(r.item??r.id);
       const b=button('',()=>select(b,r,item),'mt-row');
       const copy=gradeMaterial(el('span',r.label??item.name),item.id);
       const sub=history?new Date(r.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):

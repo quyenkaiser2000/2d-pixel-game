@@ -16,6 +16,7 @@ import {craneFeedPlan,craneFood,craneProfile,craneSites,craneAptitude,craneJourn
 import {deerFood,deerJourney,deerProfile,restoreDeerRoster} from '../src/characters/deer.js';
 import {tigerFood,tigerJourney,tigerProfile,restoreTigerRoster} from '../src/characters/tiger.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
+import {rankings} from '../scripts/realm-ranking.mjs';
 import {domainRank} from '../src/skills/tuyet-hoc.js';
 import {swordStudyOrder} from '../src/skills/sword-study.js';
 
@@ -779,4 +780,24 @@ test('Kiếm Vực không học tắt được bằng Tham Ngộ, dù đã ghép
   assert.equal(status,409);
   assert.match(message,/truyền thừa/);
   assert.deepEqual([domainRank(now()),now().currency.linhThach,now().skillBook.hasLearned('kiem-vuc')],[0,500,false]);
+});
+
+test('Bảng xếp hạng bỏ lực chiến linh thú cũ của người chưa vào lại game, giữ người đã có linh thú mới',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const now=await playerAccount('linhthumoi',player=>{
+    player.journeys.hac=restoreCraneRoster({era:petEra,slots:[{id:'21bc30de-48d4-414c-99e2-100000000021',trait:1,tier:2,deployed:true}]});
+  });
+  const old=await playerAccount('linhthucu');
+  const roster=JSON.stringify({slots:[{id:'21bc30de-48d4-414c-99e2-100000000022',trait:1,tier:5,xp:2000,deployed:true}]});
+  db.prepare("insert into quest_progress(account_id,map,objective) values(?,'hac',?)").run(old.id,roster);
+  const clean=db.prepare('select power from realm_rankings where account_id=?').get(old.id).power;
+  db.prepare('update pet_rankings set power=900 where account_id=?').run(old.id);
+  db.prepare('update realm_rankings set power=? where account_id=?').run(clean+900,old.id);
+  const board=rankings(store);
+  const pets=await board(now.id,'pet');
+  assert.deepEqual(pets.map(({id})=>id),[now.id]);
+  assert.ok(pets[0].pet>0);
+  const power=await board(now.id,'power');
+  assert.equal(power.find(({id})=>id===old.id).power,clean);
+  assert.deepEqual((await rankings(store)(now.id,'power')).map(({power})=>power),power.map(({power})=>power));
 });

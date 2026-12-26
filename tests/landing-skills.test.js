@@ -55,21 +55,22 @@ test('Trong bí cảnh, chiêu giáng xuống không đánh vọng qua cửa pho
   assert.ok(tried > 20, `${tried}`);
 });
 
-test('Phù Ảnh đứng yên cạnh người Trúc Cơ, bị đánh thì đánh lại', () => {
-  let bites = 0;
-  const hunts = createRegionalHunts(new Map([[map, snowCanWalk]]), {store:async () => {}, notify() {}, hitPlayer:() => { bites++; return true; }});
-  const spot = {x:304, y:1058}, player = hero(spot), units = ghosts(hunts, spot);
-  let now = Date.now();
-  const wait = seconds => { for (let i = 0; i < seconds * 15; i++) hunts.tick([player], now += 66, .066); };
-  wait(10);
-  for (const unit of units) {
-    const {x, y, phase} = unit.snapshot(now);
-    assert.deepEqual([x, y, phase], [unit.home.x, unit.home.y, 'idle']);
+test('Người Trúc Cơ đi vào giữa bầy Phù Ảnh thì bị đánh, quái không chạy ra chạy vào', () => {
+  const bitten = new Set(), spot = {x:304, y:1058}, player = hero(spot);
+  const hunts = createRegionalHunts(new Map([[map, snowCanWalk]]), {store:async () => {}, notify() {},
+    hitPlayer:(_player, _species, _power, key) => { bitten.add(key); return true; }});
+  const units = ghosts(hunts, spot), last = new Map();
+  let now = Date.now(), away = 0;
+  for (let i = 0; i < 300; i++) {
+    hunts.tick([player], now += 66, .066);
+    for (const unit of units) {
+      const {x, y} = unit.snapshot(now), gap = Math.hypot(x - spot.x, y - spot.y);
+      if (gap > (last.get(unit.key) ?? gap) + .5) away++;
+      last.set(unit.key, gap);
+    }
   }
-  assert.equal(bites, 0);
-  for (const unit of units) unit.hit(player, .1, now);
-  wait(10);
-  assert.ok(bites > 5, `${bites}`);
+  assert.ok(bitten.size >= 2, [...bitten].join());
+  assert.ok(away < 20, `lùi ra ${away} nhịp`);
 });
 
 test('Máy chủ: Thiên Kiếm Liệt Địa qua cụm cây làm Phù Ảnh mất máu', async t => {

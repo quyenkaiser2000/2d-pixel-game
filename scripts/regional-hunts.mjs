@@ -193,7 +193,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     // Quái bí cảnh bị thương nhắm được mọi người đủ gần để đánh nó, không đứng yên chịu đòn.
     const wounded=(trial || field) && state.hp<species.hp;
     const reach=wounded ? leash+strikeMargin : leash;
-    const aggro=wounded ? Math.max(strikeRange,reach) : base.passive && state.hp===species.hp ? 0 : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
+    const aggro=wounded ? Math.max(strikeRange,reach) : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
     const target=players.filter(player=>distance(player.state,home)<=reach && distance(player.state,state)<=aggro && !covered(player.state))
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {

@@ -159,21 +159,16 @@ test('Kiếm tu ấn giả: khí huyết dày hơn chủ nhân, sức đánh nh�
   assert.equal(duel.state().won, false);
 });
 
-test('Phù Ảnh không tự lao vào người đi ngang, bị đánh mới đánh lại', () => {
-  const map = 'rung-tuyet', camp = huntCamps.get(map).find(({id}) => id === 'phu-anh');
-  assert.equal(camp.passive, true);
-  const hunts = createRegionalHunts(new Map([[map, () => true]]), {store:async () => {}, notify() {}, hitPlayer() {}});
-  const [x, y] = camp.points[0], start = Date.now();
-  const walker = {accountId:1, stats:{attack:14, defense:12, maxHp:240, maxQi:20, maxStamina:100}, map, state:{x:x + 26, y, d:1}, stateAt:start, trail:[], health:{hp:240, deadUntil:0, lastCombatAt:0}};
-  const ghost = hunts.nearby(map, walker.state).find(({key}) => key === 'phu-anh:1');
-  let now = start;
-  const wait = seconds => { for (const end = now + seconds * 1000; now < end; now += 100) { walker.stateAt = now; hunts.tick([walker], now, .1); } };
-  wait(5);
-  assert.equal(ghost.snapshot(now).phase, 'idle');
-  ghost.hit(walker, .2, now);
-  let angry = false;
-  for (let i = 0; i < 40 && !angry; i++) { wait(.1); angry = ghost.snapshot(now).phase !== 'idle'; }
-  assert.ok(angry);
+test('Phù Ảnh đánh trước người lại gần như mọi quái thường, đứng xa thì thôi', () => {
+  const map = 'rung-tuyet', camp = huntCamps.get(map).find(({id}) => id === 'phu-anh'), [x, y] = camp.points[0];
+  for (const realmId of ['luyen-khi', 'truc-co']) for (const [gap, bitten] of [[26, true], [70, true], [140, false]]) {
+    let bites = 0;
+    const hunts = createRegionalHunts(new Map([[map, () => true]]), {store:async () => {}, notify() {}, hitPlayer:() => { bites++; return true; }});
+    const start = Date.now(), walker = {accountId:1, realmId, stats:{attack:14, defense:12, maxHp:240, maxQi:20, maxStamina:100}, map,
+      state:{x:x - gap, y, d:1}, stateAt:start, trail:[], health:{hp:240, deadUntil:0, lastCombatAt:0}};
+    for (let now = start; now < start + 6000; now += 100) hunts.tick([walker], now, .1);
+    assert.equal(bites > 0, bitten, `${realmId} cách ${gap}`);
+  }
 });
 
 test('Đại yêu: đòn nào cũng báo trước, ra khỏi dấu thì không trúng', () => {

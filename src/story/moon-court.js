@@ -1,10 +1,15 @@
+import {field} from '../maps/tong-mon/terrain-field.js';
+import {course,marble,bronze,schist,prism} from '../maps/dong-bang-mach/halls-stone.js';
+import {jewel,scroll} from '../maps/tong-mon/seal-stone-art.js';
+import {at} from './craft.js';
+import {lunar} from './wild-banks.js';
 import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {moonPillars} from './moon-stage.js';
 
 // Nguyệt Đài trong cấm chế: sân đá tròn nổi trên biển mây, trăng tròn phía bắc.
 export const area = {left:-260, top:-190, width:1480, height:920};
 const density = 2, tau = Math.PI * 2, center = [480, 330], rim = [404, 256];
-const moon = [480, -98, 74];
+const moon = [480, -26, 56];
 
 function ring(g, scale, color, width) {
   g.beginPath();
@@ -41,13 +46,18 @@ function sheet() {
   g.clip();
   for (const [x, y, rx, ry] of [[-26, -14, 24, 17], [14, -30, 15, 11], [22, 14, 26, 19], [-18, 30, 18, 11], [44, -12, 9, 9]]) ellipse(g, '#c5d3ec', mx + x, my + y, rx, ry);
   g.restore();
-  // Biển mây.
-  for (let i = 0; i < 420; i++) {
-    const x = area.left + random() * area.width, y = 40 + random() * 700, r = 34 + random() * 80;
-    g.globalAlpha = .07 + random() * .09;
-    ellipse(g, i % 3 ? '#a9c4ea' : '#e6f0ff', x, y, r, r * .3);
+  // Mây xa mỏng hơn ở chân trời, thành từng lớp dày dưới chân đài.
+  const mist=canvas(area.width,area.height), ctx=mist.getContext('2d');
+  const clouds=ctx.createImageData(area.width,area.height);
+  for(let y=170;y<area.height;y++)for(let x=0;x<area.width;x++){
+    const u=x/132,v=y/52;
+    const density=field(u,v,71)+.46*field(u*3,v*3,11)+.21*field(u*8,v*9,29)+.09*field(u*19,v*21,31);
+    const k=(y*area.width+x)*4;
+    const light=Math.max(0,1-Math.abs(density-1.06)*2);
+    clouds.data.set([111+88*light,143+76*light,211+43*light,Math.min(1,(y-170)/150)*Math.max(0,Math.min(152,(density-.59)*255))],k);
   }
-  g.globalAlpha = 1;
+  ctx.putImageData(clouds,0,0);
+  g.drawImage(mist,area.left,area.top);
   // Vách sân.
   for (let i = 34; i >= 0; i -= 2) {
     g.beginPath();
@@ -109,6 +119,7 @@ function sheet() {
     ellipse(g, i % 3 ? '#e3f4ff' : '#9fd4f5', x, y, 5 + random() * 17, 2 + random() * 6);
   }
   g.globalAlpha = 1;
+  lunar(g);
   return court;
 }
 
@@ -130,26 +141,15 @@ export function drawMoonCourt(g, time, still) {
 export function drawPillar(g, x, y, lit, time, still) {
   const beat = still ? .7 : .65 + .35 * Math.sin(time * 3 + x);
   ellipse(g, '#0c143199', x + 4, y + 4, 30, 11);
-  for (const [w, h, from, shade, light] of [[27, 12, 0, '#3b4b74', '#6c80ac'], [17, 72, 12, '#4b5d8a', '#8ea3cd'], [23, 10, 84, '#5c70a0', '#b4c6e8']]) {
-    polygon(g, shade, [[x - w, y - from], [x + w, y - from], [x + w * .92, y - from - h], [x - w * .92, y - from - h]]);
-    polygon(g, light, [[x - w, y - from], [x - w * .2, y - from], [x - w * .2, y - from - h], [x - w * .92, y - from - h]]);
-    g.fillStyle = '#e3eeff';
-    g.fillRect(x - w * .92, y - from - h, w * 1.84, 1.5);
-  }
-  const rune = lit ? `rgba(196,240,255,${beat})` : '#2c3a60';
-  g.strokeStyle = rune;
-  g.lineWidth = 2.2;
-  g.beginPath();
-  g.arc(x, y - 58, 8, .7, 5.2);
-  g.moveTo(x, y - 44);
-  g.lineTo(x, y - 22);
-  g.moveTo(x - 6, y - 34);
-  g.lineTo(x + 6, y - 34);
-  g.stroke();
-  for (let i = 0; i < 5; i++) {
-    const u = x - 20 + i * 10, tall = 9 + i * 7 % 12;
-    polygon(g, i % 2 ? '#d8f0ff' : '#a5d6f5', [[u - 4, y + 2], [u, y - tall], [u + 4, y + 2]]);
-  }
+  at(g,x,y,1,()=>{
+    course(g,29,0,8,schist);course(g,26,8,13,bronze);
+    course(g,17,13,76,marble);
+    for(const b of [18,70,80])course(g,20,b,b+3,bronze);
+    course(g,24,83,89,schist);
+    for(const side of [-1,1])scroll(g,side*12,-31,.53);
+    jewel(g,0,-51,11,18,lit?'#abffff':'#424866');
+    prism(g,0,-105,12,23,0,!lit);
+  });
   if (!lit) return;
   const glow = g.createRadialGradient(x, y - 98, 2, x, y - 98, 56);
   glow.addColorStop(0, `rgba(220,246,255,${beat})`);

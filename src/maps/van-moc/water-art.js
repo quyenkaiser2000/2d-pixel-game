@@ -6,7 +6,7 @@ import {spring,lip} from './spring.js';
 
 // Stationary light pools, with two broad crossing swells breaking the
 // caustics into short ribbons. Only the two small stamps are rasterized.
-function caustic(seed){
+export function caustic(seed){
   const image=canvas(128,64),g=image.getContext('2d'),pixels=g.createImageData(128,64);
   for(let j=0;j<64;j++)for(let i=0;i<128;i++){
     const edge=1-((i-64)/64)**2-((j-32)/32)**2;

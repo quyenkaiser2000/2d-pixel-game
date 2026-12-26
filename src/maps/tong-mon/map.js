@@ -1,3 +1,4 @@
+import {omen} from '../encounter-signs.js';
 import {moonGate} from '../../story/moon-stage.js';
 import {drawMoonSeal} from './moon-seal.js';
 import {createTransitArray} from './transit-array.js';
@@ -345,6 +346,7 @@ export function createMap(ctx,atlases) {
     } else if(type==='sky-tower' || type==='tower-keeper' || type==='tower-statue' || type==='tower-lamp') {
       drawTowerSite(ctx,item,hero,atlases?.sectGuides,time,reducedScenery,statueImage);
     } else if(type==='guide') {
+      if(journey?.guideOmen(item.id)) omen(ctx,item.id,x,y,time,effects.reducedEffects.matches);
       // The archive keeper stands directly on the two-way stair approach.
       // Let the player pass behind the robe without losing their silhouette.
       if(item.id==='librarian' && hero.y<y) {

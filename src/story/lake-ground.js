@@ -1,3 +1,4 @@
+import {paintChannel} from './marsh.js';
 import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {drawLotus, drawShorePlants} from '../maps/lien-vu/foliage.js';
 
@@ -26,7 +27,7 @@ function depthField({left, top, width, height, sandbars, channels, deeps}) {
     for (const bar of sandbars) near = Math.min(near, barDistance(bar, x, y));
     shoal[i] = (1 - near / 110) ** 1.43;
     let drop = 0;
-    for (const {path, width:wide = 15} of channels) drop = Math.max(drop, clamp(1.35 - pathDistance(path, x, y) / wide, 0, 1));
+    for (const {path, width:wide = 15} of channels) drop = Math.max(drop, .54*clamp(1.1-pathDistance(path,x+6*Math.sin(y/23),y+5*Math.cos(x/22))/(wide*2.4),0,1));
     for (const {x:cx, y:cy, rx, ry} of deeps) drop = Math.max(drop, clamp(1.7 - Math.hypot((x - cx) / rx, (y - cy) / ry), 0, 1));
     deep[i] = drop * drop * (3 - 2 * drop);
   }
@@ -58,37 +59,6 @@ function paintWater(area) {
   }
   g.putImageData(image, 0, 0);
   return sheet;
-}
-
-function ring({x, y, rx, ry}, size, seed) {
-  return Array.from({length:52}, (_, i) => {
-    const a = i / 52 * tau, wobble = size * (1 + .04 * Math.sin(a * 3 + seed) + .025 * Math.sin(a * 7 + seed * 2.3));
-    return [x + Math.cos(a) * rx * wobble, y + Math.sin(a) * ry * wobble];
-  });
-}
-
-// Bãi khô sáng hẳn so với nước, nhìn là biết đứng được.
-function paintBar(g, bar, seed) {
-  const random = randomFrom(9100 + seed * 71);
-  const {x, y, rx, ry} = bar;
-  for (const [size, color] of [[1.13, '#a9cdbb3d'], [1.07, '#48644f'], [1.02, '#6f7450'], [.95, '#958a5e'], [.84, '#ad9e6f'], [.62, '#bdae7f']]) {
-    polygon(g, color, ring(bar, size, seed));
-  }
-  for (let i = 0; i < rx * 4; i++) {
-    const a = random() * tau, r = Math.sqrt(random()) * .95;
-    pixel(g, x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r, 1 + random() * 3, 1, ['#d9cb9a', '#8b7d52', '#7e8355', '#cbbb88'][i & 3]);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = random() * tau, r = .35 + random() * .5, w = 2 + random() * 3;
-    const px = x + Math.cos(a) * rx * r, py = y + Math.sin(a) * ry * r;
-    ellipse(g, '#5c5a41', px, py + 1, w, w * .55);
-    ellipse(g, '#8f957f', px, py, w, w * .55);
-    ellipse(g, '#c3c7ad', px - w * .25, py - w * .15, w * .4, w * .2);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = Math.PI * (1.08 + i / 9 * .84) + random() * .1;
-    drawShorePlants(g, x + Math.cos(a) * rx * .96, y + Math.sin(a) * ry * .93, .42 + random() * .28, seed * 100 + i);
-  }
 }
 
 // Dải bãi dài liền mạch: at(x) là giữa bãi, half là nửa bề rộng.
@@ -126,36 +96,9 @@ function paintBank(g, {at, half, from, to}, seed) {
   }
 }
 
-function line(g, points, width, color) {
-  g.beginPath();
-  for (const [x, y] of points) g.lineTo(x, y);
-  g.lineWidth = width;
-  g.strokeStyle = color;
-  g.stroke();
-}
-
-// Lòng lạch: rãnh sâu giữa hai mép bùn kè đá.
-function paintChannel(g, path, seed) {
-  const random = randomFrom(5300 + seed * 97);
-  line(g, path, 42, '#4f6a5742');
-  line(g, path, 35, '#3c574a8c');
-  line(g, path, 25, '#14363d96');
-  for (let i = 1; i < path.length; i++) {
-    const [ax, ay] = path[i - 1], [bx, by] = path[i], length = Math.hypot(bx - ax, by - ay);
-    for (let d = random() * 8; d < length; d += 9 + random() * 9) for (const side of [-1, 1]) {
-      if (random() < .28) continue;
-      const t = d / length, away = side * (15 + random() * 4), w = 2.4 + random() * 3.4;
-      const x = ax + (bx - ax) * t - (by - ay) / length * away, y = ay + (by - ay) * t + (bx - ax) / length * away;
-      ellipse(g, '#2b423b', x, y + 1.4, w, w * .62);
-      ellipse(g, '#6d7d68', x, y, w, w * .6);
-      ellipse(g, '#a5ae8c', x - w * .2, y - w * .2, w * .5, w * .24);
-    }
-  }
-}
-
 /* area: vùng vẽ theo tọa độ cảnh. sandbars: bãi khô. bank: dải bãi liền thay cho hình từng bãi. channels: lòng lạch [{path, width}]. deeps: hố sâu.
    lotus: [x, y, cỡ] từng khóm sen, before(g): nét vẽ dưới đáy nước, trước bãi khô. Trả về ảnh nền hai điểm ảnh cho một điểm bản đồ. */
-export function paintLake({lotus = [], channels = [], deeps = [], bank, before, ...area}) {
+export function paintLake({lotus = [], channels = [], deeps = [], bank, shore, before, finish, ...area}) {
   const {left, top, width, height, sandbars} = area;
   const sheet = canvas(width * density, height * density), g = sheet.getContext('2d');
   g.scale(density, density);
@@ -167,8 +110,10 @@ export function paintLake({lotus = [], channels = [], deeps = [], bank, before, 
   before?.(g);
   channels.forEach(({path, trench = true}, i) => { if (trench) paintChannel(g, path, i); });
   if (bank) paintBank(g, bank, 3);
-  else sandbars.forEach((bar, i) => paintBar(g, bar, i + 1));
+  else shore?.(g);
+
   lotus.forEach(([x, y, size = 1], i) => drawLotus(g, x, y, size, 700 + i * 31));
+  finish?.(g);
   return sheet;
 }
 

@@ -608,7 +608,8 @@ export function createJourney(state,hero,hud,training,runes) {
     return Boolean(action ? interactChapter(npc,action,current) : interactGuide(npc,undefined,current));
   }
 
-  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,npcTopics,chapterWorkProgress,moonOpen:()=>openToday(hero.player,'tran-linh') && moonRisen(),
+  const guideOmen=id=>npcScenes[id] && openToday(hero.player,npcScenes[id].scene);
+  return {guideOmen,update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,npcTopics,chapterWorkProgress,moonOpen:()=>openToday(hero.player,'tran-linh') && moonRisen(),
     astrolabePhase:()=>astrolabeProgress<1?astrolabeProgress:0,
     touchStone, sealTouchCount:()=>sealTouches, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
 }

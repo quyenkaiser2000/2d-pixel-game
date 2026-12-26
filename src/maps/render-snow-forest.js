@@ -1,3 +1,4 @@
+import {omen} from './encounter-signs.js';
 import {createHuntReactions,drawHuntHit,drawStruckBody,huntRecoil} from './hunt-reactions.js';
 import {drawImpactDust} from '../effects/impact-art.js';
 import {downstream,riverLength} from './snow-river.js';
@@ -327,6 +328,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   function drawMark(mark) {
     const [x,y]=project(mark.x,mark.y);
+    if(mark.guard) omen(ctx,'wolf',x,y,performance.now()/1000,reducedEffects.matches);
     if (mark.art) drawStoryProp(ctx,campAtlases.storyProps,mark.art,x+(mark.artX ?? 0),y+(mark.artY ?? 0));
     if (mark.guard) drawWatchWolf(ctx,campAtlases.watchWolf,x+mark.guard.x,y+mark.guard.y,performance.now()/1000,reducedEffects.matches);
     drawStoryMark(ctx,mark,x,y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);

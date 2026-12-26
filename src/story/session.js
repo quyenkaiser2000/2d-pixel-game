@@ -30,7 +30,7 @@ const files = {
     dung:boss('dung'), di:boss('di'), troi:boss('troi'), quat:boss('quat'), nga:boss('nga')},
   wolf:{storyProps:asset('story/props'), side:wolf('guardian'), turns:wolf('directions'), stride:wolf('stride'), idle:wolf('idle'), attacks:wolf('attacks'), pack:wolf('pack')},
   escort:{macTam:asset('story/mac-tam'), ...beasts('thuy-tuc-oa', 'vu-lan-ngu', 'thanh-dang-trung', 'trung-chua')},
-  wind:{court:asset('tower/bach-vien/san-tuyet'), ...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
+  wind:{...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
   ledger:{}, dyke:{swordsman:asset('story/ta-hanh')},
   serpent:lords('xa-quan', 'thuy-am-xa'), moon:lords('tran-linh'),
   cave:lords('kiem-y', 'dong-phu'), magma:lords('hoa-quy'), storm:lords('hac-giao')
@@ -107,8 +107,11 @@ export function createStorySession(player, options) {
     if (send && !finished) state = view.between ? view.between(state, time - receivedAt, previous?.enemies) : between(state, time - receivedAt, previous);
     if (ending) state = {...state, elapsed:state.elapsed + ending.age};
     const {width, height} = ctx.canvas;
-    density = Math.max(width / 1160, height / 780, Math.min(width / 936, height / 449));
-    const lead = typeof view.lead === 'function' ? view.lead(state, hero, height / density, still) : view.lead ?? 0;
+    density = Math.max(width / 1160, height / 780, Math.min(width / 1120, height / 449));
+    // Keep the north landmark in sight at spawn, with room below the hero
+    // for attack tells. Follow normally on the long escort route.
+    const focus = spec.art === 'escort' ? 0 : clamp((hero.y-295)*.86,-height/density*.24,height/density*.31);
+    const lead = typeof view.lead === 'function' ? view.lead(state, hero, height / density, still) : view.lead ?? focus;
     ({cx, cy} = centeredView({...hero, y:hero.y - lead}, width / density, height / density, left + wide, top + tall, density, top, left));
     ctx.save();
     try {

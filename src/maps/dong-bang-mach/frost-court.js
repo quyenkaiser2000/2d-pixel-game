@@ -18,7 +18,7 @@ function gild(g,p,w){
 
 // Both inlays share a six-fold snow lotus. The arrival stone has a deep
 // outer lip; the smaller flower is flush with the tiles beneath the arch.
-function rosette(g,y,r,raised){
+export function rosette(g,y,r,raised){
   g.save();g.translate(0,y);g.scale(1,pitch);
   if(raised){
     wash(g,3,12,r+27,r+22,'#021127f2');

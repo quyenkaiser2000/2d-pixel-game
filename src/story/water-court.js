@@ -1,4 +1,7 @@
-import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
+import {block} from './seal-work.js';
+import {arc} from '../maps/tong-mon/inlay-art.js';
+import {dam} from './fortifications.js';
+import {canvas, ellipse, pixel, randomFrom} from '../engine/pixels.js';
 
 // Sân đá ở đập Vọng Triều: mặt đập khi luận kiếm, và bệ đá trước cửa van dưới lòng sông.
 export const area = {left:-260, top:-110, width:1480, height:860};
@@ -18,78 +21,13 @@ function water(g, random, tones) {
   g.globalAlpha = 1;
 }
 
-// Phiến đá so le, mép trên sáng, mép dưới tối, khe có rêu.
-function paving(g, random, {tone, moss}) {
-  const {left, right, top, bottom} = slab;
-  g.fillStyle = '#0c1a23b0';
-  g.fillRect(left - 12, top + 12, right - left + 24, bottom - top + 40);
-  polygon(g, '#25323a', [[left - 8, bottom], [right + 8, bottom], [right + 8, bottom + 30], [left - 8, bottom + 30]]);
-  for (let x = left - 8, i = 0; x < right + 8; x += 58, i++) {
-    g.fillStyle = i % 2 ? '#3b4a50' : '#44545a';
-    g.fillRect(x + 1, bottom + 2, 56, 25);
-    g.fillStyle = '#6c7c7f';
-    g.fillRect(x + 1, bottom + 2, 56, 2);
-  }
-  g.fillStyle = '#2b373d';
-  g.fillRect(left - 8, top - 8, right - left + 16, bottom - top + 10);
-  for (let y = top - 6, row = 0; y < bottom; y += 34, row++) {
-    for (let x = left - 6 - (row % 2 ? 34 : 0); x < right + 6; x += 70) {
-      const a = Math.max(left - 6, x), b = Math.min(right + 6, x + 68), h = Math.min(32, bottom - y);
-      if (b - a < 4) continue;
-      const shade = tone + (random() - .5) * 17, wear = random();
-      g.fillStyle = `rgb(${shade - 9},${shade + 2},${shade + 4})`;
-      g.fillRect(a, y, b - a, h);
-      g.fillStyle = '#d5dfd42e';
-      g.fillRect(a, y, b - a, 1.6);
-      g.fillStyle = '#0d181e45';
-      g.fillRect(a, y + h - 2, b - a, 2);
-      for (let i = 0; i < 15; i++) pixel(g, a + random() * (b - a - 5), y + 2 + random() * (h - 5), 1 + random() * 4, 1, i % 2 ? '#e2e9dc26' : '#101c2233');
-      if (wear < moss) for (let i = 0; i < 16; i++) {
-        g.globalAlpha = .28 + random() * .3;
-        ellipse(g, ['#4d6b4c', '#64815a', '#38543f'][i % 3], a + random() * (b - a), y + h - random() * 7, 2 + random() * 7, 1 + random() * 2.4);
-      }
-      g.globalAlpha = 1;
-      if (wear > .86) {
-        g.strokeStyle = '#17242a88';
-        g.lineWidth = .8;
-        g.beginPath();
-        g.moveTo(a + 10 + random() * 20, y);
-        g.lineTo(a + 20 + random() * 20, y + 15);
-        g.lineTo(a + 14 + random() * 30, y + h);
-        g.stroke();
-      }
-    }
-  }
-}
-
-function post(g, x, y, tall = 34) {
-  ellipse(g, '#0c181e88', x + 3, y + 2, 13, 5);
-  polygon(g, '#2b373d', [[x - 10, y], [x + 10, y], [x + 8, y - tall], [x - 8, y - tall]]);
-  polygon(g, '#5d6d70', [[x - 9, y - 1], [x + 1, y - 1], [x + 1, y - tall], [x - 7, y - tall]]);
-  polygon(g, '#8b9b97', [[x - 11, y - tall], [x + 11, y - tall], [x + 7, y - tall - 7], [x - 7, y - tall - 7]]);
-  g.fillStyle = '#b8c5bb';
-  g.fillRect(x - 7, y - tall - 7, 14, 1.4);
-}
-export const posts = [[80, 100], [80, 260], [80, 420], [80, 590], [880, 100], [880, 260], [880, 420], [880, 590]];
-export function drawPost(g, x, y) { post(g, x, y); }
-
 /* Cửa van phụ: khung đá, cánh gỗ nẹp sắt và trục van. open: độ hé (0–1). Gốc ở giữa chân cửa. */
 export function drawSluice(g, x, y, time, still, open = .5, scale = 1) {
   g.save();
   g.translate(x, y);
   g.scale(scale, scale);
-  polygon(g, '#1a262d', [[-92, 4], [92, 4], [92, -88], [70, -106], [-70, -106], [-92, -88]]);
-  for (const side of [-1, 1]) {
-    polygon(g, '#4c5c61', [[side * 90, 2], [side * 58, 2], [side * 58, -84], [side * 90, -84]]);
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle = i % 2 ? '#64757a' : '#738488';
-      g.fillRect(Math.min(side * 88, side * 60), -82 + i * 21, 28, 18);
-      g.fillStyle = '#a3b2ad';
-      g.fillRect(Math.min(side * 88, side * 60), -82 + i * 21, 28, 1.6);
-    }
-  }
-  polygon(g, '#66777b', [[-96, -84], [96, -84], [84, -106], [-84, -106]]);
-  polygon(g, '#9aaaa6', [[-84, -106], [84, -106], [82, -102], [-82, -102]]);
+  g.save();
+  g.scale(.74,.84);
   g.fillStyle = '#071319';
   g.fillRect(-58, -82, 116, 84);
   const lift = open && -14 - open * 34;
@@ -106,8 +44,11 @@ export function drawSluice(g, x, y, time, still, open = .5, scale = 1) {
     g.fillRect(-57, v, 114, 1.4);
     for (let i = 0; i < 7; i++) ellipse(g, '#a5adae', -51 + i * 17, v + 4, 1.5, 1.5);
   }
+  g.restore();
+
   // Nước phun qua khe hở, cửa đóng thì không có.
   if (open) {
+    g.scale(.68,.84);
     const gush = g.createLinearGradient(0, lift, 0, 22);
     gush.addColorStop(0, '#d8f3f2');
     gush.addColorStop(.6, '#6fb5bda0');
@@ -137,23 +78,35 @@ export function courtSheet(kind) {
   g.scale(density, density);
   g.translate(-area.left, -area.top);
   water(g, random, kind === 'dyke' ? ['#6e8a93', '#3f6570', '#2c4d59', '#1d3744'] : ['#0e2a34', '#164049', '#12343e', '#0a1f29']);
-  paving(g, random, kind === 'dyke' ? {tone:132, moss:.22} : {tone:98, moss:.6});
-  if (kind !== 'dyke') {
-    // Vết quấn mòn quanh trục van và vũng nước đọng.
-    g.lineWidth = 9;
-    g.strokeStyle = '#16282f40';
-    for (const r of [96, 150]) { g.beginPath(); g.ellipse(480, 270, r * 1.5, r * .72, 0, .3, 5.4); g.stroke(); }
-    for (let i = 0; i < 13; i++) {
-      const x = 150 + random() * 660, y = 170 + random() * 370, r = 18 + random() * 36;
-      ellipse(g, '#1c454f78', x, y, r, r * .36);
-      ellipse(g, '#8fd0cf30', x - r * .2, y - r * .08, r * .5, r * .1);
-    }
-  }
   const dim = g.createRadialGradient(480, 330, 330, 480, 330, 800);
   dim.addColorStop(0, '#07131a00');
   dim.addColorStop(1, kind === 'dyke' ? '#07131a99' : '#050d13e8');
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
+  dam(g,kind==='dyke');
+  if(kind==='gate'){
+    // Recess the working sluice into a continuous retaining wall.
+    g.save();g.translate(480,92);
+    for(const s of [-1,1]){
+      g.save();g.scale(s,1);
+      for(let i=0;i<5;i++){
+        const start=48+i*3;
+        for(let u=start;u<390;u+=52){
+          const h=1-u/495;
+          block(g,u,-(i+1)*17*h,52,17*h+2,false,random);
+        }
+      }
+      for(let i=0;i<5;i++)block(g,46,-i*18-18,27,18,false,random);
+      g.restore();
+    }
+    for(let i=0;i<15;i++){
+      const a=Math.PI+i*Math.PI/15;
+      arc(g,0,-72,59,38,a+.006,a+.203,i%2?'#485658':'#586469',24);
+      arc(g,0,-72,59,49,a+.006,a+.203,'#9ca392',2);
+    }
+    for(let i=0;i<6;i++)block(g,-48+i*16,-87,16,16,false,random);
+    g.restore();
+  }
   sheets.set(kind, sheet);
   return sheet;
 }

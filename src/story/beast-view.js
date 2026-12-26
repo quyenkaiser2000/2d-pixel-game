@@ -1,7 +1,9 @@
-import {canvas, clamp, ellipse, polygon, randomFrom} from '../engine/pixels.js';
-import {drawCourt, drawFlurries} from '../tower/bamboo-court.js';
-import {drawWillow} from '../maps/lien-vu/foliage.js';
-import {drawCurrent, drawWade, paintLake, scatterLotus} from './lake-ground.js';
+import {refract} from './water-light.js';
+import {frozenSeal} from './fortifications.js';
+import {ferry} from './wild-banks.js';
+import {canvas, clamp, ellipse, polygon} from '../engine/pixels.js';
+import {drawFlurries} from '../tower/bamboo-court.js';
+import {drawCurrent, drawWade, paintLake} from './lake-ground.js';
 import {drawPatrol, patrolFrames} from './sprites.js';
 import {beastLift, drawBeast, drawFallen, drawShot} from './beast-art.js';
 import {drawThreats} from './threats.js';
@@ -59,19 +61,15 @@ const leaderMeter = state => state.enemies.filter(enemy => enemy.boss && enemy.h
 const waveLabel = state => state.wave.index < 0 ? 'Chuẩn bị' : `Đợt ${state.wave.index + 1}/${state.wave.count}`;
 
 /* Dìu người qua bến vắng: dải bãi khô chạy giữa đầm. */
-const shore = {left:-60, top:-60, width:escortWidth + 220, height:800};
+const shore = {left:-60, top:-196, width:escortWidth + 220, height:976};
 let shoreSheet;
 function shoreGround() {
   if (shoreSheet) return shoreSheet;
   const sandbars = [];
   const from = shore.left - 20, to = shore.left + shore.width + 20;
   for (let x = from; x <= to; x += 84) sandbars.push({x, y:laneAt(x), rx:86, ry:laneHalf * .78});
-  const random = randomFrom(613);
-  return shoreSheet = paintLake({...shore, sandbars, bank:{at:laneAt, half:laneHalf * .84, from, to},
-    lotus:scatterLotus(shore, 620, 57, (x, y) => (y < 92 || y > 566 || Math.abs(y - laneAt(x)) > laneHalf + 74 && random() < .2))});
+  return shoreSheet = paintLake({...shore, finish:ferry, sandbars, bank:{at:laneAt, half:laneHalf, from, to}});
 }
-const willows = [[70, 90, 1.15, 5], [300, 58, 1.2, 14], [560, 74, 1.1, 23], [880, 60, 1.25, 32], [1180, 78, 1.1, 41], [1430, 64, 1.2, 50],
-  [180, 640, 1.15, 59], [470, 652, 1.25, 68], [760, 636, 1.1, 77], [1060, 654, 1.2, 86], [1340, 640, 1.15, 95]];
 
 function lantern(g, x, y, time, still, near) {
   polygon(g, '#3a2a1c', [[x - 2, y], [x + 2, y], [x + 2, y - 50], [x - 2, y - 50]]);
@@ -85,7 +83,7 @@ function lantern(g, x, y, time, still, near) {
   polygon(g, '#7b2f22', [[x + 8, y - 46], [x + 18, y - 46], [x + 20, y - 38], [x + 17, y - 30], [x + 9, y - 30], [x + 6, y - 38]]);
   polygon(g, '#ffce72', [[x + 10, y - 44], [x + 16, y - 44], [x + 17, y - 38], [x + 15, y - 32], [x + 11, y - 32], [x + 9, y - 38]]);
 }
-const lanterns = [1190, 820, 450, escortExit - 14];
+const lanterns = [1120, 820, 450, escortExit - 63];
 
 export function createEscortView(g, {art}) {
   const sheet = shoreGround();
@@ -129,14 +127,14 @@ export function createEscortView(g, {art}) {
       g.imageSmoothingEnabled = true;
       g.drawImage(sheet, shore.left, shore.top, shore.width, shore.height);
       drawCurrent(g, shore, time, still, onLane);
+      refract(g,[[145,506,181],[422,182,198],[679,486,203],[863,158,221],[1050,478,208],[1380,194,146]],time,still);
       if (finished) return;
       beasts.marks(state, still);
       beasts.threats(state, still);
     },
     items(state, time, still, {ending}) {
       const {ward} = state;
-      return [...willows.map(([x, y, scale, seed]) => ({y, draw:() => drawWillow(g, x, y, scale, seed)})),
-        ...lanterns.map(x => ({y:laneAt(x) - 58, draw:() => lantern(g, x, laneAt(x) - 58, time, still, Math.abs(ward.x - x) < 90)})),
+      return [...lanterns.map(x => ({y:laneAt(x) - 58, draw:() => lantern(g, x, laneAt(x) - 58, time, still, Math.abs(ward.x - x) < 90)})),
         ...beasts.items(state, time, still, ending),
         {y:ward.y, draw:() => drawWard(ending === undefined ? ward : {...ward, moving:true, x:ward.x - ending * 40}, state, time, still)}];
     },
@@ -169,6 +167,7 @@ function puff() {
   g.fillRect(0, 0, 128, 128);
   return puffSheet;
 }
+let sealSheet;
 export function createWindView(g, {art}) {
   const beasts = createBeasts(g, art, {spark:'#d9f6ff', shot:'#9fe4ff', mark(x, y, t, still) {
     g.save();
@@ -211,7 +210,14 @@ export function createWindView(g, {art}) {
   return {
     bounds:area,
     drawGround(state, time, still, finished) {
-      drawCourt(g, {court:art.court}, time, still, 'ape');
+
+      if(!sealSheet){
+        sealSheet=canvas(area.width*2,area.height*2);
+        const layer=sealSheet.getContext('2d');
+        layer.setTransform(2,0,0,2,-2*area.left,-2*area.top);
+        frozenSeal(layer);
+      }
+      g.drawImage(sealSheet,area.left,area.top,area.width,area.height);
       mist(finished ? 12 : state.cold, time, still);
       if (finished) return;
       beasts.marks(state, still);

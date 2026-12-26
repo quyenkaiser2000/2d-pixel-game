@@ -2,7 +2,7 @@ import {clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawLord} from './lord-art.js';
 import {createLordView} from './lord-view.js';
 import {area as caveArea, drawCaveCourt, drawCaveLight} from './cave-court.js';
-import {caveMoves, caveSeat} from './cave-stage.js';
+import {caveHall, caveMoves, caveSeat} from './cave-stage.js';
 import {area as magmaArea, columns, drawColumn, drawEmbers, drawMagmaCourt} from './magma-court.js';
 import {magmaMoves} from './magma-stage.js';
 import {area as stormArea, drawRock, drawStormCourt, drawStormSky, lightning, rocks} from './storm-court.js';
@@ -39,14 +39,16 @@ function lightBlade(g, x, y, angle, length, width, alpha = 1) {
 }
 
 // Kiếm cắm ven sảnh, chừa chỗ cho bốn dáng người múa kiếm khắc trên vách bắc.
-const plantedAt = [[152, 208, 1], [252, 188, 2], [706, 186, 3], [812, 206, 4], [146, 330, 2], [150, 458, 3], [816, 338, 1], [812, 470, 2], [186, 552, 4], [338, 560, 1], [634, 562, 3], [776, 548, 1]];
+const plantedAt = [258, 505].flatMap((y,i) =>
+  [[caveHall.left-26,y,i+1],[caveHall.right+26,y,4-i]]);
+
 export function createCaveView(g, assets) {
   const {art} = assets, relic = (index, x, y, scale = .5) => g.drawImage(art['dong-phu'], index * 264, 0, 264, 272, x - 132 * scale, y - 252 * scale, 264 * scale, 272 * scale);
   return createLordView(g, assets, {bounds:caveArea, moves:caveMoves, dry:() => true, tall:112, size:44,
-    court:() => drawCaveCourt(g),
+    court:() => drawCaveCourt(g,art),
     props(state, time, still) {
       const boss = lord(state), roused = !state.won && boss?.phase > 1, casting = boss?.skill === 'array' || boss?.skill === 'cross';
-      return [{y:caveSeat.y + 40, draw() { g.imageSmoothingEnabled = true; relic(0, caveSeat.x, caveSeat.y + 38, .56); }},
+      return [{y:caveSeat.y + 40, draw() { g.imageSmoothingEnabled = true; relic(0, caveSeat.x, caveSeat.y + 35, .48); }},
         ...plantedAt.map(([x, y, index], i) => ({y, draw() {
           const beat = still ? .6 : .55 + .45 * Math.sin(time * 4 + i), shake = casting && !still ? Math.sin(time * 60 + i * 2) * 1.2 : 0;
           if (roused) {
@@ -57,7 +59,9 @@ export function createCaveView(g, assets) {
             g.fillRect(x - 40, y - 66, 80, 80);
           }
           g.imageSmoothingEnabled = true;
-          relic(index, x + shake, y);
+          ellipse(g,'#21191a',x,y,15,5);
+          relic(index, x + shake, y-4,.43);
+          polygon(g,'#8e7352',[[x-15,y-1],[x-10,y+5],[x+10,y+5],[x+15,y-1]]);
         }}))];
     },
     weather:(time, still) => drawCaveLight(g, time, still),
@@ -126,7 +130,8 @@ export function createMagmaView(g, assets) {
     polygon(g, '#ffb23ccc', [[x - w * .6, y], [x - w * .3, y - h * .5], [x + beat * .6, y - h * .74], [x + w * .5, y - h * .4], [x + w * .6, y]]);
     polygon(g, '#fff2b4', [[x - w * .25, y], [x + beat * .3, y - h * .4], [x + w * .25, y]]);
   };
-  return createLordView(g, assets, {bounds:magmaArea, moves:magmaMoves, dry:() => true, tall:104, size:74, badge:['Mai cứng', '#d8c4ba'],
+  return createLordView(g, assets, {bounds:magmaArea, moves:magmaMoves,
+    lead:(_,hero,height) => Math.max(-height*.26,Math.min(height*.33,(hero.y-275)*.88)), dry:() => true, tall:104, size:74, badge:['Mai cứng', '#d8c4ba'],
     rest:intro => intro > .3 ? 13 : undefined,
     court(state, time, still) {
       const target = state.won ? .1 : [.25, .6, 1][(lord(state)?.phase ?? 1) - 1];
@@ -152,7 +157,7 @@ export function createMagmaView(g, assets) {
       g.restore();
       return resolved;
     },
-    props:() => columns.map(column => ({y:column[1], draw:() => drawColumn(g, column)})),
+    props:(_, time, still) => columns.map(column => ({y:column[1], draw:() => drawColumn(g, column, time, still)})),
     fall({skill, tx, ty}, t, still, time) {
       if (skill !== 'ember' || t < .4) return;
       // Đá lửa rơi chéo xuống giữa vòng.

@@ -1,3 +1,4 @@
+import {ravine} from './wild-banks.js';
 import {clamp, ellipse, randomFrom} from '../engine/pixels.js';
 import {createGuardianRenderer, guardianFrame} from '../tower/guardian-art.js';
 import {drawBeastImpacts, drawBeastThreats} from '../tower/beast-zone.js';
@@ -6,7 +7,7 @@ import {drawStunMark} from '../effects/stun-mark.js';
 import {drawPine, drawRock, drawSnowfall, paintSnow, pawPrint} from './snow-ground.js';
 import {patrolMound} from './wolf-stage.js';
 
-const area = {left:-250, top:-60, width:1460, height:800};
+const area = {left:-250, top:-190, width:1460, height:930};
 const inside = (x, y, pad = 0) => x > 84 - pad && x < 876 + pad && y > 66 - pad && y < 574 + pad;
 const streamAt = y => -96 + Math.sin(y / 118) * 26;
 
@@ -15,25 +16,26 @@ const pines = (() => {
   const random = randomFrom(417), list = [];
   for (let i = 0; i < 230 && list.length < 64; i++) {
     const x = area.left + 20 + random() * (area.width - 40), y = area.top + 60 + random() * (area.height - 40);
-    if (inside(x, y, 10) || y > 610 && x > 90 && x < 870 && i % 3 || Math.abs(x - streamAt(y)) < 62) continue;
+    if (y<90 && Math.abs(x-385)<135 || inside(x, y, 10) || y > 610 && x > 90 && x < 870 && i % 3 || Math.abs(x - streamAt(y)) < 62) continue;
     if (list.some(tree => Math.hypot(tree[0] - x, (tree[1] - y) * 1.6) < 62)) continue;
     list.push([x, y, Math.floor(random() * 90), .92 + random() * .4]);
   }
   return list;
 })();
-const rocks = [[96, 214, 1.1], [872, 160, 1.3], [884, 470, 1.1], [112, 552, 1.2], [690, 74, .9], [250, 70, 1]];
+const rocks = [[82, 214, 1.1], [892, 160, 1.3], [884, 470, 1.1], [74, 552, 1.2], [690, 74, .9], [250, 70, 1]];
 
 let ground;
 function groundSheet() {
   if (ground) return ground;
   const worn = (x, y) => clamp(1.25 - Math.hypot((x - 470) / 330, (y - 300) / 200), 0, 1);
-  const {sheet, g} = paintSnow({...area, worn, stream:(x, y) => Math.abs(x - streamAt(y))});
+  const {sheet, g} = paintSnow({...area, worn, stream:(x, y) => Math.min(Math.abs(x - streamAt(y)),Math.abs(y-61-Math.sin(x/82)*9))});
   const random = randomFrom(88);
   // Vết sói đi vòng quanh chỗ chôn hộp.
   for (let i = 0; i < 74; i++) {
     const a = i / 74 * Math.PI * 4.2, r = 120 + i * 2.7;
     pawPrint(g, 470 + Math.cos(a) * r + (i % 2 ? 6 : -6), 300 + Math.sin(a) * r * .58 + random() * 4, a + Math.PI, 1.05);
   }
+  ravine(g);
   return ground = sheet;
 }
 

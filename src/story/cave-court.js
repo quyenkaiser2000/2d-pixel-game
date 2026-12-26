@@ -1,3 +1,5 @@
+import {valley} from './valley.js';
+import {swordHall} from './fortifications.js';
 import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {caveHall, caveSeat} from './cave-stage.js';
 
@@ -102,6 +104,14 @@ function floor(g, random) {
     g.fillRect(x + 1, y + slab.tall - 3.4, slab.wide - 2, 2.4);
     g.fillRect(x + slab.wide - 2.6, y + 1, 1.8, slab.tall - 2);
     for (let i = 0; i < 34; i++) pixel(g, x + 3 + random() * (slab.wide - 10), y + 4 + random() * (slab.tall - 9), 1 + random() * 5, 1, i % 2 ? '#ffe7bd20' : '#1a10142c');
+    // Bronze corner keys frame the 72 by 68 attack cells.
+    for(const dx of [5,67])for(const dy of [5,63]){
+      pixel(g,x+dx-1,y+dy-1,3,3,'#39252c');
+      pixel(g,x+dx-1,y+dy-1,2,2,'#ddac66');
+    }
+    g.strokeStyle='#eac78340';
+    g.lineWidth=.8;
+    g.strokeRect(x+6,y+6,60,56);
     if (random() < .34) {
       g.strokeStyle = '#1d1216aa';
       g.lineWidth = 1;
@@ -157,7 +167,7 @@ function sand(g, random) {
 }
 
 let court;
-function sheet() {
+function sheet(art) {
   if (court) return court;
   court = canvas(area.width * density, area.height * density);
   const g = court.getContext('2d'), random = randomFrom(2903);
@@ -172,6 +182,7 @@ function sheet() {
     ellipse(g, i % 3 ? '#2a2025' : '#3a2c2d', x, y, r, r * .5);
   }
   g.globalAlpha = 1;
+  valley(g,'tomb');
   wall(g, random);
   floor(g, random);
   for (const [x, side] of [[left - 46, 1], [right + 6, -1]]) {
@@ -206,14 +217,15 @@ function sheet() {
   dim.addColorStop(1, '#09060af2');
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
+  swordHall(g,art);
   return court;
 }
 
-export function drawCaveCourt(g) {
+export function drawCaveCourt(g,art) {
   g.fillStyle = '#0d0a0f';
   g.fillRect(-700, -600, 2400, 1800);
   g.imageSmoothingEnabled = true;
-  g.drawImage(sheet(), area.left, area.top, area.width, area.height);
+  g.drawImage(sheet(art), area.left, area.top, area.width, area.height);
 }
 
 // Nắng xiên qua khe trần và cát rơi theo nắng, vẽ sau cùng.

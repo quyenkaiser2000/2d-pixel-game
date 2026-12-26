@@ -1,7 +1,24 @@
+import {smallSprite} from '../tong-mon/static-sprite.js';
+import {at} from '../../story/craft.js';
+import {course,bronze,schist,line,ink} from '../dong-bang-mach/halls-stone.js';
+import {jewel} from '../tong-mon/seal-stone-art.js';
 import {pixel, polygon, randomFrom} from '../../engine/pixels.js';
 
 // Động phủ vùi dưới cát, ngay phía bắc chỗ đứng. Hôm nào có cơ duyên thì cát trôi đi, lộ bậc đá; hôm khác chỉ còn gò cát.
 const wide = 46, back = -76, lip = -18;
+
+const lintel=smallSprite(150,90,15,g=>{
+  for(const d of [-1,1])at(g,d*49,0,1,()=>{
+    course(g,11,0,6,schist);
+    course(g,7,6,50,bronze);
+    course(g,10,50,56,schist);
+    jewel(g,0,-32,4,9,'#ffc24b');
+  });
+  course(g,61,54,60,bronze,9);
+  line(g,[[-44,-53],[44,-53]],ink,3);
+  for(let i=-3;i<=3;i++)jewel(g,i*12,-56,4,4,'#ffde85');
+  jewel(g,0,-53,9,11,'#fff2ab');
+});
 
 // Đụn cát thấp: mép lượn, sáng ở sườn tây bắc, thoải dần vào nền.
 function drift(g, x, y, rx, ry, seed) {
@@ -51,6 +68,7 @@ export function drawSunkenStairs(g, {x, y}, time, still, open) {
   glow.addColorStop(1, 'rgba(255,190,90,0)');
   g.fillStyle = glow;
   g.fillRect(-62, back - 50, 124, 124);
+  lintel(g,0,lip-3);
   // Cát còn đọng hai bên miệng bậc, chảy dần xuống.
   drift(g, -wide - 9, lip + 1, 25, 9, 21);
   drift(g, wide + 11, lip - 6, 21, 10, 22);

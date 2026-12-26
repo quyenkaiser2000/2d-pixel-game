@@ -1,12 +1,12 @@
 import {omen} from '../encounter-signs.js';
-import {wash} from '../tong-mon/inlay-art.js';
+import {arc, wash} from '../tong-mon/inlay-art.js';
 import {drawLotusBank} from './reeds.js';
 import {drawPassage} from './lotus-passage.js';
 import {drawLotus} from './foliage.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
 import {canvas, clamp, ellipse, polygon} from '../../engine/pixels.js';
 import {drawStoryProp} from '../story-props.js';
-import {drawPatrol, drawRoot, patrolFrames, rootFrames} from '../../story/sprites.js';
+import {drawPatrol, patrolFrames} from '../../story/sprites.js';
 import {lightning} from '../../story/storm-court.js';
 import {vineGate, brokenPost, floodPosts, nestRoots, patrolSpot, riverRocks, wormNest} from './story-layout.js';
 
@@ -49,6 +49,35 @@ function drawCloth(g, x, y, time, still) {
   }
   polygon(g, '#6d2020', [...top, ...low].map(([u, v]) => [u, v + 1]));
   polygon(g, '#c2483a', [...top, ...low]);
+}
+
+// Mốc mặt nước ở hàng 481. Mỗi chân rễ có bóng và gợn riêng.
+const nestFrames = [
+  {sx:0, width:512, size:73, feet:[[-23, 10], [16, 17]]},
+  {sx:512, width:556, size:82, feet:[[-24, 15], [30, 7]]},
+  {sx:1068, width:468, size:40, feet:[[0, 17]]}
+];
+function drawNest(g, sheet, kind, x, y, time, still) {
+  const {sx, width, size, feet} = nestFrames[kind];
+  const scale = size / width;
+  g.save();
+  g.translate(x, y);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  for (const [dx, r] of feet) {
+    ellipse(g, '#092e3866', dx + 1, 1, r, 3);
+    ellipse(g, '#07293288', dx, 0, r * .8, 1.6);
+  }
+  g.drawImage(sheet, sx, 0, width, 512, -size / 2, -481 * scale, size, 512 * scale);
+  for (const [dx, r] of feet) {
+    const t = still ? .3 : (time * .42 + (dx + 30) / 60) % 1;
+    arc(g, dx, 0, r, 1.7, .25, 1.3, '#acded599', .6);
+    arc(g, dx, 0, r, 1.7, 1.9, 3.2, '#87caca99', .6);
+    g.globalAlpha = .45 * (1 - t);
+    arc(g, dx, 0, r + t * 6, 2 + t * 5, .5, 2.8, waterLight, .55);
+    g.globalAlpha = 1;
+  }
+  g.restore();
 }
 
 // Các vật dựng sẵn trên hồ, xếp lớp theo y cùng cây và nhân vật. motion.story: nhiệm vụ đã tới đâu.
@@ -102,11 +131,8 @@ export function storyScenery({storyProps:sheet, storyPatrol, storyRoots, passage
       for(const dx of [-9,3])ellipse(g,'#acd6c699',x+dx,y,5,.65);
       ripple(g,x,y,12,time,.1,still);
     }),
-    item(wormNest.x, wormNest.y, 40, (g, time, still) => standInWater(g, sheet, 'stump', wormNest.x, wormNest.y, 19, time, .2, still)),
-    ...nestRoots.map(({x, y, kind}, index) => item(x, y, 90, (g, time, still) => {
-      drawRoot(g, storyRoots, rootFrames.arch + kind, x, y, {scale:.7, flip:index === 1});
-      ripple(g, x, y + 1, 22, time, index * .4, still);
-    }))
+    ...[...nestRoots, {...wormNest, kind:2}].map(({x, y, kind}) =>
+      item(x, y, 76, (g, time, still) => drawNest(g, storyRoots, kind, x, y, time, still)))
   ];
 }
 

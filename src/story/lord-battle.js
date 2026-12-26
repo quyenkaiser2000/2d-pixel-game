@@ -27,7 +27,7 @@ export function lordThreatHits(a, point) {
   return Math.hypot(point.x - a.x - dx * t, point.y - a.y - dy * t) <= a.radius;
 }
 
-export function createLordBattle({onDamage, lord, moves, phases, bounds, field = bounds, says = {}, broodling}) {
+export function createLordBattle({onDamage, lord, moves, phases, chooseMove, bounds, field = bounds, says = {}, broodling}) {
   const boss = {id:lord.id, name:lord.name, kind:lord.id, x:lord.x, y:lord.y, hp:lord.hp, maxHp:lord.hp, boss:true, defense:lord.defense, radius:lord.radius,
     phase:1, facing:1, hidden:false, shield:false, moving:false, lift:0, hurt:0, windup:0, skill:'', bound:0, stun:0, changing:0, ...guardFor(lord.hp)};
   const enemies = [boss], attacks = [], events = [], minds = new Map(), told = new Set();
@@ -205,7 +205,15 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, field =
     if (cast) return;
     boss.facing = hero.x < boss.x ? -1 : 1;
     wait -= dt;
-    const list = phase().moves, skill = list[turn % list.length], move = moves[skill], far = gap(boss, hero);
+    const far = gap(boss, hero);
+    if (chooseMove) {
+      const skill = wait <= 0 && chooseMove(boss.phase, elapsed, far);
+      if (!skill) return walk(boss, hero, lord.speed, lord.stop, dt);
+      cast = strike(boss, skill, moves[skill], hero);
+      wait = moves[skill].rest;
+      return;
+    }
+    const list = phase().moves, skill = list[turn % list.length], move = moves[skill];
     const reach = move.near ?? move.reach ?? move.radius;
     if (wait <= 0 && far <= reach) {
       turn++;

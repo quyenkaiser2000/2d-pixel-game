@@ -169,6 +169,7 @@ const minimapButton = document.querySelector('#minimap-button');
 const minimapTitle = document.querySelector('#minimap-title');
 const mapDialog = document.querySelector('#map-dialog');
 const dungeonDialog = document.querySelector('#dungeons-dialog');
+const worldBossDialog = document.querySelector('#world-boss-dialog');
 const partyInviteDialog = document.querySelector('#party-invite-dialog');
 const mapZone = document.querySelector('#map-zone-title');
 const mapOverview = document.querySelector('#map-overview');
@@ -2772,6 +2773,8 @@ async function showMap(id, route) {
   if (mapDialog.open) mapDialog.close();
   if (partyInviteDialog.open) partyInviteDialog.close();
   if (dungeonDialog.open) dungeonDialog.close();
+  // Bảng nào còn mở sẽ che màn hình chuyển bản đồ.
+  if (worldBossDialog.open) worldBossDialog.close();
   if (progressionDebugDialog?.open) progressionDebugDialog.close();
   if (featureDialog.open) featureDialog.close();
   if (questDialogue.open) questDialogue.close();
@@ -3903,7 +3906,7 @@ const openTide=bindTide({
   }
 });
 document.querySelector('#tide-button').onclick=()=>{if(liveHero&&!pendingMap&&!isDialogOpen())openTide();};
-const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),{
+const worldBossPanel=bindWorldBoss(worldBossDialog,{
   rankingHud:document.querySelector('#boss-ranking-hud'),
   openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('../assets/ui/world-boss/kun.webp',import.meta.url).href},
   online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
@@ -3914,7 +3917,7 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
     if (dungeons.has(activeMap)) throw new Error('Hãy rời bí cảnh trước khi ra Biển Bắc Minh.');
     dungeonReturnMap=activeMap;
     worldBossEntry=true;
-    if (await showMap(seaMapId)) { rememberMapInUrl(seaMapId); document.querySelector('#world-boss-dialog').close(); }
+    if (await showMap(seaMapId)) rememberMapInUrl(seaMapId);
     else worldBossEntry=false;
   },
   async leave() {
@@ -3922,7 +3925,6 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
     if (await showMap(destination)) {
       dungeonReturnMap=undefined;
       rememberMapInUrl(destination);
-      document.querySelector('#world-boss-dialog').close();
     }
   }
 });

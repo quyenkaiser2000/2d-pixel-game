@@ -8,7 +8,7 @@ import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
-import {traceWalk} from '../src/engine/walk-collision.js';
+import {strikeBlocked, traceWalk} from '../src/engine/walk-collision.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {elementHit} from './five-elements.mjs';
 import {lootSources} from '../src/characters/loot-catalog.js';
@@ -57,6 +57,9 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
   const releaseAttack=()=>pack.delete(key);
   const minShare=trial?0:lootSources[species.id].minShare;
 
+  // Người và quái dùng chung một phép xét vật chặn, tới mép người con quái như Auto trên màn hình.
+  // Xét tới tâm thì hai bên đứng sát nhau quanh chân cột đèn, gốc cây mà mãi không ai trúng ai.
+  const covered=point=>strikeBlocked(clear,point,state,radius);
   let slowUntil=0, slowFraction=0, pace=1;
 
   function reset(now) {
@@ -132,9 +135,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
       if (attack.leap) leap(now);
       if (now<deadline) return;
       for (const player of players) {
-        const {x,y}=player.state;
-        if (contains(player.state) &&
-            !traceWalk(clear,state.x,state.y,x-state.x,y-state.y).blocked) {
+        if (contains(player.state) && !covered(player.state)) {
           const power=(attack.power??1)*(dragon?1+.65*(1-state.hp/species.hp):1);
           if(hitPlayer(player,species,power,key,Boolean(attack.aim),castId) && species.theme==='poison')
             state.hp=Math.min(species.hp,state.hp+Math.ceil(species.hp*(attack.basic?.005:.015)));
@@ -190,8 +191,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
     const aggro=wounded ? Math.max(strikeRange,reach) : base.passive && state.hp===species.hp ? 0 : base.aggro ?? (species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10));
     // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
     const suppressed=p=>!trial && p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
-    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro &&
-        !traceWalk(clear,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
+    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=reach && distance(player.state,state)<=aggro && !covered(player.state))
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
       if (wounded && now-foughtAt<trialGraceMs) { state.phase='idle'; return; }
@@ -258,8 +258,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
         return {x:impact.x+attack.spread*Math.cos(a),y:impact.y+attack.spread*Math.sin(a)};
       })];
     } else if (attack.party) {
-      zones=players.filter(p=>distance(p.state,home)<=reach && distance(p.state,state)<=attack.aim &&
-        !traceWalk(clear,state.x,state.y,p.state.x-state.x,p.state.y-state.y).blocked)
+      zones=players.filter(p=>distance(p.state,home)<=reach && distance(p.state,state)<=attack.aim && !covered(p.state))
         .map(({state:{x,y}})=>({x,y}));
     }
     if(rotation){
@@ -277,8 +276,7 @@ export function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awa
 
   function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
-        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange ||
-        traceWalk(clear,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
+        distance(from,home)>leash+strikeMargin || distance(from,state)>strikeRange || covered(from)) return false;
     const life=generation;
     const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;

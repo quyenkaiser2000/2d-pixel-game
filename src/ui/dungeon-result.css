@@ -41,7 +41,6 @@
   min-width:190px; padding:11px 22px; cursor:pointer; font:700 16px var(--ui-font); color:#33261c;
   background:linear-gradient(#ffe6ae,#d3a461); border:1px solid #fff0c9; border-radius:3px;
 }
-#dungeon-result [data-leave]:disabled {opacity:.6;cursor:wait}
 @media (max-width:520px) {
   #dungeon-result ul {grid-template-columns:1fr}
   #dungeon-result dl {grid-template-columns:1fr 1fr}

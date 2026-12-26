@@ -16,7 +16,7 @@ import {iceVeinMapId} from '../src/maps/dong-bang-mach/layout.js';
 import {spawn as lakeSpawn} from '../src/maps/lien-vu/layout.js';
 import {geography,trialById,trialSpawns} from '../src/maps/trials.js';
 import {swordSweepEffect,swordSweepSkill} from '../src/skills/sword-sweep.js';
-import {resultSummary} from '../src/ui/dungeon-result.js';
+import {bindDungeonResult, resultSummary} from '../src/ui/dungeon-result.js';
 import {seedLegacyAccounts} from './helpers/seed.js';
 
 const home={map:'tong-mon',x:1700,y:1130};
@@ -293,4 +293,37 @@ test('Chỉ gửi kết toán khi thưởng đã ghi xong, người ngoài lư�
   assert.equal(resultReady(room('timeout',{},{completed:false})),true);
   assert.equal(resultReady(room(undefined,{})),false);
   assert.equal(dungeonResult(room('cleared',{}),7,{inside:false,now:0}),undefined);
+});
+
+// Khung giả đủ cho bảng kết toán: chỉ cần biết bảng đang mở hay đóng và bấm được nút.
+function panelStub(t) {
+  const node=()=>({dataset:{},style:{setProperty(){}},hidden:false,handlers:{},append(){},replaceChildren(){},
+    addEventListener(type,run){ this.handlers[type]=run; }});
+  const parts=new Map(), dialog=Object.assign(node(),{open:false,close(){ this.open=false; },
+    querySelector(selector){ if (!parts.has(selector)) parts.set(selector,node()); return parts.get(selector); }});
+  const before=globalThis.document;
+  globalThis.document={createElement:node};
+  t.after(()=>{ globalThis.document=before; });
+  return {dialog,press:()=>parts.get('[data-leave]').handlers.click()};
+}
+
+test('Bấm rời trong bảng kết toán: bảng đóng ngay để hiện màn hình chuyển bản đồ, rời không được thì mở lại',{timeout:10000},async t=>{
+  const {dialog,press}=panelStub(t);
+  let finish;
+  const panel=bindDungeonResult({dialog,openDialog:target=>{ target.open=true; },busy:()=>false,mapName:id=>id,
+    leave:()=>new Promise(resolve=>{ finish=resolve; })});
+  t.after(()=>panel.hide());
+  panel.receive({run:'a',dungeon:'thien-loi',outcome:'timeout',elapsed:1000,inside:true,returnMap:'tong-mon',closesIn:60000});
+  while (!dialog.open) await wait(50);
+  let leaving=press();
+  assert.equal(dialog.open,false);
+  finish(false);
+  await leaving;
+  assert.equal(dialog.open,true);
+  leaving=press();
+  assert.equal(dialog.open,false);
+  finish(true);
+  await leaving;
+  assert.equal(dialog.open,false);
+  assert.equal(panel.pending,false);
 });

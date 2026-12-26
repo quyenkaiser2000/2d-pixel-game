@@ -100,9 +100,10 @@ export function bindDungeonResult({dialog,openDialog,busy,leave,mapName}) {
   closeButton.addEventListener('click',()=>dialog.close());
   leaveButton.addEventListener('click',async()=>{
     if (!shown?.inside) return hide();
-    leaveButton.disabled=true;
-    try { if (await leave()) hide(); }
-    finally { leaveButton.disabled=false; }
+    // Bảng nằm trên mọi lớp nên phải đóng ngay, nếu không nó che mất màn hình chuyển bản đồ. Rời không được thì mở lại.
+    dialog.close();
+    if (await leave()) hide();
+    else open();
   });
 
   return {

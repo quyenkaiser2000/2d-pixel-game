@@ -1,3 +1,4 @@
+import {rapids} from './wild-banks.js';
 import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {stormReef} from './storm-stage.js';
 
@@ -105,6 +106,7 @@ function sheet() {
   dim.addColorStop(1, '#050a12d0');
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
+  rapids(g);
   return court;
 }
 

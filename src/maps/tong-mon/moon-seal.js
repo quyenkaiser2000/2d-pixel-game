@@ -1,3 +1,4 @@
+import {omen} from '../encounter-signs.js';
 import {ellipse, polygon} from '../../engine/pixels.js';
 
 // Khe nứt trên mặt đá Nguyệt Đài: vuốt nhọn hai đầu, có hai nhánh nhỏ. open: trăng đã lên, cấm chế hé ra.
@@ -12,6 +13,7 @@ export function drawMoonSeal(g, {x, y}, open, time, still) {
   g.save();
   g.translate(x, y);
   if (open) {
+    omen(g,'moon',0,0,time,still);
     const beat = still ? .7 : .6 + .3 * Math.sin(time * 2), glow = g.createRadialGradient(0, -8, 2, 0, -8, 54);
     glow.addColorStop(0, `rgba(190,232,255,${beat})`);
     glow.addColorStop(1, 'rgba(150,205,255,0)');

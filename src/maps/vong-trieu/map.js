@@ -1,3 +1,4 @@
+import {omen} from '../encounter-signs.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
@@ -162,7 +163,10 @@ export function createMap(ctx,atlases,player) {
     if(item.image) drawSprite(g,item);
     else if(item.kind==='target') drawTarget(g,item,reduced);
     else if(item.kind==='person') drawVillager(g,item,atlases.townPeople,time,reduced);
-    else if(item.kind==='swordsman') drawSwordsman(g,atlases.swordsman,item,time,reduced);
+    else if(item.kind==='swordsman'){
+      if(player&&openToday(player,'ta-hanh')) omen(g,'ta-hanh',item.x,item.y,time,reduced);
+      drawSwordsman(g,atlases.swordsman,item,time,reduced);
+    }
     else if(item.kind==='flood-gate') drawFloodGate(g,item,time,reduced,Boolean(player)&&gateOpen(player));
     else if(item.kind==='beacon') drawBeacon(g,time,state.drain>.48);
     else if(item.kind==='lever') drawLever(g,item,state.drain>0);

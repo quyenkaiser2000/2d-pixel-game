@@ -1,3 +1,5 @@
+import {frozenSeal} from './fortifications.js';
+import {ferry} from './wild-banks.js';
 import {canvas, clamp, ellipse, polygon, randomFrom} from '../engine/pixels.js';
 import {drawCourt, drawFlurries} from '../tower/bamboo-court.js';
 import {drawWillow} from '../maps/lien-vu/foliage.js';
@@ -59,7 +61,7 @@ const leaderMeter = state => state.enemies.filter(enemy => enemy.boss && enemy.h
 const waveLabel = state => state.wave.index < 0 ? 'Chuẩn bị' : `Đợt ${state.wave.index + 1}/${state.wave.count}`;
 
 /* Dìu người qua bến vắng: dải bãi khô chạy giữa đầm. */
-const shore = {left:-60, top:-60, width:escortWidth + 220, height:800};
+const shore = {left:-60, top:-196, width:escortWidth + 220, height:976};
 let shoreSheet;
 function shoreGround() {
   if (shoreSheet) return shoreSheet;
@@ -67,7 +69,7 @@ function shoreGround() {
   const from = shore.left - 20, to = shore.left + shore.width + 20;
   for (let x = from; x <= to; x += 84) sandbars.push({x, y:laneAt(x), rx:86, ry:laneHalf * .78});
   const random = randomFrom(613);
-  return shoreSheet = paintLake({...shore, sandbars, bank:{at:laneAt, half:laneHalf * .84, from, to},
+  return shoreSheet = paintLake({...shore, finish:ferry, sandbars, bank:{at:laneAt, half:laneHalf * .84, from, to},
     lotus:scatterLotus(shore, 620, 57, (x, y) => (y < 92 || y > 566 || Math.abs(y - laneAt(x)) > laneHalf + 74 && random() < .2))});
 }
 const willows = [[70, 90, 1.15, 5], [300, 58, 1.2, 14], [560, 74, 1.1, 23], [880, 60, 1.25, 32], [1180, 78, 1.1, 41], [1430, 64, 1.2, 50],
@@ -169,6 +171,7 @@ function puff() {
   g.fillRect(0, 0, 128, 128);
   return puffSheet;
 }
+let sealSheet;
 export function createWindView(g, {art}) {
   const beasts = createBeasts(g, art, {spark:'#d9f6ff', shot:'#9fe4ff', mark(x, y, t, still) {
     g.save();
@@ -212,6 +215,13 @@ export function createWindView(g, {art}) {
     bounds:area,
     drawGround(state, time, still, finished) {
       drawCourt(g, {court:art.court}, time, still, 'ape');
+      if(!sealSheet){
+        sealSheet=canvas(2048,1280);
+        const layer=sealSheet.getContext('2d');
+        layer.setTransform(2,0,0,2,64,0);
+        frozenSeal(layer);
+      }
+      g.drawImage(sealSheet,-32,0,1024,640);
       mist(finished ? 12 : state.cold, time, still);
       if (finished) return;
       beasts.marks(state, still);

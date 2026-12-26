@@ -1,3 +1,4 @@
+import {swordHall} from './fortifications.js';
 import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {caveHall, caveSeat} from './cave-stage.js';
 
@@ -206,6 +207,7 @@ function sheet() {
   dim.addColorStop(1, '#09060af2');
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
+  swordHall(g);
   return court;
 }
 

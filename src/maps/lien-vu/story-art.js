@@ -1,8 +1,13 @@
+import {omen} from '../encounter-signs.js';
+import {wash} from '../tong-mon/inlay-art.js';
+import {drawLotusBank} from './reeds.js';
+import {smallSprite} from '../tong-mon/static-sprite.js';
+import {line} from '../dong-bang-mach/halls-stone.js';
 import {canvas, clamp, ellipse, polygon} from '../../engine/pixels.js';
 import {drawStoryProp} from '../story-props.js';
 import {drawPatrol, drawRoot, patrolFrames, rootFrames} from '../../story/sprites.js';
 import {lightning} from '../../story/storm-court.js';
-import {brokenPost, floodPosts, nestRoots, patrolSpot, riverRocks, vineArches, wormNest} from './story-layout.js';
+import {vineGate, brokenPost, floodPosts, nestRoots, patrolSpot, riverRocks, vineArches, wormNest} from './story-layout.js';
 
 const waterLight = '#b9dcd3', waterShade = '#1f5058';
 function ripple(g, x, y, radius, time, phase, still) {
@@ -46,22 +51,57 @@ function drawCloth(g, x, y, time, still) {
 }
 
 // Các vật dựng sẵn trên hồ, xếp lớp theo y cùng cây và nhân vật. motion.story: nhiệm vụ đã tới đâu.
+const roots=smallSprite(206,86,60,g=>{
+  for(const s of [-1,1])for(let i=0;i<5;i++){
+    const path=Array.from({length:18},(_,j)=>[s*(28+i*6+j*2.7),-7+Math.sin(j*.32+i)*6+(i-2)*j*1.28]);
+    for(const [w,c] of [[6,'#142733ab'],[3,'#596132'],[1,'#bbcb63']])line(g,path,c,w);
+    drawLotusBank(g,...path.at(-1),.52,i+1);
+  }
+});
+const rescueLines=smallSprite(150,80,56,g=>{
+  for(const rock of riverRocks){
+    const u=rock.x-brokenPost.x,v=rock.y-brokenPost.y;
+    const rope=Array.from({length:26},(_,i)=>[u*i/25,v*i/25+Math.sin(i*.125)*13-11]);
+    line(g,rope,'#19201e',3.5);line(g,rope,'#dfb270',1.5);
+    for(let i=4;i<23;i+=6){
+      const [x,y]=rope[i];
+      polygon(g,'#b33b2a',[[x-2,y],[x+3,y],[x+5,y+11],[x+1,y+8],[x-1,y+13]]);
+    }
+  }
+});
 export function storyScenery({storyProps:sheet, storyPatrol, storyRoots}, motion) {
   const item = (x, y, h, draw) => ({x, y, w:60, h, draw:g => draw(g, motion.time, motion.still)});
   return [
+    item(vineGate.x,vineGate.y-42,95,(g,time,still)=>{
+      roots(g,vineGate.x,vineGate.y);
+      if(!motion.story?.roots||!motion.story.rescued)return;
+      wash(g,vineGate.x,vineGate.y,74,27,'#aeff5f9e');
+      for(let i=0;i<8;i++){
+        const a=i*.78+(still?0:time*.55);
+        ellipse(g,'#fff3ab',vineGate.x+43*Math.cos(a),vineGate.y-19+13*Math.sin(a*2),1.4,1.5);
+      }
+    }),
     ...floodPosts.map(({x, y, art}, index) => item(x, y, 84, (g, time, still) => {
       standInWater(g, sheet, art, x, y, 13, time, index * .4, still);
       drawCloth(g, x + 3, y - 63, time + index, still);
     })),
     ...riverRocks.map(({x, y, art}, index) => item(x, y, 60, (g, time, still) => standInWater(g, sheet, art, x, y, 27, time, index * .3, still))),
-    item(brokenPost.x, brokenPost.y, 46, (g, time, still) =>
-      standInWater(g, sheet, motion.story?.rescued ? 'broken-post' : 'broken-post-tube', brokenPost.x, brokenPost.y, 13, time, .7, still)),
+    item(brokenPost.x, brokenPost.y, 65, (g, time, still) => {
+        if(motion.story?.roots&&!motion.story.rescued){
+          rescueLines(g,brokenPost.x,brokenPost.y);
+          wash(g,brokenPost.x,brokenPost.y-8,35,57,'#ffc86eba');
+          ripple(g,brokenPost.x,brokenPost.y,33,time,0,still);
+        }
+        standInWater(g, sheet, motion.story?.rescued ? 'broken-post' : 'broken-post-tube', brokenPost.x, brokenPost.y, 13, time, .7, still);
+      }),
     ...vineArches.map(({x, y, kind}, index) => item(x, y, 90, (g, time, still) => {
       drawRoot(g, storyRoots, rootFrames.arch + kind, x, y, {scale:.9, flip:index === 1});
       ripple(g, x, y + 1, 26, time, index * .3, still);
     })),
     item(patrolSpot.x, patrolSpot.y, 60, (g, time, still) => {
       if (!motion.story?.waiting) return;
+      for(const d of [-1,1])drawLotusBank(g,patrolSpot.x+d*28,patrolSpot.y,.65,21+d);
+      wash(g,patrolSpot.x,patrolSpot.y,36,18,'#ffe6a077');
       drawPatrol(g, storyPatrol, patrolFrames.standing + (still ? 0 : Math.floor(time * 1.4) % 2), patrolSpot.x, patrolSpot.y);
       ripple(g, patrolSpot.x, patrolSpot.y + 1, 13, time, .1, still);
     }),
@@ -88,6 +128,7 @@ export function drawGiaoShadow(g, time, still) {
   g.fillStyle = murk;
   g.fillRect(-200, -200, 400, 400);
   g.restore();
+  omen(g,'giao',channel.x,channel.y,time,still);
   g.lineCap = g.lineJoin = 'round';
   for (const [grow, color] of [[9, '#0a1f3038'], [0, '#050f1cb0']]) {
     g.strokeStyle = color;

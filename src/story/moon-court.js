@@ -1,3 +1,7 @@
+import {course,marble,bronze,schist,prism} from '../maps/dong-bang-mach/halls-stone.js';
+import {jewel,scroll} from '../maps/tong-mon/seal-stone-art.js';
+import {at} from './craft.js';
+import {lunar} from './wild-banks.js';
 import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {moonPillars} from './moon-stage.js';
 
@@ -109,6 +113,7 @@ function sheet() {
     ellipse(g, i % 3 ? '#e3f4ff' : '#9fd4f5', x, y, 5 + random() * 17, 2 + random() * 6);
   }
   g.globalAlpha = 1;
+  lunar(g);
   return court;
 }
 
@@ -130,26 +135,15 @@ export function drawMoonCourt(g, time, still) {
 export function drawPillar(g, x, y, lit, time, still) {
   const beat = still ? .7 : .65 + .35 * Math.sin(time * 3 + x);
   ellipse(g, '#0c143199', x + 4, y + 4, 30, 11);
-  for (const [w, h, from, shade, light] of [[27, 12, 0, '#3b4b74', '#6c80ac'], [17, 72, 12, '#4b5d8a', '#8ea3cd'], [23, 10, 84, '#5c70a0', '#b4c6e8']]) {
-    polygon(g, shade, [[x - w, y - from], [x + w, y - from], [x + w * .92, y - from - h], [x - w * .92, y - from - h]]);
-    polygon(g, light, [[x - w, y - from], [x - w * .2, y - from], [x - w * .2, y - from - h], [x - w * .92, y - from - h]]);
-    g.fillStyle = '#e3eeff';
-    g.fillRect(x - w * .92, y - from - h, w * 1.84, 1.5);
-  }
-  const rune = lit ? `rgba(196,240,255,${beat})` : '#2c3a60';
-  g.strokeStyle = rune;
-  g.lineWidth = 2.2;
-  g.beginPath();
-  g.arc(x, y - 58, 8, .7, 5.2);
-  g.moveTo(x, y - 44);
-  g.lineTo(x, y - 22);
-  g.moveTo(x - 6, y - 34);
-  g.lineTo(x + 6, y - 34);
-  g.stroke();
-  for (let i = 0; i < 5; i++) {
-    const u = x - 20 + i * 10, tall = 9 + i * 7 % 12;
-    polygon(g, i % 2 ? '#d8f0ff' : '#a5d6f5', [[u - 4, y + 2], [u, y - tall], [u + 4, y + 2]]);
-  }
+  at(g,x,y,1,()=>{
+    course(g,29,0,8,schist);course(g,26,8,13,bronze);
+    course(g,17,13,76,marble);
+    for(const b of [18,70,80])course(g,20,b,b+3,bronze);
+    course(g,24,83,89,schist);
+    for(const side of [-1,1])scroll(g,side*12,-31,.53);
+    jewel(g,0,-51,11,18,lit?'#abffff':'#424866');
+    prism(g,0,-105,12,23,0,!lit);
+  });
   if (!lit) return;
   const glow = g.createRadialGradient(x, y - 98, 2, x, y - 98, 56);
   glow.addColorStop(0, `rgba(220,246,255,${beat})`);

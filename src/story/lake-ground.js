@@ -155,7 +155,7 @@ function paintChannel(g, path, seed) {
 
 /* area: vùng vẽ theo tọa độ cảnh. sandbars: bãi khô. bank: dải bãi liền thay cho hình từng bãi. channels: lòng lạch [{path, width}]. deeps: hố sâu.
    lotus: [x, y, cỡ] từng khóm sen, before(g): nét vẽ dưới đáy nước, trước bãi khô. Trả về ảnh nền hai điểm ảnh cho một điểm bản đồ. */
-export function paintLake({lotus = [], channels = [], deeps = [], bank, before, ...area}) {
+export function paintLake({lotus = [], channels = [], deeps = [], bank, before, finish, ...area}) {
   const {left, top, width, height, sandbars} = area;
   const sheet = canvas(width * density, height * density), g = sheet.getContext('2d');
   g.scale(density, density);
@@ -168,6 +168,7 @@ export function paintLake({lotus = [], channels = [], deeps = [], bank, before, 
   channels.forEach(({path, trench = true}, i) => { if (trench) paintChannel(g, path, i); });
   if (bank) paintBank(g, bank, 3);
   else sandbars.forEach((bar, i) => paintBar(g, bar, i + 1));
+  finish?.(g);
   lotus.forEach(([x, y, size = 1], i) => drawLotus(g, x, y, size, 700 + i * 31));
   return sheet;
 }

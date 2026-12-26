@@ -1,33 +1,27 @@
+import {inscription} from '../maps/kiem-trung/inscriptions.js';
+import {at,lantern} from './craft.js';
+import {line,gold,ink} from '../maps/dong-bang-mach/halls-stone.js';
 import {canvas, clamp, ellipse, polygon, randomFrom} from '../engine/pixels.js';
 
 // Mực cảnh trong sổ trực: nền giấy cũ kẻ cột son, chữ mực mờ và con dấu giả khổng lồ ở giữa.
 const area = {left:-260, top:-70, width:1480, height:820}, density = 2, tau = Math.PI * 2;
 const seal = {x:480, y:322, size:206};
 
-// Nét bút: mảnh ở hai đầu, dày ở giữa, mép hơi run.
-function brush(g, points, wide, color, random) {
-  const top = [], low = [], count = 12;
-  const at = t => {
-    const [a, b, c] = points, u = 1 - t;
-    return [a[0] * u * u + b[0] * 2 * u * t + c[0] * t * t, a[1] * u * u + b[1] * 2 * u * t + c[1] * t * t];
-  };
-  for (let i = 0; i <= count; i++) {
-    const t = i / count, [x, y] = at(t), [nx, ny] = at(Math.min(1, t + .02)), [px, py] = at(Math.max(0, t - .02));
-    const length = Math.hypot(nx - px, ny - py) || 1, half = wide * (.35 + .65 * Math.sin(Math.PI * (.12 + t * .8))) * (.85 + random() * .3) / 2;
-    top.push([x - (ny - py) / length * half, y + (nx - px) / length * half]);
-    low.unshift([x + (ny - py) / length * half, y - (nx - px) / length * half]);
-  }
-  polygon(g, color, [...top, ...low]);
-}
-// Chữ giả: vài nét ngang, sổ, phẩy ghép ngẫu nhiên, không đọc được.
-function glyph(g, x, y, size, color, random) {
-  const strokes = 4 + Math.floor(random() * 4);
-  for (let i = 0; i < strokes; i++) {
-    const kind = random(), u = (random() - .5) * size * .6, v = (random() - .5) * size * .7, r = size * (.25 + random() * .3);
-    const line = kind < .45 ? [[x - r, y + v], [x, y + v - 1.5], [x + r, y + v + 1]] : kind < .75 ? [[x + u, y - r], [x + u + 1, y], [x + u, y + r]]
-      : [[x + u, y + v - r * .5], [x + u - r * .3, y + v], [x + u - r * .8, y + v + r * .7]];
-    brush(g, line, size * .13, color, random);
-  }
+// Matched lacquer spindles and the frayed silk binding of the ledger.
+function binding(g,side){
+  at(g,480+side*395,320,1,()=>{
+    const shade=g.createLinearGradient(-25,0,25,0);
+    ['#160f1d','#974531','#e39854','#632235','#1b1426'].forEach((c,i)=>shade.addColorStop(i/4,c));
+    g.fillStyle=shade;g.fillRect(-25,-318,50,636);
+    for(const h of [-282,-250,246,278]){
+      for(let i=0;i<5;i++)line(g,[[-27,h+i*4],[27,h+i*4]],i%2?gold:ink,3);
+    }
+    for(let i=0;i<22;i++){
+      const y=-218+i*21;
+      line(g,[[0,y],[-12,y+10],[0,y+21],[12,y+10],[0,y]],gold,1.3);
+    }
+    lantern(g,side*37,-182,'#ff5131');
+  });
 }
 
 function paintSeal(g, random) {
@@ -42,22 +36,9 @@ function paintSeal(g, random) {
     g.lineWidth = width;
     g.strokeRect(-half - pad, -half - pad, size + pad * 2, size + pad * 2);
   }
-  // Triện thư: các đoạn thẳng gấp khúc trong bốn ô.
-  g.lineWidth = 8;
-  for (const [cx, cy, turn] of [[-1, -1, 0], [1, -1, 1], [-1, 1, 2], [1, 1, 3]]) {
-    g.save();
-    g.translate(cx * size * .235, cy * size * .235);
-    if (turn % 2) g.scale(-1, 1);
-    g.beginPath();
-    const u = size * .17;
-    if (turn < 2) {
-      g.moveTo(-u, -u); g.lineTo(u, -u); g.moveTo(0, -u); g.lineTo(0, u); g.moveTo(-u, 0); g.lineTo(-u, u); g.lineTo(u, u); g.lineTo(u, 0);
-    } else {
-      g.moveTo(-u, -u); g.lineTo(-u, u); g.lineTo(u, u); g.moveTo(-u * .4, -u); g.lineTo(u, -u); g.lineTo(u, u * .4); g.moveTo(-u * .4, 0); g.lineTo(u * .5, 0);
-    }
-    g.stroke();
-    g.restore();
-  }
+  g.globalAlpha=.6;
+  for(const [i,u,v] of [[0,42,-43],[5,42,43],[4,-42,-43],[3,-42,43]])
+    inscription(g,i,u,v,69,red);
   // Mực son loang lỗ chỗ.
   g.globalAlpha = .22;
   for (let i = 0; i < 70; i++) ellipse(g, i % 3 ? '#e4d3a8' : red, (random() - .5) * size * 1.06, (random() - .5) * size * 1.06, 1 + random() * 3.4, 1 + random() * 2.4);
@@ -106,7 +87,7 @@ function sheet() {
     if (random() < .22) continue;
     const middle = clamp(1.35 - Math.hypot((x - 480) / 420, (y - 320) / 270), 0, 1);
     g.globalAlpha = .34 - middle * .23;
-    glyph(g, x + random() * 5, y, 27, '#2b2320', random);
+    if (Math.hypot(x-480,y-322)>145) inscription(g,[0,4,5,3,2][Math.floor(random()*5)],x,y,24,'#453027');
   }
   g.globalAlpha = 1;
   paintSeal(g, random);
@@ -123,6 +104,17 @@ function sheet() {
   dark.addColorStop(1, '#0c0d14');
   g.fillStyle = dark;
   g.fillRect(area.left, area.top, area.width, area.height);
+  // Layered ink wash peaks behind the scroll.
+  for(let k=0;k<3;k++){
+    const ridge=[];
+    for(let x=-260;x<1230;x+=4){
+      const y=-65+k*36+18*Math.sin(x*.043)+26*Math.cos(x*.018+k)+random()*10;
+      ridge.push([x,y]);
+      g.fillStyle='#17162738';g.fillRect(x,y,3,random()*24);
+    }
+    polygon(g,['#8e725b','#51434a','#242333'][k],[[-260,-90],...ridge,[1230,-90]]);
+  }
+  for(const side of [-1,1])binding(g,side);
   return paper;
 }
 

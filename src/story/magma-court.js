@@ -1,3 +1,4 @@
+import {caldera} from './fortifications.js';
 import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {magmaSlab} from './magma-stage.js';
 
@@ -123,6 +124,7 @@ function sheet() {
   dim.addColorStop(1, '#120608d8');
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
+  caldera(g);
   return court;
 }
 

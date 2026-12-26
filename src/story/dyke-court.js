@@ -1,6 +1,6 @@
 import {ellipse} from '../engine/pixels.js';
 import {drawSwordsman} from '../maps/vong-trieu/story-art.js';
-import {area, courtSheet, drawPost, drawRipples, posts} from './water-court.js';
+import {area, courtSheet, drawRipples} from './water-court.js';
 
 // Mặt đập Vọng Triều lúc luận kiếm. Tạ Hành đứng ngoài nhìn, chỉ có kiếm ý của ông vào sân.
 export const dykeGround = art => (g, time, still) => {
@@ -9,7 +9,6 @@ export const dykeGround = art => (g, time, still) => {
   g.imageSmoothingEnabled = true;
   g.drawImage(courtSheet('dyke'), area.left, area.top, area.width, area.height);
   drawRipples(g, time, still, '#cfe9ea');
-  for (const [x, y] of posts) drawPost(g, x, y);
   drawSwordsman(g, art.swordsman, {x:480, y:84}, time, still);
 };
 

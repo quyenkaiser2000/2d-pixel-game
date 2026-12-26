@@ -1,3 +1,4 @@
+import {ravine} from './wild-banks.js';
 import {clamp, ellipse, randomFrom} from '../engine/pixels.js';
 import {createGuardianRenderer, guardianFrame} from '../tower/guardian-art.js';
 import {drawBeastImpacts, drawBeastThreats} from '../tower/beast-zone.js';
@@ -34,6 +35,7 @@ function groundSheet() {
     const a = i / 74 * Math.PI * 4.2, r = 120 + i * 2.7;
     pawPrint(g, 470 + Math.cos(a) * r + (i % 2 ? 6 : -6), 300 + Math.sin(a) * r * .58 + random() * 4, a + Math.PI, 1.05);
   }
+  ravine(g);
   return ground = sheet;
 }
 

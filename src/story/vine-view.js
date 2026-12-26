@@ -1,3 +1,4 @@
+import {vineBanks} from './wild-banks.js';
 import {canvas, clamp, ellipse, polygon} from '../engine/pixels.js';
 import {drawWillow} from '../maps/lien-vu/foliage.js';
 import {drawStoryProp} from '../maps/story-props.js';
@@ -68,7 +69,7 @@ function paintNest(g) {
 
 let ground;
 function groundSheet() {
-  return ground ??= paintLake({...area, sandbars, channels, deeps:[nestDeep], before:rootWeb,
+  return ground ??= paintLake({...area, sandbars, channels, deeps:[nestDeep], before:rootWeb, finish:vineBanks,
     lotus:scatterLotus(area, 520, 23, (x, y) => outside(x, y) && clearOf(x, y))});
 }
 

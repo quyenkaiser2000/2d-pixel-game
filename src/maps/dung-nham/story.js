@@ -1,3 +1,4 @@
+import {omen} from '../encounter-signs.js';
 import {canvas, ellipse, polygon} from '../../engine/pixels.js';
 import {createStoryMarks} from '../../quests/story-marks.js';
 import {encounterTalk, openToday} from '../../story/scenes.js';
@@ -35,6 +36,7 @@ export function drawSleepingTurtle(g, sheet, time, still) {
   g.save();
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
+  omen(g,'turtle',x,y,time,still);
   g.drawImage(lavaGlow(), x - 160, y - 54, 320, 116);
   g.save();
   g.beginPath();

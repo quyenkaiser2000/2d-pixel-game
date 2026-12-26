@@ -13,7 +13,7 @@ export function createLakeStory(hero, hud) {
 
   const scenery = () => {
     const rescued = metEncounter(player, 'rescue');
-    return {rescued, waiting:rescued && !metEncounter(player, 'escort'), storm:openToday(player, 'hac-giao')};
+    return {rescued, roots:openToday(player,'hunt'), waiting:rescued && !metEncounter(player, 'escort'), storm:openToday(player, 'hac-giao')};
   };
   const story = createStoryMarks({hero, hud, zone:zoneAt, idleObjective:'Dạo quanh Liên Vụ Đàm', canInteract:() => hero.hp > 0,
     places() {

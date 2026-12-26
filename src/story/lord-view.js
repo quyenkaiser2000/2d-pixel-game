@@ -6,7 +6,7 @@ import {area as moonArea, drawMoonCourt, drawPillar} from './moon-court.js';
 import {moonMoves, moonPillars} from './moon-stage.js';
 import {serpentMoves, sluiceMouth} from './serpent-stage.js';
 import {drawThreats} from './threats.js';
-import {area as waterArea, courtSheet, drawPost, drawRipples, drawSluice, posts, spray} from './water-court.js';
+import {area as waterArea, courtSheet, drawRipples, drawSluice, spray} from './water-court.js';
 
 const shapeSkill = {slam:'slam', mark:'bite', jet:'spit', rush:'rush', ring:'ring', row:'row'};
 const sinkSeconds = .8, holdSeconds = .3;
@@ -108,8 +108,7 @@ export function createSerpentView(g, assets) {
       g.drawImage(courtSheet('gate'), waterArea.left, waterArea.top, waterArea.width, waterArea.height);
       drawRipples(g, time, still);
     },
-    props:(state, time, still) => [{y:sluiceMouth.y, draw:() => drawSluice(g, sluiceMouth.x, sluiceMouth.y, time, still, state.won ? .1 : .6, 1.15)},
-      ...posts.map(([x, y]) => ({y, draw:() => drawPost(g, x, y)}))],
+    props:(state, time, still) => [{y:sluiceMouth.y, draw:() => drawSluice(g, sluiceMouth.x, sluiceMouth.y, time, still, state.won ? .1 : .6, 1.15)}],
     burst({shape, tx, ty, radius}, t, still) {
       if (shape === 'rush') return;
       const tall = shape === 'mark' ? 118 : 46, count = shape === 'slam' ? 12 : 1;

@@ -1,3 +1,8 @@
+import {smallSprite} from '../maps/tong-mon/static-sprite.js';
+import {bronze,course,schist} from '../maps/dong-bang-mach/halls-stone.js';
+import {jewel} from '../maps/tong-mon/seal-stone-art.js';
+import {at,chain} from './craft.js';
+import {dam} from './fortifications.js';
 import {canvas, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 
 // Sân đá ở đập Vọng Triều: mặt đập khi luận kiếm, và bệ đá trước cửa van dưới lòng sông.
@@ -62,17 +67,19 @@ function paving(g, random, {tone, moss}) {
   }
 }
 
-function post(g, x, y, tall = 34) {
-  ellipse(g, '#0c181e88', x + 3, y + 2, 13, 5);
-  polygon(g, '#2b373d', [[x - 10, y], [x + 10, y], [x + 8, y - tall], [x - 8, y - tall]]);
-  polygon(g, '#5d6d70', [[x - 9, y - 1], [x + 1, y - 1], [x + 1, y - tall], [x - 7, y - tall]]);
-  polygon(g, '#8b9b97', [[x - 11, y - tall], [x + 11, y - tall], [x + 7, y - tall - 7], [x - 7, y - tall - 7]]);
-  g.fillStyle = '#b8c5bb';
-  g.fillRect(x - 7, y - tall - 7, 14, 1.4);
-}
-export const posts = [[80, 100], [80, 260], [80, 420], [80, 590], [880, 100], [880, 260], [880, 420], [880, 590]];
-export function drawPost(g, x, y) { post(g, x, y); }
-
+const gateFrame=smallSprite(246,142,24,g=>{
+  for(const side of [-1,1]){
+    at(g,side*78,0,1,()=>{
+      course(g,24,0,8,schist);course(g,17,8,98,schist);
+      for(const h of [13,66,85])course(g,19,h,h+5,bronze);
+      jewel(g,0,-42,10,17,'#66efcb');
+    });
+    chain(g,side*71,-81,side*18,-91,22);
+  }
+  course(g,104,95,105,schist,17);course(g,95,105,109,bronze,16);
+  for(let i=-4;i<=4;i++)jewel(g,i*21,-98,7,5,'#78dfc1');
+  jewel(g,0,-95,17,19,'#9cffe2');
+});
 /* Cửa van phụ: khung đá, cánh gỗ nẹp sắt và trục van. open: độ hé (0–1). Gốc ở giữa chân cửa. */
 export function drawSluice(g, x, y, time, still, open = .5, scale = 1) {
   g.save();
@@ -106,6 +113,7 @@ export function drawSluice(g, x, y, time, still, open = .5, scale = 1) {
     g.fillRect(-57, v, 114, 1.4);
     for (let i = 0; i < 7; i++) ellipse(g, '#a5adae', -51 + i * 17, v + 4, 1.5, 1.5);
   }
+  gateFrame(g,0,0);
   // Nước phun qua khe hở, cửa đóng thì không có.
   if (open) {
     const gush = g.createLinearGradient(0, lift, 0, 22);
@@ -137,7 +145,7 @@ export function courtSheet(kind) {
   g.scale(density, density);
   g.translate(-area.left, -area.top);
   water(g, random, kind === 'dyke' ? ['#6e8a93', '#3f6570', '#2c4d59', '#1d3744'] : ['#0e2a34', '#164049', '#12343e', '#0a1f29']);
-  paving(g, random, kind === 'dyke' ? {tone:132, moss:.22} : {tone:98, moss:.6});
+  paving(g, random, kind === 'dyke' ? {tone:104, moss:.22} : {tone:98, moss:.6});
   if (kind !== 'dyke') {
     // Vết quấn mòn quanh trục van và vũng nước đọng.
     g.lineWidth = 9;
@@ -154,6 +162,7 @@ export function courtSheet(kind) {
   dim.addColorStop(1, kind === 'dyke' ? '#07131a99' : '#050d13e8');
   g.fillStyle = dim;
   g.fillRect(area.left, area.top, area.width, area.height);
+  dam(g,kind==='dyke');
   sheets.set(kind, sheet);
   return sheet;
 }

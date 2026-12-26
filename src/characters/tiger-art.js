@@ -123,16 +123,3 @@ export function drawTigerCompanion(ctx,atlases,hero,time,reduced) {
   drawTiger(ctx,atlases,hero,time,reduced,false,hero.tigerCompanion-1);
   ctx.restore();
 }
-
-export function drawWildTiger(ctx,art,animal,time,reduced) {
-  if (!art) return;
-  const {row,frame}=pose(animal,0,animal.d,animal.moving,time,reduced);
-  const [,,w,h,x,y,,scale]=frame;
-  const size=.82;
-  ctx.save();
-  ctx.translate(animal.x,animal.y);
-  ctx.scale(size,size);
-  paint(ctx,art,frame,row>4);
-  ctx.restore();
-  animal.hitBox={x:animal.x+(row>4?-x-w*scale:x)*size,y:animal.y+y*size,w:w*scale*size,h:h*scale*size};
-}

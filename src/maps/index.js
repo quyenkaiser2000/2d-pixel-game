@@ -173,8 +173,7 @@ export const maps = new Map([
     assets: {
       hall: new URL('../../assets/maps/khe-truc/hall.webp', import.meta.url).href,
       gate: new URL('../../assets/maps/khe-truc/gate.webp', import.meta.url).href,
-      // Wild deer and cranes roam this yard.
-      sonDeer: mountArtFiles.sonDeer,
+      // Wild cranes roam this yard.
       craneBody: mountArtFiles.craneBody
     }
   }]

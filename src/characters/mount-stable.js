@@ -6,7 +6,6 @@ import {tigerBranch} from './tiger.js';
 export const groundBranches=[deerBranch,tigerBranch,kunBranch];
 export const groundByKind=kind=>groundBranches.find(branch=>branch.kind===kind);
 export const groundByMount=id=>groundBranches.find(branch=>branch.mountIds.includes(id));
-export const groundBySite=site=>groundBranches.find(branch=>branch.sites.includes(site));
 export const journeyKeys=[craneJourney,...groundBranches.map(branch=>branch.journey)];
 
 // Fall back to a stable selection for players with no companion in the field.
@@ -29,7 +28,7 @@ export function setDefaultMount(player,kind) {
 
 export function mountStableSlots(player) {
   const rosters=journeyKeys.map(key=>player?.journeys?.[key]?.slots).filter(Boolean);
-  return Array.from({length:mountSlotCount-1+Number(player?.journeys?.kun?.legacy===true)},(_,index)=>rosters.find(slots=>slots[index])?.[index]??null);
+  return Array.from({length:mountSlotCount-1},(_,index)=>rosters.find(slots=>slots[index])?.[index]??null);
 }
 
 // Inspecting another animal must not change the companion in the field.

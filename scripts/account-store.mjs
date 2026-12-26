@@ -196,7 +196,6 @@ const swordBookRow = 'kiem-pho';
 export function questRows(journeys, initiation, spiritRoots, sword, tower) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
-  if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
   for (const key of [...journeyKeys,tuyetHocJourney,comprehensionJourney,encounterJourney,'realm']) {
     if (journeys[key]) rows.push([key,JSON.stringify(journeys[key])]);
   }
@@ -305,7 +304,6 @@ export function readQuests(rows) {
     }
   }
   if (journeys[chapterOneKey]) journeys[chapterOneKey] = restoreChapterOne(journeys[chapterOneKey]);
-  journeys.kun??={slots:[],legacy:true};
   return journeys;
 }
 

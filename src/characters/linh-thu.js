@@ -1,5 +1,11 @@
+import {petStone} from './pet-eggs.js';
+
 // Persist only player choices and investment. Combat values are always derived.
 export const grades=['Phàm','Linh','Huyền','Địa','Thiên'];
+// Phẩm gốc của từng loài. Mỗi con nâng thêm được tối đa hai phẩm.
+export const baseGrade={crane:0,deer:1,tiger:2,kun:2};
+export const gradeSteps=2;
+export const topGrade=kind=>baseGrade[kind]+gradeSteps;
 export const roles={crane:'Tăng tốc · Giải hiệu ứng',deer:'Trị liệu · Hồi phục',tiger:'Tăng sát thương · Hộ thân',kun:'Che chắn · Giảm sát thương'};
 export const unlock=[1,2,4,3,5];
 export const abilities={
@@ -41,7 +47,7 @@ export const slots=[
 ];
 export const sets=['Thiên Vệ','Phá Quân'];
 const int=(v,max)=>Number.isInteger(v)&&v>=0?Math.min(max,v):0;
-export function restoreSpirit(data) {
+export function restoreSpirit(data,kind='crane') {
   const s=data?.spirit??{};
   const gear=slots.map((_,i)=>{
     const item=s.gear?.[i];
@@ -49,11 +55,11 @@ export function restoreSpirit(data) {
     const rank=int(item?.rank??(old?data?.gear?.[old]:0),10);
     return {rank,set:int(item?.set,1),grade:int(item?.grade,4),on:rank>0 && (item?item.on!==false:!!data?.gearOn?.includes?.(old))};
   });
-  return {gear,grade:int(s.grade,4),threshold:[30,50,70].includes(s.threshold)?s.threshold:50,
+  return {gear,grade:Math.max(baseGrade[kind],int(s.grade,topGrade(kind))),threshold:[30,50,70].includes(s.threshold)?s.threshold:50,
     off:int(s.off,7),medicine:int(s.medicine,1e12)};
 }
 export function petStats(a,kind) {
-  const s=a.spirit??restoreSpirit(a);
+  const s=a.spirit??restoreSpirit(a,kind);
   const p=a.attributes??{},t=a.tier,l=a.level??1;
   const scale=(1+s.grade*.08+(a.bond||0)/1000+Math.max(0,(a.aptitude??1920)-1920)/2500);
   const counts=sets.map((_,set)=>s.gear.filter(g=>g.on&&g.set===set).length);
@@ -67,15 +73,19 @@ export function petStats(a,kind) {
   const crit=5+(kind==='tiger'&&t>=3?8:0)+(counts[1]===4?12:0);
   return {hp,attack,defense,spirit,agility,crit,counts,power:Math.round(hp/4+attack*5+defense*3+spirit*2+agility+crit*4)};
 }
-export function recipe(s,id,fiber,tier) {
-  if(id==='evolution' && tier<5) return {[fiber]:tier*6,'thuc-an-linh-thu':tier*2};
-  if(id==='quality' && s.grade<4) return {[fiber]:8*(s.grade+1),'linh-thiet':3*(s.grade+1)};
+// Thú Linh Thạch cho từng việc: tiến hóa 23, nâng hai phẩm 18, bốn món đồ lên +10 là 52, nâng phẩm bốn món là 40.
+export const evolutionCost=[2,4,7,10];
+export const gradeCost=[6,12];
+const temperCost=rank=>rank<7?1:2;
+export function recipe(s,id,kind,tier) {
+  const stones=count=>({[petStone]:count});
+  if(id==='evolution') return tier<5?stones(evolutionCost[tier-1]):undefined;
+  if(id==='quality') return s.grade<topGrade(kind)?stones(gradeCost[s.grade-baseGrade[kind]]):undefined;
   if(id==='tonic') return {'hoi-xuan-tan':1};
   if(id==='revive') return {'dai-hoi-xuan-dan':1};
   const [,op,i]=/^(forge|temper|refine|convert)-([0-3])$/.exec(id)??[];
   const g=s.gear[i];
-  if(op==='forge'&&!g.rank) return {[fiber]:6,'linh-thiet':2};
-  if(op==="convert"&&g.rank) return {[fiber]:6,"linh-thiet":2};
-  if(op==='temper'&&g.rank&&g.rank<10) return {[fiber]:2*g.rank,'linh-thiet':g.rank};
-  if(op==='refine'&&g.rank&&g.grade<4) return {'vay-con-to':g.grade+1,'linh-thiet':3*(g.grade+1)};
+  if(op==='forge'&&!g.rank || op==='convert'&&g.rank) return stones(1);
+  if(op==='temper'&&g.rank&&g.rank<10) return stones(temperCost(g.rank));
+  if(op==='refine'&&g.rank&&g.grade<4) return stones(g.grade+1);
 }

@@ -97,6 +97,6 @@ export function createStoryMarks({hero, hud, canInteract, zone, idleObjective, m
     return ready ? `${count}/${target} · ${workMarks.find(mark => mark.event === id)?.label}` : `Hạ ${name} · ${count}/${target}`;
   }
 
-  return {update, interact, chapterDestination, chapterWorkProgress,
+  return {update, interact, record, chapterDestination, chapterWorkProgress,
     trackedChapterWork:() => trackedWork, markers:() => marks};
 }

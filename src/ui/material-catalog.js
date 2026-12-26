@@ -8,7 +8,7 @@ import {cultivationTiers} from '../characters/cultivation-tiers.js';
 import {featureLevels,realmLevel} from '../characters/realm.js';
 import {recipe,restoreSpirit,slots} from '../characters/linh-thu.js';
 import {groundBranches,mountStableSlots} from '../characters/mount-stable.js';
-import {craneFeather} from '../characters/crane.js';
+import {petStone} from '../characters/pet-eggs.js';
 import {refinementCosts} from '../characters/equipment-crafting.js';
 import {rootGradeQuote,rootGrades} from '../characters/root-grade.js';
 import {spiritRoots} from '../characters/spirit-roots.js';
@@ -62,9 +62,10 @@ export function recipesFor(player){
   pets.forEach((pet,index)=>{
     if(!pet)return;
     const branch=groundBranches.find(b=>player.journeys[b.journey]?.slots?.[index]);
-    const spirit=pet.spirit??restoreSpirit(pet);
+    const kind=branch?.kind??'crane';
+    const spirit=pet.spirit??restoreSpirit(pet,kind);
     function addPet(operation,name,tab,gearIndex){
-      const costs=recipe(spirit,operation,branch?.fiber??craneFeather,pet.tier);
+      const costs=recipe(spirit,operation,kind,pet.tier);
       if(costs)add('mounts',{name:(pet.name||branch?.label||'Hạc')+' · '+name,id:pet.id+'-'+operation},costs,'Xem',4,{tab,gearIndex,petId:pet.id});
     }
     addPet('tonic','Cho uống','training');
@@ -78,8 +79,8 @@ export function recipesFor(player){
     });
   });
   if(!pets.some(Boolean)){
-    for(const [id,name,tab] of [['hoi-xuan-tan','Thuốc linh thú','training'],['dai-hoi-xuan-dan','Hồi sinh linh thú','overview'],['vay-con-to','Tinh luyện đồ linh thú','gear'],['linh-thiet','Rèn đồ linh thú','gear'],['thuc-an-linh-thu','Nuôi linh thú','path']])
-      add('mounts',{name,id},{[id]:1},'Xem',4,{variable:true,tab,hint:'Cần thuần hóa linh thú'});
+    for(const [id,name,tab] of [['hoi-xuan-tan','Thuốc linh thú','training'],['dai-hoi-xuan-dan','Hồi sinh linh thú','overview'],[petStone,'Nâng cấp linh thú','path'],['thuc-an-linh-thu','Nuôi linh thú','training']])
+      add('mounts',{name,id},{[id]:1},'Xem',4,{variable:true,tab,hint:'Cần có linh thú'});
   }
   return rows;
 }

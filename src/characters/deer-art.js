@@ -248,19 +248,3 @@ export function drawDeerCompanion(ctx,atlases,hero,time,reduced) {
   drawDeer(ctx,atlases,hero,time,reduced,false,hero.deerCompanion-1);
   ctx.restore();
 }
-
-export function drawWildDeer(ctx,art,animal,time,reduced) {
-  if (!art) return;
-  const row=Math.max(0,views.indexOf(animal.d));
-  const {key}=choosePose(animal,time,0,row,animal.moving,reduced);
-  const [,scale,body]=deerSpriteFrames[0][row>4?8-row:row][key];
-  const wildScale=.83;
-  ctx.save();
-  ctx.translate(animal.x,animal.y);
-  ctx.scale(wildScale,wildScale);
-  paintFrame(ctx,art,body,scale,row>4);
-  ctx.restore();
-  const [, ,w,h,x,y]=body;
-  animal.hitBox={x:animal.x+(row>4?-x-w*scale:x)*wildScale,y:animal.y+y*wildScale,
-    w:w*scale*wildScale,h:h*scale*wildScale};
-}

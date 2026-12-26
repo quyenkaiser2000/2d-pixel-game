@@ -1,7 +1,7 @@
-import {craneRouteById,legacyCraneId} from '../src/characters/crane.js';
+import {craneRouteById} from '../src/characters/crane.js';
 
 const prefix='crane-proof:';
-const scope=birdId=>birdId===legacyCraneId?'hac':'hac:'+birdId;
+const scope=birdId=>'hac:'+birdId;
 const query=(sql,...params)=>({sql,params});
 
 export function isCraneProof(id) {
@@ -11,24 +11,24 @@ export function isCraneProof(id) {
 
 // An empty receipt is private to the Hạc progression and never appears as dropped loot.
 function* putCraneProof(accountId,birdId,id,now,key=id) {
-  const event=prefix+(birdId===legacyCraneId?'':birdId+':')+key;
+  const event=prefix+birdId+':'+key;
   yield query(`insert into @loot_receipts(account_id,event_id,source,window_key,rolled_at,claimed_at,gifts)
     values (?,?,?,?,?,null,'[]') on conflict(account_id,event_id) do nothing`,
   accountId,event,prefix+id,scope(birdId),now);
 }
 
-export function* recordCraneLanding(accountId,route,now,birdId=legacyCraneId) {
+export function* recordCraneLanding(accountId,route,now,birdId) {
   if (craneRouteById(route)) yield* putCraneProof(accountId,birdId,'land-'+route,now);
 }
 
-export function* recordCraneHunt({accountId,trial,birdId=legacyCraneId},huntEvent,now) {
+export function* recordCraneHunt({accountId,trial,birdId},huntEvent,now) {
   yield* putCraneProof(accountId,birdId,'train',now,'train:'+huntEvent);
   if (trial==='hac-tran-gio' || trial==='hac-bao-ve-bai-dap') {
     yield* putCraneProof(accountId,birdId,trial,now);
   }
 }
 
-export function* readCranePending(accountId,birdId=legacyCraneId) {
+export function* readCranePending(accountId,birdId) {
   const pending={craneLandings:[],craneTraining:0,craneElite:false,craneEscort:false};
   const rows=yield query(`select source,count(*) as total from @loot_receipts
     where account_id=? and window_key=? and claimed_at is null and source like 'crane-proof:%'
@@ -43,7 +43,7 @@ export function* readCranePending(accountId,birdId=legacyCraneId) {
   return pending;
 }
 
-export function* findCraneProof(accountId,id,birdId=legacyCraneId) {
+export function* findCraneProof(accountId,id,birdId) {
   const rows=yield query(`select event_id from @loot_receipts where account_id=? and source=? and window_key=? and claimed_at is null
     order by rolled_at,event_id limit 100`,accountId,prefix+id,scope(birdId));
   const events=rows.map(row=>row.event_id);

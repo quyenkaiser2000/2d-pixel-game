@@ -10,6 +10,7 @@ import {craneSites,craneJourney,activeCraneRecord,wildCraneSite} from '../src/ch
 import {applyCraneAction} from './crane-progress.mjs';
 import {applyGroundAction} from './ground-progress.mjs';
 import {groundByKind,groundBranches} from '../src/characters/mount-stable.js';
+import {rollPet} from '../src/characters/pet-eggs.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById,supplyEffectBase} from '../src/characters/field-supplies.js';
@@ -30,6 +31,7 @@ import {dungeonDay} from './dungeon-admission.mjs';
 import {admission,usedChests,consumeChest,finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 import {purgeDaily,recordDaily} from './daily-store.mjs';
 import {lootDailyEvent} from '../src/quests/daily-quests.js';
+import {chapterOneKey,finishPetQuest} from '../src/quests/chapter-one.js';
 
 export const sqliteLootSchema=`
   create table if not exists loot_receipts (
@@ -64,7 +66,9 @@ const query=(sql,...params)=>({sql,params});
 const foundationTiers=new Set(cultivationTiers.filter(tier=>tier.realmId==='truc-co').map(tier=>tier.id));
 const materialIds=new Set([...equipmentMaterials,...forgeBoosters].map(({id})=>id));
 const retiredPlans=new Set(studyPlans.filter(plan=>plan.retired).map(plan=>plan.id));
-const availableGifts=row=>JSON.parse(row.gifts).filter(({id})=>!id.startsWith('gear:') && !retiredPlans.has(id));
+// Quà chờ nhận từ trước có thể chứa món đã bỏ khỏi game, ví dụ nguyên liệu linh thú cũ.
+const grantable=id=>id==='linh-thach' || id==='root-fragment' || materialIds.has(id) || id.startsWith('alchemy:') && Object.hasOwn(alchemyMaterials,id.slice(8));
+const availableGifts=row=>JSON.parse(row.gifts).filter(({id})=>grantable(id) && !retiredPlans.has(id));
 
 export const dayAt=now=>new Date(now+7*60*60*1000).toISOString().slice(0,10);
 function mergeGifts(rows) {
@@ -229,7 +233,7 @@ export function* settleIceDungeon(runId,ids,now,localAdminId) {
       const [prior]=yield query('select mode from @dungeon_clears where account_id=? and dungeon_id=? and mode=?',accountId,run.dungeon_id,mode);
       const table={...base,
         guaranteed:base.guaranteed.map(g=>!prior && g.id==='linh-thach'?{...g,count:g.count+config.first}:g),
-        bonus:base.bonus.map(g=>({...g,odds:g.odds*(trial?trialModes[mode].rare:config.rare)}))};
+        bonus:base.bonus.map(g=>g.flat?g:({...g,odds:g.odds*(trial?trialModes[mode].rare:config.rare)}))};
       gifts=yield* putLoot(accountId,event,source,now,runId,{table,mode});
       if (!gifts) continue;
       first=!prior;
@@ -303,7 +307,7 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
   const branch=groundByKind(action);
   if ((branch || action==='crane') && !realmAllows(player,'mounts')) return failure('Linh thú mở từ Luyện Khí 4.',403);
   let destination=location;
-  let gifts,claimedIds,marker,supply,message,training,released,comprehension,brewed;
+  let gifts,claimedIds,marker,supply,message,training,released,comprehension,brewed,born;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if ((action==='crane'||branch) && id.startsWith('pet-')) {
     if(id==='pet-revive' && live?.restingPet!==birdId) return failure('Chỉ dùng đan khi linh thú đang hồi phục.');
@@ -328,18 +332,11 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
     ({gifts,message,training,released}=result);
     claimedIds=pending?.events;
   } else if (branch) {
-    const site=branch.sites.find(point=>point.id===id);
-    if (site && !isNearItemPoint(site,live?.map,live)) return failure(`Hãy đến đúng điểm tương tác của ${branch.label} ở ${branch.mapName??'Khê Trúc'}.`);
-    if (branch.wildSite(id) && !validateCapture?.()) return failure(`Đã hủy thuần hóa ${branch.label}.`);
-    if (birdId!==undefined && birdId!==branch.activeRecord(player)?.id) return failure(`Bạn đã đổi ${branch.label}. Hãy thao tác lại.`);
-    if (id===branch.journey+'-hai-thao') {
-      marker=action+':forage';
-      const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
-      if (prior && Number(prior.last)+20_000>now) return failure(branch.forage+' đang hồi lại.');
-    }
+    if (id==='hatch') captureProfile=rollPet(randomInt);
+    else if (birdId!==undefined && birdId!==branch.activeRecord(player)?.id) return failure(`Bạn đã đổi ${branch.label}. Hãy thao tác lại.`);
     const result=applyGroundAction(branch,player,{id,live,targetId,captureProfile,amount,allocations});
     if (result.error) return failure(result.error);
-    ({gifts,message}=result);
+    ({gifts,message,born}=result);
   } else if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
@@ -481,12 +478,15 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
     gifts=[exchange.gift];
     spend(exchange.cost.id,exchange.cost.count);
   }
+  const questGifts=(action==='crane' || branch) ? finishPetQuest(player) : undefined;
+  if (questGifts) {
+    gifts=[...gifts,...questGifts];
+    message+=` Hoàn thành nhiệm vụ: ${questGifts.map(({name,count})=>`+${count} ${name}`).join(', ')}.`;
+  }
   grantGifts(player,gifts);
-  if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id) ||
-      branch?.sites.some(site=>site.id===id))) {
+  if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id))) {
     const latest=getLive();
-    if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12) ||
-        branch?.trailPoint(id) && live?.mountId!==latest?.mountId) {
+    if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12)) {
       return failure('Vị trí đã đổi. Hãy thử lại.');
     }
   }
@@ -503,7 +503,8 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
     now,accountId,...claimedIds);
   if (['harvest','brew','smith'].includes(action)) yield* recordDaily(accountId,`${action}:${id}:${now}`,{kind:action,target:id},now);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
-    ...((action==='crane' || branch) && {message,training,crane:player.journeys[craneJourney],
+    ...(questGifts && {chapter:player.journeys[chapterOneKey]}),
+    ...((action==='crane' || branch) && {message,training,born,crane:player.journeys[craneJourney],
       ...Object.fromEntries(groundBranches.map(({kind,journey})=>[kind,player.journeys[journey]]))}),
     ...(action==='use' && {effect:supply.effect}),
     ...(action==='comprehend' && {comprehension}),

@@ -6,8 +6,10 @@ import {renderGuide} from './material-guide.js';
 import {canonical,recipesFor,stock as quantity} from './material-catalog.js';
 import {foundationDrops,lootExchanges,lootSources,wolfQuantity} from '../characters/loot-catalog.js';
 import {scrollManuals} from '../skills/sword-study.js';
-import {craneSites,craneFeather,craneFood} from '../characters/crane.js';
-import {groundBranches} from '../characters/mount-stable.js';
+import {craneSites,craneFood} from '../characters/crane.js';
+import {eggById,eggPotential,petStone} from '../characters/pet-eggs.js';
+import {groundByKind} from '../characters/mount-stable.js';
+import {baseGrade,grades,topGrade} from '../characters/linh-thu.js';
 import {harvestSites,tideExchange} from '../maps/harvest-sites.js';
 import {fieldSupplies,fieldSupplyById,supplyEffectBase} from '../characters/field-supplies.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
@@ -99,18 +101,14 @@ export function describeItem(id,player) {
     record(`Thu thập ${site.name} · ${mapName(site.map)} · ×${gift.count} · ${again}`,{site:site.id});
   }
   if (canonical(id)==='alchemy:herb') record(`Hái ở luống thuốc Linh Dược Các · ${mapName('tong-mon')} · mỗi ${Math.round(herbHarvestCooldown/1000)} giây một cây · từ LK1 tích tối đa ${herbCapacity} cây`,{site:"herb"});
-  function forage(site,label,count){
-    if(site)record(site.name+' · '+mapName(site.map)+' · ×'+count+' · Cần có '+label,{site:site.id});
-  }
-  if(id===craneFeather||id===craneFood)forage(craneSites.find(s=>s.id==='hac-bai-lau'),'Dã Hạc',id===craneFood?1:2);
-  for(const branch of groundBranches){
-    if(id===branch.food||id===branch.fiber)
-      forage(branch.sites.find(s=>s.id===branch.journey+'-hai-thao'),branch.label,id===branch.food?3:4);
+  if (id===craneFood) {
+    const site=craneSites.find(s=>s.id==='hac-bai-lau');
+    record(`Bãi Lau · ${mapName(site.map)} · ×3 · từ Luyện Khí tầng 4`,{site:site.id});
   }
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ${dropQuantity(key,gift)}`);
-    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${oddsText(modeOdds(key,odds))} · ${dropQuantity(key,gift)}`);
+    for (const {odds,gift,flat} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${oddsText(modeOdds(key,odds,flat))} · ${dropQuantity(key,gift)}`);
     for (const drop of foundationDrops(source)) if (sameItem(drop.gift.id,id)) notes.push(`${oddsText(drop.odds)} · ×${drop.gift.count} khi đã Trúc Cơ`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
@@ -138,6 +136,14 @@ export function describeItem(id,player) {
   const plan=studyPlans.find(item=>item.id===id);
   if (plan) uses.push(plan.retired ? 'Bản vẽ này đã ngừng sử dụng.' :
     `Học một lần: tăng 5% tỷ lệ rèn ${getForgeRecipe(plan.recipe)?.name??plan.recipe}.`);
+  if (id===petStone) uses.push('Dùng cho mọi việc nâng cấp linh thú: tiến hóa, nâng phẩm, rèn và cường hóa đồ.');
+  if (id===craneFood) uses.push('Cho linh thú ăn để tăng kinh nghiệm và thân mật.');
+  const egg=eggById(id);
+  if (egg) {
+    const {label,names}=groundByKind(egg.kind);
+    uses.push(`Mở ra ${names[0]} phẩm ${grades[baseGrade[egg.kind]]}, nâng được tới phẩm ${grades[topGrade(egg.kind)]}. Tố chất và tư chất ngẫu nhiên, cần một ô linh thú trống.`,
+      `Đã có ${label} thì cho ăn trứng dư, mỗi quả tăng tới ${eggPotential*4} tư chất.`);
+  }
   if (relicIds.includes(id)) uses.push('Mang đủ bốn di vật tới Thủ các ở Tàng Vân Các để nhận 75 Linh Thạch.');
   if (id===enhancementMetalId) uses.push('Cường hóa trang bị. Mỗi cấp cần thêm Linh Thiết.');
   if (id===enhancementProtectionId) uses.push('Giữ cấp cường hóa khi cường hóa thất bại.');

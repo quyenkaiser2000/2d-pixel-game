@@ -1,6 +1,5 @@
-import {canvas,clamp} from '../../engine/pixels.js';
+import {clamp} from '../../engine/pixels.js';
 
-const tileSize=128, samples=2, cacheLimit=48;
 const textureSize=1024, textureMask=textureSize-1;
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
@@ -68,89 +67,22 @@ function createMaterials() {
   return {stone,ash};
 }
 
-export function createTerrainDetail(source) {
-  const cache=new Map();
+// Apply the grain once, before the high-resolution stonework and foliage.
+// Keep the projected ridges crisp and avoid a change in detail after entry.
+export function textureTerrain(g,width,height){
   const {stone,ash}=createMaterials();
-  const input=source.getContext('2d');
-  // The archive defines the shapes and palette. A coarse color wash omits its baked square noise.
-  const palette=canvas(source.width,source.height), wash=palette.getContext('2d',{willReadFrequently:true});
-  wash.filter='blur(2.8px)';
-  wash.drawImage(source,0,0);
-  const columns=Math.ceil(source.width/tileSize), rows=Math.ceil(source.height/tileSize);
-
-  function bakeTile(x,y,w,h) {
-    const {data:original}=input.getImageData(x,y,w,h);
-    const {width:colorWidth,data:colors}=wash.getImageData(x-1,y-1,w+2,h+2);
-    const art=canvas(w*samples,h*samples), g=art.getContext('2d');
-    const output=g.createImageData(art.width,art.height);
-    const pixels=output.data;
-    for (let row=0;row<art.height;row++) {
-      const py=(row+.5)/samples+.5, iy=Math.floor(py), fy=py-iy;
-      const baseRow=Math.floor(row/samples)*w;
-      const shadeRow=iy*colorWidth;
-      const toneRow=((y*samples+row)&textureMask)*textureSize;
-      for (let col=0;col<art.width;col++) {
-        const px=(col+.5)/samples+.5, ix=Math.floor(px), fx=px-ix;
-        const src=(baseRow+Math.floor(col/samples))*4;
-        const dst=(row*art.width+col)*4;
-        const r=original[src], green=original[src+1], b=original[src+2];
-        if (isHot(r,green,b)) {
-          pixels[dst]=r;
-          pixels[dst+1]=green;
-          pixels[dst+2]=b;
-        } else {
-          const i=(shadeRow+ix)*4, below=i+colorWidth*4;
-          const red=mix(mix(colors[i],colors[i+4],fx),mix(colors[below],colors[below+4],fx),fy);
-          const g0=mix(mix(colors[i+1],colors[i+5],fx),mix(colors[below+1],colors[below+5],fx),fy);
-          const blue=mix(mix(colors[i+2],colors[i+6],fx),mix(colors[below+2],colors[below+6],fx),fy);
-          // Retain the sharp shoreline from the archive, even where its orange wash meets dark rock.
-          const bleed=clamp((red-g0*1.45-18)/50,0,1);
-          const rt=mix(red,r,bleed), gt=mix(g0,green,bleed), bt=mix(blue,b,bleed);
-          const material=smooth(clamp((luminance(rt,gt,bt)-38)/54,0,1));
-          const pattern=toneRow+((x*samples+col)&textureMask);
-          const detail=mix(stone[pattern],ash[pattern],material);
-          pixels[dst]=rt+detail*(.94+material*.12);
-          pixels[dst+1]=gt+detail*.94;
-          pixels[dst+2]=bt+detail*(.98-material*.21);
-        }
-        pixels[dst+3]=original[src+3];
-      }
+  const image=g.getImageData(0,0,width,height),p=image.data;
+  for(let y=0;y<height;y++){
+    const row=(y&textureMask)*textureSize;
+    for(let x=0,i=y*width*4;x<width;x++,i+=4){
+      if(isHot(p[i],p[i+1],p[i+2]))continue;
+      const k=row+(x&textureMask);
+      const t=smooth(clamp((luminance(p[i],p[i+1],p[i+2])-30)/65,0,1));
+      const grain=mix(stone[k],ash[k],.36+t*.36);
+      p[i]+=grain;
+      p[i+1]+=grain*.92;
+      p[i+2]+=grain*.84;
     }
-    g.putImageData(output,0,0);
-    return art;
   }
-
-  return function drawDetail(g,bounds) {
-    const left=Math.max(0,Math.floor(bounds.x/tileSize));
-    const top=Math.max(0,Math.floor(bounds.y/tileSize));
-    const right=Math.min(columns,Math.ceil((bounds.x+bounds.width)/tileSize));
-    const bottom=Math.min(rows,Math.ceil((bounds.y+bounds.height)/tileSize));
-    // Keep the whole visible area resident. Draw the base tile while detailed tiles warm up.
-    let canBake=true;
-    for (let row=top;row<bottom;row++) {
-      for (let col=left;col<right;col++) {
-        const x=col*tileSize, y=row*tileSize;
-        const w=Math.min(source.width-x,tileSize), h=Math.min(source.height-y,tileSize);
-        const key=row*columns+col;
-        let tile=cache.get(key);
-        if (!tile && canBake) {
-          tile=bakeTile(x,y,w,h);
-          canBake=false;
-        }
-        if (tile) {
-          cache.delete(key);
-          cache.set(key,tile);
-          g.drawImage(tile,x,y,w,h);
-        } else {
-          g.drawImage(source,x,y,w,h,x,y,w,h);
-        }
-      }
-    }
-    if (cache.size<=cacheLimit) return;
-    for (const key of cache.keys()) {
-      const col=key%columns, row=Math.floor(key/columns);
-      if (col<left || col>=right || row<top || row>=bottom) cache.delete(key);
-      if (cache.size<=cacheLimit) break;
-    }
-  };
+  g.putImageData(image,0,0);
 }

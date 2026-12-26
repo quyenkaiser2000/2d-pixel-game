@@ -1,5 +1,5 @@
 import {canvas,clamp,ellipse} from '../../engine/pixels.js';
-import {combatSiteProps,combatSites,isInside} from './expedition-layout.js';
+import {combatSiteProps,combatSites} from './expedition-layout.js';
 import {createAshSite} from './site-ash.js';
 import {createBasaltSite} from './site-basalt.js';
 import {createSlagSite} from './site-slag.js';
@@ -18,53 +18,6 @@ const stoneGrain={
 };
 
 const visible=(a,b)=>a.x+a.width>b.x && a.x<b.x+b.width && a.y+a.height>b.y && a.y<b.y+b.height;
-
-function archivePatchBounds({x,y,rx,archiveHeight}) {
-  return {x:x-rx-21,y:y-archiveHeight-18,width:rx*2+73,height:archiveHeight+46};
-}
-
-function patchSource(target,prop,site,props) {
-  const angle=Math.atan2(site.center[1]-prop.y,site.center[0]-prop.x);
-  const obstacles=props.map(archivePatchBounds);
-  for (const distance of [86,115,142,173]) {
-    for (const offset of [0,-.46,.46,-.92,.92]) {
-      const source={...target,x:target.x+Math.round(Math.cos(angle+offset)*distance),
-        y:target.y+Math.round(Math.sin(angle+offset)*distance)};
-      const top=source.y+8, bottom=source.y+source.height-8;
-      const left=source.x+8, right=source.x+source.width-8;
-      if ([[left,top],[right,top],[left,bottom],[right,bottom]]
-          .every(([x,y])=>isInside(x,y,site.polygon)) && !obstacles.some(other=>visible(other,source))) return source;
-    }
-  }
-  return {...target,x:site.center[0]-Math.floor(target.width/2),y:site.center[1]-Math.floor(target.height/2)};
-}
-
-function feather(value,inner) {
-  const t=clamp((1-value)/(1-inner),0,1);
-  return t*t*(3-2*t);
-}
-
-// Reuse nearby terrain grain to remove the old props and shadows from the flat background.
-function patchArchive(source,prop,site,props) {
-  const target=archivePatchBounds(prop);
-  const sample=patchSource(target,prop,site,props);
-  const {x,y,width,height}=target;
-  const art=canvas(width,height), g=art.getContext('2d',{willReadFrequently:true});
-  g.drawImage(source,sample.x,sample.y,width,height,0,0,width,height);
-  const image=g.getImageData(0,0,width,height);
-  for (let row=0;row<height;row++) {
-    const dy=y+row-prop.y;
-    for (let col=0;col<width;col++) {
-      const dx=x+col-prop.x;
-      const grain=Math.sin(col*.39+row*.33)*.024+Math.sin(row*.71-col*.2)*.016;
-      const body=Math.hypot(dx/(prop.rx+16),(dy+prop.archiveHeight*.45)/(prop.archiveHeight*.55+16));
-      const shadow=Math.hypot((dx-15)/(prop.rx+34),(dy+4)/23);
-      image.data[(row*width+col)*4+3]=Math.round(255*Math.max(feather(body+grain,.72),feather(shadow+grain,.55)*.88));
-    }
-  }
-  g.putImageData(image,0,0);
-  return {...target,art};
-}
 
 function grit(x,y,seed) {
   const value=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(seed,2246822519);
@@ -141,7 +94,7 @@ function bakeProp(prop,paint,color,cast) {
     bounds:{x:prop.x-footX,y:prop.y-footY,width,height}};
 }
 
-export function createCombatSiteScenery(source) {
+export function createCombatSiteScenery() {
   const sites=combatSites.map(site=>{
     const {kind,create,shadow,cast}=styles[site.id];
     const props=combatSiteProps.filter(prop=>prop.kind===kind);
@@ -154,16 +107,9 @@ export function createCombatSiteScenery(source) {
     const xs=site.polygon.map(point=>point[0]), ys=site.polygon.map(point=>point[1]);
     const left=Math.min(...xs), top=Math.min(...ys);
     return {bounds:{x:left,y:top,width:Math.max(...xs)-left,height:Math.max(...ys)-top},path,drawFloor,
-      patches:props.map(prop=>patchArchive(source,prop,site,props)),
       sprites:props.map(prop=>bakeProp(prop,paintProp,shadow,cast))};
   });
   const sprites=sites.flatMap(site=>site.sprites).sort((a,b)=>a.prop.y-b.prop.y);
-  // Patch the archive before the new ground material is baked so old pixels cannot reappear around props.
-  const terrain=source.getContext('2d');
-  for (const site of sites) {
-    for (const patch of site.patches) terrain.drawImage(patch.art,patch.x,patch.y);
-  }
-
   function drawGround(g,view,time,reduced) {
     for (const site of sites) {
       if (!visible(site.bounds,view)) continue;

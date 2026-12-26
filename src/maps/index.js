@@ -110,8 +110,7 @@ export const maps = new Map([
     portraitView:true,
     renderResolution:{maxWidth:1920,maxHeight:2160,maxPixels:2_100_000},
     load:()=>import('./dung-nham/map.js'),
-    assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href,
-      sleepingTurtle:new URL('../../assets/story/hoa-quy-ngu.webp',import.meta.url).href}
+    assets:{sleepingTurtle:new URL('../../assets/story/hoa-quy-ngu.webp',import.meta.url).href}
   }],
   ['van-moc',{
     name:'Vạn Mộc Bí Cảnh',highRes:true,

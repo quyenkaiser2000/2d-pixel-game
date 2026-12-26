@@ -40,9 +40,7 @@ import {iceRitualCue} from '../maps/dong-bang-mach/boss-rules.js';
 import {iceVeinMapId} from '../maps/dong-bang-mach/layout.js';
 import {iceBatIds, iceBatName, inIceBatCamp} from '../maps/dong-bang-mach/bat-rules.js';
 import {trainingTargetKey} from '../npcs/training-target.js';
-import {craneCaptureRange,craneSites,wildCraneSite} from '../characters/crane.js';
-import {groundBySite,groundByKind,groundBranches} from '../characters/mount-stable.js';
-const wildMountSite=id=>wildCraneSite(id)??groundBranches.find(branch=>branch.wildSite(id))?.wildSite(id);
+import {craneCaptureRange,craneNames,craneSites,wildCraneSite} from '../characters/crane.js';
 
 const iceBossWarnings={bite:'Sắp cắn',swipe:'Sắp vồ',charge:'Sắp lao tới',leap:'Sắp nhảy bổ'};
 
@@ -106,7 +104,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function lockedWildCrane() {
-    return wildMountSite(lockedId) ? nearbyWildCranes().find(crane=>crane.id===lockedId)?.id : undefined;
+    return wildCraneSite(lockedId) ? nearbyWildCranes().find(crane=>crane.id===lockedId)?.id : undefined;
   }
 
   function lockWildCraneAt(x,y,beforeLock) {
@@ -117,7 +115,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     // The lowest bird is drawn last wherever the flock overlaps on screen.
     const target=hits.reduce((front,crane)=>!front || crane.y>=front.y ? crane : front,undefined);
     if (!target) {
-      if (wildMountSite(lockedId)) { setLock(null); showLock(); }
+      if (wildCraneSite(lockedId)) { setLock(null); showLock(); }
       return false;
     }
     beforeLock?.();
@@ -127,7 +125,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function guardianNetworkTarget() {
-    return trainingLocks.has(lockedId) || wildMountSite(lockedId) || (safe() && !isPveLock(lockedId)) ? null : lockedId;
+    return trainingLocks.has(lockedId) || wildCraneSite(lockedId) || (safe() && !isPveLock(lockedId)) ? null : lockedId;
   }
 
   function publishAction() {
@@ -488,13 +486,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         }
       } else drawHunts(hunts,project,lockedId,now);
       if (presence.me()) {
-        const found=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site) && !groundBySite(site));
+        const found=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site));
         // Bản đồ có việc riêng cho phím E (Linh Trì: Tu Vi) có thể bớt điểm hoặc buộc hiện bảng chọn.
         const prompt=hud?.itemPointPrompt?.(found) ?? {points:found,choice:found.length>1};
         const nearby=prompt.points;
         if (presence.map()===kheDrillMap) drawKheDrill(ctx,project,presence.me().kheDrill);
         for (const site of itemPoints) {
-          if (site===kheDrillHarvest || craneSites.includes(site) || groundBySite(site) || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
+          if (site===kheDrillHarvest || craneSites.includes(site) || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
           const [x,y]=project(site.x,site.y);
           ctx.save();
           ctx.translate(Math.round(x),Math.round(y));
@@ -660,7 +658,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function lockedHero() {
-    if (trainingLocks.has(lockedId) || wildMountSite(lockedId)) return;
+    if (trainingLocks.has(lockedId) || wildCraneSite(lockedId)) return;
     if (isBossLock(lockedId)) return nearbyWorldBoss();
     if (isBatLock(lockedId)) return nearbyBats().find(bat=>bat.id===lockedId);
     if (isHuntLock(lockedId)) return nearbyHunts().find(mob=>mob.id===lockedId);
@@ -668,7 +666,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function isPlayerLock() {
-    return Boolean(lockedId) && !trainingLocks.has(lockedId) && !wildMountSite(lockedId) && !isPveLock(lockedId) &&
+    return Boolean(lockedId) && !trainingLocks.has(lockedId) && !wildCraneSite(lockedId) && !isPveLock(lockedId) &&
       (arena() || !socialScene.allies.has(lockedId));
   }
 
@@ -746,12 +744,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function showLock() {
-    const wild=wildMountSite(lockedId) && nearbyWildCranes().find(crane=>crane.id===lockedId);
+    const wild=wildCraneSite(lockedId) && nearbyWildCranes().find(crane=>crane.id===lockedId);
     if (wild) {
       shownLock=true;
       const nearby=Math.hypot(wild.x-hero.x,wild.y-hero.y)<=craneCaptureRange;
       const detail=wild.busy?'Đang được thuần hóa':nearby?'Trong tầm thuần hóa':'Đến gần để thuần hóa';
-      hud.showTarget({name:groundByKind(wild.kind)?.names[0]??'Dã Hạc',locked:true,detail});
+      hud.showTarget({name:craneNames[0],locked:true,detail});
       return;
     }
     if (lockedTrainingTarget()) {
@@ -877,7 +875,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     others.update(dt, now);
     if (idleLock && hero.stride) setLock(null);
     if (lockedId) {
-      const target = lockedTrainingTarget() ?? (wildMountSite(lockedId)
+      const target = lockedTrainingTarget() ?? (wildCraneSite(lockedId)
         ? nearbyWildCranes().find(crane=>crane.id===lockedId) : lockedHero());
       const person=isPlayerLock();
       const limit=isBossLock(lockedId) ? bossRange() : isBatLock(lockedId) ? batReleaseRange : person ? playerReleaseRange : releaseRange;

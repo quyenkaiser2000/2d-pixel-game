@@ -5,6 +5,7 @@ import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js
 import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
 import {previewDecompose,forgeBoosters} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
+import {eggById} from '../characters/pet-eggs.js';
 import {atMode, foundationDrops, lootExchanges, lootSources} from '../characters/loot-catalog.js';
 import {huntCamps} from '../maps/regional-hunts.js';
 import {maps} from '../maps/index.js';
@@ -301,6 +302,28 @@ export function bindItemWorkspace(dialog, actions) {
         } else use.disabled = !amount(row.id);
       },!actions.account()||!amount(row.id));
       pane.append(use,feedback);
+    }
+    const egg=eggById(row.id);
+    if (egg) {
+      const feedback = node('p');
+      feedback.setAttribute('role','status');
+      const hatch = button('Mở trứng',async ()=>{
+        if (pending) return;
+        pending = true;
+        hatch.disabled = true;
+        try {
+          const result = await actions.submit({action:egg.kind,id:'hatch'});
+          if (!result) throw new Error('Đăng nhập và chờ lưu tiến độ rồi thử lại.');
+          const current = amount(row.id);
+          openBagItem({...row,count:current,subtitle:`Đang có ${current}`},result.message);
+        } catch (error) { feedback.textContent = error.message; }
+        finally {
+          pending = false;
+          hatch.disabled = !amount(row.id);
+          render();
+        }
+      },!actions.account()||!amount(row.id));
+      pane.append(hatch,button('Mở Linh thú',()=>actions.openFeature('mounts')),feedback);
     }
     const currencyExchanges=lootExchanges.filter(({cost})=>cost.id===row.id);
     const tideCurrency=currencyExchanges.some(({counter})=>counter==='tide');

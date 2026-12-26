@@ -4,13 +4,12 @@ import {kheTrucLayout,kheTrucCanWalk,kheWaterAt as waterAt,kheTerrainNoise as te
 import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
-import {groundBranches,groundBySite} from '../characters/mount-stable.js';
-import {drawWildTiger} from '../characters/tiger-art.js';
-import {drawWildDeer} from '../characters/deer-art.js';
 import {craneFlockGuide,craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import {presence} from '../net/presence.js';
 import {createWildCraneView} from './wild-crane-view.js';
+import {createKheTrucStory} from './khe-truc-story.js';
+import {drawStoryMark} from './story-props.js';
 import { mountZoomTarget } from './mount-camera.js';
 import { createViewZoom } from '../engine/view-zoom.js';
 import {paintKheTrucGround, finishKheTrucPaving} from './khe-truc-paving.js';
@@ -27,6 +26,7 @@ export function createMap(ctx, atlases) {
 
   const pick = (list) => list[Math.floor(random() * list.length)];
 
+  let story;
   const layout=kheTrucLayout;
 
   const ground=canvas(mapWidth,mapHeight),land=ground.getContext('2d');
@@ -291,9 +291,7 @@ export function createMap(ctx, atlases) {
         ctx.stroke();
         ctx.restore();
       } else ellipse(ctx,'#283e4560',item.x,item.y,15,4);
-      if (item.kind==='tiger') drawWildTiger(ctx,atlases.sonTiger,item,time,reducedEffects.matches);
-      else if (item.kind==='deer') drawWildDeer(ctx,atlases.sonDeer,item,time,reducedEffects.matches);
-      else drawWildCrane(ctx,atlases.craneBody,item,time,reducedEffects.matches);
+      drawWildCrane(ctx,atlases.craneBody,item,time,reducedEffects.matches);
       return;
     }
     if(item.type==='target') {drawTarget(ctx,item,reducedEffects.matches);return;}
@@ -327,9 +325,7 @@ export function createMap(ctx, atlases) {
   }
 
   buildMap();
-  const injuredCrane=craneSites.find(site=>site.id==='hac-linh-vu');
-  objects.push({...injuredCrane,type:'wild-crane',wounded:true,d:-1,w:46,h:69});
-  for (const guide of [craneFlockGuide,...groundBranches.filter(b=>b.map==='khe-truc').map(branch=>branch.flockGuide)]) prop('flock-sign',guide.x,guide.y,94,42,(g,w,h)=>{
+  prop('flock-sign',craneFlockGuide.x,craneFlockGuide.y,94,42,(g,w,h)=>{
     pixel(g,17,12,4,h-12,'#4f3c2d');
     pixel(g,w-21,12,4,h-12,'#4f3c2d');
     pixel(g,17,13,1,h-14,'#9c8053');
@@ -339,9 +335,9 @@ export function createMap(ctx, atlases) {
     g.fillStyle='#fff0c9';
     g.textAlign='center';
     g.font='bold 12px Lora, Georgia, serif';
-    g.fillText(guide.name,w/2,23);
+    g.fillText(craneFlockGuide.name,w/2,23);
   });
-  const taskSites=[...craneSites.filter(site=>!site.route),...groundBranches.filter(b=>b.map==='khe-truc').flatMap(branch=>branch.sites)];
+  const taskSites=craneSites.filter(site=>!site.route);
 
   const canWalk=(x,y)=>kheTrucCanWalk(x,y) &&
     !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);
@@ -432,8 +428,6 @@ export function createMap(ctx, atlases) {
       }
       let nearestSite, distance=72;
       for (const site of taskSites) {
-        const branch=groundBySite(site);
-        if (branch && !branch.visibleSite(site,branch.activeRecord(hero.player))) continue;
         const nearby=Math.hypot(hero.x-site.x,hero.y-site.y);
         if (nearby>90) continue;
         ellipse(ctx,'#213f3ae2',site.x,site.y-2,7,4);
@@ -464,7 +458,7 @@ export function createMap(ctx, atlases) {
         if (!heroDrawn && item.y > hero.y) { drawAfterimages(); drawHero(); heroDrawn = true; }
         const halfWidth=(item.w||35)/2;
         const visible=item.x+halfWidth>=cx && item.x-halfWidth<=cx+width && item.y>=cy-6 && item.y-(item.h||50)<=cy+height;
-        if (item.type==='wild-crane' && !item.wounded) item.onScreen=visible;
+        if (item.type==='wild-crane') item.onScreen=visible;
         if (visible) drawObject(item,time,hero,snowOpacity,reducedEffects,wildLock);
       }
       let index=0;
@@ -476,7 +470,7 @@ export function createMap(ctx, atlases) {
       if (!heroDrawn) { drawAfterimages(); drawHero(); }
       if (nearestSite) {
         ctx.save();
-        const y=nearestSite.y-(nearestSite===injuredCrane?54:16);
+        const y=nearestSite.y-16;
         ctx.font='bold 11px system-ui';
         ctx.textAlign='center';
         ctx.lineWidth=3;
@@ -485,6 +479,9 @@ export function createMap(ctx, atlases) {
         ctx.fillStyle='#eaf4da';
         ctx.fillText(nearestSite.name,nearestSite.x,y);
         ctx.restore();
+      }
+      for (const mark of story?.markers()??[]) {
+        if (mark.x>cx-90 && mark.x<cx+width+90 && mark.y>cy && mark.y<cy+height+90) drawStoryMark(ctx,mark,mark.x,mark.y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);
       }
       drawCombatMotes();
       drawPowder();
@@ -530,6 +527,12 @@ export function createMap(ctx, atlases) {
     },
     title: 'Võ Quán Khê Trúc', spawn, mapWidth, mapHeight, ground, objects, terrainNoise, trainingPosts, environment,
     canWalk, createRenderer, wildCranes,
+    createActivities({hero},hud) {
+      story=createKheTrucStory(hero,hud);
+      this.chapterDestination=story.chapterDestination;
+      return story;
+    },
+    dispose() { story?.dispose(); },
     leavesFootprint: (x,y) => !waterAt(x,y,4),
     emitsDashDust: canWalk
   };

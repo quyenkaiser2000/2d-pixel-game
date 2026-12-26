@@ -53,8 +53,9 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
     const detail = body.querySelector('.chapter-card-detail');
     const badge = body.querySelector('.chapter-card-state');
     const reward = body.querySelector('.chapter-card-reward');
-    reward.hidden = !quest.reward || quest.done;
-    if (!reward.hidden) setText(reward, `+${quest.reward} Linh thạch`);
+    const prizes = [...(quest.reward ? [`+${quest.reward} Linh thạch`] : []), ...(quest.gifts ?? []).map(({name, count}) => `+${count} ${name}`)];
+    reward.hidden = !prizes.length || quest.done;
+    if (!reward.hidden) setText(reward, prizes.join(' · '));
 
     setText(heading, quest.title);
     setText(badge, state);

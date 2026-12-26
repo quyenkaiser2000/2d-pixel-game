@@ -15,14 +15,14 @@ import {dungeonDrops,dungeons,modeOdds} from '../src/maps/dungeons.js';
 
 const dungeonIds=new Set(['ice-boss','van-moc','xich-diem','thien-loi','kiem-trung']);
 
-test('89 nguyên liệu có hình, phẩm chất xuyên suốt kho, thông báo và Phường Thị',()=>{
+test('70 nguyên liệu có hình, phẩm chất xuyên suốt kho, thông báo và Phường Thị',()=>{
   const keys=new Set([...equipmentMaterials,...forgeBoosters].map(r=>r.id).filter(materialGrade));
   for(const id of Object.keys(alchemyMaterials)){
     keys.add('alchemy:'+id);
     assert.equal(materialGrade('alchemy-'+id),materialGrade('alchemy:'+id));
   }
   keys.add('root-fragment');
-  assert.equal(keys.size,89);
+  assert.equal(keys.size,70);
   for(const key of keys){
     assert.ok(materialGradeName(key),key);
     const image=materialIconUrl(key);
@@ -75,7 +75,7 @@ test('Đồ hiếm của boss và bí cảnh không bao giờ rơi chắc chắn
   for(const id of dungeons.keys()) for(const mode of [0,1,2])
     for(const drop of dungeonDrops(id,mode)) if(drop.odds!==undefined) assert.equal(drop.count,1,id+' · '+drop.name);
   for(const id of dungeons.keys()) for(const mode of [0,1,2])
-    for(const drop of dungeonDrops(id,mode)) assert.equal(drop.odds===undefined,!drop.foundation && !rare.has(materialGrade(drop.id)) && drop.id!=='kiem-quang-bang-vu',id+' · '+drop.name);
+    for(const drop of dungeonDrops(id,mode)) assert.equal(drop.odds===undefined,!drop.foundation && !rare.has(materialGrade(drop.id)) && !['kiem-quang-bang-vu','trung-loc'].includes(drop.id),id+' · '+drop.name);
 });
 
 test('Mảnh Linh Căn cộng đúng kho, độc lập với quà hiếm và quà bảo đảm',()=>{

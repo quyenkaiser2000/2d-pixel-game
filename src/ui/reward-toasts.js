@@ -6,7 +6,6 @@ import {forgeBoosters} from '../characters/equipment-crafting.js';
 import {showItemImage} from './equipment-panel.js';
 import {formatNumber} from './hud.js';
 import {materialIconUrl} from './loot-icons.js';
-import {craneProgress} from '../characters/crane.js';
 import {bagExtraKey} from '../characters/player-save.js';
 
 const materials = new Map([...equipmentMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
@@ -15,7 +14,6 @@ const alchemyLabels = Object.fromEntries([
   ...pillRecipes.map(({id,name}) => [`alchemy-${id}`, name]),
   ['manh-linh-can','Mảnh Linh Căn']
 ]);
-const craneRecords = new Set(Object.values(craneProgress));
 // Nguyên liệu và đan luyện đan dùng biểu tượng riêng trong Đan Phòng (Hàn tinh dùng chung biểu tượng của Chế tạo).
 const alchemyIcons = new Map([...new Set([...Object.keys(alchemyMaterials),...pillRecipes.map(r=>r.id)])].map(id =>
   [`alchemy-${id}`, new URL(`../../assets/ui/alchemy/${id}.png`, import.meta.url).href]));
@@ -126,7 +124,7 @@ export function bindRewardToasts(region, shell) {
     }
     const rewards = [];
     for (const [id, amount] of balances) {
-      if (id === bagExtraKey || craneRecords.has(id)) continue;
+      if (id === bagExtraKey) continue;
       const gained = amount - (previousBalances.get(id) ?? 0);
       if (gained <= 0) continue;
       const currency = id === 'linh-thach';

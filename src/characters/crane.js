@@ -2,22 +2,16 @@ import {restoreSpirit} from './linh-thu.js';
 export const craneMap = 'khe-truc';
 export const craneFlightMs = 1200;
 export const craneFlightCooldown = 12_000;
-export const craneBait = 'moi-thu-hac';
 export const craneFood = 'thuc-an-linh-thu';
 export const craneFeedBondPerFood = 5;
-export const craneFeather = 'long-hac-rung';
-export const craneQuill = 'linh-vu-so-khai';
 export const craneJourney = 'hac';
 export const mountSlotCount=5;
-export const legacyCraneId='legacy';
+// Đợt làm lại linh thú: bản lưu chưa có dấu này thuộc luật cũ, bỏ qua khi nạp.
+export const petEra=2;
 export const cranePotentialMin=480;
 export const cranePotentialMax=544;
 export const cranePotentialParts=4;
-const validCraneId=id=>id===legacyCraneId || typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
-export const craneProgress = Object.freeze({
-  trait:'hac-to-chat', xp:'hac-kinh-nghiem', tier:'hac-bac', talent:'hac-thien-phu'
-});
-
+const validCraneId=id=>typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
 export const craneTraits = ['','Nhanh nhẹn','Bền bỉ','Sáng dạ'];
 export const craneTraitNotes = ['','Cưỡi nhanh hơn 2%.','Đạp Gió hồi nhanh hơn 1,5 giây.','Nhận thêm kinh nghiệm và luyện kỹ năng nhanh hơn.'];
 export const craneTalents = ['','Thuận Phong','Hồi Phong'];
@@ -29,26 +23,10 @@ export const craneAttributes = {life:'Sinh lực',guard:'Phòng ngự',agility:'
 
 export const craneSkills = [
   {id:'thanh-phong',name:'Thanh Phong',tier:3,practice:0,cooldown:14_000},
-  {id:'vu-ho',name:'Vũ Hộ',tier:3,practice:6,manual:'hac-bi-kip-vu-ho',cooldown:22_000},
-  {id:'dan-phong',name:'Dẫn Phong',tier:4,practice:10,manual:'hac-bi-kip-dan-phong',cooldown:28_000}
+  {id:'vu-ho',name:'Vũ Hộ',tier:3,practice:6,cooldown:22_000},
+  {id:'dan-phong',name:'Dẫn Phong',tier:4,practice:10,cooldown:28_000}
 ];
-export const craneGear = [
-  {id:'yen',name:'Yên Hạc',cost:{[craneFeather]:12,'hac-van-thach':1},enhance:'hac-van-thach'},
-  {id:'vu',name:'Linh Vũ',cost:{[craneFeather]:10,'hac-van-thach':2},enhance:'hac-van-thach'}
-];
-export const craneEvolutions = [
-  {level:5, feathers:6, item:craneQuill, name:'Linh Vũ Sơ Khai', trial:'hac-linh-vu'},
-  {level:12, feathers:10, item:'hac-vuot-gio', name:'Linh Vũ Vượt Gió', trial:'hac-luong-gio'},
-  {level:22, feathers:16, item:'hac-van-thach', name:'Vân Thạch', trial:'hac-tran-gio'},
-  {level:35, feathers:24, item:'hac-tien-vu', name:'Linh Vũ Tiên Hạc', trial:'hac-ho-tong'}
-];
-export const craneMaterials = [
-  {id:'hac-vuot-gio',label:'Linh Vũ Vượt Gió',source:'Ba luồng gió Khe Trúc'},
-  {id:'hac-van-thach',label:'Vân Thạch',source:'Trúc Nha Trấn Gió'},
-  {id:'hac-tien-vu',label:'Linh Vũ Tiên Hạc',source:'Hộ tống qua Khe Trúc'},
-  {id:'hac-bi-kip-vu-ho',label:'Bí kíp Vũ Hộ',source:'Trúc Nha Trấn Gió'},
-  {id:'hac-bi-kip-dan-phong',label:'Bí kíp Dẫn Phong',source:'Trúc Nha Trấn Gió; hộ tống'}
-];
+export const craneGear = [{id:'yen',name:'Yên Hạc'},{id:'vu',name:'Linh Vũ'}];
 export const craneElite = 'truc-nha-tran-gio';
 export const craneEscortGuard = 'truc-nha-pha-gio';
 export const craneEscortLanding={x:1201,y:601,radius:76};
@@ -73,8 +51,7 @@ export const wildCraneSites=Object.freeze(Array.from({length:5},(_,index)=>
 export const wildCraneSite=id=>wildCraneSites.find(site=>site.id===id);
 
 export const craneSites = Object.freeze([
-  point('hac-bai-lau','Bãi Lau · Thức ăn và lông Hạc',462,557,{range:26}),
-  point('hac-linh-vu','Hạc bị thương',850,751,{range:26}),
+  point('hac-bai-lau','Bãi Lau · Thức ăn linh thú',462,557,{range:26}),
   point('hac-tran-gio','Bãi thử thách Trấn Gió',1074,624,{range:25}),
   point('hac-ho-tong','Trạm hộ tống đàn Hạc',762,506,{range:26}),
   point('hac-bao-ve-bai-dap','Bảo vệ bãi đáp',1201,601,{range:26}),
@@ -99,7 +76,7 @@ export function restoreCrane(data) {
   const potential=Array.from({length:cranePotentialParts},(_,index)=>
     Math.max(cranePotentialMin,cap(data?.potential?.[index],cranePotentialMax)));
   return {
-    id:validCraneId(data?.id)?data.id:legacyCraneId,
+    id:data?.id,
     trait:[1,2,3].includes(data?.trait)?data.trait:0,
     tier,xp:cap(data?.xp,craneXpThresholds.at(-1)),
     talent:tier>=2 && [1,2].includes(data?.talent)?data.talent:0,
@@ -107,46 +84,31 @@ export function restoreCrane(data) {
     skills:validList(data?.skills,craneSkills.map(skill=>skill.id)),
     manuals:validList(data?.manuals,craneSkills.map(skill=>skill.id)),
     support:craneSkills.some(skill=>skill.id===data?.support)?data.support:'',
-    spirit:restoreSpirit(data), practice:cap(data?.practice,100), deployed:data?.deployed===true,
+    spirit:restoreSpirit(data,'crane'), practice:cap(data?.practice,100), deployed:data?.deployed===true,
     routes:validList(data?.routes,craneRoutes.map(route=>route.id)), highTalent:cap(data?.highTalent,2),
-    healed:data?.healed===true, elite:data?.elite===true,
+    elite:data?.elite===true,
     escort:[0,1,2,3,4].includes(data?.escort)?data.escort:0,
     ribbon:data?.ribbon===true
   };
 }
-export function restoreCraneRoster(saved,materials) {
-  if (Array.isArray(saved?.slots)) {
-    const ids=new Set();
-    const slots=Array.from({length:mountSlotCount-1},(_,index)=>{
-      const record=saved.slots[index];
-      if (!validCraneId(record?.id) || ![1,2,3].includes(record?.trait) || ids.has(record.id)) return null;
-      ids.add(record.id);
-      return restoreCrane(record);
-    });
-    const active=slots.find(bird=>bird?.id===saved.activeId && bird) ?? slots.find(Boolean);
-    const deployed=slots.find(bird=>bird?.deployed);
-    for (const bird of slots) if (bird && bird!==deployed) bird.deployed=false;
-    return {slots,activeId:active?.id??null,selected:active && saved.selected==='hac'?'hac':'con'};
-  }
-  const trait=materials?.[craneProgress.trait];
-  if (![1,2,3].includes(trait)) return;
-  // Earlier saves stored the active Hạc's level and talent in the materials table.
-  const bird=restoreCrane({...saved,id:legacyCraneId,trait,xp:materials[craneProgress.xp],
-    tier:materials[craneProgress.tier],talent:materials[craneProgress.talent]});
-  const selected=saved?.selected==='hac' || craneMountIds.includes(saved?.selected)?'hac':'con';
-  return {activeId:bird.id,selected,slots:[bird,...Array(mountSlotCount-2).fill(null)]};
+export function restoreCraneRoster(saved) {
+  if (saved?.era!==petEra || !Array.isArray(saved.slots)) return;
+  const ids=new Set();
+  const slots=Array.from({length:mountSlotCount-1},(_,index)=>{
+    const record=saved.slots[index];
+    if (!validCraneId(record?.id) || ![1,2,3].includes(record?.trait) || ids.has(record.id)) return null;
+    ids.add(record.id);
+    return restoreCrane(record);
+  });
+  const active=slots.find(bird=>bird?.id===saved.activeId && bird) ?? slots.find(Boolean);
+  const deployed=slots.find(bird=>bird?.deployed);
+  for (const bird of slots) if (bird && bird!==deployed) bird.deployed=false;
+  return {era:petEra,slots,activeId:active?.id??null,selected:active && saved.selected==='hac'?'hac':'con'};
 }
 
 export function activeCraneRecord(player) {
   const stable=player?.journeys?.[craneJourney];
   return stable?.slots?.find(bird=>bird?.id===stable.activeId);
-}
-
-export function craneEvolutionTrialDone(bird) {
-  if (bird.tier===1) return bird.healed;
-  if (bird.tier===2) return craneRoutes.filter(route=>route.tier===2).every(route=>bird.routes.includes(route.id));
-  if (bird.tier===3) return bird.elite;
-  return bird.escort===4;
 }
 
 export function craneAptitude(bird) {

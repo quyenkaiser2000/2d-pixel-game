@@ -1,7 +1,7 @@
 import {gradeMaterial} from './material-grade.js';
 const forgeIcons=new Set(['thanh-phong-linh-phan','han-suong-bang-tam','nguyet-hoa-linh-lo','cuc-linh-tuy','fang','frost','hide','linh-thach','linh-thiet','moon','phu-ho-ren','scale','thorn']);
 const regionalIcons=new Set([
-  'moi-thu-hac', 'thuc-an-linh-thu', 'long-hac-rung', 'linh-vu-so-khai',
+  'thu-linh-thach', 'trung-loc', 'trung-ho', 'trung-con', 'thuc-an-linh-thu',
   'an-cat', 'an-chuyen-ren', 'an-kiem-dau', 'bac-minh-tran-hai',
   'ban-ve', 'bang-mach-tinh-hach', 'bang-toi-thach', 'bua-ren-linh-hoa', 'chi-huyet-tan',
   'da-suong-bi', 'dan-yeu-huong', 'day-hai-dang', 'don-hanh-phu', 'dung-hoa-tam',
@@ -24,33 +24,19 @@ const extraIcons = new Set([
   "tan-quyen-tang-kiem",
   "tan-quyen-loi-tran",
   "tan-quyen-tho-cuong",
-  "hac-bi-kip-vu-ho",
   "tung-moc-chi-tuy",
   "dai-hoi-xuan-dan",
   "hai-linh-khi-dan",
   "lam-trieu-tan",
-  "ngoc-linh-ngu",
-  "ngoc-van-ly",
-  "ngoc-linh-kinh",
   "an-hai-kinh",
-  "ngoc-hai-luu",
   "an-san-con",
-  "moi-thuan-ho",
-  "ho-nha-thach",
-  "ho-ngoc-so-khai",
   "ho-an-lam",
   "ho-an-huyen",
   "ho-an-than",
   "ho-phach",
-  "ho-bi-kip-loi-anh",
-  "moi-thuan-loc",
   "son-loc-thao",
-  "loc-ngoc-so-khai",
-  "loc-qua-rung",
-  "loc-ngoc-bach",
   "loc-an-tien",
   "loc-ngoc-truc",
-  "loc-bi-kip-van-bo"
 ]);
 // Nguyên liệu Đan Phòng mới (Rừng Tuyết mở rộng) có icon riêng trong assets/ui/alchemy.
 const alchemyIcons = new Set(['tuyet-lien','bang-tam','tru-dam','loi-tuy','tinh-kim','tinh-moc','tinh-thuy','tinh-hoa','tinh-tho']);
@@ -58,18 +44,11 @@ const dailyMaterials = new Map([
   ['alchemy:core', 'core'], ['alchemy:frost', 'frost'], ['alchemy:herb', 'herb'], ['herb', 'herb'],
   ...['linh-thach', 'linh-thiet', 'cuc-linh-tuy', 'thuc-an-linh-thu', 'phu-ho-ren', 'root-fragment'].map(id => [id, id])
 ]);
-const mountMaterials = new Map([
-  ['hac-vuot-gio', 'vu'], ['hac-tien-vu', 'vu'], ['hac-bi-kip-dan-phong', 'bi-kip'],
-  ['thuy-lan', 'thuy-lan']
-]);
 export function materialIconUrl(id) {
   if (id==="alchemy:frost") return new URL("../../assets/ui/alchemy/frost.png",import.meta.url).href;
   if (id==="core") id="alchemy:core";
   const alchemy = id?.startsWith?.('alchemy:') ? id.slice(8) : id;
   if (alchemyIcons.has(alchemy)) return new URL('../../assets/ui/alchemy/' + alchemy + '.png', import.meta.url).href;
-  const mount = mountMaterials.get(id);
-  if (mount) return new URL('../../assets/ui/mounts/' + mount + '.webp?v=pixel2', import.meta.url).href;
-  if (id === 'hac-van-thach') id = 'trieu-ngoc';
   const reward = dailyMaterials.get(id);
   if (reward) return new URL('../../assets/ui/daily/' + reward + '.png?v=pixel2', import.meta.url).href;
   if (extraIcons.has(id)) return new URL('../../assets/ui/loot/' + id + '.png?v=pixel2',import.meta.url).href;

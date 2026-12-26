@@ -11,8 +11,8 @@ import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
 import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {harvestSites,tideExchange} from '../src/maps/harvest-sites.js';
 import {canCrossIce,zoneAt} from '../src/maps/dong-bang-mach/layout.js';
-import {craneBait,craneFeather,craneFeedPlan,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,
-  craneXpThresholds,mountSlotCount,restoreCraneRoster} from '../src/characters/crane.js';
+import {craneFeedPlan,craneFood,craneProfile,craneSites,craneAptitude,craneJourney,
+  craneXpThresholds,mountSlotCount,petEra,restoreCraneRoster} from '../src/characters/crane.js';
 import {deerFood,deerJourney,deerProfile,restoreDeerRoster} from '../src/characters/deer.js';
 import {tigerFood,tigerJourney,tigerProfile,restoreTigerRoster} from '../src/characters/tiger.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
@@ -83,19 +83,17 @@ test('Luyện đan mang theo người có thể hỏng: mất nguyên liệu, th
   assert.deepEqual(left(),[1,0,1]);
 });
 
-test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất qua nuôi cấp và tiến hóa',async t=>{
+test('Bắt Hạc phải được máy chủ xác nhận, Bãi Lau chỉ cho thức ăn khi đứng đúng chỗ',async t=>{
   const {store,playerAccount}=await fixture(t);
   const who=await playerAccount('nguoi-nuoi-hac',({equipment})=>{
     equipment.materials[craneFood]=4;
-    equipment.materials[craneFeather]=4;
   });
   const at=id=>craneSites.find(site=>site.id===id);
   const captureProfile={trait:3,potential:[500,501,502,503]};
   const act=(id,live=at(id),args)=>store.loot(who.hash,who.tab,{action:'crane',id,live,...args,revision:who.read().revision});
   const read=()=>restorePlayer(who.read().progress).player;
-  assert.equal((await act('hac-linh-vu',{...at('hac-linh-vu'),map:'tong-mon'})).status,409);
+  assert.equal((await act('hac-bai-lau',{...at('hac-bai-lau'),map:'tong-mon'})).status,409);
   assert.equal((await act('hac-hoang-1',undefined,{validateCapture:()=>true})).status,409);
-  assert.ok(!read().equipment.materials[craneBait]);
   assert.equal((await act('hac-hoang-1',undefined,{captureProfile})).status,409);
   let captureCheck=0;
   assert.equal((await act('hac-hoang-1',undefined,{validateCapture:()=>++captureCheck===1,captureProfile})).status,409);
@@ -105,24 +103,17 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   assert.match(captured.result.message,/Tư chất 2006 · Tố chất Sáng dạ/);
   assert.deepEqual(craneProfile(read()).potential,captureProfile.potential);
   assert.equal(read().equipment.materials[craneFood],4);
-  assert.equal((await act('evolve')).status,409);
-  assert.equal((await act('hac-linh-vu')).status,409);
   assert.equal((await act('hac-bai-lau')).status,200);
+  assert.equal(read().equipment.materials[craneFood],7);
   assert.equal((await act('hac-bai-lau')).status,409);
   for (let i=0;i<4;i++) assert.equal((await act('feed')).status,200);
-  assert.equal(craneProfile(read()).level,5);
-  assert.equal((await act('hac-linh-vu')).status,200);
-  assert.equal((await act('evolve',{map:'tong-mon',x:100,y:100})).status,200);
   assert.equal((await act('evolve')).status,409);
-  assert.equal((await act('talent-2')).status,200);
   const player=read();
-  const {tier,trait,level,xp,talent,bond,selected}=craneProfile(player);
-  assert.deepEqual({tier,trait,level,xp,talent,bond,selected},{tier:2,trait:3,level:5,xp:144,talent:2,bond:20,selected:'hac'});
-  assert.equal(player.equipment.materials[craneQuill],0);
-  assert.equal(player.equipment.materials[craneFeather],0);
+  const {tier,trait,level,xp,bond,selected}=craneProfile(player);
+  assert.deepEqual({tier,trait,level,xp,bond,selected},{tier:1,trait:3,level:5,xp:144,bond:20,selected:'hac'});
   const snapshot=who.read().progress;
   const changed=structuredClone(snapshot);
-  Object.assign(changed.equipment.materials,{[craneProgress.trait]:1,[craneProgress.tier]:1,[craneProgress.xp]:0});
+  changed.journeys.hac.slots[0].tier=5;
   const {progress}=guardProgress(snapshot,changed);
   assert.deepEqual(craneProfile(restorePlayer(progress).player),craneProfile(player));
 });
@@ -132,7 +123,7 @@ test('Bồi dưỡng Lộc theo lô giới hạn thức ăn, kiểm tra điểm 
   const birdId='21bc30de-48d4-414c-99e2-100000000005';
   const who=await playerAccount('loc-boi-duong',player=>{
     player.equipment.materials[deerFood]=4;
-    player.journeys[deerJourney]=restoreDeerRoster({activeId:birdId,slots:[
+    player.journeys[deerJourney]=restoreDeerRoster({era:petEra,activeId:birdId,slots:[
       {id:birdId,trait:3,tier:1,xp:350,bond:87}
     ]});
   });
@@ -167,8 +158,8 @@ test('Bồi dưỡng Hổ theo lô giữ nguyên Lộc cùng chuồng và kiểm
   const birdId='21bc30de-48d4-414c-99e2-100000000009';
   const who=await playerAccount('ho-boi-duong',player=>{
     player.equipment.materials[tigerFood]=5;
-    player.journeys[deerJourney]=restoreDeerRoster({slots:[{id:deerId,tier:4,xp:2000,deployed:true}]});
-    player.journeys[tigerJourney]=restoreTigerRoster({slots:[null,{id:birdId,tier:1,xp:50,trait:3}]});
+    player.journeys[deerJourney]=restoreDeerRoster({era:petEra,slots:[{id:deerId,tier:4,xp:2000,deployed:true}]});
+    player.journeys[tigerJourney]=restoreTigerRoster({era:petEra,slots:[null,{id:birdId,tier:1,xp:50,trait:3}]});
   });
   const read=()=>restorePlayer(who.read().progress).player;
   const before=deerProfile(read());
@@ -193,7 +184,7 @@ test('Cho Hạc ăn nhiều phần chỉ tiêu thức ăn hữu ích và giữ n
   const maxXp=craneXpThresholds.at(-1);
   const who=await playerAccount('hac-cho-an-nhieu',player=>{
     player.equipment.materials[craneFood]=4;
-    player.journeys[craneJourney]=restoreCraneRoster({activeId:birdId,slots:[
+    player.journeys[craneJourney]=restoreCraneRoster({era:petEra,activeId:birdId,slots:[
       {id:birdId,trait:3,tier:1,xp:419,bond:87},
       {id:secondId,trait:1,tier:5,xp:maxXp-7,bond:99}
     ]});
@@ -230,7 +221,7 @@ test('Phân bổ điểm Hạc cộng nguyên tử và từ chối dự thảo c
   const {store,playerAccount}=await fixture(t);
   const birdId='36bc30de-48d4-414c-99e2-100000000001';
   const who=await playerAccount('hac-phan-bo',player=>{
-    player.journeys[craneJourney]=restoreCraneRoster({activeId:birdId,slots:[
+    player.journeys[craneJourney]=restoreCraneRoster({era:petEra,activeId:birdId,slots:[
       {id:birdId,trait:1,tier:2,xp:140,attributes:{guard:1}}
     ]});
   });
@@ -261,7 +252,7 @@ test('Phân bổ điểm Hạc cộng nguyên tử và từ chối dự thảo c
   assert.equal(read().points,0);
 });
 
-test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư chất và tuyến gió khi đổi hoặc thả',async t=>{
+test('Bốn Hạc dùng đủ bốn ô, mỗi Hạc giữ riêng tư chất và tuyến gió khi đổi hoặc thả',async t=>{
   const {store,db,playerAccount}=await fixture(t);
   const who=await playerAccount('hac-nam-o',({equipment})=>{ equipment.materials[craneFood]=4; });
   const at=id=>craneSites.find(site=>site.id===id);
@@ -315,10 +306,9 @@ test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư ch�
 
 test('Chứng nhận Hạc lưu qua các phiên và chỉ đổi được đúng một lần',async t=>{
   const {store,db,playerAccount}=await fixture(t);
-  const who=await playerAccount('hac-luu',({equipment})=>{
-    equipment.materials[craneProgress.trait]=3;
-    equipment.materials[craneProgress.tier]=4;
-    equipment.materials[craneProgress.xp]=2400;
+  const birdId='21bc30de-48d4-414c-99e2-100000000011';
+  const who=await playerAccount('hac-luu',player=>{
+    player.journeys[craneJourney]=restoreCraneRoster({era:petEra,slots:[{id:birdId,trait:3,tier:4,xp:2400}]});
   });
   const account=who.id;
   const at=id=>craneSites.find(site=>site.id===id);
@@ -327,26 +317,26 @@ test('Chứng nhận Hạc lưu qua các phiên và chỉ đổi được đúng
   assert.equal((await act('train',{craneTraining:100})).status,409);
   assert.equal((await act('land-hac-luong-gio',{craneLandings:['hac-luong-gio']})).status,409);
   const now=Date.now();
-  await store.recordCraneLanding(account,'hac-luong-gio',now);
-  await store.recordCraneLanding(account,'hac-luong-gio',now+1);
-  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,trial:'hac-tran-gio'});
-  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,trial:'hac-tran-gio'});
+  await store.recordCraneLanding(account,'hac-luong-gio',now,birdId);
+  await store.recordCraneLanding(account,'hac-luong-gio',now+1,birdId);
+  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,birdId,trial:'hac-tran-gio'});
+  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,birdId,trial:'hac-tran-gio'});
   // Take over with a different tab. The proofs belong to the character, not the connection.
   token='b'.repeat(36);
   assert.equal((await store.play(who.hash,token,'takeover')).status,200);
-  assert.deepEqual(await store.readCranePending(account),{
+  assert.deepEqual(await store.readCranePending(account,birdId),{
     craneLandings:['hac-luong-gio'],craneTraining:1,craneElite:true,craneEscort:false
   });
   const loot=await store.loot(who.hash,token);
   assert.deepEqual(loot.receipts.map(({id})=>id),['hunt:proof-1']);
-  assert.equal((await store.loot(who.hash,token,{action:'claim',id:'crane-proof:train:hunt:proof-1',revision:who.read().revision})).status,409);
+  assert.equal((await store.loot(who.hash,token,{action:'claim',id:'crane-proof:'+birdId+':train:hunt:proof-1',revision:who.read().revision})).status,409);
   assert.equal((await act('hac-tran-gio',{...at('hac-tran-gio'),map:'tong-mon'})).status,409);
   assert.equal((await act('land-hac-luong-gio')).status,200);
   assert.equal((await act('land-hac-luong-gio')).status,409);
   assert.equal((await act('hac-tran-gio',at('hac-tran-gio'))).status,200);
   assert.equal((await act('train')).result.training,1);
   assert.equal((await act('train')).status,409);
-  assert.deepEqual(await store.readCranePending(account),{
+  assert.deepEqual(await store.readCranePending(account,birdId),{
     craneLandings:[],craneTraining:0,craneElite:false,craneEscort:false
   });
   assert.equal(db.prepare("select count(*) as n from loot_receipts where source like 'crane-proof:%' and claimed_at is not null").get().n,3);
@@ -591,8 +581,8 @@ test('Linh thú · rèn, nâng cấp, cấu hình hỗ trợ và xếp hạng d�
   const {store,playerAccount}=await fixture(t);
   const birdId='21bc30de-48d4-414c-99e2-100000000003';
   const who=await playerAccount('ngulinh',player=>{
-    Object.assign(player.equipment.materials,{[craneFeather]:60,'linh-thiet':35,[craneFood]:10,'vay-con-to':2});
-    player.journeys.hac=restoreCraneRoster({slots:[{id:birdId,trait:1,tier:1,xp:craneXpThresholds[9]}]});
+    Object.assign(player.equipment.materials,{'thu-linh-thach':13,[craneFood]:10});
+    player.journeys.hac=restoreCraneRoster({era:petEra,slots:[{id:birdId,trait:1,tier:1,xp:craneXpThresholds[9]}]});
   });
   const cmd=(id,targetId,revision=who.read().revision)=>store.loot(who.hash,who.tab,{action:'crane',id,live:{},birdId,targetId,revision});
   const load=()=>craneProfile(restorePlayer(who.read().progress).player);
@@ -619,6 +609,8 @@ test('Linh thú · rèn, nâng cấp, cấu hình hỗ trợ và xếp hạng d�
   assert.equal(load().spirit.gear[0].on,false);
   assert.equal((await cmd('pet-convert-0')).status,200);
   assert.deepEqual(load().spirit.gear[0],{set:0,on:false,rank:2,grade:1});
+  // Rèn 1, cường hóa 1, nâng phẩm món 1, nâng phẩm thú 6, tiến hóa 2, đổi bộ 1.
+  assert.equal(restorePlayer(who.read().progress).player.equipment.materials['thu-linh-thach'],1);
   assert.equal((await cmd('pet-evolution')).status,409);
   assert.equal((await cmd('recall',birdId)).status,200);
   assert.equal((await rank()).power,base);

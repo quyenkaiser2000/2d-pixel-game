@@ -1,6 +1,6 @@
 import {rankings} from './realm-ranking.mjs';
 import {kunBranch} from '../src/characters/kun.js';
-import {tigerProfile,wildTigerSite} from '../src/characters/tiger.js';
+import {tigerProfile} from '../src/characters/tiger.js';
 import {isCraneProof} from './crane-proof-store.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
@@ -19,7 +19,7 @@ import {equippedFlightLevel, activeArtifact, applyArtifact, canUseArtifact} from
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, featureUnlocked, recordInitiationLesson} from '../src/quests/chapter-one.js';
 import {craneProfile,wildCraneSite} from '../src/characters/crane.js';
-import {deerProfile,wildDeerSite} from '../src/characters/deer.js';
+import {deerProfile} from '../src/characters/deer.js';
 import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {totalCombatPower} from '../src/characters/character-power.js';
@@ -49,7 +49,7 @@ export function publicProfile(progress) {
     otherCompanion:otherCompanion(player),
     crane:craneProfile(player)??null,
     deer:deerProfile(player)??null,
-    kun:kunBranch.profile(player)??null,legacyCon:player.journeys.kun?.legacy===true,
+    kun:kunBranch.profile(player)??null,
     tiger:tigerProfile(player)??null,
     mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
@@ -276,9 +276,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             command.live=lease?.live;
             command.validateUse=lease?.validate;
           }
-          const wild=command.action==='crane'?wildCraneSite(command.id)
-            :command.action==='deer'?wildDeerSite(command.id)
-            :command.action==='tiger'?wildTigerSite(command.id):command.action==='kun'?kunBranch.wildSite(command.id):undefined;
+          const wild=command.action==='crane' ? wildCraneSite(command.id) : undefined;
           if (wild) {
             capture=accountApi.beginCraneCapture?.(digest,tab,wild);
             if (!capture?.ready) throw new RequestError(409,capture?.error??'Hãy đến gần thú hoang để thuần hóa.');

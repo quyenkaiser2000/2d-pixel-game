@@ -1,10 +1,7 @@
 import {groundMountBranch} from './ground-mount.js';
 
 export const deerJourney='loc';
-export const deerMap='khe-truc';
-export const deerBait='moi-thuan-loc';
 export const deerFood='thuc-an-linh-thu';
-export const deerFiber='son-loc-thao';
 export const deerNames=['Sơn Lộc','Linh Lộc','Bạch Lộc','Vân Lộc','Tiên Lộc'];
 export const deerMountIds=['son-loc','linh-loc','bach-loc','van-loc','tien-loc'];
 export const deerCompanionTier=3;
@@ -15,64 +12,20 @@ export const deerTalents=[{id:1,name:'Khinh Đề',description:'Tăng 2% tốc �
   {id:2,name:'Tích Lực',description:'Kỹ năng Lộc hồi nhanh hơn 2 giây.'}];
 export const deerSkills=[
   {id:'bang-doc',name:'Băng Dốc',tier:2,boost:1.18,duration:3000,cooldown:15_000},
-  {id:'van-bo',name:'Vân Bộ',tier:4,boost:1.13,duration:5700,cooldown:19_000,manual:'loc-bi-kip-van-bo',practice:8}
+  {id:'van-bo',name:'Vân Bộ',tier:4,boost:1.13,duration:5700,cooldown:19_000}
 ];
 export const deerGear=[
-  {id:'yen',name:'Yên Sơn Lộc',cost:{[deerFiber]:12,'loc-ngoc-truc':1},enhance:'loc-ngoc-truc',note:'Mỗi cấp tăng 0,8% tốc độ cưỡi.'},
-  {id:'chuong',name:'Chuông Linh Lộc',cost:{[deerFiber]:16,'loc-ngoc-truc':1},enhance:'loc-ngoc-truc',note:'Mỗi cấp giảm 0,45 giây hồi kỹ năng Lộc.'}
+  {id:'yen',name:'Yên Sơn Lộc',note:'Mỗi cấp tăng 0,8% tốc độ cưỡi.'},
+  {id:'chuong',name:'Chuông Linh Lộc',note:'Mỗi cấp giảm 0,45 giây hồi kỹ năng Lộc.'}
 ];
-
-const point=(id,name,x,y,extra)=>Object.freeze({id,name,map:deerMap,x,y,range:25,...extra});
-export const deerFlockBounds=Object.freeze({left:64,right:132,top:412,bottom:582});
-export const deerFlockGuide=point('loc-dan-hoang','Bãi Sơn Lộc',100,510);
-export const wildDeerSites=Object.freeze(Array.from({length:4},(_,i)=>Object.freeze({id:'loc-hoang-'+(i+1),map:deerMap,kind:'deer'})));
-export const wildDeerSite=id=>wildDeerSites.find(site=>site.id===id);
-
-export const deerTrails=[
-  {tier:2,label:'Đường ven rừng',reward:'loc-qua-rung',xp:250,points:[
-    point('loc-rung-1','Đường ven rừng · Mốc 1',108,604),
-    point('loc-rung-2','Đường ven rừng · Mốc 2',204,582),
-    point('loc-rung-3','Đường ven rừng · Mốc 3',351,585)]},
-  {tier:3,label:'Đường sườn trúc',reward:'loc-ngoc-bach',xp:700,points:[
-    point('loc-truc-1','Đường sườn trúc · Mốc 1',421,570),
-    point('loc-truc-2','Đường sườn trúc · Mốc 2',443,451),
-    point('loc-truc-3','Đường sườn trúc · Mốc 3',427,295)]},
-  {tier:4,label:'Đường đèo Vân Nham',reward:'loc-an-tien',xp:1300,points:[
-    point('loc-deo-1','Đường đèo Vân Nham · Mốc 1',425,717),
-    point('loc-deo-2','Đường đèo Vân Nham · Mốc 2',448,830),
-    point('loc-deo-3','Đường đèo Vân Nham · Mốc 3',815,837)]}
-];
-export const deerTrials=[
-  {level:5,fiber:6,item:'loc-ngoc-so-khai',site:'loc-cham-soc',label:'Chăm sóc Lộc bị thương'},
-  ...deerTrails.map(({label,reward,points},i)=>({level:[12,22,35][i],fiber:[10,16,24][i],item:reward,site:points[0].id,label}))
-];
-export const deerTrailPoint=id=>deerTrails.find(trail=>trail.points.some(site=>site.id===id));
-export const deerSites=Object.freeze([
-  point('loc-hai-thao','Bãi Sơn Linh Thảo',112,647),
-  point('loc-cham-soc','Lộc bị thương',409,527),
-  ...deerTrails.flatMap(({points})=>points)
-]);
-export const deerMaterials=[
-  [deerFiber,'Sơn Linh Thảo','Bãi Sơn Linh Thảo'],
-  ['loc-ngoc-so-khai','Lộc Ngọc Sơ Khai','Chăm sóc Lộc bị thương'],
-  ['loc-qua-rung','Ấn Đường Rừng','Đường ven rừng'],
-  ['loc-ngoc-bach','Bạch Nham Ngọc','Đường sườn trúc'],
-  ['loc-an-tien','Tiên Lộc Ấn','Đường đèo Vân Nham'],
-  ['loc-ngoc-truc','Trúc Nham Ngọc','Đường sườn trúc và Bãi Sơn Linh Thảo'],
-  ['loc-bi-kip-van-bo','Bí kíp Vân Bộ','Đường sườn trúc']
-].map(([id,label,source])=>({id,label,source:source+' · Khê Trúc'}));
 
 export const deerBranch=groundMountBranch({
-  kind:'deer',label:'Lộc',forage:'Bãi Sơn Linh Thảo',
+  kind:'deer',label:'Lộc',
   finalNote:'Bậc tiến hóa cuối. Khi chạy, dấu móng vàng ngọc sáng dần trên mặt đất.',
-  wildSite:wildDeerSite,wildSites:wildDeerSites,
-  journey:deerJourney,map:deerMap,food:deerFood,
-  fiber:deerFiber,names:deerNames,mountIds:deerMountIds,companionTier:deerCompanionTier,
+  journey:deerJourney,food:deerFood,names:deerNames,mountIds:deerMountIds,companionTier:deerCompanionTier,
   traits:deerTraits,traitNotes:deerTraitNotes,attributes:deerAttributes,talents:deerTalents,
-  skills:deerSkills,gear:deerGear,flockBounds:deerFlockBounds,flockGuide:deerFlockGuide,
-  trails:deerTrails,trials:deerTrials,trailPoint:deerTrailPoint,sites:deerSites,
-  materials:deerMaterials,canUseDeployedSkill:true,
+  skills:deerSkills,gear:deerGear,canUseDeployedSkill:true
 });
 export const {restore:restoreDeer,restoreRoster:restoreDeerRoster,activeRecord:activeDeerRecord,
-  profile:deerProfile,gearLevel:deerGearLevel,speedBonus:deerSpeedBonus,trialDone:deerTrialDone,
+  profile:deerProfile,gearLevel:deerGearLevel,speedBonus:deerSpeedBonus,
   feedPlan:deerFeedPlan,skillTiming:deerSkillTiming,huntBonus:deerHuntBonus,canUseSkill:canUseDeerSkill}=deerBranch;

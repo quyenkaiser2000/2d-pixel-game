@@ -25,13 +25,13 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
       ...foundationDrops(source).map(drop=>({gift:drop.gift,share:oddsText(drop.odds)})),
       ...source.separate??[],...source.bonus??[]
     ];
-    for (const {gift,odds,share} of drops) {
+    for (const {gift,odds,share,flat} of drops) {
       const row = document.createElement('li');
       const label = `${gift.name} ×${gift.count}`;
       row.append(itemDetailButton(gift.id,player,label));
       const chance = document.createElement('span');
       chance.textContent = share?'Trúc Cơ · '+share:odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
-      if(filter==='ice' && id!=='ice-bat' && odds!==undefined) chance.dataset.iceOdds=odds;
+      if(filter==='ice' && id!=='ice-bat' && odds!==undefined && !flat) chance.dataset.iceOdds=odds;
       row.append(chance);
       list.append(row);
     }

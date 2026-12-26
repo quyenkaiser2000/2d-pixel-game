@@ -52,6 +52,8 @@ export const regionalMaterials=Object.freeze([
 
 const reward=(id,name,count=1)=>Object.freeze({id,name,count});
 const chance=(odds,gift)=>Object.freeze({odds,gift});
+// flat: giữ nguyên tỷ lệ ở mọi độ khó bí cảnh.
+const flat=(odds,gift)=>Object.freeze({odds,gift,flat:true});
 const token=(id,name)=>reward(id,name);
 const ordinary=(name,main,side,primary=65,secondary=12)=>({
   name,limit:60,window:'hour',separate:[chance(primary,main),chance(secondary,side)]
@@ -61,6 +63,8 @@ const fragment=chance(8,reward('root-fragment','Mảnh Linh Căn'));
 // theo độ khó (1 / 1,5 / 2), nên mức gốc giữ dưới 50 để Cực hạn vẫn chưa chạm 100%.
 const huyen=(...item)=>chance(45,reward(...item));
 const dia=(...item)=>chance(35,reward(...item));
+// Nguyên liệu và trứng linh thú trong rương của mọi bí cảnh.
+const petChest=[huyen('thu-linh-thach','Thú Linh Thạch'),flat(5,reward('trung-loc','Trứng Lộc'))];
 const thien=(...item)=>chance(30,reward(...item));
 // Phần chỉ rơi cho người đã Trúc Cơ. Mỗi lần rơi đúng một món, độ khó chỉ tăng tỷ lệ: Thường / Khó / Cực hạn.
 const drop=(gift,odds)=>Object.freeze({gift,odds});
@@ -79,13 +83,12 @@ const leader=(name,core,common,booster,plan)=>({name,limit:4,window:'hour',minSh
 });
 export const lootSources=Object.freeze({
   'truc-nha-thu':{name:'Trúc Nha Thử',limit:16,window:'hour',
-    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú'),reward('long-hac-rung','Lông Hạc Rụng')]},
+    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú')]},
 
   'truc-nha-tran-gio':{name:'Trúc Nha Trấn Gió',limit:4,window:'hour',
-    guaranteed:[reward('long-hac-rung','Lông Hạc Rụng',2)],
-    bonus:[huyen('hac-van-thach','Vân Thạch'),chance(35,reward('hac-bi-kip-vu-ho','Bí kíp Vũ Hộ')),chance(25,reward('hac-bi-kip-dan-phong','Bí kíp Dẫn Phong'))]},
+    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú',3)]},
   'truc-nha-pha-gio':{name:'Trúc Nha Phá Gió',limit:8,window:'hour',
-    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú'),reward('long-hac-rung','Lông Hạc Rụng')]},
+    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú')]},
   'han-nha-thu':ordinary('Hàn Nha Thử',reward('fang','Nanh Tuyết Lang'),reward('linh-thiet','Linh Thiết'),65,35),
   'tuyet-dinh-tinh-anh':{name:'Tuyết Đinh Tinh Anh',limit:8,window:'hour',
     guaranteed:[reward('linh-thiet','Linh Thiết',2)],separate:[fragment,chance(18,reward('frost','Hàn tinh'))],
@@ -135,16 +138,16 @@ export const lootSources=Object.freeze({
   },
   'van-moc':{name:'Vạn Niên Thụ Yêu',guaranteed:[reward('thanh-lien-tu','Thanh Liên Tử',4),reward('linh-thach','Linh Thạch',20)],
     foundation:foundation('tinh-moc','Ất Mộc Tinh'),
-    bonus:[huyen('lien-tam-chau','Liên Tâm Châu'),fragment,chance(15,reward('thanh-phong-linh-phan','Thanh Phong Linh Phấn'))]},
+    bonus:[...petChest,huyen('lien-tam-chau','Liên Tâm Châu'),fragment,chance(15,reward('thanh-phong-linh-phan','Thanh Phong Linh Phấn'))]},
   'xich-diem':{name:'Xích Diễm Ma Viên',guaranteed:[reward('hoa-tinh','Hỏa Tinh',4),reward('linh-thach','Linh Thạch',25)],
     foundation:foundation('tinh-hoa','Bính Hỏa Tinh'),
-    bonus:[huyen('dung-hoa-tam','Dung Hỏa Tâm'),fragment,chance(7,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+    bonus:[...petChest,huyen('dung-hoa-tam','Dung Hỏa Tâm'),fragment,chance(7,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'thien-loi':{name:'Cửu Thiên Lôi Long',guaranteed:[reward('linh-thach','Linh Thạch',30)],
     metal:metal('loi-van-thiet','Lôi Văn Thiết'),foundation:foundation('loi-tuy','Lôi Tủy'),scroll:scroll('tan-quyen-loi-tran','Tàn Quyển Lôi Trận'),
-    bonus:[dia('hai-linh-chau','Hải Linh Châu'),huyen('trieu-ngoc','Triều Ngọc'),fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+    bonus:[...petChest,dia('hai-linh-chau','Hải Linh Châu'),huyen('trieu-ngoc','Triều Ngọc'),fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'kiem-trung':{name:'Vạn Kiếm Khôi',guaranteed:[reward('linh-thiet','Linh Thiết',3),reward('linh-thach','Linh Thạch',30)],
     metal:metal('tang-kiem-thiet','Táng Kiếm Thiết'),foundation:foundation('tinh-kim','Canh Kim Tinh'),scroll:scroll('tan-quyen-tang-kiem','Tàn Quyển Táng Kiếm'),
-    bonus:[fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+    bonus:[...petChest,fragment,chance(8,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'hau-tho-thach-quan':{name:'Hậu Thổ Thạch Quân',limit:2,minShare:.1,
     guaranteed:[reward('xich-sa-thach','Xích Sa Thạch',4),reward('linh-thach','Linh Thạch',15)],
     foundation:foundation('tinh-tho','Mậu Thổ Tinh',[50]),scroll:scroll('tan-quyen-tho-cuong','Tàn Quyển Thổ Cương',[35]),
@@ -193,7 +196,7 @@ export const lootSources=Object.freeze({
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('linh-thach','Linh Thạch',15)],
     foundation:foundation('tinh-thuy','Quý Thủy Tinh'),
-    bonus:[dia('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),huyen('frost','Hàn tinh'),huyen('alchemy:frost','Hàn Tinh Dược'),fragment,chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),
+    bonus:[...petChest,dia('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),huyen('frost','Hàn tinh'),huyen('alchemy:frost','Hàn Tinh Dược'),fragment,chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),
       chance(.5,token('kiem-quang-bang-vu','Kiếm Quang Băng Vũ'))]
   },
   // Mốc Nhật Vụ quên nhận ở ngày cũ, máy chủ chuyển vào Thưởng chờ nhận.
@@ -206,12 +209,12 @@ export const lootSources=Object.freeze({
   'tide-scroll':{name:'Ma Uyên · Tàn quyển',limit:tideTurns,guaranteed:[]},
   'tran-uyen-thu-trieu':{
     name:'Trấn uyên',limit:tideTurns,
-    guaranteed:[reward('linh-thach','Linh Thạch',30)],bonus:[huyen('trieu-ngoc','Triều Ngọc',3)]
+    guaranteed:[reward('linh-thach','Linh Thạch',30)],bonus:[huyen('trieu-ngoc','Triều Ngọc',3),chance(2.5,reward('trung-ho','Trứng Hổ'))]
   },
   'kun-boss':{
     name:'Côn Tổ Bắc Minh',limit:2,minDamage:160,
     guaranteed:[reward('lam-trieu-sa','Lam Triều Sa',3)],
-    bonus:[thien('vay-con-to','Vảy Côn Tổ'),chance(60,reward(kunFinMarks,'Ấn Săn Côn')),fragment,chance(5,reward('hai-linh-chau','Hải Linh Châu')),
+    bonus:[thien('vay-con-to','Vảy Côn Tổ'),chance(60,reward(kunFinMarks,'Ấn Săn Côn')),chance(2.5,reward('trung-con','Trứng Côn')),fragment,chance(5,reward('hai-linh-chau','Hải Linh Châu')),
       chance(.25,token('vay-lam-ngoc','Vây Lam Ngọc'))]
   }
 });

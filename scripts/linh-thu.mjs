@@ -1,11 +1,12 @@
 import {recipe,restoreSpirit} from '../src/characters/linh-thu.js';
-import {craneFeather,craneProfile,activeCraneRecord} from '../src/characters/crane.js';
+import {craneProfile,activeCraneRecord} from '../src/characters/crane.js';
 
 export function managePet(player,branch,command,birdId,targetId) {
   const animal=(branch?.activeRecord??activeCraneRecord)(player);
   const fail=error=>({error});
   if(!animal||animal.id!==birdId) return fail('Hãy chọn lại linh thú.');
-  const s=animal.spirit??=restoreSpirit(animal);
+  const kind=branch?.kind??'crane';
+  const s=animal.spirit??=restoreSpirit(animal,kind);
   const change=/^(threshold|auto|equip)-([0-3])$/.exec(command);
   if(change) {
     const [,op,key]=change,i=Number(key);
@@ -14,7 +15,7 @@ export function managePet(player,branch,command,birdId,targetId) {
     else if(op==='auto') s.off^=1<<i;
     else s.threshold=30+i*20;
   } else {
-    const cost=recipe(s,command,branch?.fiber??craneFeather,animal.tier);
+    const cost=recipe(s,command,kind,animal.tier);
     const stock=player.equipment.materials;
     if(!cost||Object.entries(cost).some(([id,n])=>!(stock[id]>=n))) return fail('Thiếu nguyên liệu hoặc đã đạt tối đa.');
     const [op,key]=command.split('-');

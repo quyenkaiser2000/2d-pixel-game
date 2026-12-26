@@ -15,7 +15,7 @@ import {bindArtifactSlot} from './ui/artifact-badge.js';
 import {activeArtifact,canUseArtifact,getFlightGear} from './characters/artifact-catalog.js';
 import {artifactSkill} from './skills/artifact-combat.js';
 import {applyArtifact} from './characters/artifacts.js';
-import {kunBranch,kunMountIds} from './characters/kun.js';
+import {kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, poolClosedText, showPoolReport, showRetreatReport} from './ui/phase-two.js';
@@ -30,13 +30,13 @@ import {nearDanElder} from './maps/tong-mon/layout.js';
 import {learnAlchemy, manageFurnace, alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
-import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
+import {conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
 import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
 import {loadCostumeArt,ownCostumeFiles,riderFiles} from './characters/costume-art.js';
 import {kunReady} from './characters/kun-art.js';
 import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
-import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
+import {craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import {claimRetreat, leavePool, poolLeft, poolQuota, practiceSpan, remaining, sameDay} from './characters/offline-retreat.js';
 import {featureLevels, maxRealmLevel, milestoneLevels, milestones, realmLevel} from './characters/realm.js';
@@ -55,7 +55,7 @@ import {music} from './engine/music.js';
 import {bindSoundSettings} from './ui/sound-settings.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
-import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
+import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind} from './characters/mount-stable.js';
 import { nearestInArea, safeMaps } from './net/pvp-rules.js';
 import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
@@ -998,10 +998,6 @@ const showFeature = bindFeatureDialog(featureDialog, {
     featureDialog.close();
     await guideToItemPoint(id===craneFlockGuide.id?craneFlockGuide:craneSites.find(site=>site.id===id));
   },
-  groundGuide:async (branch,id)=>{
-    featureDialog.close();
-    await guideToItemPoint(id===branch.flockGuide.id?branch.flockGuide:branch.sites.find(site=>site.id===id));
-  },
   craneAction:command=>submitLoot(command),
   craneOnline:()=>Boolean(onlineAccount),
   craneLive:()=>presence.me(),
@@ -1654,7 +1650,7 @@ let flyingCrane;
 
 // Preload the deployed companion first.
 function preferredMount(avatar) {
-  const legacy=!onlineAccount || avatar.journeys.kun?.legacy;
+  const legacy=!onlineAccount;
   const animal=mountStableSlots(avatar).find(a=>a?.deployed)??defaultAnimal(avatar,legacy);
   const branch=animal && groundBranches.find(b=>avatar.journeys[b.journey]?.slots?.includes(animal));
   return {legacy,mount:animal ? (branch?branch.mountIds[animal.tier-1]:craneMounts[animal.tier-1].id) : conMount.id};
@@ -2785,8 +2781,6 @@ async function showMap(id, route) {
   });
   // Costume sheets load on demand; bring the player's own look with the map.
   const files = {...swordsmanFiles, ...map.assets, ...ownCostumeFiles(player, practicePath)};
-  if (id===kunBranch.map) files['linh-ngu']=kunFiles['linh-ngu'];
-  if (id==='khe-truc') files.sonTiger=tigerFiles.sonTiger;
   // Mount sheets load on demand; bring the one the hero is riding with the map.
   if (liveHero?.mounted) {
     const {required,optional}=mountArtKeys(liveHero.mounted);
@@ -3302,6 +3296,10 @@ async function submitLoot(command) {
           (isHac?craneMounts[current.tier-1].id:branch.mountIds[current.tier-1]):undefined;
       }
     }
+    if (response.result.chapter) {
+      player.journeys[chapterOneKey]=response.result.chapter;
+      refreshQuestTracker();
+    }
     applyForgeSave(response);
     if (response.cultivation && ['brew','use','claim'].includes(command.action)) {
       Object.assign(player.cultivation,response.cultivation);
@@ -3350,8 +3348,7 @@ function syncCraneCapture() {
 }
 
 const craneInteractionLabels={
-  'hac-bai-lau':'Gom thức ăn và lông Hạc',
-  'hac-linh-vu':'Chăm sóc Hạc bị thương',
+  'hac-bai-lau':'Gom thức ăn linh thú',
   'hac-tran-gio':'Nhận kết quả Trấn Gió',
   'hac-ho-tong':'Bắt đầu hộ tống đàn Hạc',
   'hac-bao-ve-bai-dap':'Nhận kết quả bảo vệ bãi đáp'
@@ -3359,12 +3356,7 @@ const craneInteractionLabels={
 
 function craneMissionIssue(site) {
   const bird=craneProfile(player);
-  const stock=player.equipment.materials;
   switch (site.id) {
-    case 'hac-linh-vu':
-      if (bird.level<5) return 'Chăm Hạc bị thương cần Dã Hạc cấp 5.';
-      if (!stock[craneFood]) return 'Cần 1 Thức Ăn Linh Thú để chăm Hạc bị thương.';
-      break;
     case 'hac-tran-gio':
       if (!presence.me()?.craneElite) return 'Triệu Hạc và hạ Trúc Nha Trấn Gió, rồi quay lại nhận kết quả.';
       break;
@@ -3421,32 +3413,29 @@ function itemPointLabel(site) {
 }
 
 function lockedWildCrane() {
-  if (activeMap!==craneMap && activeMap!==kunBranch.map) return;
+  if (activeMap!==craneMap) return;
   const id=game?.lockedWildCrane?.();
   return id && presence.me()?.wildCranes?.birds?.find(bird=>bird.id===id);
 }
 
-const wildMountName=animal=>groundByKind(animal.kind)?.names[0]??'Dã Hạc';
+const wildCraneName='Dã Hạc';
 
 function captureIssue(animal) {
-  const name=wildMountName(animal);
+  const name=wildCraneName;
+  if (!featureUnlocked(player,'mounts')) return 'Linh thú mở từ Luyện Khí tầng 4.';
   if (!mountStableSlots(player).includes(null)) return 'Cần một ô linh thú trống.';
   if (presence.me()?.wildCranes?.busy?.includes(animal.id)) return `${name} này đang được thuần hóa.`;
   if (Math.hypot(animal.x-liveHero.x,animal.y-liveHero.y)>craneCaptureRange) return `Đến gần ${name} đang khóa.`;
 }
 
 function nearbyWildMountName() {
-  if (activeMap!==craneMap && activeMap!==kunBranch.map) return;
+  if (activeMap!==craneMap) return;
   const inBounds=({left,right,top,bottom})=>liveHero.x>=left-48 && liveHero.x<=right+35 &&
     liveHero.y>=top-28 && liveHero.y<=bottom+29;
-  const kind=presence.me()?.wildCranes?.birds;
-  for (const branch of groundBranches) {
-    if (inBounds(branch.flockBounds) && kind?.some(animal=>animal.kind===branch.kind)) return branch.names[0];
-  }
-  if (inBounds(craneFlockBounds) && kind?.some(animal=>!animal.kind)) return 'Dã Hạc';
+  if (inBounds(craneFlockBounds) && presence.me()?.wildCranes?.birds?.length) return wildCraneName;
 }
 
-const mountSite=site=>craneSites.includes(site)||Boolean(groundBySite(site));
+const mountSite=site=>craneSites.includes(site);
 
 function captureWildCrane(bird) {
   if (harvesting) return;
@@ -3457,11 +3446,10 @@ function captureWildCrane(bird) {
   input.clear();
   const facing=directionFromVector(bird.x-liveHero.x,bird.y-liveHero.y);
   if (facing) liveHero.direction=facing;
-  const branch=groundByKind(bird.kind);
-  craneCaptureTarget={id:bird.id,map:activeMap,name:wildMountName(bird)};
+  craneCaptureTarget={id:bird.id,map:activeMap,name:wildCraneName};
   captureProgress.value=0;
   syncCraneCapture();
-  void submitLoot({action:branch?.kind??'crane',id:bird.id,birdId:(branch?.profile??craneProfile)(player)?.id}).then(result=>{
+  void submitLoot({action:'crane',id:bird.id,birdId:craneProfile(player)?.id}).then(result=>{
     if (result) hud.showStatus(result.message);
   }).catch(error=>hud.showStatus(error.message)).finally(()=>{
     harvesting=false;
@@ -3515,12 +3503,10 @@ function availableItemPoints() {
   const points=activeMap===retreatMapId
     ? retreatInteraction({points:nearby,lessonStep:chapterOneView(player).step}).points : nearby;
   return points.filter(site=>{
-    const branch=groundBySite(site);
-    if (branch) return branch.visibleSite(site,branch.activeRecord(player),liveHero.mounted??null);
     if (!craneSites.includes(site)) return true;
     if (site.route) return isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
-    if (site.id==='hac-linh-vu') return profile?.tier===1 && !profile.healed;
+    if (site.id==='hac-bai-lau') return featureUnlocked(player,'mounts');
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
     if (site.id==='hac-ho-tong') return false;
     if (site.id==='hac-bao-ve-bai-dap') return profile?.escort===3;
@@ -3587,15 +3573,6 @@ window.addEventListener('keydown',event=>{
 function interactWithItemPoint(site) {
   if (!availableItemPoints().includes(site) || liveHero.hp<=0) return;
   if (site.route) { presence.startCraneFlight(site.id); return; }
-  const branch=groundBySite(site);
-  if (branch) {
-    if (harvesting) return;
-    harvesting=true;
-    void submitLoot({action:branch.kind,id:site.id,birdId:branch.activeRecord(player)?.id}).then(result=>{
-      if (result) hud.showStatus(result.message);
-    }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
-    return;
-  }
   if (craneSites.includes(site)) {
     if (harvesting) return;
     const issue=craneMissionIssue(site);
@@ -3651,7 +3628,7 @@ function showItemInteraction() {
   if (onlineAccount && liveHero && !pendingMap && !flyingCrane && !craneCaptureTarget && liveHero.hp>0) {
     const bird=lockedWildCrane();
     const hint=bird?captureIssue(bird):undefined;
-    if (bird && !hint) label=`Bắt ${wildMountName(bird)} đang khóa`;
+    if (bird && !hint) label=`Bắt ${wildCraneName} đang khóa`;
     else {
       const points=availableItemPoints();
       const nearby=nearbyWildMountName();

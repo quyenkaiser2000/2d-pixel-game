@@ -1,8 +1,9 @@
 import {gradeMaterial} from './material-grade.js';
 import {inspect,pinButton} from './material-guide.js';
-import {abilities,petStats,restoreSpirit,roles,slots as gearSlots,sets,grades,unlock,recipe} from '../characters/linh-thu.js';
+import {abilities,baseGrade,petStats,restoreSpirit,roles,slots as gearSlots,sets,grades,topGrade,unlock,recipe} from '../characters/linh-thu.js';
 import {kunMounts,craneMounts,deerMounts,tigerMounts} from '../characters/mounts.js';
-import {craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneAttributes,craneMaterials} from '../characters/crane.js';
+import {craneFood,craneFlockGuide,craneProfile,craneTraits,craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneAttributes,cranePotentialMax,cranePotentialParts} from '../characters/crane.js';
+import {eggOf,petMaterials,petStone,potentialGain} from '../characters/pet-eggs.js';
 import {setText} from './hud.js';
 import {materialIcon} from './loot-icons.js';
 import {bindMountPreview} from './mount-preview.js';
@@ -13,20 +14,15 @@ const groundMounts={kun:kunMounts,deer:deerMounts,tiger:tigerMounts};
 const pages={overview:'Tổng quan',training:'Bồi dưỡng',path:'Tiến hóa',skills:'Kỹ năng',gear:'Trang bị'};
 const number=new Intl.NumberFormat('vi-VN');
 const materials={
-  'vay-con-to':{label:'Vảy Côn Tổ',source:'Hạ Côn Tổ · Biển Bắc Minh'},
-  [craneFood]:{label:'Thức Ăn Linh Thú',source:'Bãi Thủy Lân ở Liên Vụ Đàm hoặc các bãi thu thập ở Khê Trúc'},
-  [craneFeather]:{label:'Lông Hạc Rụng',source:'Bãi lau và Trúc Nha Thử ở Khê Trúc'},
-  [craneQuill]:{label:'Linh Vũ Sơ Khai',source:'Chăm sóc Hạc bị thương ở Khê Trúc'},
-  ...Object.fromEntries([...craneMaterials,...groundBranches.flatMap(branch=>branch.materials)].map(item=>[item.id,item]))
+  [craneFood]:{label:'Thức Ăn Linh Thú',source:'Bãi Lau và Trúc Nha Thử ở Khê Trúc'},
+  ...Object.fromEntries(petMaterials.map(item=>[item.id,item]))
 };
 const attributeText={life:'+9 máu',guard:'+1 thủ',agility:'+1 thân pháp',power:'+1 công',spirit:'+1 linh lực',stamina:'+9 máu'};
 const newArt={
   ...Object.fromEntries(groundBranches.find(branch=>branch.kind==='kun').skills.map(({id})=>[id,id])),
   'kun-yen':'kun-yen','kun-chau':'kun-chau',
   'deer-yen':'deer-yen','deer-chuong':'deer-chuong','tiger-yen':'tiger-yen','tiger-giap':'tiger-giap',
-  gio:'gio',yen:'yen',vu:'vu','thanh-phong':'gio','vu-ho':'vu','dan-phong':'gio',
-  'hac-bi-kip-vu-ho':'bi-kip','hac-bi-kip-dan-phong':'bi-kip',
-  'hac-vuot-gio':'vu','hac-tien-vu':'vu'
+  gio:'gio',yen:'yen',vu:'vu','thanh-phong':'gio','vu-ho':'vu','dan-phong':'gio'
 };
 
 function element(tag,text,className) {
@@ -45,7 +41,7 @@ function button(label,run,disabled=false,className) {
 }
 
 function icon(id) {
-  if (!newArt[id]) return materialIcon(id==='hac-van-thach'?'trieu-ngoc':id);
+  if (!newArt[id]) return materialIcon(id);
   const image=element('img');
   image.src=new URL(`../../assets/ui/mounts/${newArt[id]}.webp`,import.meta.url).href;
   image.alt='';
@@ -93,7 +89,7 @@ function materialFact(parent,id,stock,need) {
   if (need!==undefined && held<need) row.dataset.missing='';
 }
 
-export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOnline,craneLive}) {
+export function bindMountPanel(panel,{craneGuide,craneAction,craneOnline,craneLive}) {
   const find=selector=>panel.querySelector(selector);
   const action=find('[data-mount-toggle]');
   const status=find('[data-mount-status]');
@@ -147,6 +143,20 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
       setStatus(result?.message??'Đang ghi tiến độ, thử lại sau.');
     } catch (error) { setStatus(error.message); }
     finally { busy=false; busyCommand=undefined; render(); }
+  }
+
+  // Trứng nở ngay, không phải chờ ấp. Nở xong mở luôn trang của con vừa nở.
+  async function hatch(kind) {
+    if (busy) return;
+    busy=true;
+    setStatus('Đang mở trứng…');
+    render();
+    try {
+      const result=await craneAction({action:kind,id:'hatch'});
+      if (result?.born) { chosen=result.born; tab='overview'; }
+      setStatus(result?.message??'Đang ghi tiến độ, thử lại sau.');
+    } catch (error) { setStatus(error.message); }
+    finally { busy=false; render(); }
   }
 
   function prerequisite(active,reason) {
@@ -257,6 +267,16 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
     update();
   }
 
+  // Trứng dư cho con cùng loài ăn để tăng tư chất.
+  function eggFeeding(animal,branch,stock,isActive) {
+    const {id,label}=eggOf(branch.kind),gain=potentialGain(animal);
+    const box=card(controls,'Cho ăn '+label,gain?`Mỗi quả tăng ${gain} tư chất.`:'Tư chất đã cao nhất.',icon(id));
+    fact(box,'Tư chất',number.format(animal.aptitude)+'/'+number.format(cranePotentialMax*cranePotentialParts));
+    if (!gain) return;
+    materialFact(box,id,stock,1);
+    act(box,'Cho ăn trứng',()=>perform('feed-egg'),prerequisite(isActive,stock[id]?undefined:`Chưa có ${label}.`),'mount-primary','feed-egg');
+  }
+
   function training(animal,stock,isActive,branch) {
     if (trainingId!==animal.id) {
       trainingId=animal.id;
@@ -272,8 +292,8 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
     const food=branch?.food??craneFood;
     materialFact(box,food,stock);
     feeding(box,(branch?.feedPlan??craneFeedPlan)(animal),stock[food]??0,isActive);
-    if (branch) act(box,'Tới '+branch.forage,()=>groundGuide(branch,branch.journey+'-hai-thao'));
-    else guide(box,'hac-bai-lau','Tới bãi lau');
+    guide(box,'hac-bai-lau','Tới Bãi Lau');
+    if (branch) eggFeeding(animal,branch,stock,isActive);
 
     const stats=card(controls,'Điểm tiềm năng','Nhập số điểm cho từng thuộc tính rồi lưu một lần.');
     potentialEditor(stats,animal,isActive,branch?.attributes??craneAttributes);
@@ -296,33 +316,37 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
   }
   function details({animal:a,branch,mount,isActive},index,stock,mounts){
     if(!a){
-      if(!craneOnline()) card(controls,'Thuần hóa','Đăng nhập để thuần hóa và lưu tiến độ.');
-      for(const item of [null,...groundBranches]){
-        const first=item?groundMounts[item.kind][0]:craneMounts[0];
-        const point=item?.flockGuide??craneFlockGuide;
-        const box=card(controls,first.name,roles[item?.kind??'crane'],portrait(first));
-        act(box,'Tới '+point.name,()=>item?groundGuide(item,point.id):craneGuide(point.id));
+      if(!craneOnline()) card(controls,'Linh thú','Đăng nhập để bắt linh thú và lưu tiến độ.');
+      const range=kind=>`Phẩm ${grades[baseGrade[kind]]} → ${grades[topGrade(kind)]} · ${roles[kind]}`;
+      const wild=card(controls,craneMounts[0].name,range('crane'),portrait(craneMounts[0]));
+      fact(wild,'Cách có','Bắt ở Khê Trúc');
+      act(wild,'Tới '+craneFlockGuide.name,()=>craneGuide(craneFlockGuide.id));
+      for(const {kind} of groundBranches){
+        const egg=eggOf(kind),count=stock[egg.id]??0;
+        const box=card(controls,groundMounts[kind][0].name,range(kind),portrait(groundMounts[kind][0]));
+        const row=fact(box,egg.label,'Có '+count,'Rơi từ: '+egg.source,icon(egg.id));
+        inspect(row,egg.id);
+        act(box,'Mở '+egg.label,()=>hatch(kind),count?undefined:'Bấm vào trứng để xem nơi rơi.',count?'mount-primary':'mount-secondary','hatch-'+kind);
       }
       return;
     }
     const kind=branch?.kind??'crane';
-    const s=a.spirit??restoreSpirit(a),stats=petStats(a,kind);
+    const s=a.spirit??restoreSpirit(a,kind),stats=petStats(a,kind);
     const live=a.deployed?craneLive?.()?.spiritPet:null;
 
-    const fiber=branch?.fiber??craneFeather;
     const fire=(command,target)=>perform('pet-'+command,target);
     if(!isActive){
       const box=card(controls,'Quản lý riêng','Chọn linh thú này để chỉnh kỹ năng, nuôi dưỡng và rèn đồ.');
       act(box,'Chọn '+(a.name||mount.name),()=>perform('select-'+kind,a.id));
     }
     const spend=(box,id,label,target)=>{
-      const cost=recipe(s,id,fiber,a.tier);
+      const cost=recipe(s,id,kind,a.tier);
       if(!cost) return;
       const line=element('div',null,'pet-cost');
       let missing=false;
       for(const [key,n] of Object.entries(cost)){
         const part=element('span');
-        const name=materials[key]?.label??({'linh-thiet':'Linh Thiết','hoi-xuan-tan':'Hồi Xuân Tán','dai-hoi-xuan-dan':'Đại Hồi Xuân Đan'})[key];
+        const name=materials[key]?.label??({'hoi-xuan-tan':'Hồi Xuân Tán','dai-hoi-xuan-dan':'Đại Hồi Xuân Đan'})[key];
         const count=stock[key]??0;
         const text=element('b',count+'/'+n);
         if(count<n){text.className='short';missing=true;}
@@ -389,8 +413,8 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
         meter(next,'Cấp yêu cầu',a.level,a.tier*10,a.level+'/'+(a.tier*10));
         spend(next,'evolution','Tiến hóa');
       }else fact(line,'Hình thái hiện tại','Tối đa');
-      const quality=card(controls,'Phẩm chất · '+grades[s.grade],'Mỗi phẩm tăng 8% máu, công, thủ và linh lực. Giữ nguyên hình thái.',icon(fiber));
-      if(s.grade===4) fact(quality,'Phẩm chất','Tối đa');
+      const quality=card(controls,'Phẩm chất · '+grades[s.grade],'Mỗi phẩm tăng 8% máu, công, thủ và linh lực. '+(branch?.label??'Hạc')+' lên cao nhất phẩm '+grades[topGrade(kind)]+'.',icon(petStone));
+      if(s.grade===topGrade(kind)) fact(quality,'Phẩm chất','Tối đa');
       else spend(quality,'quality','Nâng lên '+grades[s.grade+1]+' phẩm');
     }else if(tab==='skills'){
       const config=card(controls,'Tự động thi triển','Chọn ngưỡng máu để hồi phục hoặc tạo khiên. Mỗi kỹ năng có thời gian hồi riêng.');
@@ -429,7 +453,7 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
       }
       const bonus=card(controls,'Hiệu ứng bộ','Kích hoạt khi mặc đủ món cùng bộ.');
       sets.forEach((label,i)=>fact(bonus,label,stats.counts[i]+'/4',i?'2 món +15% công · 4 món +12% bạo kích':'2 món +15% máu · 4 món +25% thủ',icon(i?'ho-an-huyen':'huyen-thuy-giap')));
-      fact(bonus,'Nguyên liệu','',materials[fiber]?.source,icon(fiber));
+      materialFact(bonus,petStone,stock);
     }
     if(!isActive) for(const b of controls.querySelectorAll('button')) if(!b.textContent.startsWith('Chọn ')&&!b.textContent.includes('Thả về')) b.disabled=true;
   }
@@ -511,7 +535,7 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
       const entry=slotBranch(i);
       const mount=slot && (entry?groundMounts[entry.kind][slot.tier-1]:mountFor(slot));
       const profile=slot&&(entry?.profile??craneProfile)(hero.player,slot);
-      const detail=slot?'Cấp '+profile.level+(slot.deployed?' · Xuất chiến':' · Bậc '+slot.tier):'Thuần hóa';
+      const detail=slot?'Cấp '+profile.level+(slot.deployed?' · Xuất chiến':' · Bậc '+slot.tier):'Bắt Hạc, mở trứng';
       slotButton(slot?.id??'empty-'+i,i+1,slot?(slot.name||mount.name):'Ô trống',detail,mount);
     });
     const previewTier=animal && tab==='path' ? inspectingTier??animal.tier : undefined;
@@ -520,9 +544,9 @@ export function bindMountPanel(panel,{craneGuide,groundGuide,craneAction,craneOn
       {...animal,tier:previewTier,ribbon:previewTier===animal.tier&&animal.ribbon}:animal);
     const inspecting=Boolean(previewTier && previewTier!==animal.tier);
     const kind=branch?.kind??'crane';
-    const grade=grades[animal?.spirit?.grade??0];
-    setText(find('[data-mount-species]'),inspecting?'Xem trước · Bậc '+previewTier:animal?grade+' phẩm · Bậc '+animal.tier+'/5':'Thuần hóa');
-    setText(find('[data-mount-name]'),inspecting?previewMount.name:animal?(animal.name||mount.name):'Tìm linh thú');
+    const grade=grades[animal?.spirit?.grade??baseGrade[kind]];
+    setText(find('[data-mount-species]'),inspecting?'Xem trước · Bậc '+previewTier:animal?grade+' phẩm · Bậc '+animal.tier+'/5':'Bắt Hạc hoặc mở trứng');
+    setText(find('[data-mount-name]'),inspecting?previewMount.name:animal?(animal.name||mount.name):'Ô trống');
     const badges=find('[data-mount-badges]');
     badges.replaceChildren();
     if(animal&&!inspecting) badges.append(element('span',animal.deployed?'Xuất chiến':'Nghỉ ngơi','mount-badge'));

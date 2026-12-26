@@ -40,18 +40,20 @@ export function createLordView(g, {art}, {bounds, court, props, moves, burst, de
     items(state, time, still, {ending, intro}) {
       const list = props(state, time, still), sunk = tide(state);
       while (fallen.length && state.elapsed - fallen[0].at > .7) fallen.shift();
-      for (const body of fallen) list.push({y:body.y, draw:() => drawLord(g, art, {...body, fallAge:(state.elapsed-body.at)*1000, kind:body.kind, facing:1}, time, still, {frame:0, alpha:1 - (state.elapsed - body.at) / .7, sink:Math.min(.95, (state.elapsed - body.at) * 1.3)})});
+      for (const body of fallen) list.push({y:body.y, draw:() => drawLord(g, art, {...body, kind:body.kind, facing:1}, time, still, {frame:0, alpha:1 - (state.elapsed - body.at) / .7, sink:Math.min(.95, (state.elapsed - body.at) * 1.3)})});
       for (const enemy of state.enemies) {
         if (!enemy.hp && !(enemy.boss && ending !== undefined)) continue;
         list.push({y:enemy.y, draw() {
           if (enemy.boss && !enemy.hp) return defeat(enemy, ending, time, still);
-          if (enemy.boss && sunk >= 1) return;
-          if (enemy.boss && sunk > 0) spray(g, enemy.x, enemy.y, time, still, 18, 70);
-          const impact = state.attacks.find(a => a.owner === enemy.id && a.resolved && a.age - a.windup - (a.travel ?? 0) < holdSeconds);
-          const strikeAge = impact && (impact.age - impact.windup - (impact.travel ?? 0)) * 1000;
-          drawLord(g, art, {...enemy, struck:impact?.skill, strikeAge}, time, still,
-            enemy.boss ? {sink:sunk, frame:rest?.(intro, state)} : {});
-          if (!enemy.boss && water) spray(g, enemy.x, enemy.y, time, still, 4, 16);
+          if (enemy.boss) {
+            if (sunk >= 1) return;
+            if (sunk > 0) spray(g, enemy.x, enemy.y, time, still, 18, 70);
+            const struck = state.attacks.find(a => a.owner === enemy.id && a.resolved && a.age - a.windup - (a.travel ?? 0) < holdSeconds)?.skill;
+            drawLord(g, art, {...enemy, struck}, time, still, {sink:sunk, frame:rest?.(intro, state)});
+          } else {
+            drawLord(g, art, enemy, time, still);
+            if (water) spray(g, enemy.x, enemy.y, time, still, 4, 16);
+          }
           if (enemy.stun > 0) drawStunMark(g, enemy.x, enemy.y - lordLift(enemy.kind) * (enemy.boss ? .72 : 1), time * 1000, enemy.boss ? 34 : 14);
         }});
       }
@@ -126,7 +128,7 @@ export function createSerpentView(g, assets) {
       const sink = clamp((age - .7) / 1.8, 0, 1);
       if (sink >= 1) return;
       spray(g, enemy.x, enemy.y, time, still, 22, 76);
-      drawLord(g, art, {...enemy, fallAge:age*1000, hurt:0}, time, still, {frame:7, sink});
+      drawLord(g, art, {...enemy, hurt:0}, time, still, {frame:7, sink});
     }});
 }
 
@@ -164,7 +166,7 @@ export function createMoonView(g, assets) {
     // Băng rơi khỏi mặt, Trấn Linh ngồi xuống nghỉ.
     defeat(enemy, age, time, still) {
       const calm = age > 1.1;
-      drawLord(g, art, {...enemy, fallAge:age*1000, hurt:0}, time, still, {frame:calm ? 11 : 10});
+      drawLord(g, art, {...enemy, hurt:0}, time, still, {frame:calm ? 11 : 10});
       if (calm && age < 2.4) for (let i = 0; i < 12; i++) {
         const t = (age - 1.1) / 1.3;
         g.save();

@@ -1,4 +1,3 @@
-import {enemyImage} from '../characters/enemy-motion.js';
 import {graphics} from '../engine/graphics.js';
 import {gameFont} from '../engine/game-font.js';
 import {loadAtlases} from '../engine/assets.js';
@@ -39,11 +38,7 @@ const files = {
 const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView, serpent:createSerpentView, moon:createMoonView,
   cave:createCaveView, magma:createMagmaView, storm:createStormView};
 
-export function loadStoryArt(scene) {
-  const bundle=files[storyScenes[scene].art];
-  for(const key of Object.keys(bundle)) enemyImage(key);
-  return loadAtlases(bundle);
-}
+export const loadStoryArt = scene => loadAtlases(files[storyScenes[scene].art]);
 
 // Giữa hai gói tin: đòn tiếp tục chạy và boss bước đều, không giật theo nhịp máy chủ.
 function between(state, seconds, previous) {

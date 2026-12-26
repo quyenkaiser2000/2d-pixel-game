@@ -27,6 +27,7 @@ const beasts = (...names) => Object.fromEntries(names.map(name => [name, beast(n
 const lords = (...names) => Object.fromEntries(names.map(name => [name, asset('story/' + name)]));
 const files = {
   vine:{storyProps:asset('story/props'), stage:asset('story/bai-re'), macTam:asset('story/mac-tam'),
+    grove:asset('maps/van-moc/moc-tam'),
     dung:boss('dung'), di:boss('di'), troi:boss('troi'), quat:boss('quat'), nga:boss('nga')},
   wolf:{storyProps:asset('story/props'), side:wolf('guardian'), turns:wolf('directions'), stride:wolf('stride'), idle:wolf('idle'), attacks:wolf('attacks'), pack:wolf('pack')},
   escort:{macTam:asset('story/mac-tam'), ...beasts('thuy-tuc-oa', 'vu-lan-ngu', 'thanh-dang-trung', 'trung-chua')},

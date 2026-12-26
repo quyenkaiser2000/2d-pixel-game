@@ -25,11 +25,11 @@ export function caustic(seed){
   return image;
 }
 
-const span=224,patches=new Map();
+const span=224,defaultPatches=new Map();
 let rays;
 // Survey only when a patch first enters the camera. Keep a clear margin for
 // the full excursion of each wave, even on the small pools around camps.
-function patch(u,v,at){
+function patch(u,v,at,patches=defaultPatches){
   const key=u+v*mapWidth;
   if(patches.has(key))return patches.get(key);
   const rand=randomFrom(173+u*7111+v*2377),points=[];
@@ -116,7 +116,7 @@ function current(g,time,at,bounds){
   }
 }
 
-export function drawWater(g,b,t,reduced,at,heightAt){
+export function drawWater(g,b,t,reduced,at,heightAt,grid){
   if(!graphics.water)return;
   const time=reduced?0:t;
   const left=Math.max(0,Math.floor((b.x-72)/span)*span),top=Math.max(0,Math.floor((b.y-38)/span)*span);
@@ -124,7 +124,7 @@ export function drawWater(g,b,t,reduced,at,heightAt){
   const cx=b.x+b.width/2,cy=b.y+b.height/2;
   g.save();
   for(let v=top;v<bottom;v+=span)for(let u=left;u<right;u+=span){
-    for(const {kind,x,y:groundY,p,length,rate} of patch(u,v,at)){
+    for(const {kind,x,y:groundY,p,length,rate} of patch(u,v,at,grid?.patches)){
       const margin=kind==='light'?72:25;
       if(Math.abs(x-cx)>b.width/2+margin||Math.abs(groundY-cy)>b.height/2+.55*margin)continue;
       const y=groundY-(heightAt?.(x,groundY)??0);
@@ -140,7 +140,7 @@ export function drawWater(g,b,t,reduced,at,heightAt){
       else glint(g,x+9*age-4,y+1.8*Math.sin(TAU*age),p,length,Math.sin(Math.PI*age));
     }
   }
-  if(b.x<2100&&right>1480&&b.y<lip&&bottom>1280){
+  if(!grid&&b.x<2100&&right>1480&&b.y<lip&&bottom>1280){
     g.translate(0,-(heightAt?.(spring[0][0],spring[0][1])??0));
     current(g,time,at,b);
   }

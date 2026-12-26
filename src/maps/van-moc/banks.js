@@ -65,7 +65,7 @@ function outcrop(g,x,y,r,rand) {
 
 // Seed over the apron around each tile too: a reed above or a shadow below
 // the tile must see the exact same jitter, rock facets and bloom sizes.
-export function drawBanks(g,left,top,span,at){
+export function drawBanks(g,left,top,span,at,grid){
   for(let y=top-40;y<=top+span+40;y+=8)for(let x=left-40;x<=left+span+40;x+=8){
     const kind=at(x,y);
     if(kind===DECK)continue;
@@ -73,7 +73,7 @@ export function drawBanks(g,left,top,span,at){
       const rand=randomFrom(x*839+y*1307);
       if(rand()>.036||at(x,y-16)!==WATER||at(x+16,y)!==WATER||at(x-16,y)!==WATER||
          at(x,y+14)!==WATER||at(x,y+35)===WATER&&at(x+40,y)===WATER&&at(x-40,y)===WATER)continue;
-      if(y<2220&&x>1310&&x<2140)continue;
+      if(grid ? !grid.lotusAt?.(x,y) : y<2220&&x>1310&&x<2140)continue;
       lotus(g,x,y,4+rand()*6,rand()<.28,x<3600);
       continue;
     }

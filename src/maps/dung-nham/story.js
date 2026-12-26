@@ -10,7 +10,7 @@ export function createCraterStory(hero, hud) {
   const {player} = hero, asleep = () => openToday(player, 'hoa-quy');
   const meet = () => hud.openQuestDialogue?.(encounterTalk(player, 'hoa-quy', () => hud.enterStory?.('hoa-quy')));
   const story = createStoryMarks({hero, hud, zone:zoneAt, idleObjective:'Dạo quanh Dung Nham', canInteract:() => hero.hp > 0,
-    places:() => asleep() ? [{...turtleBank, label:'Nhìn tảng đá đang thở', act:meet}] : []});
+    places:() => asleep() ? [{...turtleBank, omen:'turtle', label:'Nhìn tảng đá đang thở', act:meet}] : []});
   return {...story, asleep};
 }
 

@@ -1,13 +1,14 @@
 import {omen} from '../encounter-signs.js';
 import {wash} from '../tong-mon/inlay-art.js';
 import {drawLotusBank} from './reeds.js';
+import {drawPassage} from './lotus-passage.js';
+import {drawLotus} from './foliage.js';
 import {smallSprite} from '../tong-mon/static-sprite.js';
-import {line} from '../dong-bang-mach/halls-stone.js';
 import {canvas, clamp, ellipse, polygon} from '../../engine/pixels.js';
 import {drawStoryProp} from '../story-props.js';
 import {drawPatrol, drawRoot, patrolFrames, rootFrames} from '../../story/sprites.js';
 import {lightning} from '../../story/storm-court.js';
-import {vineGate, brokenPost, floodPosts, nestRoots, patrolSpot, riverRocks, vineArches, wormNest} from './story-layout.js';
+import {vineGate, brokenPost, floodPosts, nestRoots, patrolSpot, riverRocks, wormNest} from './story-layout.js';
 
 const waterLight = '#b9dcd3', waterShade = '#1f5058';
 function ripple(g, x, y, radius, time, phase, still) {
@@ -51,59 +52,55 @@ function drawCloth(g, x, y, time, still) {
 }
 
 // Các vật dựng sẵn trên hồ, xếp lớp theo y cùng cây và nhân vật. motion.story: nhiệm vụ đã tới đâu.
-const roots=smallSprite(206,86,60,g=>{
-  for(const s of [-1,1])for(let i=0;i<5;i++){
-    const path=Array.from({length:18},(_,j)=>[s*(28+i*6+j*2.7),-7+Math.sin(j*.32+i)*6+(i-2)*j*1.28]);
-    for(const [w,c] of [[6,'#142733ab'],[3,'#596132'],[1,'#bbcb63']])line(g,path,c,w);
-    drawLotusBank(g,...path.at(-1),.52,i+1);
-  }
-});
-const rescueLines=smallSprite(150,80,56,g=>{
-  for(const rock of riverRocks){
-    const u=rock.x-brokenPost.x,v=rock.y-brokenPost.y;
-    const rope=Array.from({length:26},(_,i)=>[u*i/25,v*i/25+Math.sin(i*.125)*13-11]);
-    line(g,rope,'#19201e',3.5);line(g,rope,'#dfb270',1.5);
-    for(let i=4;i<23;i+=6){
-      const [x,y]=rope[i];
-      polygon(g,'#b33b2a',[[x-2,y],[x+3,y],[x+5,y+11],[x+1,y+8],[x-1,y+13]]);
-    }
-  }
-});
-export function storyScenery({storyProps:sheet, storyPatrol, storyRoots}, motion) {
+export function storyScenery({storyProps:sheet, storyPatrol, storyRoots, passageLotus}, motion) {
   const item = (x, y, h, draw) => ({x, y, w:60, h, draw:g => draw(g, motion.time, motion.still)});
   return [
-    item(vineGate.x,vineGate.y-42,95,(g,time,still)=>{
-      roots(g,vineGate.x,vineGate.y);
-      if(!motion.story?.roots||!motion.story.rescued)return;
-      wash(g,vineGate.x,vineGate.y,74,27,'#aeff5f9e');
-      for(let i=0;i<8;i++){
-        const a=i*.78+(still?0:time*.55);
-        ellipse(g,'#fff3ab',vineGate.x+43*Math.cos(a),vineGate.y-19+13*Math.sin(a*2),1.4,1.5);
-      }
-    }),
+    {...item(vineGate.x,vineGate.y-18,80,(g,time,still)=>{
+      drawPassage(g,passageLotus,vineGate,motion.story?.roots && motion.story.rescued,time,still);
+    }),w:98},
     ...floodPosts.map(({x, y, art}, index) => item(x, y, 84, (g, time, still) => {
       standInWater(g, sheet, art, x, y, 13, time, index * .4, still);
       drawCloth(g, x + 3, y - 63, time + index, still);
     })),
-    ...riverRocks.map(({x, y, art}, index) => item(x, y, 60, (g, time, still) => standInWater(g, sheet, art, x, y, 27, time, index * .3, still))),
-    item(brokenPost.x, brokenPost.y, 65, (g, time, still) => {
-        if(motion.story?.roots&&!motion.story.rescued){
-          rescueLines(g,brokenPost.x,brokenPost.y);
-          wash(g,brokenPost.x,brokenPost.y-8,35,57,'#ffc86eba');
-          ripple(g,brokenPost.x,brokenPost.y,33,time,0,still);
+    ...riverRocks.map(({x,y,art},index)=>{
+      const bank=smallSprite(90,60,20,g=>{
+        const side=index===0?-1:1;
+        drawLotusBank(g,side*13,-2,.87,74+index);
+        drawStoryProp(g,sheet,art,0,0,{scale:[.86,1,.77][index]});
+        ellipse(g,'#266063aa',0,0,18,3);
+        drawLotus(g,-side*13,3,.82,index+63);
+      });
+      return item(x,y,64,g=>bank(g,x,y));
+    }),
+    item(brokenPost.x,brokenPost.y,65,(g,time,still)=>{
+      const {x,y}=brokenPost;
+      const waiting=motion.story?.roots && !motion.story.rescued;
+      standInWater(g,sheet,motion.story?.rescued?'broken-post':'broken-post-tube',x,y,13,time,.7,still);
+      if(waiting){
+        // The patrol light marks the broken post until the rescue.
+        const t=still?0:time;
+        wash(g,x,y-13,35,35,'#ffb04c8c');
+        for(let i=0;i<8;i++){
+          const u=x+Math.cos(i*3.6+t)*6;
+          g.fillStyle=i%3?'#ffcf798a':'#fff3afa1';
+          g.fillRect(u-4,y+1+i*2,4+Math.sin(i+t)*3,1);
         }
-        standInWater(g, sheet, motion.story?.rescued ? 'broken-post' : 'broken-post-tube', brokenPost.x, brokenPost.y, 13, time, .7, still);
-      }),
-    ...vineArches.map(({x, y, kind}, index) => item(x, y, 90, (g, time, still) => {
-      drawRoot(g, storyRoots, rootFrames.arch + kind, x, y, {scale:.9, flip:index === 1});
-      ripple(g, x, y + 1, 26, time, index * .3, still);
-    })),
+      }
+    }),
     item(patrolSpot.x, patrolSpot.y, 60, (g, time, still) => {
       if (!motion.story?.waiting) return;
       for(const d of [-1,1])drawLotusBank(g,patrolSpot.x+d*28,patrolSpot.y,.65,21+d);
       wash(g,patrolSpot.x,patrolSpot.y,36,18,'#ffe6a077');
-      drawPatrol(g, storyPatrol, patrolFrames.standing + (still ? 0 : Math.floor(time * 1.4) % 2), patrolSpot.x, patrolSpot.y);
-      ripple(g, patrolSpot.x, patrolSpot.y + 1, 13, time, .1, still);
+      const {x,y}=patrolSpot;
+      g.save();
+      g.beginPath();
+      g.rect(x-32,y-64,64,64);
+      g.clip();
+      drawPatrol(g,storyPatrol,patrolFrames.standing+(still?0:Math.floor(time*1.4)%2),x,y+4,{shadow:false});
+      g.restore();
+      ellipse(g,'#1236398c',x,y,14,2);
+      for(const dx of [-9,3])ellipse(g,'#acd6c699',x+dx,y,5,.65);
+      ripple(g,x,y,12,time,.1,still);
     }),
     item(wormNest.x, wormNest.y, 40, (g, time, still) => standInWater(g, sheet, 'stump', wormNest.x, wormNest.y, 19, time, .2, still)),
     ...nestRoots.map(({x, y, kind}, index) => item(x, y, 90, (g, time, still) => {
@@ -175,8 +172,8 @@ export function drawTribulation(g, time, still) {
   g.imageSmoothingEnabled = true;
   // Mây xoáy thành vòng, càng vào giữa càng nhanh, chừa một mắt bão sáng điện.
   for (const [count, rx, ry, speed, size, shade] of [[15, 164, 46, .12, 1.05, 0], [12, 118, 32, .2, .8, 1], [9, 70, 18, .32, .55, 0]]) for (let i = 0; i < count; i++) {
-    const a = i / count * Math.PI * 2 + beat * speed, w = 160 * size * (.9 + .2 * Math.sin(i * 2.7)), near = Math.sin(a);
-    g.globalAlpha = .7 + .2 * near;
+    const a = i / count * Math.PI * 2 + beat * speed, w = 128 * size * (.9 + .2 * Math.sin(i * 2.7)), near = Math.sin(a);
+    g.globalAlpha = .5 + .17 * near;
     g.drawImage(cloudPuff(shade), x + Math.cos(a) * rx - w / 2, y + near * ry - w * .3, w, w * .65);
   }
   const light = Math.max(spark * .7, strike);

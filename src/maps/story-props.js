@@ -1,3 +1,4 @@
+import {drawContact} from './encounter-signs.js';
 import {gameFont} from '../engine/game-font.js';
 import {ellipse, pixel, polygon} from '../engine/pixels.js';
 
@@ -26,13 +27,13 @@ const wolfCell = 256, wolfSize = 124;
 export function drawWatchWolf(g, sheet, x, y, time, still) {
   if (!sheet) return;
   const breath = still ? 0 : Math.sin(time * 1.7);
-  ellipse(g, '#04172270', x, y, 44, 10);
+  ellipse(g, '#04172270', x, y-3, 38, 7);
   g.save();
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.translate(x, y);
   g.scale(1, 1 + breath * .012);
-  g.drawImage(sheet, wolfCell, 0, wolfCell, wolfCell, -wolfSize / 2, -wolfSize * .935, wolfSize, wolfSize);
+  g.drawImage(sheet, wolfCell, 0, wolfCell, wolfCell, -wolfSize / 2, -wolfSize * .89, wolfSize, wolfSize);
   g.restore();
   if (still) return;
   for (let i = 0; i < 6; i++) {
@@ -45,6 +46,7 @@ export function drawWatchWolf(g, sheet, x, y, time, still) {
 
 // Dấu thoi và nhãn trên điểm nhiệm vụ và nơi có cơ duyên. lift: nâng dấu lên trên đầu vật cao.
 export function drawStoryMark(g, mark, x, y, near) {
+  if (mark.omen) return drawContact(g,mark.omen,x,y,near,mark.lift);
   const light = mark.main ? '#f6d393' : '#addfd0';
   const top = y - (mark.lift ?? 0);
   ellipse(g, '#34454f83', x, y + 1, 9, 4);

@@ -58,7 +58,8 @@ export const maps = new Map([
     name:'Liên Vụ Đàm',
     highRes:true,
     load:()=>import('./lien-vu/map.js'),
-    assets:{storyProps,storyPatrol,storyRoots}
+    assets:{storyProps,storyPatrol,storyRoots,
+      passageLotus:new URL('../../assets/story/sen-lien-vu.webp',import.meta.url).href}
   }],
   ['vong-trieu',{
     name:'Trấn Vọng Triều',

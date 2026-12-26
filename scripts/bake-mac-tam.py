@@ -1,4 +1,4 @@
-"""Vẽ Mạc Tầm, đệ tử tuần tra mất tích: python3 scripts/bake-mac-tam.py [thư mục xem thử]
+"""Vẽ bản cũ của Mạc Tầm, đệ tử tuần tra mất tích: python3 scripts/bake-mac-tam.py [thư mục xem thử]
 Bảng 6 cột ô 256x288, chân ở (128,276), quay sang trái: 0-1 bị rễ trói, 2-3 đứng chống gậy, 4 khuỵu gối, 6-11 đi khập khiễng."""
 import math
 import sys
@@ -194,8 +194,8 @@ def main():
         back.alpha_composite(bust, (1290, 30))
         back.convert('RGB').save(Path(sys.argv[1]) / 'mac-tam.png')
         return
-    sheet.save(ROOT / 'assets/story/mac-tam.webp', lossless=True, method=6)
-    bust.save(ROOT / 'assets/ui/npc-dialogue/patrol.webp', lossless=True, method=6)
+    sheet.save(ROOT / 'mac-tam-legacy.webp', lossless=True, method=6)
+    bust.save(ROOT / 'patrol-legacy.webp', lossless=True, method=6)
 
 
 if __name__ == '__main__':

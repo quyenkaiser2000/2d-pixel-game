@@ -132,11 +132,13 @@ test('Hậu Thổ Thạch Quân: ai góp từ 10% máu đều có thưởng, mư
 });
 
 // Hậu Thổ Thạch Quân là boss ngoài đồng, không chia độ khó nên chỉ có một mức tỷ lệ.
-test('Mỗi loại Tinh có đúng một nguồn, tỷ lệ và số lượng tăng theo độ khó, được ghi trong mô tả',()=>{
+test('Mỗi loại Tinh có một nguồn chính, tỷ lệ và số lượng tăng theo độ khó, được ghi trong mô tả; cơ duyên chỉ thêm một ít',()=>{
+  const chance={thuy:['hac-giao-do-kiep'],hoa:['hoa-quy-ngan-nam']};
   const from={kim:'kiem-trung',moc:'van-moc',thuy:'ice-boss',hoa:'xich-diem',tho:'hau-tho-thach-quan'};
   for (const [element,source] of Object.entries(from)) {
     const id='alchemy:tinh-'+element;
-    assert.deepEqual(Object.entries(lootSources).filter(([,s])=>s.foundation?.gift.id===id).map(([key])=>key),[source]);
+    assert.deepEqual(Object.entries(lootSources).filter(([,s])=>foundationDrops(s).some(({gift})=>gift.id===id)).map(([key])=>key).sort(),[source,...chance[element]??[]].sort());
+    for (const place of chance[element]??[]) for (const {odds,counts} of foundationDrops(lootSources[place])) assert.ok(odds[0]<50 && counts[0]<=3,place);
     const {odds,counts}=lootSources[source].foundation;
     assert.deepEqual([odds,counts],element==='tho'?[[50],[3]]:[[50,65,80],[3,4,5]]);
     assert.ok(describeItem(id,{equipment:{inventory:[],materials:{},enhancements:{},equipped:{}},cultivation:{initiation:{}}}).sources.some(line=>line.includes((element==='tho'?'50%':'50/65/80%')+' · ×3'+(element==='tho'?'':'/4/5')+' khi đã Trúc Cơ')),id);

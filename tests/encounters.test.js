@@ -7,8 +7,10 @@ import {join} from 'node:path';
 import {openAccountStore} from '../scripts/account-store.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
-import {lootSources} from '../src/characters/loot-catalog.js';
+import {foundationDrops, lootSources} from '../src/characters/loot-catalog.js';
+import {canWalk as craterWalk} from '../src/maps/dung-nham/expedition-layout.js';
 import {canWalk as lakeWalk} from '../src/maps/lien-vu/layout.js';
+import {canWalk as desertWalk} from '../src/maps/sa-mac/layout.js';
 import {walkable as townWalk} from '../src/maps/vong-trieu/layout.js';
 import {moonSolidAt, moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 import {chapterOneKey, chapterOneView, mainPath, recordChapterOne} from '../src/quests/chapter-one.js';
@@ -62,6 +64,7 @@ test('Đồ quý của cơ duyên chỉ rơi theo tỷ lệ', () => {
     assert.equal(limit, 1, loot);
     for (const {id} of guaranteed) assert.ok(plain.has(id), `${loot} ${id}`);
     for (const {odds} of bonus) assert.ok(odds > 0 && odds <= 70, loot);
+    for (const {odds} of foundationDrops(lootSources[loot])) assert.ok(odds.length === 1 && odds[0] <= 50, loot);
   }
 });
 
@@ -95,6 +98,22 @@ test('Chỗ đứng để gặp đều đi tới được', () => {
   for (const id of ['ta-hanh', 'xa-quan']) assert.ok(townWalk(at(id)[0], at(id)[1] + 8, true), id);
   assert.ok(moonWalkableAt(...at('tran-linh')) && !moonSolidAt(...at('tran-linh')));
   assert.ok(lakeWalk(...at('hunt')) && lakeWalk(...at('escort')));
+  for (const [id, walk] of [['dong-phu', desertWalk], ['hoa-quy', craterWalk], ['hac-giao', lakeWalk]]) {
+    const [x, y] = at(id);
+    assert.ok(walk(x, y) && walk(x - 14, y) && walk(x + 14, y), id);
+  }
+  // Miệng động phủ không giẫm lên được.
+  const [x, y] = at('dong-phu');
+  assert.equal(desertWalk(x, y - 40), false);
+});
+
+test('Ba cơ duyên Trúc Cơ: Tinh, Lôi Tủy và Tàn Quyển chỉ hiện và chỉ rơi cho người đã Trúc Cơ', () => {
+  const rare = {'dong-phu':['Tàn Quyển Táng Kiếm'], 'hoa-quy':['Bính Hỏa Tinh'], 'hac-giao':['Quý Thủy Tinh', 'Lôi Tủy']};
+  for (const [id, names] of Object.entries(rare)) {
+    const {loot} = storyScenes[id], shown = tier => encounterTalk(everywhere(roamer(tier)), id, () => {}).reward;
+    assert.deepEqual(foundationDrops(lootSources[loot]).map(({gift}) => gift.name), names);
+    for (const name of names) assert.ok(shown('truc-co-1').includes(name) && !shown('luyen-khi-9').includes(name), `${id} ${name}`);
+  }
 });
 
 test('Cảm ngộ: cộng Tâm Đắc cho bí kíp chưa ngộ, có trần, không ra bí kíp quá xa tu vi', () => {

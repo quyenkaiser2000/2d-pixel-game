@@ -3,8 +3,15 @@ import {mountZoomTarget} from '../mount-camera.js';
 import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
-import {canWalk,court,desertZone,gate,inOasis,mapHeight,mapWidth,markers,monument,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
+import {canWalk,caveStairs,court,desertZone,gate,inOasis,mapHeight,mapWidth,markers,monument,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
 import {createGround,terrainNoise} from './terrain.js';
+import {canRoam} from '../../quests/encounters.js';
+import {encounterTalk,openToday} from '../../story/scenes.js';
+import {drawStoryMark} from '../story-props.js';
+import {drawBrokenSword,drawSunkenStairs} from './story-art.js';
+
+// Cơ duyên cạnh Cổng cổ: hôm nào được rút thì bậc đá xuống động phủ lộ ra khỏi cát.
+const cave={id:'dong-phu',...caveStairs,label:'Xem bậc đá dưới cát'};
 
 function drawSprite(ctx,item,placement=item) {
   const {x,y,w,h,flip}=placement;
@@ -116,7 +123,10 @@ function drawStele(ctx,x,y) {
   pixel(ctx,x-12,y-4,24,1,'#deba8a');
 }
 
-function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}) {
+const caveOpen=player=>canRoam(player) && openToday(player,cave.id);
+
+function activities(hero,hud) {
+  const {journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}=hud;
   const journeys=hero.player.journeys ??= {};
   const progress=journeys['sa-mac'] ??= {};
   const explored=progress.explored=new Set(progress.explored);
@@ -131,6 +141,7 @@ function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactBut
       nearby=marker;
       closest=distance;
     }
+    if(!nearby && caveOpen(hero.player) && Math.hypot(hero.x-cave.x,hero.y-cave.y)<40) nearby=cave;
     const zone=desertZone(hero.x,hero.y);
     const objective=explored.size===3?'Đã khảo sát Xích Phong':'Khảo sát Thanh Tuyền, cổng cổ và đài đá · '+explored.size+'/3';
     if(journeyZone.textContent!==zone) journeyZone.textContent=zone;
@@ -144,6 +155,7 @@ function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactBut
     update,
     interact() {
       if(!nearby) return;
+      if(nearby===cave) return hud.openQuestDialogue?.(encounterTalk(hero.player,cave.id,()=>hud.enterStory?.(cave.id)));
       if(nearby.id!=='trail') explored.add(nearby.id);
       speech=nearby.text;
       speechTime=6.4;
@@ -165,7 +177,7 @@ export function createMap(ctx,atlases) {
   const masks=spriteMasks(assets);
   for(const item of landscape) drawShadow(background,item,masks[item.kind].mask);
   const trainingPosts=createTrainingTargets(trainingSites,'desert');
-  const objects=[...landscape,bank,...markers.map(item=>({...item,kind:'marker',
+  const objects=[...landscape,bank,{kind:'brokenSword',x:cave.x+76,y:cave.y-22,w:40,h:54},...markers.map(item=>({...item,kind:'marker',
     ...(item.id==='ruin'?{type:'shrine',name:monument.name}:{})
   })),
     ...trainingPosts.map(item=>Object.assign(item,{kind:'target'}))].sort((a,b)=>a.y-b.y);
@@ -179,6 +191,7 @@ export function createMap(ctx,atlases) {
       if(item.id==='trail') drawSign(ctx,item.x,item.y);
       else drawStele(ctx,item.x,item.y);
     } else if(item.kind==='target') drawTarget(ctx,item,reduced);
+    else if(item.kind==='brokenSword') drawBrokenSword(ctx,atlases.caveRelics,item);
     else drawSprite(ctx,item,item.kind==='oasisBank'?oasis:item);
   }
 
@@ -231,6 +244,8 @@ export function createMap(ctx,atlases) {
         ctx.globalAlpha=1;
       }
       effects.drawWaterRipples();
+      const open=caveOpen(hero.player);
+      drawSunkenStairs(ctx,cave,time,reduced,open);
       actor.drawDashGhosts();
 
       const heroIndex=heroLayer(objects,hero,masks);
@@ -258,6 +273,7 @@ export function createMap(ctx,atlases) {
         pixel(ctx,x-9,y+3,gust.size*.61,1,'#f5d39a');
       }
       ctx.globalAlpha=1;
+      if(open) drawStoryMark(ctx,cave,cave.x,cave.y,true);
       effects.drawCombatMotes();
       effects.drawPowder();
       drawTrainingDamage(ctx,trainingPosts,reduced);

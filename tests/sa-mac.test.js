@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {canWalk,court,gate,mapHeight,mapWidth,markers,monument,northEdgeAt,northExtension,oasis,rippleOrigin,roads,rockArches,spawn,trainingSites} from '../src/maps/sa-mac/layout.js';
+import {canWalk,caveStairs,court,gate,mapHeight,mapWidth,markers,monument,northEdgeAt,northExtension,oasis,rippleOrigin,roads,rockArches,spawn,trainingSites} from '../src/maps/sa-mac/layout.js';
+import {traceWalk} from '../src/engine/walk-collision.js';
 
 test('The new mountains extend the established Xích Phong map northward',()=>{
   // Xích Phong's original playable area stays intact when other maps expand.
@@ -46,6 +47,14 @@ test('The old gate blocks movement along the entire front edge of both masonry w
   }
   assert.ok(canWalk(gate.x-75,gate.y+6));
   assert.ok(canWalk(gate.x+75,gate.y+6));
+});
+
+test('Miệng động phủ dưới cát chặn chân nhưng chừa lối đi sát tường cổng và chỗ đứng phía nam',()=>{
+  const {x,y}=caveStairs;
+  assert.ok(!canWalk(x,y-40) && canWalk(x,y-40,true),'chỉ người bay mới qua được miệng động');
+  for(const wing of [720,932]) assert.ok(traceWalk(canWalk,wing,1004,0,-60).y>=995,`cánh cổng ở ${wing}`);
+  assert.ok(!traceWalk(canWalk,x-90,gate.y+9,180,0).blocked);
+  assert.ok(!traceWalk(canWalk,x-90,y,150,0).blocked);
 });
 
 test('The north bank separates the open trail, the embankment and the water',()=>{

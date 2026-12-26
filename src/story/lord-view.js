@@ -8,12 +8,15 @@ import {serpentMoves, sluiceMouth} from './serpent-stage.js';
 import {drawThreats} from './threats.js';
 import {area as waterArea, courtSheet, drawPost, drawRipples, drawSluice, posts, spray} from './water-court.js';
 
-const shapeSkill = {slam:'slam', mark:'bite', jet:'spit', rush:'rush', ring:'ring'};
-const sinkSeconds = .8;
+const shapeSkill = {slam:'slam', mark:'bite', jet:'spit', rush:'rush', ring:'ring', row:'row'};
+const sinkSeconds = .8, holdSeconds = .3;
 
 /* Phần chung của trận đại yêu: dấu báo, thanh thế, lời báo.
-   court: nền sân. props: vật đứng trên sân. burst: nét vẽ khi đòn trúng đất. ending: khung hình lúc bại. */
-function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, water, weather, dry}) {
+   court: nền sân. props: vật đứng trên sân. burst: nét vẽ khi đòn trúng đất. ending: khung hình lúc bại.
+   ground: vẽ thêm trên nền trước dấu báo, trả về true thì đòn đó tự vẽ dấu của mình. fall: vật đang rơi tới lúc đòn còn vận.
+   rest: khung hình trước khi vào trận. hint: lời báo khi đại yêu chưa ra đòn. badge: chữ trên thanh thế.
+   lead: đưa khung hình lên cao thêm, là số hoặc hàm (state, hero, chiều cao khung, still), tall: chỗ hiện số sát thương, size: vòng mục tiêu dưới chân. */
+export function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, water, weather, dry, ground, fall, rest, hint, badge, lead = 62, tall = 118, size = 56}) {
   let banner = '', until = 0, hiddenAt, wasHidden = false, shownAt = -9;
   const fallen = [];
   function tide(state) {
@@ -29,12 +32,12 @@ function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, w
   const lanes = attacks => attacks.map(attack => ({...attack, skill:shapeSkill[attack.shape]}));
   return {
     // Đại yêu cao quá đầu người: đưa khung hình lên phía trên nhân vật để không bị thanh máu che mất.
-    bounds, lead:62,
+    bounds, lead,
     drawGround(state, time, still, finished) {
       court(state, time, still);
-      if (!finished) drawThreats(g, lanes(state.attacks), still);
+      if (!finished) drawThreats(g, lanes(ground ? state.attacks.filter(a => !ground(a, state, time, still)) : state.attacks), still);
     },
-    items(state, time, still, {ending}) {
+    items(state, time, still, {ending, intro}) {
       const list = props(state, time, still), sunk = tide(state);
       while (fallen.length && state.elapsed - fallen[0].at > .7) fallen.shift();
       for (const body of fallen) list.push({y:body.y, draw:() => drawLord(g, art, {...body, kind:body.kind, facing:1}, time, still, {frame:0, alpha:1 - (state.elapsed - body.at) / .7, sink:Math.min(.95, (state.elapsed - body.at) * 1.3)})});
@@ -45,7 +48,8 @@ function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, w
           if (enemy.boss) {
             if (sunk >= 1) return;
             if (sunk > 0) spray(g, enemy.x, enemy.y, time, still, 18, 70);
-            drawLord(g, art, enemy, time, still, {sink:sunk});
+            const struck = state.attacks.find(a => a.owner === enemy.id && a.resolved && a.age - a.windup - (a.travel ?? 0) < holdSeconds)?.skill;
+            drawLord(g, art, {...enemy, struck}, time, still, {sink:sunk, frame:rest?.(intro, state)});
           } else {
             drawLord(g, art, enemy, time, still);
             if (water) spray(g, enemy.x, enemy.y, time, still, 4, 16);
@@ -59,6 +63,7 @@ function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, w
       for (const a of state.attacks) {
         const after = a.age - a.windup - (a.travel ?? 0);
         if (after >= 0 && after < .34) burst(a, after / .34, still);
+        else if (after < 0 && a.age > 0) fall?.(a, a.age / a.windup, still, state.elapsed);
       }
       for (const enemy of state.enemies) {
         if (!(enemy.hp > 0) || enemy.hidden) continue;
@@ -68,7 +73,8 @@ function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, w
           g.fillRect(enemy.x - wide / 2 - 1, top - 1, wide + 2, 5);
           g.fillStyle = '#ffd174';
           g.fillRect(enemy.x - wide / 2, top, wide * enemy.poise / enemy.guard, 3);
-          if (enemy.stun > 0) label('Phá thế', enemy.x, top - 5, '#ffde85', 9);
+          const [text, color] = enemy.stun > 0 ? ['Phá thế', '#ffde85'] : badge ?? [];
+          if (text) label(text, enemy.x, top - 5, color, 9);
         } else {
           g.fillRect(enemy.x - wide / 2 - 1, top - 1, wide + 2, 4);
           g.fillStyle = '#ff8b66';
@@ -85,10 +91,10 @@ function createLordView(g, {art}, {bounds, court, props, moves, burst, defeat, w
       if (state.elapsed < until) return banner;
       const boss = state.enemies.find(enemy => enemy.boss);
       if (boss.hidden) return `Còn ${state.enemies.filter(enemy => !enemy.boss && enemy.hp > 0).length} rắn con đang nuôi máu`;
-      return moves[boss.skill]?.tip ?? '';
+      return moves[boss.skill]?.tip ?? hint?.(state) ?? '';
     },
-    prompt() {}, numberLift:event => event.brood ? 48 : event.enemyId?.startsWith('con-') ? 48 : 118,
-    markRadius:enemy => enemy.boss ? 56 : 20, dry
+    prompt() {}, numberLift:event => event.brood ? 48 : event.enemyId?.startsWith('con-') ? 48 : tall,
+    markRadius:enemy => enemy.boss ? size : 20, dry
   };
 }
 

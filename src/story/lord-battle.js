@@ -6,11 +6,15 @@ import {drainGuard, guardFor} from '../skills/boss-poise.js';
    moves: shape là hình vùng trúng.
      slam: quanh thân. mark: rơi xuống chỗ người chơi, count vòng. jet: count đường thẳng xòe ra. rush: lao tới.
      ring: vành khăn quanh thân, đứng sát hoặc ra hẳn ngoài thì không trúng.
-   Đòn có low: true thì nhảy lên là tránh được.
-   phases: xếp từ đầu trận, from là phần máu lúc pha đó bắt đầu. brood: lặn xuống, thả bầy con nuôi máu, hạ hết thì mới trồi lên. */
+     row: các luồng song song chạy suốt sân, chia count lượt so le. Lượt đầu phủ chỗ người chơi đang đứng, né sang luồng bên cạnh rồi né về. across: luồng chạy ngang.
+   Đòn có low: true thì nhảy lên là tránh được. linger: vùng trúng còn cháy thêm bấy nhiêu giây, đứng trong đó thì mỗi nửa giây chịu burn.
+   lord: shell là phần sát thương lọt qua mai khi chưa bị phá thế, mai không làm chậm việc phá thế. daze, broken: số giây choáng và lời báo khi bị phá thế.
+   phases: xếp từ đầu trận, from là phần máu lúc pha đó bắt đầu. brood: lặn xuống, thả bầy con nuôi máu, hạ hết thì mới trồi lên.
+     sky: sét trời tự giáng xuống chỗ người chơi mỗi every giây, đại yêu đứng trong vòng cũng trúng: mất smite phần máu tối đa và lung lay thế. */
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const broodMove = {shape:'mark', windup:.72, radius:34, power:.42, reach:62, rest:1.7};
-export const surfaceStun = 3.2, changeSeconds = 1.5;
+export const surfaceStun = 3.2, changeSeconds = 1.5, burnTick = .5;
+const skyShake = .2;
 
 export function lordThreatHits(a, point) {
   if (a.shape === 'ring') {
@@ -23,12 +27,13 @@ export function lordThreatHits(a, point) {
   return Math.hypot(point.x - a.x - dx * t, point.y - a.y - dy * t) <= a.radius;
 }
 
-export function createLordBattle({onDamage, lord, moves, phases, bounds, says = {}, broodling}) {
+export function createLordBattle({onDamage, lord, moves, phases, bounds, field = bounds, says = {}, broodling}) {
   const boss = {id:lord.id, name:lord.name, kind:lord.id, x:lord.x, y:lord.y, hp:lord.hp, maxHp:lord.hp, boss:true, defense:lord.defense, radius:lord.radius,
     phase:1, facing:1, hidden:false, shield:false, moving:false, lift:0, hurt:0, windup:0, skill:'', bound:0, stun:0, changing:0, ...guardFor(lord.hp)};
   const enemies = [boss], attacks = [], events = [], minds = new Map(), told = new Set();
   const status = {stun:0, root:0, armorBreak:0};
-  let serial = 0, elapsed = 0, won = false, cast, wait = 1, turn = 0, diving = false;
+  const heaven = {id:'thien-loi', x:lord.x, y:lord.y};
+  let serial = 0, elapsed = 0, won = false, cast, wait = 1, turn = 0, diving = false, calm = (phases[0].sky?.every ?? 0) * .6;
   const phase = () => phases[boss.phase - 1];
   const place = (x, y) => ({x:clamp(x, bounds.left, bounds.right), y:clamp(y, bounds.top, bounds.bottom)});
   const brood = () => enemies.filter(enemy => !enemy.boss && enemy.hp > 0);
@@ -55,7 +60,8 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
     wait = .6;
     boss.stun = 0;
     boss.poise = boss.guard;
-    const {text, brood:count} = phase();
+    const {text, brood:count, sky} = phase();
+    calm = sky ? changeSeconds + sky.every * .5 : 0;
     notify('phase', boss, 'change', text);
     call('phase-' + next);
     if (!count) { boss.changing = changeSeconds; return; }
@@ -83,6 +89,12 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
       critical = true;
       amount *= 1.5;
     }
+    // Mai cứng cản bớt sát thương, nhưng sức đánh vẫn dồn vào việc phá thế.
+    const push = amount;
+    if (enemy.boss && lord.shell && !enemy.stun) {
+      amount *= lord.shell;
+      call('shell');
+    }
     // Một cú mạnh không bỏ qua được pha kế tiếp.
     const next = enemy.boss && phases[boss.phase], floor = next ? Math.floor(boss.maxHp * next.from) : 0;
     const dealt = Math.min(Math.round(amount), enemy.hp - floor);
@@ -99,10 +111,10 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
         status.stun = status.root = 0;
       } else if (diving && !brood().length) surface();
     } else if (floor && enemy.hp <= floor) enter(boss.phase + 1);
-    else if (enemy.boss && drainGuard(enemy, dealt)) {
+    else if (enemy.boss && drainGuard(enemy, lord.shell ? push : dealt)) {
       cancel(enemy);
-      enemy.stun = 2.2;
-      notify('phase', enemy, '', 'Phá thế');
+      enemy.stun = lord.daze ?? 2.2;
+      notify('phase', enemy, '', lord.broken ?? 'Phá thế');
     }
     return dealt;
   }
@@ -119,11 +131,19 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
     enemy.stun = Math.max(enemy.stun, seconds);
   }
 
-  // Một đòn có thể gồm nhiều vùng. Vùng đầu giữ nhịp của người ra đòn.
-  function strike(owner, skill, move, hero) {
+  // Các luồng song song phủ kín sân. Luồng sát nhau thuộc hai lượt khác nhau nên lúc nào cũng có chỗ né.
+  function rows({radius, across, count = 1, stagger = 0}, hero) {
+    const [from, to] = across ? [field.top, field.bottom] : [field.left, field.right], wide = radius * 2, lanes = Math.ceil((to - from) / wide);
+    const start = (from + to - lanes * wide) / 2, own = Math.floor(((across ? hero.y : hero.x) - start) / wide);
+    return Array.from({length:lanes}, (_, i) => {
+      const at = start + (i + .5) * wide, delay = Math.abs(i - own) % count * stagger;
+      return across ? {x:field.left, y:at, tx:field.right, ty:at, delay} : {x:at, y:field.top, tx:at, ty:field.bottom, delay};
+    }).sort((a, b) => a.delay - b.delay);
+  }
+  function zones(owner, move, hero) {
+    if (move.shape === 'row') return rows(move, hero);
     const aim = Math.atan2(hero.y - owner.y, hero.x - owner.x), {count = 1, spread = 0, stagger = 0} = move;
-    let lead;
-    for (let i = 0; i < count; i++) {
+    return Array.from({length:count}, (_, i) => {
       const angle = aim + (i - (count - 1) / 2) * spread;
       let end = {x:owner.x, y:owner.y};
       if (move.shape === 'jet') end = {x:owner.x + Math.cos(angle) * move.reach, y:owner.y + Math.sin(angle) * move.reach};
@@ -134,9 +154,17 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
         const around = i ? i * 2.4 + aim : 0, off = i ? move.scatter : 0;
         end = place(hero.x + Math.cos(around) * off, hero.y + Math.sin(around) * off * .8);
       }
-      const a = {id:++serial, owner:owner.id, skill, shape:move.shape, x:owner.x, y:owner.y, tx:end.x, ty:end.y, radius:move.radius, inner:move.inner, power:move.power, low:move.low,
-        windup:move.windup, age:-i * stagger, resolved:false, tone:move.tone,
-        ...(move.speed && {travel:Math.max(.18, Math.hypot(end.x - owner.x, end.y - owner.y) / move.speed)})};
+      return {x:owner.x, y:owner.y, tx:end.x, ty:end.y, delay:i * stagger};
+    });
+  }
+  // Một đòn có thể gồm nhiều vùng. Vùng cuối giữ nhịp của người ra đòn.
+  function strike(owner, skill, move, hero) {
+    let lead;
+    for (const {delay, ...zone} of zones(owner, move, hero)) {
+      const a = {id:++serial, owner:owner.id, skill, shape:move.shape, ...zone, radius:move.radius, inner:move.inner, power:move.power, low:move.low,
+        windup:move.windup, age:-delay, resolved:false, tone:move.tone, smite:move.smite,
+        ...(move.linger && {linger:move.linger, burn:move.burn, tick:burnTick}),
+        ...(move.speed && {travel:Math.max(.18, Math.hypot(zone.tx - owner.x, zone.ty - owner.y) / move.speed)})};
       attacks.push(a);
       lead = a;
     }
@@ -189,6 +217,21 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
     if (wait < -2.4) turn++, wait = 0;
     walk(boss, hero, lord.speed, Math.min(reach * .8, 170), dt);
   }
+  // Sét trời không nằm trong nhịp ra đòn của đại yêu, nó choáng thì sét vẫn giáng.
+  function storm(hero, dt) {
+    const {sky} = phase();
+    if (!sky || diving || boss.changing > 0) return;
+    calm -= dt;
+    if (calm > 0) return;
+    calm = sky.every;
+    strike(heaven, 'bolt', {shape:'mark', ...sky}, hero);
+  }
+  function smitten(a) {
+    if (boss.hidden || boss.changing > 0 || !boss.hp || gap(boss, {x:a.tx, y:a.ty}) > a.radius + boss.radius) return;
+    if (!boss.stun) boss.poise = Math.max(1, boss.poise - boss.guard * skyShake);
+    call('smitten');
+    hit(boss.id, boss.maxHp * a.smite, true);
+  }
   function swarm(enemy, hero, dt) {
     if (rest(enemy, dt)) return;
     const mind = minds.get(enemy);
@@ -212,17 +255,26 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
 
   function advance(a, hero, dt) {
     if (a.cancelled) return;
-    const owner = enemies.find(enemy => enemy.id === a.owner);
+    const owner = enemies.find(enemy => enemy.id === a.owner) ?? heaven;
     a.age += dt;
     const lead = a === (owner === boss ? cast : minds.get(owner)?.cast);
     if (lead) owner.windup = clamp(a.age / a.windup, 0, 1);
     const after = a.age - a.windup;
-    if (after < 0 || a.resolved) return;
+    if (after < 0) return;
+    const wound = power => {
+      const raw = Math.round(lord.attack * power), taken = onDamage?.(raw, a) ?? raw;
+      if (taken > 0) notify('hurt', owner, a.skill, '', hero, {amount:taken});
+    };
+    if (a.resolved) {
+      if (!a.linger || after < a.tick || after > a.linger) return;
+      a.tick += burnTick;
+      if (!hero.dashing && !(hero.jumpHeight >= 11) && lordThreatHits(a, hero)) wound(a.burn);
+      return;
+    }
     const land = zone => {
       if (a.struck || hero.dashing || a.low && hero.jumpHeight >= 11 || !lordThreatHits(zone, hero)) return;
       a.struck = true;
-      const raw = Math.round(lord.attack * a.power), taken = onDamage?.(raw, a) ?? raw;
-      if (taken > 0) notify('hurt', owner, a.skill, '', hero, {amount:taken});
+      wound(a.power);
     };
     if (a.travel) {
       const part = Math.min(1, after / a.travel), {x, y} = owner;
@@ -233,6 +285,7 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
     } else land(a);
     a.resolved = true;
     notify('impact', owner, a.skill, '', {x:a.tx, y:a.ty});
+    if (a.smite) smitten(a);
     if (!lead) return;
     if (owner === boss) cast = undefined;
     else minds.get(owner).cast = undefined;
@@ -250,11 +303,12 @@ export function createLordBattle({onDamage, lord, moves, phases, bounds, says = 
       while (events.length && elapsed - events[0].at > .36) events.shift();
       call('start');
       decide(hero, step);
+      storm(hero, step);
       for (const enemy of brood()) swarm(enemy, hero, step);
-      for (let i = attacks.length - 1; i >= 0; i--) {
+      for (let i = attacks.length - 1; i >= 0 && !won; i--) {
         const a = attacks[i];
         advance(a, hero, step);
-        if (a.cancelled || a.age > a.windup + (a.travel ?? 0) + .34) attacks.splice(i, 1);
+        if (a.cancelled || a.age > a.windup + (a.travel ?? 0) + Math.max(.34, a.linger ?? 0)) attacks.splice(i, 1);
       }
       for (let i = enemies.length - 1; i > 0; i--) if (!enemies[i].hp) minds.delete(enemies.splice(i, 1)[0]);
     }

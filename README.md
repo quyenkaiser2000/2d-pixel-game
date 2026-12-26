@@ -29,7 +29,7 @@ Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng
 
 ### Hồi II và III · Cơ duyên
 
-Mỗi ngày game rút ngẫu nhiên **3 nơi có cơ duyên** cho từng người, đổi lúc 0 giờ (giờ Việt Nam). Luôn có ít nhất một nơi vừa sức. Từ Luyện Khí tầng 1 đã vào được, bảng gặp gỡ ghi khí tức của đối thủ để tự lượng sức.
+Mỗi ngày game rút ngẫu nhiên **3 nơi có cơ duyên** cho từng người, đổi lúc 0 giờ (giờ Việt Nam). Luôn có ít nhất một nơi vừa sức. Từ Luyện Khí tầng 1 đã vào được, bảng gặp gỡ ghi khí tức của đối thủ để tự lượng sức. Ba nơi cuối bảng dành cho Trúc Cơ, người Luyện Khí không bị rút trúng.
 
 - **Điềm báo** hiện một dòng khi vào game, ví dụ “Hôm nay Rừng Tuyết có yêu khí”. Xem lại ở **Thiên Nghi** trên Nguyệt Đài.
 - Nơi không được rút thì yên ắng, không vào trận được.
@@ -46,6 +46,9 @@ Mỗi ngày game rút ngẫu nhiên **3 nơi có cơ duyên** cho từng ngườ
 | Lầu Canh Tây, Vọng Triều | Luận kiếm với Tạ Hành | Ngang người chơi ở mọi tầng | Lam Triều Sa, cảm ngộ võ kỹ |
 | Cửa van dưới lòng sông Vọng Triều, chỉ được rút sau khi đã xả nước | Triều Tịch Xà Quân | Luyện Khí 8 | Yêu Đan, Trư Vương Đởm, Triều Ngọc, Hải Linh Châu |
 | Nguyệt Đài, 18 giờ–6 giờ sáng (giờ Việt Nam) | Hàn Nguyệt Trấn Linh | Luyện Khí 9 tới Viên Mãn | Hàn tinh, Tuyết Liên Tử, Tơ Nguyệt Ảnh, Nguyệt Hoa Linh Lộ, cảm ngộ võ kỹ |
+| Cổng cổ, Xích Phong Sa Mạc | Thủ Môn Kiếm Ý, giữ cửa động phủ của một kiếm tu đã tọa hóa | Trúc Cơ 1–3 | Tàn Quyển Táng Kiếm, Sa Thiết, Linh Thiết, cảm ngộ võ kỹ |
+| Miệng núi lửa, Dung Nham | Hỏa Quy Ngàn Năm | Trúc Cơ 4–6, được rút từ tầng 2 | Bính Hỏa Tinh, Yêu Đan, Hỏa Tinh, Dung Hỏa Tâm |
+| Lạch Nước Sâu, Liên Vụ Đàm | Hắc Giao độ kiếp, sét đánh xuống cả hai bên | Trúc Cơ 7 tới Giả Đan, được rút từ tầng 5 | Quý Thủy Tinh, Lôi Tủy, Mảnh Linh Căn, Triều Ngọc, Hải Linh Châu |
 
 - Đồ trong bảng đều rơi theo tỷ lệ. Chỉ Linh Thạch và vài nguyên liệu thường là chắc chắn. Mỗi nơi có 1 lượt đồ mỗi ngày.
 - **Cảm ngộ võ kỹ** cộng 1 Tâm Đắc cho một bí kíp chưa ngộ, giúp lần tham ngộ sau dễ hơn. Cách này cộng tối đa 3 Tâm Đắc cho mỗi bí kíp.
@@ -174,6 +177,10 @@ Mỗi bậc cộng 10% phần chỉ số riêng và 2,5% thiên phú của chín
 | Xích Diễm | Bính Hỏa Tinh | 3 / 4 / 5 | 50 / 65 / 80% | |
 | Sa Mạc · Hậu Thổ Thạch Quân, 2 lần mỗi ngày | Mậu Thổ Tinh | 3 | 50% | Thổ Cương, 35% |
 | Thiên Lôi Cổ Điện · Cửu Thiên Lôi Long | Lôi Tủy, Lôi Văn Thiết | 4 / 6 / 9 | 50 / 65 / 80% | Lôi Trận, 30 / 45 / 60% |
+| Cơ duyên · Động phủ dưới cát | | | | Táng Kiếm, 30% |
+| Cơ duyên · Hỏa Quy Ngàn Năm | Bính Hỏa Tinh | 2 | 45% | |
+| Cơ duyên · Hắc Giao độ kiếp | Quý Thủy Tinh | 2 | 45% | |
+| | Lôi Tủy | 3 | 45% | |
 
 Quy tắc chung cho boss và bí cảnh: vật phẩm từ Huyền cấp trở lên (viền xanh dương, tím, vàng) không bao giờ rơi chắc chắn. Một lượt thắng luôn có Linh Thạch hoặc nguyên liệu thường, còn đồ hiếm tùy vận. Bảng Bí Cảnh ghi tỷ lệ từng món theo độ khó đang chọn. Phần thưởng do thành tích như Top 10 Trấn Uyên, Ấn Kiếm Đấu, Nhật Vụ, điểm danh và mốc tháp vẫn trao đủ.
 

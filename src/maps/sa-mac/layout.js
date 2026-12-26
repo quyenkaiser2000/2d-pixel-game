@@ -46,6 +46,8 @@ export const court={x:849,top:493,width:660,bottom:744};
 export const monument={x:court.x,y:464,name:'Thạch Phật Xích Phong'};
 export const trainingSites=[[640,638],[727,681],[1049,655]];
 export const northRangeDepth=527;
+// Chỗ đứng trước miệng động phủ bị cát vùi, cạnh Cổng cổ. Miệng động nằm ngay phía bắc, không giẫm lên được, nhưng vẫn chừa lối đi sát chân tường cổng.
+export const caveStairs=Object.freeze({x:964,y:1082});
 
 const northFoot=[
   [0,489],[63,500],[133,482],[190,508],[257,513],[309,485],[365,474],
@@ -174,6 +176,7 @@ export function desertZone(x,y) {
 export function canWalk(x,y,flight=false) {
   if(x<23 || x>mapWidth-23 || y>mapHeight-21 || (flight!==true && byOasis(x,y,oasisBank)) ||
     (y<=northRangeDepth && y<=northEdgeAt(x))) return false;
+  if(flight!==true && Math.abs(x-caveStairs.x)<56 && y>caveStairs.y-76 && y<caveStairs.y-12) return false;
   if(gateCollision.some(({left,right,top,bottom})=>x>=left && x<=right && y>=top && y<=bottom)) return false;
   return !naturalScenery.some(item=>Math.abs(x-item.x)<item.w/2 && y>item.y-item.h && y<item.y &&
     item.bases.some(base=>inPolygon(x,y,base)));

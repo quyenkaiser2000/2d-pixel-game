@@ -10,9 +10,11 @@ import {
   caldera,canWalk,combatSites,isMagma,lavaMapId,magmaBubbles,magmaChannels,mapHeight,mapWidth,spawn,zoneAt
 } from './expedition-layout.js';
 import {createLava} from './lava.js';
+import {createCraterStory,drawSleepingTurtle} from './story.js';
 import {createReadableTerrain} from './terrain.js';
 import {createTerrainDetail} from './terrain-detail.js';
 import {createWaterfall} from './waterfall.js';
+import {drawStoryMark} from '../story-props.js';
 
 // The new lava reaches only into this strip below the archived caldera.
 const extension=[
@@ -24,7 +26,7 @@ const extension=[
   [810,825],[787,803],[782,776]
 ];
 
-export function createMap(ctx,{calderaOriginal}) {
+export function createMap(ctx,{calderaOriginal,sleepingTurtle}) {
   const atmosphere=createAtmosphere();
   const basin={x:caldera.x+100,y:caldera.y+60,width:915,height:775};
   const lava=createLava({
@@ -61,7 +63,7 @@ export function createMap(ctx,{calderaOriginal}) {
   }
   stencil.putImageData(coverage,0,0);
   layer.imageSmoothingEnabled=false;
-  let liquidFrame;
+  let liquidFrame,story;
 
   function drawGround(g,bounds,time,hero,reduced) {
     const right=bounds.x+bounds.width, bottom=bounds.y+bounds.height;
@@ -131,6 +133,7 @@ export function createMap(ctx,{calderaOriginal}) {
       ctx.fillStyle='#260d17';
       ctx.fillRect(left-2,top-2,w+4,h+4);
       drawGround(ctx,bounds,reduced?0:time,hero,reduced);
+      if (story?.asleep()) drawSleepingTurtle(ctx,sleepingTurtle,time,reduced);
       siteScenery.drawGround(ctx,bounds,reduced?0:time,reduced);
       siteScenery.drawProps(ctx,bounds,-Infinity,hero.y);
       actor.drawDashGhosts();
@@ -144,6 +147,7 @@ export function createMap(ctx,{calderaOriginal}) {
         atmosphere.drawEmbers(ctx,time);
         ctx.restore();
       }
+      for (const mark of story?.markers()??[]) drawStoryMark(ctx,mark,mark.x,mark.y,true);
       effects.drawCombatMotes();
       effects.drawPowder();
       ctx.restore();
@@ -157,6 +161,9 @@ export function createMap(ctx,{calderaOriginal}) {
     id:lavaMapId,title:'Dung Nham',mapWidth,mapHeight,spawn,canWalk,zoneAt,
     objects,trainingPosts:[],createOverview,createRenderer,
     leavesFootprint:()=>false,emitsDashDust:()=>false,
+    createActivities({hero},hud) {
+      return story=createCraterStory(hero,hud);
+    },
     environment:{
       palette:{
         cloudLight:['#92716a','#b69280'],cloudShadow:'#4b3539',cloudMid:'#705359',

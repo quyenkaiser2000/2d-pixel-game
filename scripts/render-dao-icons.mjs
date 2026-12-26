@@ -246,6 +246,36 @@ write('moon-seal',()=>{
   for (const [x,y] of [[15,9],[27,23],[24,25],[17,7]]) { dot(x,y,0xffffff); dot(x+1,y-1,p[3]); dot(x+1,y,p[4]); }
 },'ky-vat');
 
+write('sword-relief',()=>{
+  // Kiếm Phổ Khắc Đá: phiến đá mẻ góc, giữa khắc dáng người múa kiếm.
+  const p=palette('2a2226 54454a 7d6a68 a8918a dcc8b8');
+  poly((x,y)=>(x*7+y*5)%23<2?p[1]:x+y<30?p[3]:p[2],7,6,24,4,27,9,30,10,29,29,24,32,9,31,6,27);
+  line(p[4],8,7,24,5); line(p[4],8,8,7,26); line(p[1],10,30,24,31); line(p[1],29,12,28,28);
+  const carve=(c,d)=>{ line(c,16,15+d,16,21+d,12,27+d); line(c,16,21+d,21,26+d); line(c,16,16+d,21,14+d,27,8+d); line(c,16,16+d,12,19+d,10,17+d); poly(c,14,10+d,18,10+d,18,14+d,14,14+d); };
+  carve(p[0],1); carve(gold,0);
+  line(0xfff0b8,21,14,27,8);
+},'ky-vat');
+write('shell',()=>{
+  // Mảnh Mai Ngàn Năm: vảy mai lục giác, khe nứt còn đỏ lửa.
+  const p=palette('241a20 40303a 63505a 8d7680 c3adb0'), hot=palette('7a1c0c c43a10 f5821f ffc24a fff0b0');
+  poly((x,y)=>(x*5+y*7)%29<2?p[1]:y<13?p[3]:p[2],10,5,25,4,32,14,28,27,19,32,11,28,5,16);
+  poly(p[1],11,28,19,32,28,27,27,24,19,28,12,25);
+  poly(p[3],13,10,23,9,27,15,24,22,15,23,10,16); poly(p[2],15,13,22,12,24,16,22,20,16,20,13,16);
+  line(p[4],10,6,25,5); line(p[4],13,10,23,9);
+  for (const [c,d] of [[hot[1],1],[hot[3],0]]) { line(c,17,6+d,19,11+d,16,16+d,20,20+d,18,27+d); line(c,16,16+d,9,18+d); line(c,20,20+d,27,18+d); }
+  for (const [x,y] of [[19,11],[16,16],[20,20]]) { dot(x,y,hot[4]); dot(x+1,y,hot[3]); }
+},'ky-vat');
+write('dragon-scale',()=>{
+  // Vảy Nghịch Hắc Giao: vảy đen ánh lam, gân vảy còn chạy tia sét.
+  const p=palette('10132c 232a58 3a4a8e 5fa0dc c9ecff');
+  poly((x)=>x<17?p[2]:p[1],17,3,26,9,30,19,25,28,17,33,9,28,5,19,9,9);
+  poly(p[1],17,33,25,28,30,19,27,20,22,27,17,29,12,27,7,20,5,19,9,28);
+  for (const [r,c] of [[0,p[3]],[4,p[2]],[8,p[3]]]) { line(c,9+r*.5,11+r,17,6+r,25-r*.5,11+r); }
+  line(p[4],9,10,17,4,24,8); line(p[3],17,5,17,31);
+  for (const [c,d] of [[0x16204a,1],[gold,0]]) line(c,20,8+d,14,17+d,20,18+d,14,27+d);
+  line(white,18,11,15,16);
+},'ky-vat');
+
 // Nút Menu của trang Đạo Cơ: đài đá ba bậc viền vàng, năm hạt ngũ hành quanh bậc giữa, lõi linh khí ở trên.
 write('dao-co-shortcut',()=>{
   const stone=palette('1d3440 2f5560 4d7f84 7fb3ae c4e6d6'), core=hues.jade;

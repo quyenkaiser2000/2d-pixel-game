@@ -137,7 +137,9 @@ const encounterSources={
   'thanh-dang-yeu-tuong':['story/thanh-dang/dung.webp','750% 100%','1.9% 0'],
   'mac-tam':['ui/npc-dialogue/patrol.webp','cover','center'],'kiem-tu-an-gia':['ui/npc-dialogue/librarian.webp','cover','center'],
   'han-khi-tran-uyen':['ui/npc-dialogue/warden.webp','cover','center'],'ta-hanh':['ui/npc-dialogue/ta-hanh.webp','cover','center'],
-  'trieu-tich-xa-quan':['story/xa-quan.webp','900% 100%','0 0'],'han-nguyet-tran-linh':['story/tran-linh.webp','1200% 100%','0 0']
+  'trieu-tich-xa-quan':['story/xa-quan.webp','900% 100%','0 0'],'han-nguyet-tran-linh':['story/tran-linh.webp','1200% 100%','0 0'],
+  'dong-phu-kiem-tu':['story/kiem-y.webp','1100% 100%','0 0'],'hoa-quy-ngan-nam':['story/hoa-quy.webp','1500% 100%','0 0'],
+  'hac-giao-do-kiep':['story/hac-giao.webp','1000% 100%','0 0']
 };
 const today={open:'Hôm nay đang có',done:'Hôm nay đã qua',quiet:'Hôm nay không có'};
 const dungeonBySource={'ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach'};

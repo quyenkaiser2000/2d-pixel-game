@@ -10,6 +10,7 @@ import {createTowerRooms} from '../scripts/tower-room.mjs';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {realmLevel} from '../src/characters/realm.js';
+import {createCraterStory} from '../src/maps/dung-nham/story.js';
 import {createLakeStory} from '../src/maps/lien-vu/story.js';
 import {createSnowStory} from '../src/maps/snow-story.js';
 import {createJourney, getJourneyState} from '../src/maps/tong-mon/activities.js';
@@ -64,7 +65,7 @@ test('Bản rút giữ nguyên tới 0 giờ Việt Nam, kể cả khi vừa đ�
 test('Mỗi người một khác, mỗi ngày một khác, nơi nào cũng có lúc tới lượt', () => {
   const people = new Set(), days = new Set(), seen = new Set();
   for (let i = 0; i < 120; i++) {
-    const one = roamer('luyen-khi-6', {stage:'done'}), other = roamer('luyen-khi-6', {stage:'done'});
+    const one = roamer('truc-co-9', {stage:'done'}), other = roamer('luyen-khi-6', {stage:'done'});
     drawEncounters(one, i, at(8));
     drawEncounters(other, 1, at(8, i));
     people.add(encounterDraw(one).places.join());
@@ -73,6 +74,20 @@ test('Mỗi người một khác, mỗi ngày một khác, nơi nào cũng có l
   }
   assert.ok(people.size > 15 && days.size > 15, `${people.size} ${days.size}`);
   assert.deepEqual([...seen].sort(), all.toSorted());
+});
+
+test('Ba nơi của người Trúc Cơ không chiếm lượt của người chưa có cửa thắng', () => {
+  const high = ['dong-phu-kiem-tu', 'hoa-quy-ngan-nam', 'hac-giao-do-kiep'];
+  const seen = tier => {
+    const found = new Set();
+    for (let seed = 0; seed < 150; seed++) {
+      const player = roamer(tier, {stage:'done'});
+      drawEncounters(player, seed, at(8));
+      for (const id of encounterDraw(player).places) found.add(id);
+    }
+    return high.filter(id => found.has(id));
+  };
+  for (const [tier, places] of [['luyen-khi-1', []], ['luyen-khi-9', []], ['luyen-khi-vien-man', []], ['truc-co-1', high.slice(0, 1)], ['truc-co-4', high.slice(0, 2)], ['truc-co-5', high], ['gia-dan', high]]) assert.deepEqual(seen(tier), places, tier);
 });
 
 test('Đáy sông chỉ vào vòng rút khi nước đã rút, Phàm Nhân thì chưa có cơ duyên', () => {
@@ -149,6 +164,10 @@ test('Bản đồ: hôm yên ắng thì sói bỏ đi, bãi rễ và người tr
   assert.deepEqual(labels(createLakeStory, drawn([lake])), ['Gọi người bên cọc gãy']);
   assert.deepEqual(labels(createLakeStory, drawn(['ta-hanh'], {flags:['rescue']})), ['Nói chuyện với Mạc Tầm']);
   assert.deepEqual(labels(createLakeStory, drawn([lake], {flags:['rescue', 'escort']})), ['Lội vào bãi rễ']);
+  assert.deepEqual(labels(createLakeStory, drawn(['hac-giao-do-kiep'])), ['Nhìn lên kiếp vân']);
+  assert.deepEqual(labels(createLakeStory, drawn(['hac-giao-do-kiep'], {done:['hac-giao-do-kiep']})), []);
+  assert.deepEqual(labels(createCraterStory, drawn(['hoa-quy-ngan-nam'])), ['Nhìn tảng đá đang thở']);
+  assert.deepEqual(labels(createCraterStory, drawn(['ta-hanh'])), []);
 
   const sect = player => {
     const state = Object.assign(getJourneyState(player), {guided:true, drilled:true, elder:true, library:true, trialReady:true, warden:true, sealed:true});

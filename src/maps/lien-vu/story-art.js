@@ -1,6 +1,7 @@
-import {ellipse, polygon} from '../../engine/pixels.js';
+import {canvas, clamp, ellipse, polygon} from '../../engine/pixels.js';
 import {drawStoryProp} from '../story-props.js';
 import {drawPatrol, drawRoot, patrolFrames, rootFrames} from '../../story/sprites.js';
+import {lightning} from '../../story/storm-court.js';
 import {brokenPost, floodPosts, nestRoots, patrolSpot, riverRocks, vineArches, wormNest} from './story-layout.js';
 
 const waterLight = '#b9dcd3', waterShade = '#1f5058';
@@ -70,4 +71,89 @@ export function storyScenery({storyProps:sheet, storyPatrol, storyRoots}, motion
       ripple(g, x, y + 1, 22, time, index * .4, still);
     }))
   ];
+}
+
+// Hôm Hắc Giao độ kiếp: bóng nó lượn dưới Lạch Nước Sâu, kiếp vân xoáy phía trên lạch.
+const channel = {x:1938, y:500, rx:128, ry:54}, vortex = {x:1892, y:318};
+export function drawGiaoShadow(g, time, still) {
+  const at = t => { const a = t * 1.9, far = 1 + .16 * Math.sin(a * 3); return [channel.x + Math.cos(a) * channel.rx * far, channel.y + Math.sin(a) * channel.ry * far]; };
+  const now = still ? .4 : time * .3, spine = Array.from({length:40}, (_, i) => at(now - i * .043));
+  g.save();
+  const murk = g.createRadialGradient(0, 0, 20, 0, 0, 200);
+  murk.addColorStop(0, '#061420a0');
+  murk.addColorStop(1, '#06142000');
+  g.save();
+  g.translate(channel.x - 20, channel.y - 10);
+  g.scale(1.3, .5);
+  g.fillStyle = murk;
+  g.fillRect(-200, -200, 400, 400);
+  g.restore();
+  g.lineCap = g.lineJoin = 'round';
+  for (const [grow, color] of [[9, '#0a1f3038'], [0, '#050f1cb0']]) {
+    g.strokeStyle = color;
+    for (let i = 1; i < spine.length; i++) {
+      const t = i / spine.length;
+      g.lineWidth = Math.max(1, (t < .16 ? 11 + t * 50 : 20 * (1 - (t - .16) / .84) + 1) + grow);
+      g.beginPath();
+      g.moveTo(...spine[i - 1]);
+      g.lineTo(...spine[i]);
+      g.stroke();
+    }
+  }
+  // Đầu có sừng và râu, chân bơi hai bên thân.
+  const [[hx, hy], [nx, ny]] = spine, angle = Math.atan2(hy - ny, hx - nx);
+  const limb = (x, y, turn, long, width) => polygon(g, '#050f1cb0', [[x + Math.cos(turn + 1.57) * width, y + Math.sin(turn + 1.57) * width], [x + Math.cos(turn) * long, y + Math.sin(turn) * long * .8], [x - Math.cos(turn + 1.57) * width, y - Math.sin(turn + 1.57) * width]]);
+  limb(hx, hy, angle, 21, 8);
+  for (const side of [-1, 1]) {
+    limb(hx, hy, angle + Math.PI + side * .5, 23, 2.6);
+    for (const i of [10, 22]) limb(...spine[i], angle + Math.PI + side * (1.1 + (still ? 0 : .3 * Math.sin(time * 3 + i))) - i * .08, 23, 4);
+  }
+  ripple(g, hx, hy, 20, time, .3, still);
+  g.restore();
+}
+
+// Cụm mây: nhiều múi tròn, đỉnh sáng đáy tối. shade: 0 là mây sẫm ở vành ngoài, 1 là mây nhạt cuộn phía trên.
+const puffs = [];
+function cloudPuff(shade) {
+  if (puffs[shade]) return puffs[shade];
+  const puff = puffs[shade] = canvas(160, 104), g = puff.getContext('2d');
+  const lobes = [[44, 58, 32], [80, 46, 40], [116, 58, 32], [80, 64, 34]];
+  for (const [colors, dx, dy, k] of [[['#101628f0', '#141b3000'], 0, 4, 1.12], [shade ? ['#4c5886e0', '#38436c00'] : ['#2c365aec', '#232c4a00'], 0, 0, 1], [shade ? ['#8591c04c', '#6d79aa00'] : ['#56638f58', '#3d487000'], -4, -10, .8]]) for (const [x, y, r] of lobes) {
+    const glow = g.createRadialGradient(x + dx, y + dy, r * k * .35, x + dx, y + dy, r * k);
+    glow.addColorStop(0, colors[0]);
+    glow.addColorStop(1, colors[1]);
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 160, 104);
+  }
+  return puff;
+}
+export function drawTribulation(g, time, still) {
+  const {x, y} = vortex, beat = still ? 0 : time, cycle = still ? 9 : time % 4.6, turn = Math.floor(time / 4.6);
+  const strike = cycle < .42 ? 1 - cycle / .42 : 0, spark = still ? .3 : clamp(Math.sin(time * 2.3) * Math.sin(time * 6.1) * 1.5 - .35, 0, 1);
+  g.save();
+  g.imageSmoothingEnabled = true;
+  // Mây xoáy thành vòng, càng vào giữa càng nhanh, chừa một mắt bão sáng điện.
+  for (const [count, rx, ry, speed, size, shade] of [[15, 164, 46, .12, 1.05, 0], [12, 118, 32, .2, .8, 1], [9, 70, 18, .32, .55, 0]]) for (let i = 0; i < count; i++) {
+    const a = i / count * Math.PI * 2 + beat * speed, w = 160 * size * (.9 + .2 * Math.sin(i * 2.7)), near = Math.sin(a);
+    g.globalAlpha = .7 + .2 * near;
+    g.drawImage(cloudPuff(shade), x + Math.cos(a) * rx - w / 2, y + near * ry - w * .3, w, w * .65);
+  }
+  const light = Math.max(spark * .7, strike);
+  if (light) {
+    const glow = g.createRadialGradient(x, y + 6, 3, x, y + 6, 130);
+    glow.addColorStop(0, '#dbe6ff');
+    glow.addColorStop(.35, '#8da9ff90');
+    glow.addColorStop(1, '#6f8cff00');
+    g.globalAlpha = light * .8;
+    g.fillStyle = glow;
+    g.fillRect(x - 130, y - 124, 260, 260);
+  }
+  g.globalAlpha = 1;
+  if (strike) {
+    const sx = channel.x + Math.sin(turn * 2.4) * 110, sy = channel.y - 6 + Math.cos(turn * 3.7) * 34;
+    lightning(g, sx, sy, turn + 3, strike, sy - y);
+    g.globalAlpha = strike * .7;
+    ellipse(g, '#cfe0ff', sx, sy, 34 * (1.4 - strike), 11 * (1.4 - strike));
+  }
+  g.restore();
 }

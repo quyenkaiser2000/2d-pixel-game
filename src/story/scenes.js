@@ -1,4 +1,6 @@
-import {lootSources} from '../characters/loot-catalog.js';
+import {foundationDrops, lootSources} from '../characters/loot-catalog.js';
+import {foundationRealmLevel, realmLevel} from '../characters/realm.js';
+import {caveStairs} from '../maps/sa-mac/layout.js';
 import {swordsmanSpot} from '../maps/vong-trieu/layout.js';
 import {brokenPost, patrolSpot, vineGate} from '../maps/lien-vu/story-layout.js';
 import {guides} from '../maps/tong-mon/layout.js';
@@ -12,6 +14,9 @@ import {createEscortBattle, escortWorld} from './escort-stage.js';
 import {createWindBattle, windWorld} from './wind-stage.js';
 import {createSerpentBattle, serpentGate, serpentWorld} from './serpent-stage.js';
 import {createMoonBattle, moonGate, moonWorld} from './moon-stage.js';
+import {caveWorld, createCaveBattle} from './cave-stage.js';
+import {createMagmaBattle, magmaWorld, turtleBank} from './magma-stage.js';
+import {createStormBattle, stormShoal, stormWorld} from './storm-stage.js';
 import {pickBeast, pickLord} from './pick.js';
 
 /* Cơ duyên: trận riêng ở một nơi có thật trên bản đồ, máy chủ giữ luật và ghi kết quả. Ai cũng vào được, tự lượng sức.
@@ -25,7 +30,7 @@ import {pickBeast, pickLord} from './pick.js';
    foe: thay cho stage khi đối thủ là một kiếm tu mang hình bóng người chơi.
    ending: số giây diễn nốt khi thắng. farewell: lời cuối ở lần thắng đầu.
    limitText, lostText, fallText: lý do thua khi hết giờ, khi người chơi gục, khi người đi cùng gục. */
-const lake = 'lien-vu', sect = 'tong-mon', forest = 'rung-tuyet', town = 'vong-trieu';
+const lake = 'lien-vu', sect = 'tong-mon', forest = 'rung-tuyet', town = 'vong-trieu', desert = 'sa-mac', crater = 'dung-nham';
 const vineWorld = {mapWidth:stageWidth, mapHeight:stageHeight, title:'Bãi rễ Liên Vụ', spawn:heroStart, canWalk, movementSpeedAt:speedAt};
 const pickVine = (enemy, x, y) => enemy.kind === 'vine'
   ? ((x - enemy.x) / 60) ** 2 + ((y - enemy.y + 58) / 70) ** 2 <= 1
@@ -154,7 +159,46 @@ export const storyScenes = Object.freeze({
     texts:{won:'Trấn Linh đã tan băng', lost:'Trấn Linh vẫn giữ ba trụ', keepsake:'Mảnh Nguyệt Ấn', icon:'moon-seal',
       story:'Lớp băng rơi khỏi mặt Trấn Linh. Nó đứng giữ ba trụ ấn suốt những năm nước lạnh chảy ngược, đông cứng mà không rời một bước. Trước khi ngồi xuống nghỉ, nó đặt vào tay bạn mảnh ấn mang đúng vân khuyết trong sổ trực.',
       leaveNote:'Trấn Linh vẫn đi vòng quanh ba trụ. Vào lại lúc trăng còn trên trời.'},
-    stage:() => ({world:moonWorld, seconds:360, intro:1.6, pick:pickLord, battle:createMoonBattle})}
+    stage:() => ({world:moonWorld, seconds:360, intro:1.6, pick:pickLord, battle:createMoonBattle})},
+  'dong-phu':{title:'Động phủ dưới cát', label:'Thủ Môn Kiếm Ý', art:'cave', seconds:300, ending:3,
+    flag:'dong-phu', loot:'dong-phu-kiem-tu', omen:['Cổng cổ Xích Phong', 'lộ bậc đá dưới cát'], insight:40,
+    meet:{speaker:'Bậc đá dưới cát', role:'Cổng cổ Xích Phong', might:'Trúc Cơ tầng 1–3', action:'Bước xuống bậc đá',
+      text:'Gió cuốn cát đi, để lộ mấy bậc đá dẫn xuống lòng đất. Dưới đó có một kiếm tu ngồi xếp bằng, tọa hóa đã mấy trăm năm. Người thì hóa đá, còn kiếm ý vẫn đứng chắn ngay cửa.',
+      again:'Cát lại trôi khỏi bậc đá. Kiếm ý nhận ra bạn, nó nâng kiếm lên ngang mày như chào khách quen.'},
+    place:{map:desert, ...caveStairs}, back:'Xích Phong Sa Mạc',
+    entering:'Đang bước xuống bậc đá…', leaving:'Đang trở lên mặt cát…',
+    limitText:'Cát tràn xuống bậc đá, phải lui ra rồi xuống lại.', lostText:'Mũi kiếm dừng trước ngực bạn. Kiếm ý đẩy bạn ra khỏi cửa động.',
+    farewell:'Thủ Môn Kiếm Ý: Ba trăm năm… cuối cùng cũng có người xem hết đường kiếm này.',
+    texts:{won:'Kiếm ý đã nhường đường', lost:'Kiếm ý vẫn giữ cửa', keepsake:'Kiếm Phổ Khắc Đá', icon:'sword-relief',
+      story:'Bốn dáng người múa kiếm khắc quanh đài tọa hóa, không thấy tên người khắc. Dưới cùng chỉ có một câu: “Ai xuống được tới đây thì cứ xem, kiếm không có chủ.” Bạn chép lại một đường, rồi lạy một lạy trước khi lên.',
+      leaveNote:'Kiếm ý vẫn đứng chắn cửa động. Hôm nay vào lại lúc nào cũng được, không mất gì.'},
+    stage:() => ({world:caveWorld, seconds:300, intro:1.6, pick:pickLord, battle:createCaveBattle})},
+  'hoa-quy':{title:'Lòng núi Dung Nham', label:'Hỏa Quy Ngàn Năm', art:'magma', seconds:360, ending:3.4,
+    flag:'hoa-quy', loot:'hoa-quy-ngan-nam', omen:['miệng núi lửa', 'có tiếng ngáy rung đất'],
+    meet:{speaker:'Tảng đá nổi', role:'Miệng núi lửa Dung Nham', might:'Trúc Cơ tầng 4–6', action:'Đánh thức Hỏa Quy',
+      text:'Dưới cầu đá nổi lên một tảng đá tròn rất lớn, vân nứt đỏ rực, cứ nhô lên rồi hạ xuống theo nhịp thở. Đó là mai của một con rùa đang ngủ. Trong khe mai có thứ gì lóng lánh như lửa đông lại.',
+      again:'Hỏa Quy lại ngủ quên dưới cầu đá, khe mai kết thêm một lớp tinh thể mới. Nó hé một mắt nhìn bạn rồi nhắm lại.'},
+    place:{map:crater, ...turtleBank}, back:'Dung Nham',
+    entering:'Mai rùa chìm xuống, đưa bạn vào lòng núi…', leaving:'Đang trở lên miệng núi lửa…',
+    limitText:'Dung nham dâng lên phiến đá, phải lui ra rồi vào lại.', lostText:'Bạn kiệt sức. Hỏa Quy hất bạn lên bờ rồi ngủ tiếp.',
+    farewell:'Hỏa Quy Ngàn Năm: Thôi, ta mệt rồi… Lấy gì thì lấy, để ta ngủ.',
+    texts:{won:'Hỏa Quy chịu thua, ngủ tiếp', lost:'Hỏa Quy vẫn chưa nguôi giận', keepsake:'Mảnh Mai Ngàn Năm', icon:'shell',
+      story:'Hỏa Quy không chết, nó chỉ lười đánh tiếp. Trước khi nhắm mắt, nó cạ mai vào phiến đá cho rơi hết tinh thể lửa bám trong khe. Phần lớn lăn thẳng xuống dung nham, còn lại được bao nhiêu là duyên của bạn. Lẫn trong đó có một mảnh mai cũ, cầm lên vẫn còn ấm.',
+      leaveNote:'Hỏa Quy chưa chịu ngủ lại. Hôm nay vào lại lúc nào cũng được, không mất gì.'},
+    stage:() => ({world:magmaWorld, seconds:360, intro:1.6, pick:pickLord, battle:createMagmaBattle})},
+  'hac-giao':{title:'Kiếp vân trên lạch', label:'Hắc Giao độ kiếp', art:'storm', seconds:360, ending:3.4,
+    flag:'hac-giao', loot:'hac-giao-do-kiep', omen:['Lạch Nước Sâu Liên Vụ', 'có kiếp vân tụ lại'],
+    meet:{speaker:'Kiếp vân', role:'Lạch Nước Sâu, dưới Thác Liên Vũ', might:'Trúc Cơ tầng 7 tới Giả Đan', action:'Bước vào kiếp vân',
+      text:'Mây đen xoáy thành vòng ngay trên lạch, sấm nén trong mây mà chưa chịu đánh. Dưới nước có một cái bóng rất dài đang ngược về phía thác. Đó là một con giao long tới ngày hóa rồng, mà lôi kiếp thì đánh cả kẻ đứng gần.',
+      again:'Hắc Giao không đợi nổi ngàn năm nữa, nó lại gọi kiếp vân tới. Lần này nó nhớ mặt bạn.'},
+    place:{map:lake, ...stormShoal}, back:'Liên Vụ Đàm',
+    entering:'Sấm nổ trên đầu, nước lạch rút khỏi bãi đá…', leaving:'Đang trở ra Liên Vụ Đàm…',
+    limitText:'Nước lạch dâng cao, phải lui ra rồi vào lại.', lostText:'Bạn kiệt sức, nước xiết đẩy bạn dạt khỏi bãi đá.',
+    farewell:'Hắc Giao: Thiếu một đạo… chỉ thiếu một đạo nữa thôi…',
+    texts:{won:'Hắc Giao lỡ kiếp hóa rồng', lost:'Hắc Giao vẫn đang độ kiếp', keepsake:'Vảy Nghịch Hắc Giao', icon:'dragon-scale',
+      story:'Đạo sét cuối cùng xé đôi kiếp vân. Hắc Giao rụng vảy, lặn xuống đáy lạch chờ lần sau. Bạn đứng giữa bãi đá, tay còn tê vì sấm, chợt hiểu rằng qua khỏi Giả Đan cũng có một đám mây như thế đang chờ mình.',
+      leaveNote:'Kiếp vân chưa tan, Hắc Giao còn giữ bãi đá. Hôm nay vào lại lúc nào cũng được, không mất gì.'},
+    stage:() => ({world:stormWorld, seconds:360, intro:1.6, pick:pickLord, battle:createStormBattle})}
 });
 
 // Điều kiện luôn phải có để vào một cảnh, undefined là đủ.
@@ -217,8 +261,8 @@ export function encounterTalk(player, scene, enter, now = Date.now()) {
   const {meet:{speaker, role, portrait, text, again, might, action, closed, quiet, rest}, night, flag, loot, insight} = storyScenes[scene];
   const state = encounterState(player, loot), shut = night && !moonRisen(now);
   if (state !== 'open' || shut) return {speaker, role, portrait, kind:'talk', text:state === 'done' ? rest ?? absent.done : state === 'quiet' ? quiet ?? absent.quiet : closed};
-  const gifts = lootSources[loot];
-  const rare = [...gifts.bonus, ...gifts.separate ?? []].map(({gift}) => gift.name);
+  const gifts = lootSources[loot], founded = realmLevel(player.tier) >= foundationRealmLevel;
+  const rare = [...(founded ? foundationDrops(gifts) : []), ...gifts.bonus, ...gifts.separate ?? []].map(({gift}) => gift.name);
   return {speaker, role, portrait, kind:'encounter', text:again && metEncounter(player, flag) ? again : text,
     objective:`${capital(might)}. Trận riêng của bạn, thua không mất gì và vào lại được ngay.`,
     reward:`${[...new Set(rare)].join(', ')}${insight ? ', cảm ngộ võ kỹ' : ''}.${Object.hasOwn(encounterPlaces, loot) ? ' Thắng thì cơ duyên tan.' : ''}`,

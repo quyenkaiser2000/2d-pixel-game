@@ -87,7 +87,8 @@ export const maps = new Map([
       desertGate:new URL('../../assets/maps/sa-mac/cong-co.png',import.meta.url).href,
       desertOasis:new URL('../../assets/maps/sa-mac/oc-dao.png',import.meta.url).href,
       desertRockArch:new URL('../../assets/maps/sa-mac/vom-da.png',import.meta.url).href,
-      desertDeadwood:new URL('../../assets/maps/sa-mac/cay-kho.png',import.meta.url).href
+      desertDeadwood:new URL('../../assets/maps/sa-mac/cay-kho.png',import.meta.url).href,
+      caveRelics:new URL('../../assets/story/dong-phu.webp',import.meta.url).href
     }
   }],
   ['rung-tuyet', {
@@ -109,7 +110,8 @@ export const maps = new Map([
     portraitView:true,
     renderResolution:{maxWidth:1920,maxHeight:2160,maxPixels:2_100_000},
     load:()=>import('./dung-nham/map.js'),
-    assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}
+    assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href,
+      sleepingTurtle:new URL('../../assets/story/hoa-quy-ngu.webp',import.meta.url).href}
   }],
   ['van-moc',{
     name:'Vạn Mộc Bí Cảnh',highRes:true,

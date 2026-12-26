@@ -12,12 +12,18 @@ const calls={
   pack:[147,440],howl:[220,392],ram:[98,196],tremor:[82,55],
   snare:[277,185],veil:[784,587],rake:[880,330],gust:[740,988],
   frost:[988,1320],bond:[523,784],seed:[370,494],bloom:[262,523],
-  haven:[659,1318],thicket:[494,185],sweep:[294,415],plank:[523,392],lure:[392,587]
+  haven:[659,1318],thicket:[494,185],sweep:[294,415],plank:[523,392],lure:[392,587],
+  arc:[659,440],qi:[784,1175],ride:[880,440],rain:[1175,784],array:[587,880],cross:[880,587],
+  stomp:[98,55],magma:[196,294],ember:[330,196],spin:[131,262],heat:[165,247],
+  tail:[147,82],maul:[220,440],breath:[262,175],whirl:[196,294],orbs:[740,1109],bolt:[1319,165]
 };
 // Tiếng thật đi kèm nốt báo chiêu: loài nào ra đòn nào thì nghe đúng đòn đó.
 const strikes={coil:'boss-slam',lunge:'boss-swipe',jet:'boss-water',tide:'boss-water',fist:'boss-slam',shard:'boss-ice',halo:'boss-ice',charge:'boss-slam',
   quake:'boss-slam',ram:'boss-slam',tremor:'boss-slam',leap:'boss-slam',rock:'boss-slam',root:'boss-slam',claw:'boss-swipe',bite:'boss-swipe',
-  rake:'boss-swipe',rush:'boss-swipe',sweep:'boss-swipe',snare:'boss-slam',spit:'boss-poison',venom:'boss-poison',frost:'boss-ice',gust:'boss-water',veil:'boss-water',bloom:'boss-fire'};
+  rake:'boss-swipe',rush:'boss-swipe',sweep:'boss-swipe',snare:'boss-slam',spit:'boss-poison',venom:'boss-poison',frost:'boss-ice',gust:'boss-water',veil:'boss-water',bloom:'boss-fire',
+  arc:'boss-swipe',qi:'boss-swipe',ride:'boss-swipe',rain:'boss-swipe',array:'boss-swipe',cross:'boss-swipe',
+  stomp:'boss-slam',magma:'boss-fire',ember:'boss-fire',spin:'boss-charge',heat:'boss-fire',
+  tail:'boss-slam',maul:'boss-charge',breath:'boss-water',whirl:'boss-water',orbs:'boss-thunder',bolt:'boss-thunder'};
 
 export function createTowerAudio() {
   let lastEvent=0,previousTime=0,audio;

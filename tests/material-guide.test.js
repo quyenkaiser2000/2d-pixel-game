@@ -29,7 +29,7 @@ test('Có đủ công thức và ảnh nguyên liệu trong sổ',()=>{
 });
 
 test('Nguồn có đích dẫn đường riêng cho săn ngoài bản đồ và bí cảnh',()=>{
-  assert.deepEqual(describeItem('dung-hoa-tam').routes.map(r=>r.key),['dung-nham-hoa-tich','xich-diem']);
+  assert.deepEqual(describeItem('dung-hoa-tam').routes.map(r=>r.key),['dung-nham-hoa-tich','xich-diem','hoa-quy-ngan-nam']);
   assert.equal(describeItem('alchemy:tru-dam').routes[0].key,'han-son-tru');
 });
 

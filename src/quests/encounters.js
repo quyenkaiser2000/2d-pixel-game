@@ -25,7 +25,8 @@ export function moonRisen(now = Date.now()) {
 }
 
 /* Vòng rút mỗi ngày. Mã nơi cũng là mã nguồn đồ rơi của nơi đó.
-   fit: bậc tu vi vừa sức, tính như realmLevel (Luyện Khí 1–10, Trúc Cơ từ 11). ready: chưa tới được chỗ đó thì không rút. */
+   fit: bậc tu vi vừa sức, tính như realmLevel (Luyện Khí 1–10, Trúc Cơ từ 11). ready: chưa tới được chỗ đó thì không rút.
+   from: dưới bậc này chưa có cửa thắng, rút trúng chỉ phí một lượt trong ngày nên cũng không rút. */
 const riverDrained = player => ['bell', 'done'].includes(player.journeys?.['vong-trieu']?.stage);
 export const encounterPlaces = Object.freeze({
   'tuyet-lang-vuong':{fit:[4, 6]},
@@ -33,8 +34,11 @@ export const encounterPlaces = Object.freeze({
   'kiem-tu-an-gia':{fit:[1, 8]},
   'han-khi-tran-uyen':{fit:[6, 8]},
   'ta-hanh':{fit:[1, 99]},
-  'trieu-tich-xa-quan':{fit:[8, 99], ready:riverDrained},
-  'han-nguyet-tran-linh':{fit:[9, 99]}
+  'trieu-tich-xa-quan':{fit:[8, 10], ready:riverDrained},
+  'han-nguyet-tran-linh':{fit:[9, 10]},
+  'dong-phu-kiem-tu':{fit:[11, 13], from:11},
+  'hoa-quy-ngan-nam':{fit:[14, 16], from:12},
+  'hac-giao-do-kiep':{fit:[17, 99], from:15}
 });
 export const encountersPerDay = 3;
 
@@ -54,7 +58,7 @@ export function drawEncounters(player, seed, now = Date.now()) {
   const day = dailyDay(now);
   if (encounterDraw(player)?.day === day || !canRoam(player)) return false;
   const random = seeded(`co-duyen:${seed}:${day}`), level = realmLevel(player.tier);
-  const pool = Object.keys(encounterPlaces).filter(id => encounterPlaces[id].ready?.(player) ?? true);
+  const pool = Object.keys(encounterPlaces).filter(id => level >= (encounterPlaces[id].from ?? 0) && (encounterPlaces[id].ready?.(player) ?? true));
   const suited = pool.filter(id => level >= encounterPlaces[id].fit[0] && level <= encounterPlaces[id].fit[1]);
   const drawn = [];
   for (let from = suited.length ? suited : pool; drawn.length < encountersPerDay && from.length; from = pool.filter(id => !drawn.includes(id))) {

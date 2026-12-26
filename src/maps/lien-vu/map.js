@@ -9,7 +9,7 @@ import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
 import {createTerrain} from './terrain.js';
 import {drawStoryMark} from '../story-props.js';
-import {storyScenery} from './story-art.js';
+import {drawGiaoShadow,drawTribulation,storyScenery} from './story-art.js';
 import {createLakeStory} from './story.js';
 
 const dryGround=(x,y)=>!waterAt(x,y) && canWalk(x,y);
@@ -97,6 +97,7 @@ export function createMap(ctx,atlases={}) {
       motion.still=reduced;
       motion.story=story?.scenery();
       effects.drawExposedGround(left,top,width,height);
+      if(motion.story?.storm) drawGiaoShadow(ctx,time,reduced);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
       effects.drawWaterRipples();
       actor.drawDashGhosts();
@@ -147,6 +148,7 @@ export function createMap(ctx,atlases={}) {
         item.draw(ctx);
       }
       if(!heroDrawn) drawHero();
+      if(motion.story?.storm) drawTribulation(ctx,time,reduced);
       for(const mark of story?.markers()??[]) {
         if(mark.x<left-90 || mark.x>left+width+90 || mark.y<top || mark.y>top+height+90) continue;
         drawStoryMark(ctx,mark,mark.x,mark.y,Math.hypot(hero.x-mark.x,hero.y-mark.y)<30);

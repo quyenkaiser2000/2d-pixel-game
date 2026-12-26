@@ -172,8 +172,8 @@ function huntOptions(slot, band, exceptMap) {
     .flatMap(([, list]) => list.map(species => huntQuest(slot, species, count)));
 }
 
-// Số ngẫu nhiên có hạt giống: cùng tài khoản và cùng ngày luôn ra cùng một bảng.
-function seeded(text) {
+// Số ngẫu nhiên có hạt giống: cùng một chuỗi thì luôn ra cùng một dãy.
+export function seeded(text) {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
   return () => {

@@ -1,7 +1,7 @@
 import {recordChapterCampDefeat} from '../quests/chapter-one.js';
 import {metEncounter} from '../quests/encounters.js';
 import {createStoryMarks} from '../quests/story-marks.js';
-import {encounterTalk} from '../story/scenes.js';
+import {encounterTalk, openToday} from '../story/scenes.js';
 import {patrolBox} from '../story/wolf-stage.js';
 
 const mainMarks = {
@@ -25,10 +25,10 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
   const {player} = hero;
 
   const faceWolf = () => hud.openQuestDialogue?.(encounterTalk(player, 'wolf-king', () => hud.enterStory?.('wolf-king')));
-  // Lang Vương nằm giữ gốc tùng. Hộp của đội tuần chỉ còn tới lần đầu hạ được nó.
+  // Hôm nào có cơ duyên thì Lang Vương nằm giữ gốc tùng. Hộp của đội tuần chỉ còn tới lần đầu hạ được nó.
   const story = createStoryMarks({hero, hud, canInteract, camps:world.chapterCamps, workMarks, mainMarks,
     zone:world.snowLocation, idleObjective:'Tuần tra Rừng Tuyết',
-    places:() => [{...patrolBox, label:'Tới gần Tuyết Lang Vương', act:faceWolf, art:metEncounter(player, 'token') ? undefined : 'patrol-box-0', artX:-4, artY:6, guard:{x:-58, y:16}, lift:4}]
+    places:() => openToday(player, 'wolf-king') ? [{...patrolBox, label:'Tới gần Tuyết Lang Vương', act:faceWolf, art:metEncounter(player, 'token') ? undefined : 'patrol-box-0', artX:-4, artY:6, guard:{x:-58, y:16}, lift:4}] : []
   });
 
   function defeatCampCreature(campId, spawnId) {

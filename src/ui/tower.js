@@ -539,15 +539,18 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     return body;
   }
 
-  // Kết quả một cơ duyên: phần truyện ở lần thắng đầu, đồ rơi và cảm ngộ.
-  function storyScreen({story,won,reason,ms,loot,insight,first,solo,retry}) {
-    const {title:place,label,texts,back,once}=storyScenes[story];
+  // Kết quả một cơ duyên: phần truyện ở lần thắng đầu, đồ rơi và cảm ngộ. Thắng thì cơ duyên tan nên không có nút đánh lại.
+  // closed: nơi này hôm nay không vào lại được. left: các nơi còn cơ duyên trong ngày.
+  function storyScreen({story,won,reason,closed,ms,loot,insight,first,solo,left,retry}) {
+    const {title:place,label,texts,back}=storyScenes[story];
     const body=node('section','tt-summary');
     body.dataset.story=story;
     if(!won) body.toggleAttribute('data-defeat',true);
-    body.append(node('div','tt-kicker',place+' · '+label),node('h2','',won?texts.won:texts.lost));
-    if(!won) body.append(node('p','',reason??''),node('p','tt-muted','Không mất gì, có thể vào lại ngay.'));
-    else {
+    body.append(node('div','tt-kicker',place+' · '+label),node('h2','',won?texts.won:closed?'Cơ duyên đã khép':texts.lost));
+    if(!won) {
+      body.append(node('p','',reason??''));
+      if(!closed) body.append(node('p','tt-muted','Không mất gì, có thể vào lại ngay.'));
+    } else {
       if(first) body.append(node('p','',texts.story));
       else body.append(node('time','',towerTime(ms)));
       const gifts=rewards((loot?.gifts??[]).map(({id,name,count})=>({id,name,amount:count})));
@@ -561,13 +564,13 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
       }
       if(gifts.childElementCount) body.append(gifts);
       if(insight) body.append(node('p','tt-note',`Cảm ngộ: ${insight.name} · Tâm Đắc ${insight.count}, dễ tham ngộ hơn.`));
-      const note=solo?'Đăng nhập để nhận đồ rơi và cảm ngộ từ trận này.':loot?'Đồ tự vào túi khi trở ra '+back+'.':'Hôm nay đã nhận đủ lượt đồ. Đánh tiếp vẫn được, nhưng không rơi đồ.';
-      body.append(node('p','tt-muted',note));
+      body.append(node('p','tt-muted',solo?'Đăng nhập để nhận đồ rơi và cảm ngộ từ trận này.':loot?'Đồ tự vào túi khi trở ra '+back+'.':'Hôm nay đã nhận đủ lượt đồ ở nơi này.'));
+      if(left) body.append(node('p','tt-muted',left.length?'Cơ duyên ở đây đã tan. Hôm nay còn '+left.join(', ')+'.':'Cơ duyên hôm nay đã gặp đủ, nửa đêm sẽ đổi nơi mới.'));
     }
-    const done=won && once;
+    const again=!won && !closed;
     const controls=node('div','tt-tools');
-    controls.append(button('Về '+back,leave,done?'tt-primary':''));
-    if(!done) controls.append(button(won?'Đánh lại':'Vào lại',retry,'tt-primary'));
+    controls.append(button('Về '+back,leave,again?'':'tt-primary'));
+    if(again) controls.append(button('Vào lại',retry,'tt-primary'));
     body.append(controls);
     return body;
   }

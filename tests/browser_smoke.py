@@ -2950,8 +2950,9 @@ def desert_cliff_layer(page, url):
 
 
 def desert_gate_collision(page, url):
-    for x in (720, 932):
-        with desert_spawn(page, x, 1020):
+    # Cánh phải có miệng động phủ ở phía nam, nên xuất phát từ lối đi sát chân tường.
+    for x, y in ((720, 1020), (932, 1004)):
+        with desert_spawn(page, x, y):
             page.goto(f'{url}?gate={x}#sa-mac')
             ready(page, 'sa-mac')
             page.keyboard.down('KeyW')

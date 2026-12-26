@@ -6,9 +6,12 @@ import {huntCamps} from '../src/maps/regional-hunts.js';
 import {beastKinds, beastMoves, coldRules, createBeastBattle, markSeconds} from '../src/story/beast-battle.js';
 import {createEscortBattle, escortRules, escortWorld, laneAt} from '../src/story/escort-stage.js';
 import {createStoryDuel, storyFailure, storyScenes} from '../src/story/scenes.js';
+import {caveMoves, caveWorld, createCaveBattle} from '../src/story/cave-stage.js';
 import {createLordBattle, lordThreatHits, surfaceStun} from '../src/story/lord-battle.js';
+import {createMagmaBattle, magmaLord, magmaMoves, magmaWorld} from '../src/story/magma-stage.js';
 import {createMoonBattle, moonMoves, moonPillars, moonWorld} from '../src/story/moon-stage.js';
 import {createSerpentBattle, serpentMoves, serpentWorld} from '../src/story/serpent-stage.js';
+import {createStormBattle, stormMoves, stormWorld} from '../src/story/storm-stage.js';
 import {createWindBattle, windCenter, windWorld} from '../src/story/wind-stage.js';
 import {createWolfBattle, wolfFoe, wolfWorld} from '../src/story/wolf-stage.js';
 
@@ -35,7 +38,7 @@ test('Lý do thua nói đúng chuyện vừa xảy ra', () => {
 });
 
 test('Sân của các trận riêng: chỗ đứng và chỗ yêu thú trồi lên đều đi được', () => {
-  for (const world of [wolfWorld, escortWorld, windWorld, serpentWorld, moonWorld]) assert.ok(world.canWalk(...world.spawn), world.title);
+  for (const world of [wolfWorld, escortWorld, windWorld, serpentWorld, moonWorld, caveWorld, magmaWorld, stormWorld]) assert.ok(world.canWalk(...world.spawn), world.title);
   assert.ok(wolfWorld.canWalk(...wolfFoe.at));
   for (let x = 160; x <= 1420; x += 20) assert.ok(escortWorld.canWalk(x, laneAt(x)), `${x}`);
   assert.ok(windWorld.canWalk(windCenter.x, windCenter.y));
@@ -174,13 +177,13 @@ test('Phù Ảnh không tự lao vào người đi ngang, bị đánh mới đá
 });
 
 test('Đại yêu: đòn nào cũng báo trước, ra khỏi dấu thì không trúng', () => {
-  for (const moves of [serpentMoves, moonMoves]) for (const [id, move] of Object.entries(moves)) assert.ok(move.windup >= .8 && move.tip, id);
-  for (const create of [createSerpentBattle, createMoonBattle]) {
+  for (const moves of [serpentMoves, moonMoves, caveMoves, magmaMoves, stormMoves]) for (const [id, move] of Object.entries(moves)) assert.ok(move.windup >= .8 && move.tip, id);
+  for (const create of [createSerpentBattle, createMoonBattle, createCaveBattle, createMagmaBattle, createStormBattle]) {
     const hits = [], battle = create({onDamage:raw => { hits.push(raw); return raw; }});
     const who = hero(480, 420);
     // Luôn bước tới chỗ không có dấu nào phủ lên.
     run(battle, who, 60, () => {
-      const danger = point => battle.attacks.some(a => !a.resolved && !a.cancelled && (a.travel ? lordThreatHits({...a, radius:a.radius + 14}, point) : lordThreatHits({...a, radius:a.radius + 8, inner:(a.inner ?? 0) - 8}, point)));
+      const danger = point => battle.attacks.some(a => (!a.resolved || a.linger) && !a.cancelled && (a.travel ? lordThreatHits({...a, radius:a.radius + 14}, point) : lordThreatHits({...a, radius:a.radius + 8, inner:(a.inner ?? 0) - 8}, point)));
       if (!danger(who)) return;
       for (let r = 20; r < 330; r += 20) for (let a = 0; a < 16; a++) {
         const point = {x:Math.max(150, Math.min(810, who.x + Math.cos(a) * r)), y:Math.max(150, Math.min(520, who.y + Math.sin(a) * r))};
@@ -235,5 +238,82 @@ test('Trấn Linh: ba trụ ứng với ba pha, pha sau thêm nguyệt luân và
     battle.hit(boss.id, 999999);
   }
   assert.ok(!seen[0].has('halo') && seen[1].has('halo') && !seen[1].has('frost') && seen[2].has('frost'));
+  assert.equal(battle.won, true);
+});
+
+// Đại yêu thử, đứng yên một chỗ, chỉ có đúng bộ chiêu đưa vào.
+const lab = (moves, {onDamage = () => 0, phases = [{from:1, moves:Object.keys(moves)}], ...lord} = {}) => createLordBattle({moves, phases, onDamage,
+  lord:{id:'thu', name:'Thử', x:0, y:0, hp:1000, attack:100, defense:0, radius:20, speed:0, ...lord}, bounds:{left:-300, right:300, top:-300, bottom:300}});
+
+test('Kiếm trận: lượt đầu phủ chỗ đang đứng, né sang luồng bên cạnh rồi né về thì không trúng', () => {
+  const quet = {shape:'row', windup:1, radius:30, power:1, near:900, count:2, stagger:.8, rest:9};
+  for (const across of [false, true]) {
+    const hits = [], battle = lab({quet:{...quet, across}}, {onDamage:raw => { hits.push(raw); return raw; }}), who = hero(40, 40);
+    run(battle, who, 5, () => !battle.attacks.length);
+    const lanes = battle.attacks.slice(), under = () => lanes.filter(a => lordThreatHits(a, who));
+    assert.equal(lanes.length, 10);
+    assert.ok(under().every(a => a.age > -.1), 'luồng dưới chân đánh ngay lượt đầu');
+    who[across ? 'y' : 'x'] += 60;
+    assert.ok(under().every(a => a.age < -.7), 'luồng bên cạnh chờ lượt sau');
+    run(battle, who, 1.2);
+    who[across ? 'y' : 'x'] -= 60;
+    run(battle, who, 1.5);
+    assert.deepEqual(hits, []);
+    const still = [], other = lab({quet:{...quet, across}}, {onDamage:raw => { still.push(raw); return raw; }});
+    run(other, hero(40, 40), 4);
+    assert.deepEqual(still, [100]);
+  }
+});
+
+test('Vũng lửa: còn cháy sau khi đá rơi, đứng trong đó mất máu dần, bước ra hoặc nhảy thì thôi, hết giờ thì tắt', () => {
+  const da = {shape:'mark', windup:.8, radius:50, power:1, near:900, linger:2, burn:.3, rest:30};
+  const burnt = move => {
+    const hits = [], battle = lab({da}, {onDamage:(raw, a) => { hits.push(raw); return raw; }}), who = hero(100, 0);
+    run(battle, who, 5, () => !battle.attacks.some(a => a.resolved));
+    move(who);
+    run(battle, who, 5);
+    assert.equal(battle.attacks.length, 0);
+    return hits;
+  };
+  const stay = burnt(() => {});
+  assert.equal(stay[0], 100);
+  assert.ok(stay.length >= 4 && stay.length <= 5 && stay.slice(1).every(raw => raw === 30), String(stay));
+  assert.deepEqual(burnt(who => { who.x = 200; }), [100]);
+  assert.deepEqual(burnt(who => { who.jumpHeight = 20; }), [100]);
+});
+
+test('Hỏa Quy: mai cản bớt sát thương nhưng đánh dồn vẫn lật ngửa được, lúc đó đòn vào đủ và mạnh hơn', () => {
+  const battle = createMagmaBattle({onDamage:() => 0}), [boss] = battle.enemies;
+  assert.equal(battle.hit(boss.id, 100), Math.round(100 * magmaLord.shell));
+  let blows = 0;
+  while (!boss.stun && blows < 500) { battle.hit(boss.id, 100); blows++; }
+  assert.equal(boss.stun, magmaLord.daze);
+  assert.ok(boss.hp > boss.maxHp * .64, 'lật ngửa trước khi hết pha đầu');
+  assert.ok(battle.events.some(({text}) => text === magmaLord.broken));
+  assert.equal(battle.hit(boss.id, 100), 150);
+});
+
+test('Kiếp lôi: giáng theo nhịp xuống chỗ người chơi, dẫn vào Hắc Giao thì nó cũng trúng và lung lay thế', () => {
+  const sky = {every:3, windup:1, radius:50, power:1, smite:.02};
+  const storm = x => {
+    const hits = [], battle = lab({cho:{shape:'slam', windup:1, radius:10, power:1, near:0, rest:9}}, {onDamage:(raw, a) => { hits.push(a.skill); return raw; }, phases:[{from:1, moves:['cho'], sky}]}), who = hero(x, 0);
+    let early = Infinity;
+    run(battle, who, 12, () => { if (battle.attacks.some(a => a.smite)) early = Math.min(early, battle.elapsed); });
+    return {hits, early, boss:battle.enemies[0]};
+  };
+  const near = storm(40), far = storm(250);
+  assert.ok(near.early > 1.5, 'vào trận còn kịp nhìn quanh');
+  assert.ok(far.hits.length >= 3 && far.hits.every(skill => skill === 'bolt'));
+  assert.equal(far.boss.hp, 1000);
+  assert.ok(near.boss.hp <= 1000 - 20 * 3 && near.boss.poise < near.boss.guard);
+  // Hai pha sau sét giáng dồn hơn.
+  const every = [], battle = createStormBattle({onDamage:() => 0}), [boss] = battle.enemies, who = hero(480, 420);
+  for (let phase = 1; phase <= 3; phase++) {
+    const at = new Set();
+    run(battle, who, 30, () => { for (const a of battle.attacks) if (a.smite) at.add(a.id); });
+    every.push(at.size);
+    battle.hit(boss.id, 999999);
+  }
+  assert.ok(every[0] < every[1] && every[1] < every[2], String(every));
   assert.equal(battle.won, true);
 });

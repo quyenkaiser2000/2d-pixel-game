@@ -8,6 +8,7 @@ import {realmLevel,realmAllows} from '../characters/realm.js';
 import {foundationTiers} from '../characters/cultivation-tiers.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {dungeons,dailyChests} from '../maps/dungeons.js';
+import {encounterPlaces,encounterState} from '../quests/encounters.js';
 
 const el=(tag,text,cls='')=>Object.assign(document.createElement(tag),{className:cls,textContent:text??''});
 function button(text,run){
@@ -130,14 +131,17 @@ export function bindGuide(config){
   document.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key))activate(e);},true);
   refresh();setInterval(()=>{if(pins.length)refresh();},400);
 }
-// Nguồn đồ của các cơ duyên: nơi dẫn tới, ảnh [tệp, cỡ nền, vị trí].
+// Nguồn đồ của các cơ duyên: ảnh [tệp, cỡ nền, vị trí].
 const encounterSources={
-  'tuyet-lang-vuong':['wolf-king','npcs/tuyet-lang/tuyet-lang.png','200% 200%','left top'],
-  'thanh-dang-yeu-tuong':['hunt','story/thanh-dang/dung.webp','750% 100%','1.9% 0'],
-  'mac-tam':['escort','ui/npc-dialogue/patrol.webp','cover','center'],'kiem-tu-an-gia':['ledger','ui/npc-dialogue/librarian.webp','cover','center'],
-  'han-khi-tran-uyen':['wind','ui/npc-dialogue/warden.webp','cover','center'],'ta-hanh':['ta-hanh','ui/npc-dialogue/ta-hanh.webp','cover','center'],
-  'trieu-tich-xa-quan':['xa-quan','story/xa-quan.webp','900% 100%','0 0'],'han-nguyet-tran-linh':['tran-linh','story/tran-linh.webp','1200% 100%','0 0']
+  'tuyet-lang-vuong':['npcs/tuyet-lang/tuyet-lang.png','200% 200%','left top'],
+  'thanh-dang-yeu-tuong':['story/thanh-dang/dung.webp','750% 100%','1.9% 0'],
+  'mac-tam':['ui/npc-dialogue/patrol.webp','cover','center'],'kiem-tu-an-gia':['ui/npc-dialogue/librarian.webp','cover','center'],
+  'han-khi-tran-uyen':['ui/npc-dialogue/warden.webp','cover','center'],'ta-hanh':['ui/npc-dialogue/ta-hanh.webp','cover','center'],
+  'trieu-tich-xa-quan':['story/xa-quan.webp','900% 100%','0 0'],'han-nguyet-tran-linh':['story/tran-linh.webp','1200% 100%','0 0'],
+  'dong-phu-kiem-tu':['story/kiem-y.webp','1100% 100%','0 0'],'hoa-quy-ngan-nam':['story/hoa-quy.webp','1500% 100%','0 0'],
+  'hac-giao-do-kiep':['story/hac-giao.webp','1000% 100%','0 0']
 };
+const today={open:'Hôm nay đang có',done:'Hôm nay đã qua',quiet:'Hôm nay không có'};
 const dungeonBySource={'ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach'};
 function frame(path,size,position='left top',filter='none'){
   const sprite=el('i',null,'mg-sprite');
@@ -159,7 +163,7 @@ export function sourcePicture(row,key,site){
     url='npcs/regional-hunts/'+sheet+'.png';
   }else if(key==='tuyet-lang')return frame('npcs/tuyet-lang/tuyet-lang.png','200% 200%');
   else if(key==='kun-boss')url='ui/world-boss/kun.webp';
-  else if(encounterSources[key])return frame(...encounterSources[key].slice(1));
+  else if(encounterSources[key])return frame(...encounterSources[key]);
   else if(dungeons.has(dungeonBySource[key]??key))url=dungeons.get(dungeonBySource[key]??key).banner;
   else if(key==='tower')url='ui/loot/tan-trang-kiem-pho.png';
   else if(key==='checkin'||key==='daily')url='ui/daily/'+key+'.png';
@@ -207,13 +211,14 @@ export function renderGuide(body,info,player){
       action={page:'dungeon',id:dungeon};text='Bí cảnh';minimum=dungeons.get(dungeon).level??5;
     }else if(camp||key==='tuyet-lang')action={page:'hunt',id:key};
     else if(site)action={page:'site',id:site};
-    else if(encounterSources[key]){action={page:'story',id:encounterSources[key][0]};minimum=1;}
+    else if(encounterSources[key]){action={page:'story',id:key};minimum=1;}
     else if(key==='kun-boss'){action={page:'boss'};minimum=7;text='Xem Boss';}
     else if(key==='tower'){action={page:'tower',shop:label.includes('Cửa hàng')};minimum=3;text='Đến Tháp';}
     else if(key==='daily'||key==='checkin'){action={page:key};minimum=2;text='Mở';}
     const [name,...rest]=label.split(' · ');
     const sub=line(sourceList,name,rest.join(' · '),action,text,minimum,sourcePicture({id},key,site));
-    if(key)quotas.push({sub,key,dungeon:dungeons.has(dungeon)});
+    if(encounterPlaces[key])sub.append(el('em',today[encounterState(player,key)]));
+    else if(key)quotas.push({sub,key,dungeon:dungeons.has(dungeon)});
   }
   const plan=rows.find(p=>p.id===id&&['smith','alchemy'].includes(p.page));
   if(plan)line(sourceList,plan.page==='smith'?'Vật tư rèn':'Đan Phòng',Object.entries(plan.costs).map(([k,n])=>api.name(k)+' ×'+n).join(' · '),plan,'Công thức',plan.min);

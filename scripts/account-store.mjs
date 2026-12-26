@@ -11,6 +11,7 @@ import {applyPlayAction, newRootActions, ownsPlay, progressActions, protectCulti
 import {guardProgress, progressCorrections} from './progress-guard.mjs';
 import {domainTitle,titleEarned,tuyetHocJourney} from '../src/skills/tuyet-hoc.js';
 import {comprehensionJourney} from '../src/skills/comprehension.js';
+import {encounterJourney} from '../src/quests/encounters.js';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
 import {registerSearch} from './chat-tools.mjs';
 import {sqliteSocialSchema,socialQuery} from './social.mjs';
@@ -196,7 +197,7 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
   if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
-  for (const key of [...journeyKeys,tuyetHocJourney,comprehensionJourney,'realm']) {
+  for (const key of [...journeyKeys,tuyetHocJourney,comprehensionJourney,encounterJourney,'realm']) {
     if (journeys[key]) rows.push([key,JSON.stringify(journeys[key])]);
   }
   if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
@@ -288,7 +289,7 @@ export function readQuests(rows) {
       if (objective !== 'started') desert.explored.push(objective);
     } else if (map === 'vong-trieu') {
       journeys[map] = {stage:objective};
-    } else if (map==='realm' || map===tuyetHocJourney || map===comprehensionJourney || journeyKeys.includes(map)) {
+    } else if (map==='realm' || map===tuyetHocJourney || map===comprehensionJourney || map===encounterJourney || journeyKeys.includes(map)) {
       try { journeys[map] = JSON.parse(objective); } catch {}
     } else if (map === wolfRewardKey) {
       try { journeys[wolfRewardKey] = JSON.parse(objective); } catch {}
@@ -555,7 +556,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
             return {status:200};
           }
           const saved=readAccount(account);
-          const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
+          const result=applyPlayAction(previous,saved,{accountId:account.id,hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
           const revision=saved.revision+(result.progress && progressActions.has(action)?1:0);
           if (result.progress) writeProgress(account.id,revision,result.progress,{

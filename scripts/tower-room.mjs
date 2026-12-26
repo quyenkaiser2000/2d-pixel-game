@@ -87,7 +87,7 @@ export function createTowerRooms({players,send,store,resetWorldSkills,createTria
         resetSkills(player);
         // Nhân vật ngoài đầm đứng yên trong lúc này: không ai và không quái nào đánh được.
         player.safeUntil=now+(secondsOf(duel)+120)*1000;
-        rooms.set(ws,{id,runId,duel,scene,last:Date.now(),player});
+        rooms.set(ws,{id,runId,duel,scene,startedAt:now,last:Date.now(),player});
         Object.assign(result,{runId,now,snapshot:duel.snapshot()});
       }
       if(result.ok && type==='start'){
@@ -114,7 +114,7 @@ export function createTowerRooms({players,send,store,resetWorldSkills,createTria
   }
   async function finish(ws,room,now,reason){
     room.finished=true;
-    const {duel,runId,weekly,floor,week,player,id,scene}=room;
+    const {duel,runId,weekly,floor,week,player,id,scene,startedAt}=room;
     const ms=Math.min(secondsOf(duel)*1000,Math.max(1,Math.round(duel.elapsed()*1000)));
     let result={ok:false,message:reason};
     try{
@@ -122,7 +122,7 @@ export function createTowerRooms({players,send,store,resetWorldSkills,createTria
         const {progress,...data}=await store(id,{type:room.heart?'heart-win':'trial-win',rank:room.trial},now);
         result=data;
       } else if(!reason && duel.state().won && scene) {
-        const {progress,...data}=await store(id,{type:'story-win',scene,runId},now);
+        const {progress,...data}=await store(id,{type:'story-win',scene,runId,startedAt},now);
         result=data;
       } else if(!reason && duel.state().won) {
         const {progress,...data}=await store(id,{type:'clear',weekly,floor,ms,week},now);

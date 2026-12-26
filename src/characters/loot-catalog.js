@@ -69,7 +69,7 @@ const foundation=(id,name,counts,odds=[50,65,80])=>drop(reward('alchemy:'+id,nam
 const metal=(id,name)=>drop(reward(id,name),[50,65,80],[4,6,9]);
 const scroll=(id,name,odds=[30,45,60])=>drop(reward(id,name),odds,[1]);
 export const atMode=(list,mode)=>list[Math.min(mode,list.length-1)];
-export const foundationDrops=source=>[source.metal,source.foundation,source.scroll].filter(Boolean);
+export const foundationDrops=source=>[source.metal,source.foundation,source.scroll].flat().filter(Boolean);
 // Mỗi món quay riêng.
 export const foundationGifts=(source,mode=0,roll=Math.random)=>foundationDrops(source)
   .filter(({odds})=>roll()*100<atMode(odds,mode)).map(({gift,counts})=>({...gift,count:atMode(counts,mode)}));
@@ -149,35 +149,46 @@ export const lootSources=Object.freeze({
     guaranteed:[reward('xich-sa-thach','Xích Sa Thạch',4),reward('linh-thach','Linh Thạch',15)],
     foundation:foundation('tinh-tho','Mậu Thổ Tinh',[3],[50]),scroll:scroll('tan-quyen-tho-cuong','Tàn Quyển Thổ Cương',[35]),
     bonus:[huyen('sa-giap-hach','Sa Giáp Hạch'),fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  // Cơ duyên: trận riêng từng người, mỗi nơi 2 lượt đồ mỗi ngày. Nguyên liệu quý chỉ rơi theo tỷ lệ.
-  'tuyet-lang-vuong':{name:'Tuyết Lang Vương',limit:2,
+  // Cơ duyên: trận riêng từng người, mỗi nơi 1 lượt đồ mỗi ngày. Nguyên liệu quý chỉ rơi theo tỷ lệ.
+  'tuyet-lang-vuong':{name:'Tuyết Lang Vương',limit:1,
     guaranteed:[reward('hide','Da Tuyết Lang',3),reward('linh-thach','Linh Thạch',8)],
     bonus:[chance(60,reward('alchemy:core','Yêu Đan Tuyết Lang',3)),chance(50,reward('fang','Nanh Tuyết Lang',4)),chance(35,reward('alchemy:frost','Hàn Tinh Dược',2)),
       fragment,chance(5,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  'mac-tam':{name:'Mạc Tầm tạ ơn',limit:2,
+  'mac-tam':{name:'Mạc Tầm tạ ơn',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',12)],
     bonus:[chance(70,reward('alchemy:herb','Linh thảo',5)),chance(50,reward('alchemy:bang-tam','Băng Tàm Dịch',3)),chance(40,reward('alchemy:core','Yêu Đan Tuyết Lang',2)),fragment]},
-  'kiem-tu-an-gia':{name:'Kiếm tu ấn giả',limit:2,
+  'kiem-tu-an-gia':{name:'Kiếm tu ấn giả',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',8)],
     bonus:[chance(50,reward('alchemy:herb','Linh thảo',4)),chance(5,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  'han-khi-tran-uyen':{name:'Hàn khí Trấn Uyên',limit:2,
+  'han-khi-tran-uyen':{name:'Hàn khí Trấn Uyên',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',8)],
     bonus:[chance(55,reward('alchemy:frost','Hàn Tinh Dược',2)),chance(45,reward('alchemy:tuyet-lien','Tuyết Liên Tử',2)),chance(40,reward('frost','Hàn tinh',2)),fragment]},
-  'ta-hanh':{name:'Tạ Hành',limit:2,
+  'ta-hanh':{name:'Tạ Hành',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',10)],
     bonus:[chance(50,reward('lam-trieu-sa','Lam Triều Sa',2)),chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  'trieu-tich-xa-quan':{name:'Triều Tịch Xà Quân',limit:2,
+  'trieu-tich-xa-quan':{name:'Triều Tịch Xà Quân',limit:1,
     guaranteed:[reward('lam-trieu-sa','Lam Triều Sa',2),reward('linh-thach','Linh Thạch',14)],
     bonus:[chance(60,reward('alchemy:core','Yêu Đan Tuyết Lang',5)),chance(35,reward('alchemy:tru-dam','Trư Vương Đởm')),huyen('trieu-ngoc','Triều Ngọc'),
       chance(12,reward('hai-linh-chau','Hải Linh Châu')),fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  'han-nguyet-tran-linh':{name:'Hàn Nguyệt Trấn Linh',limit:2,
+  'han-nguyet-tran-linh':{name:'Hàn Nguyệt Trấn Linh',limit:1,
     guaranteed:[reward('linh-thach','Linh Thạch',16)],
     bonus:[chance(65,reward('frost','Hàn tinh',2)),chance(50,reward('alchemy:frost','Hàn Tinh Dược',3)),chance(45,reward('alchemy:tuyet-lien','Tuyết Liên Tử',2)),chance(30,reward('moon','Tơ Nguyệt Ảnh')),
       chance(10,reward('nguyet-hoa-linh-lo','Nguyệt Hoa Linh Lộ')),fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
-  'thanh-dang-yeu-tuong':{name:'Thanh Đằng Yêu Tướng',limit:2,
+  'thanh-dang-yeu-tuong':{name:'Thanh Đằng Yêu Tướng',limit:1,
     guaranteed:[reward('thanh-lien-tu','Thanh Liên Tử',3),reward('linh-thach','Linh Thạch',10)],
     bonus:[chance(60,reward('alchemy:herb','Linh thảo',4)),huyen('lien-tam-chau','Liên Tâm Châu'),chance(40,reward('alchemy:frost','Hàn Tinh Dược',2)),
       fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  // Ba nơi của người Trúc Cơ: lượng Tinh và Lôi Tủy luôn ít hơn một chuyến bí cảnh mức Thường.
+  'dong-phu-kiem-tu':{name:'Động phủ dưới cát',limit:1,
+    guaranteed:[reward('linh-thach','Linh Thạch',16)],scroll:scroll('tan-quyen-tang-kiem','Tàn Quyển Táng Kiếm',[30]),
+    bonus:[chance(50,reward('sa-thiet','Sa Thiết',3)),chance(40,reward('linh-thiet','Linh Thiết',3)),fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  'hoa-quy-ngan-nam':{name:'Hỏa Quy Ngàn Năm',limit:1,
+    guaranteed:[reward('linh-thach','Linh Thạch',16)],foundation:foundation('tinh-hoa','Bính Hỏa Tinh',[2],[45]),
+    bonus:[chance(60,reward('alchemy:core','Yêu Đan Tuyết Lang',6)),chance(50,reward('hoa-tinh','Hỏa Tinh',3)),huyen('dung-hoa-tam','Dung Hỏa Tâm'),
+      fragment,chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
+  'hac-giao-do-kiep':{name:'Hắc Giao độ kiếp',limit:1,
+    guaranteed:[reward('linh-thach','Linh Thạch',16)],foundation:[foundation('tinh-thuy','Quý Thủy Tinh',[2],[45]),foundation('loi-tuy','Lôi Tủy',[3],[45])],
+    bonus:[chance(20,reward('root-fragment','Mảnh Linh Căn')),huyen('trieu-ngoc','Triều Ngọc',2),chance(12,reward('hai-linh-chau','Hải Linh Châu')),chance(6,reward('phu-ho-ren','Phù Hộ Rèn'))]},
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('linh-thach','Linh Thạch',15)],

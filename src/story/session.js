@@ -13,6 +13,7 @@ import {createStoryDuel, storyFailure, storyScenes} from './scenes.js';
 import {createVineView} from './vine-view.js';
 import {createWolfView} from './wolf-view.js';
 import {createMoonView, createSerpentView} from './lord-view.js';
+import {createCaveView, createMagmaView, createStormView} from './foundation-view.js';
 import {createEscortView, createWindView} from './beast-view.js';
 
 const noop = () => {};
@@ -31,9 +32,11 @@ const files = {
   escort:{macTam:asset('story/mac-tam'), ...beasts('thuy-tuc-oa', 'vu-lan-ngu', 'thanh-dang-trung', 'trung-chua')},
   wind:{court:asset('tower/bach-vien/san-tuyet'), ...beasts('han-linh', 'bang-linh', 'han-linh-tuong')},
   ledger:{}, dyke:{swordsman:asset('story/ta-hanh')},
-  serpent:lords('xa-quan', 'thuy-am-xa'), moon:lords('tran-linh')
+  serpent:lords('xa-quan', 'thuy-am-xa'), moon:lords('tran-linh'),
+  cave:lords('kiem-y', 'dong-phu'), magma:lords('hoa-quy'), storm:lords('hac-giao')
 };
-const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView, serpent:createSerpentView, moon:createMoonView};
+const views = {vine:createVineView, wolf:createWolfView, escort:createEscortView, wind:createWindView, serpent:createSerpentView, moon:createMoonView,
+  cave:createCaveView, magma:createMagmaView, storm:createStormView};
 
 export const loadStoryArt = scene => loadAtlases(files[storyScenes[scene].art]);
 
@@ -105,7 +108,8 @@ export function createStorySession(player, options) {
     if (ending) state = {...state, elapsed:state.elapsed + ending.age};
     const {width, height} = ctx.canvas;
     density = Math.max(width / 1160, height / 780, Math.min(width / 936, height / 449));
-    ({cx, cy} = centeredView({...hero, y:hero.y - (view.lead ?? 0)}, width / density, height / density, left + wide, top + tall, density, top, left));
+    const lead = typeof view.lead === 'function' ? view.lead(state, hero, height / density, still) : view.lead ?? 0;
+    ({cx, cy} = centeredView({...hero, y:hero.y - lead}, width / density, height / density, left + wide, top + tall, density, top, left));
     ctx.save();
     try {
       ctx.setTransform(density, 0, 0, density, -cx * density, -cy * density);

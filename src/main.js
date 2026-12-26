@@ -121,6 +121,7 @@ import { bindHotbarPassives, bindSkillHotbar, bindSwordIntent } from './ui/skill
 import { bindSwordAim } from './ui/sword-aim-input.js';
 import {bindMountSupportStatus} from './ui/crane-support-hud.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
+import { createOmenNotice } from './ui/omen-notice.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
 import {bindLootPanel} from './ui/loot-panel.js';
@@ -128,13 +129,14 @@ import {bindItemWorkspace} from './ui/item-workspace.js';
 import {kheDrillHarvest,nearbyItemPoints,nearTideExchange,tideExchange,relicCounter,isNearItemPoint,relicCounterRange} from './maps/harvest-sites.js';
 import {huntCamps,huntLeash,huntSpecies} from './maps/regional-hunts.js';
 import {materialIconUrl} from './ui/loot-icons.js';
-import {storyRefusal, storyScenes} from './story/scenes.js';
+import {entryRefusal, sceneAt, storyScenes} from './story/scenes.js';
 import {lootSources} from './characters/loot-catalog.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindDungeonResult } from './ui/dungeon-result.js';
 import { bindWorldBoss } from './ui/world-boss.js';
 import { bindDailyPanel } from './ui/daily-panel.js';
 import { dailyMapName, dailyUnlocked } from './quests/daily-quests.js';
+import { drawEncounters, encounterJourney } from './quests/encounters.js';
 import { harvestSites } from './maps/harvest-sites.js';
 import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
 import { kunBoss } from './maps/bac-minh/boss-rules.js';
@@ -298,6 +300,7 @@ function applyOnlinePractice(view) {
     rootProgress:{...view.roots}, rootTiers:{...view.rootTiers}, rootFragments:view.rootFragments ?? 0, alchemy:view.alchemy
   });
   cultivation.breakthroughPills=view.pills;
+  if (view.encounters) player.journeys[encounterJourney]=view.encounters;
   cultivation.initiation.rootFailures=view.rootFailures??{};
   if (view.daoCo) cultivation.initiation.daoCo=view.daoCo;
   else delete cultivation.initiation.daoCo;
@@ -341,6 +344,12 @@ function syncOnlinePractice() {
 function isCultivating() {
   return Boolean(!pendingMap && liveHero?.hp > 0 && liveHero.cultivationIntent &&
     game?.meditationReady() && canCultivateTier(liveHero.player));
+}
+
+// Cơ duyên của ngày: có tài khoản thì máy chủ rút, chơi một mình thì trình duyệt tự rút.
+function renewEncounters() {
+  if (onlineAccount) void accounts.play('sync');
+  else if (drawEncounters(player,Math.random())) saveGuestJourney();
 }
 
 function announceFusion(id) {
@@ -3677,9 +3686,11 @@ async function goToMaterial({page,id,shop,...options}){
       if(camp)return guideToItemPoint({map:camp.area??camp.map,name:camp.name},camp);
       return;
     }
-    case 'story':
-      if(storyRefusal(player,id))return showStatus(storyRefusal(player,id));
-      return guideToItemPoint({...storyScenes[id].place,name:storyScenes[id].title});
+    case 'story':{
+      const scene=sceneAt(player,id),refusal=entryRefusal(player,scene);
+      if(refusal)return showStatus(refusal);
+      return guideToItemPoint({...storyScenes[scene].place,name:storyScenes[scene].title});
+    }
     case 'tower':
       if(activeMap!==defaultMap&&!await travelToMap(defaultMap))return;
       return approachTower({...towerKeeper,shop});
@@ -4098,7 +4109,7 @@ function initTower(){
         ' · Tầng '+floor+' · '+(ms/1000).toFixed(2)+' giây'});
       showNextForgeNews();
     },
-    onTrialChange:()=>updateSwordBook(true),
+    onTrialChange:()=>updateSwordBook(true),renewEncounters,
     onStory(found){
       hud.onChapterProgress();
       for(const {event,gifts} of found) queueLootClaim(event,gifts,'cơ duyên');
@@ -4246,5 +4257,10 @@ accounts.init().then(async ({account, offline}) => {
   loadError.hidden = false;
 });
 setInterval(() => rewards.scan(player), 120);
+setInterval(createOmenNotice(document.querySelector('#omen-line'),{
+  player:()=>game && player, renew:renewEncounters,
+  clock:()=>onlinePractice ? onlinePractice.view.at+performance.now()-onlinePractice.at : Date.now(),
+  calm:()=>liveHero && !pendingMap && !document.hidden && !tower?.active && !isDialogOpen() && !(game.combatRecovery?.()>0)
+}),1000);
 requestAnimationFrame(frame);
 setInterval(tickWithoutFrames, 33);

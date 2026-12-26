@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from pixel_kit import INK, LIGHT, Art, along, bake, joint, ramp, smooth_noise, strip, turn
+from pixel_kit import INK, Art, along, bake, joint, layer, ramp, snake_tube, spline, strip, turn
 
 ROOT = Path(__file__).resolve().parents[1]
 SCALE = ramp('0a1a26 0f2f3f 175061 23787f 3fa39a 7fd0b8')
@@ -22,65 +22,7 @@ SILVER = ramp('3a3f5a 6b7391 a3adc4 d8dfea ffffff')
 GOLD = ramp('4a3218 85602b c29645 ebcb7e fff3c4')
 GLOW = ramp('4fb4ff a5e4ff f2fdff')
 CLOTH = ramp('111b33 1d2f55 2f4a7c 4b6da3 7c9cc8')
-
-
-def spline(points, steps=14):
-    out = []
-    pts = [points[0], *points, points[-1]]
-    for i in range(1, len(pts) - 2):
-        p0, p1, p2, p3 = (np.array(p, float) for p in pts[i - 1:i + 3])
-        for k in range(steps):
-            t = k / steps
-            out.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
-    out.append(np.array(points[-1], float))
-    return np.array(out)
-
-
-def layer(base, art):
-    art.outline()
-    base.alpha_composite(art.image(1))
-
-
-def snake_tube(size, points, radii, belly=1, scales=4.2, fins=0, seed=0):
-    """Một khúc thân rắn. belly: phía bụng so với hướng đi (1 bên phải), fins: cao vây lưng."""
-    a = Art(*size)
-    line = spline(points)
-    n = len(line)
-    r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(radii)), radii)
-    step = np.gradient(line, axis=0)
-    step /= np.maximum(1e-6, np.hypot(step[:, 0], step[:, 1]))[:, None]
-    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
-    if fins:
-        along_run = 6.0
-        while along_run < run[-1] - 5:
-            i = int(np.searchsorted(run, along_run))
-            nx, ny = step[i][1] * belly, -step[i][0] * belly
-            c, tall = line[i], fins * (.75 + .35 * math.sin(along_run * 1.7 + seed)) * min(1, r[i] / 9)
-            root = (c[0] + nx * r[i] * .7, c[1] + ny * r[i] * .7)
-            tip = (c[0] + nx * (r[i] + tall) - step[i][0] * tall * .5, c[1] + ny * (r[i] + tall) - step[i][1] * tall * .5)
-            a.plate([(root[0] - step[i][0] * 4, root[1] - step[i][1] * 4), tip, (root[0] + step[i][0] * 5, root[1] + step[i][1] * 5)], FIN, .6, 2)
-            along_run += 7.5
-    dx, dy = a.x[..., None] - line[:, 0], a.y[..., None] - line[:, 1]
-    far = np.hypot(dx, dy) / r
-    near = far.argmin(axis=2)
-    d = np.take_along_axis(far, near[..., None], 2)[..., 0]
-    ox = np.take_along_axis(dx, near[..., None], 2)[..., 0] / r[near]
-    oy = np.take_along_axis(dy, near[..., None], 2)[..., 0] / r[near]
-    v = (-ox * step[near][..., 1] + oy * step[near][..., 0]) * belly
-    u = run[near]
-    mask = d <= 1
-    z = np.sqrt(np.clip(1 - d * d, 0, 1))
-    tone = .4 + .52 * (ox * LIGHT[0] + oy * LIGHT[1] + z * LIGHT[2] - .1)
-    width = v * r[near]
-    cell = np.abs((u / scales + width / scales) % 1 - .5) + np.abs((u / scales - width / scales) % 1 - .5)
-    back = tone + np.where(cell > .72, -.16, .06 * (cell < .3))
-    a.put(mask, back, SCALE, dither=.03)
-    plates = mask & (v > .3)
-    a.put(plates, tone + .14 - .3 * ((u % 5.5) < 1.1), BELLY, edge=False, dither=.03)
-    # Vằn sóng sáng chạy dọc sườn.
-    band = mask & (np.abs(v - .02 - .16 * np.sin(u / 7)) < .09) & (v <= .3)
-    a.put(band, tone + .3, ramp('1d6d78 45b8ab a9f0d2'), edge=False)
-    return a
+SNAKE = (SCALE, BELLY, FIN, ramp('1d6d78 45b8ab a9f0d2'))
 
 
 def serpent_head(size, at, angle, jaw=0.0, scale=1.0, shut=False):
@@ -135,11 +77,11 @@ def serpent(neck, head, angle, jaw=0, shut=False, sway=0, tail=0):
     x, y = FOOT
     s = sway
     # Đuôi và ba vòng cuộn, vẽ từ sau ra trước.
-    layer(base, snake_tube(SERPENT, [(x + 40, y - 12), (x + 66, y - 14 - tail), (x + 80, y - 32 - tail * 1.5), (x + 74, y - 48 - tail * 2)], [10, 7, 4, 1.5], belly=1, fins=6, seed=1))
-    layer(base, snake_tube(SERPENT, [(x - 44, y - 30), (x - 20, y - 46), (x + 24, y - 47), (x + 50, y - 31)], [13, 14, 14, 12], belly=1, fins=6, seed=2))
-    layer(base, snake_tube(SERPENT, [(x + 50, y - 30), (x + 34, y - 16), (x - 14, y - 14), (x - 45, y - 29)], [13, 15, 15, 13], belly=-1, seed=3))
-    layer(base, snake_tube(SERPENT, neck, [15, 16, 15, 13, 11.5, 10], belly=-1, fins=9, seed=4 + s))
-    layer(base, snake_tube(SERPENT, [(x - 55, y - 14), (x - 34, y - 2), (x + 26, y - 1), (x + 56, y - 15)], [11, 14, 14, 11], belly=1, seed=5))
+    layer(base, snake_tube(SERPENT, [(x + 40, y - 12), (x + 66, y - 14 - tail), (x + 80, y - 32 - tail * 1.5), (x + 74, y - 48 - tail * 2)], [10, 7, 4, 1.5], SNAKE, belly=1, fins=6, seed=1))
+    layer(base, snake_tube(SERPENT, [(x - 44, y - 30), (x - 20, y - 46), (x + 24, y - 47), (x + 50, y - 31)], [13, 14, 14, 12], SNAKE, belly=1, fins=6, seed=2))
+    layer(base, snake_tube(SERPENT, [(x + 50, y - 30), (x + 34, y - 16), (x - 14, y - 14), (x - 45, y - 29)], [13, 15, 15, 13], SNAKE, belly=-1, seed=3))
+    layer(base, snake_tube(SERPENT, neck, [15, 16, 15, 13, 11.5, 10], SNAKE, belly=-1, fins=9, seed=4 + s))
+    layer(base, snake_tube(SERPENT, [(x - 55, y - 14), (x - 34, y - 2), (x + 26, y - 1), (x + 56, y - 15)], [11, 14, 14, 11], SNAKE, belly=1, seed=5))
     layer(base, serpent_head(SERPENT, head, angle, jaw, 1.12, shut))
     return base.resize((SERPENT[0] * 2, SERPENT[1] * 2), Image.Resampling.NEAREST)
 
@@ -169,9 +111,9 @@ def snakelet(phase, bite):
     base = Image.new('RGBA', size, (0, 0, 0, 0))
     s = math.sin(phase)
     x, y = 34, 42
-    layer(base, snake_tube(size, [(x + 26, y - 8 - s * 3), (x + 16, y - 4), (x + 4, y - 7 + s), (x - 8, y - 3)], [1.5, 4, 5, 5.2], belly=1, scales=3))
+    layer(base, snake_tube(size, [(x + 26, y - 8 - s * 3), (x + 16, y - 4), (x + 4, y - 7 + s), (x - 8, y - 3)], [1.5, 4, 5, 5.2], SNAKE, belly=1, scales=3))
     neck = [(x - 8, y - 4), (x + 5, y - 9), (x + 3, y - 20), (x - 6 - bite * 9, y - 27 + bite * 7)]
-    layer(base, snake_tube(size, neck, [5.4, 5.2, 4.6, 4], belly=-1, scales=3, fins=4))
+    layer(base, snake_tube(size, neck, [5.4, 5.2, 4.6, 4], SNAKE, belly=-1, scales=3, fins=4))
     layer(base, serpent_head(size, (x - 8 - bite * 10, y - 27 + bite * 7), math.pi - .1 - bite * .2, bite * .7, .42))
     return base.resize((size[0] * 2, size[1] * 2), Image.Resampling.NEAREST)
 

@@ -194,6 +194,66 @@ class Art:
         return img.resize((self.w * zoom, self.h * zoom), Image.Resampling.NEAREST) if zoom > 1 else img
 
 
+def spline(points, steps=14):
+    out = []
+    pts = [points[0], *points, points[-1]]
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = (np.array(p, float) for p in pts[i - 1:i + 3])
+        for k in range(steps):
+            t = k / steps
+            out.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    out.append(np.array(points[-1], float))
+    return np.array(out)
+
+
+def layer(base, art):
+    art.outline()
+    base.alpha_composite(art.image(1))
+
+
+def snake_tube(size, points, radii, skin, belly=1, scales=4.2, fins=0, seed=0):
+    """Một khúc thân rắn. skin: bảng màu (vảy, bụng, vây, vằn), belly: phía bụng so với hướng đi (1 bên phải), fins: cao vây lưng."""
+    scale, under, fin, streak = skin
+    a = Art(*size)
+    line = spline(points)
+    n = len(line)
+    r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(radii)), radii)
+    step = np.gradient(line, axis=0)
+    step /= np.maximum(1e-6, np.hypot(step[:, 0], step[:, 1]))[:, None]
+    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+    if fins:
+        along_run = 6.0
+        while along_run < run[-1] - 5:
+            i = int(np.searchsorted(run, along_run))
+            nx, ny = step[i][1] * belly, -step[i][0] * belly
+            c, tall = line[i], fins * (.75 + .35 * math.sin(along_run * 1.7 + seed)) * min(1, r[i] / 9)
+            root = (c[0] + nx * r[i] * .7, c[1] + ny * r[i] * .7)
+            tip = (c[0] + nx * (r[i] + tall) - step[i][0] * tall * .5, c[1] + ny * (r[i] + tall) - step[i][1] * tall * .5)
+            a.plate([(root[0] - step[i][0] * 4, root[1] - step[i][1] * 4), tip, (root[0] + step[i][0] * 5, root[1] + step[i][1] * 5)], fin, .6, 2)
+            along_run += 7.5
+    dx, dy = a.x[..., None] - line[:, 0], a.y[..., None] - line[:, 1]
+    far = np.hypot(dx, dy) / r
+    near = far.argmin(axis=2)
+    d = np.take_along_axis(far, near[..., None], 2)[..., 0]
+    ox = np.take_along_axis(dx, near[..., None], 2)[..., 0] / r[near]
+    oy = np.take_along_axis(dy, near[..., None], 2)[..., 0] / r[near]
+    v = (-ox * step[near][..., 1] + oy * step[near][..., 0]) * belly
+    u = run[near]
+    mask = d <= 1
+    z = np.sqrt(np.clip(1 - d * d, 0, 1))
+    tone = .4 + .52 * (ox * LIGHT[0] + oy * LIGHT[1] + z * LIGHT[2] - .1)
+    width = v * r[near]
+    cell = np.abs((u / scales + width / scales) % 1 - .5) + np.abs((u / scales - width / scales) % 1 - .5)
+    back = tone + np.where(cell > .72, -.16, .06 * (cell < .3))
+    a.put(mask, back, scale, dither=.03)
+    plates = mask & (v > .3)
+    a.put(plates, tone + .14 - .3 * ((u % 5.5) < 1.1), under, edge=False, dither=.03)
+    # Vằn sóng sáng chạy dọc sườn.
+    band = mask & (np.abs(v - .02 - .16 * np.sin(u / 7)) < .09) & (v <= .3)
+    a.put(band, tone + .3, streak, edge=False)
+    return a
+
+
 def strip(frames):
     w, h = frames[0].size
     sheet = Image.new('RGBA', (w * len(frames), h))

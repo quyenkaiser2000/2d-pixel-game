@@ -2,7 +2,7 @@ import {chapterCampProgress, chapterOneView, recordChapterOne} from './chapter-o
 
 // Điểm nhiệm vụ và nơi có cơ duyên trên bản đồ ngoài Tông Môn: chọn chỗ cần xem, hiện nút tương tác, ghi bước và chỉ đường.
 // mainMarks: theo mã bước chính tuyến. workMarks: danh sách việc phụ.
-// places: hàm trả về các điểm luôn có trên bản đồ theo tình trạng hồ sơ (người đứng đó, nơi có cơ duyên). act: việc làm khi tương tác.
+// places: hàm trả về người đứng đó và nơi hôm nay có cơ duyên, theo hồ sơ. act: việc làm khi tương tác.
 export const interactionRadius = 29;
 
 function setText(element, message) {

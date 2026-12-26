@@ -73,7 +73,7 @@ Tầng 1–3. Lúc đầu, ánh sáng từ Đá Thử Linh tỏa màu theo linh 
 
 ## Hồi II và III · Cơ duyên
 
-Sau Hồi I không còn ai giao việc. Người chơi tự tu luyện, tự đi tìm. Mỗi nơi dưới đây có sẵn trong thế giới, không xếp thứ tự và không gắn mốc tầng. Hai điều kiện duy nhất: phải cứu Mạc Tầm rồi mới dìu người qua bến hoặc đánh lại Thanh Đằng, và Nguyệt Đài chỉ mở lúc trăng lên. Thắng lần đầu thì mảnh truyện và kỷ vật của nơi đó lộ ra.
+Sau Hồi I không còn ai giao việc. Người chơi tự tu luyện, tự đi tìm. Mỗi nơi dưới đây có sẵn trong thế giới, không xếp thứ tự và không gắn mốc tầng. Mỗi ngày chỉ 3 nơi có chuyện, mỗi người một khác, điềm báo lúc vào game cho biết là nơi nào. Những nơi còn lại yên ắng: Lang Vương bỏ đi săn, đáy sông lặng nước, Tạ Hành chỉ trò chuyện, cát lấp kín bậc đá. Ba nơi cuối bảng là chuyện riêng của người Trúc Cơ, không dính tới vụ sửa sổ. Ba điều kiện riêng: phải cứu Mạc Tầm rồi mới dìu người qua bến hoặc đánh lại Thanh Đằng, đáy sông phải rút nước trước, và Nguyệt Đài chỉ mở lúc trăng lên. Thắng lần đầu thì mảnh truyện và kỷ vật của nơi đó lộ ra.
 
 | Nơi | Gặp | Kỷ vật và điều lộ ra |
 | --- | --- | --- |
@@ -85,6 +85,9 @@ Sau Hồi I không còn ai giao việc. Người chơi tự tu luyện, tự đi
 | Lầu Canh Tây, Vọng Triều | **Tạ Hành**, kiếm tu ẩn thân canh nước, ép kiếm ý ngang tu vi người chơi để luận kiếm. | **Nửa Vân Ấn Chép Tay**: ông mở van phụ cứu tốp thợ, chép con dấu và cạo dòng sổ. |
 | Cửa van dưới lòng sông Vọng Triều | **Triều Tịch Xà Quân** quấn trục van. Nó lặn xuống cho rắn con nuôi máu, hạ hết rắn con thì nó trồi lên kiệt sức. | **Then Sắt Cửa Van** khắc tên những người được cứu. |
 | Nguyệt Đài, Tông Môn | **Hàn Nguyệt Trấn Linh** đi vòng quanh ba trụ, mỗi pha một trụ sáng và thêm một lối đánh. | **Mảnh Nguyệt Ấn**: nó giữ trụ suốt những năm nước lạnh chảy ngược. |
+| Cổng cổ, Xích Phong Sa Mạc | **Thủ Môn Kiếm Ý**, kiếm ý của một kiếm tu tọa hóa đã ba trăm năm, vẫn đứng chắn cửa động. | **Kiếm Phổ Khắc Đá**: “Ai xuống được tới đây thì cứ xem, kiếm không có chủ.” |
+| Miệng núi lửa, Dung Nham | **Hỏa Quy Ngàn Năm** ngủ dưới cầu đá. Mai nó cứng, đánh lúc nó lật ngửa mới đau. | **Mảnh Mai Ngàn Năm**: nó không chết, chỉ lười đánh tiếp. |
+| Lạch Nước Sâu, Liên Vụ Đàm | **Hắc Giao** đang độ kiếp hóa rồng. Sét đánh cả hai bên, dẫn được vòng sét vào nó thì nó mất máu và lung lay thế. | **Vảy Nghịch Hắc Giao**: qua khỏi Giả Đan, người tu cũng có một đám kiếp vân đang chờ. |
 
 > **Tạ Hành**, sau khi chịu thua một chiêu. “Người trông coi Nguyệt Đài chịu lạnh thay ta tới giờ.”
 

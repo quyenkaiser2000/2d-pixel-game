@@ -293,6 +293,7 @@
 .tt-summary .tt-gifts { width:min(100%,310px);justify-self:center;text-align:start }
 .tt-summary .tt-tools { display:grid;grid-template-columns:1fr 1.3fr }
 .tt-summary .tt-tools button { min-height:43px }
+.tt-summary .tt-tools button:only-child { grid-column:1/-1 }
 .tower-hud {
   position:absolute;
   z-index:4;
@@ -462,6 +463,8 @@ body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!import
 @media (pointer:fine) and (min-aspect-ratio: 5/3) and (min-width: 861px) {
   #interact[data-tower-hint] { left:calc(50% + min(31vw, 46vh)) }
 }
+/* Điềm báo cơ duyên là chuyện ngoài bản đồ. */
+.game-shell[data-tower-battle] #omen-line { display:none }
 /* Lời thoại nằm trên hàng chiêu, không che nhân vật đang đánh. */
 @media (orientation:landscape) {
   .game-shell[data-tower-battle="story"] #journey-speech { top:auto;bottom:112px }

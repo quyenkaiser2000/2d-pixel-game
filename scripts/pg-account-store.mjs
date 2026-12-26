@@ -166,7 +166,7 @@ export function openPostgresAccountStore(db) {
         }
         const saved=await readAccount(q,account);
         const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
-        const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt,details});
+        const result=applyPlayAction(previous,saved,{accountId:account.id,hash,tab,action,now:Date.now(),health,confirmedAt,details});
         if (result.status!==200 || !result.view) return result;
         const revision=saved.revision+(result.progress && progressActions.has(action)?1:0);
         if (result.progress) await writeProgress(q,account.id,revision,result.progress,{

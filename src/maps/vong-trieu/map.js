@@ -6,7 +6,7 @@ import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/tr
 import {banners,bell,buildings,district,landmarks,lampPosts,mapHeight,mapWidth,planters,riverAt,riverRocks,spawn,
   square,stairs,stalls,swordsmanSpot,trainingSites,trees,villagers,walkable} from './layout.js';
 import {canRoam} from '../../quests/encounters.js';
-import {encounterTalk} from '../../story/scenes.js';
+import {encounterTalk,openToday} from '../../story/scenes.js';
 import {serpentGate} from '../../story/serpent-stage.js';
 import {drawFloodGate,drawSwordsman} from './story-art.js';
 import {drawBanner,drawBeacon,drawLever,drawPlanter,drawStele,drawVillager,materialSprites} from './scenery.js';
@@ -21,7 +21,8 @@ const tasks={
   done:'Đã nghe tiếng Chuông Trấn Triều'
 };
 
-// Cơ duyên trong trấn: người canh Lầu Tây, và cửa van dưới lòng sông khi nước đã rút.
+// Cơ duyên trong trấn. Người canh Lầu Tây hôm nào cũng bắt chuyện được, cửa van dưới lòng sông thì chỉ hôm nước cuộn.
+const gateOpen=player=>openToday(player,'xa-quan');
 const encounters=[
   {id:'ta-hanh',...swordsmanSpot,label:'Bắt chuyện với người canh Lầu Tây'},
   {id:'xa-quan',...serpentGate,label:'Xem cửa van phụ',dry:true}
@@ -39,7 +40,7 @@ function activities(hero,hud,state) {
     }
     nearby=landmarks.find(item=>
       (item.id==='ferry'||item.id===state.stage) && Math.hypot(hero.x-item.x,hero.y-item.y)<40);
-    if(!nearby && canRoam(hero.player)) nearby=encounters.find(item=>(!item.dry||state.drain>=1) && Math.hypot(hero.x-item.x,hero.y-item.y)<40);
+    if(!nearby && canRoam(hero.player)) nearby=encounters.find(item=>(!item.dry||state.drain>=1&&gateOpen(hero.player)) && Math.hypot(hero.x-item.x,hero.y-item.y)<40);
     const zone=district(hero.x,hero.y),objective=tasks[state.stage];
     if(journeyZone.textContent!==zone) journeyZone.textContent=zone;
     if(journeyObjective.textContent!==objective) journeyObjective.textContent=objective;
@@ -162,7 +163,7 @@ export function createMap(ctx,atlases,player) {
     else if(item.kind==='target') drawTarget(g,item,reduced);
     else if(item.kind==='person') drawVillager(g,item,atlases.townPeople,time,reduced);
     else if(item.kind==='swordsman') drawSwordsman(g,atlases.swordsman,item,time,reduced);
-    else if(item.kind==='flood-gate') drawFloodGate(g,item,time,reduced);
+    else if(item.kind==='flood-gate') drawFloodGate(g,item,time,reduced,Boolean(player)&&gateOpen(player));
     else if(item.kind==='beacon') drawBeacon(g,time,state.drain>.48);
     else if(item.kind==='lever') drawLever(g,item,state.drain>0);
     else if(item.kind==='stele') drawStele(g,item);

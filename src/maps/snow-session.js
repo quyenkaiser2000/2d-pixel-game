@@ -308,11 +308,17 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     paintDelta=0;
   }
 
+  // Chỉ báo khi sang khu khác, để dòng trạng thái đang hiện không bị tên khu ghi đè.
+  let displayedZone;
   function updateLocation() {
-    (hud.showZone ?? hud.showStatus)(world.snowLocation(hero.x,hero.y));
+    const zone=world.snowLocation(hero.x,hero.y);
+    if(zone===displayedZone) return;
+    displayedZone=zone;
+    (hud.showZone ?? hud.showStatus)(zone);
   }
 
   function start() {
+    displayedZone=undefined;
     updateLocation();
     combat.updateHUD();
     updateTargetHud();

@@ -52,7 +52,7 @@ function kindOf(id) {
 }
 
 // Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
-const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','kiem-trung':'kiem-trung','hau-tho-thach-quan':'sa-mac','thanh-dang-yeu-tuong':'lien-vu','mac-tam':'lien-vu','tuyet-lang-vuong':'rung-tuyet','kiem-tu-an-gia':'tong-mon','han-khi-tran-uyen':'tong-mon','ta-hanh':'vong-trieu','trieu-tich-xa-quan':'vong-trieu','han-nguyet-tran-linh':'tong-mon','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
+const sourceMaps={'van-moc':'van-moc','xich-diem':'xich-diem','thien-loi':'thien-loi','kiem-trung':'kiem-trung','hau-tho-thach-quan':'sa-mac','thanh-dang-yeu-tuong':'lien-vu','mac-tam':'lien-vu','tuyet-lang-vuong':'rung-tuyet','kiem-tu-an-gia':'tong-mon','han-khi-tran-uyen':'tong-mon','ta-hanh':'vong-trieu','trieu-tich-xa-quan':'vong-trieu','han-nguyet-tran-linh':'tong-mon','dong-phu-kiem-tu':'sa-mac','hoa-quy-ngan-nam':'dung-nham','hac-giao-do-kiep':'lien-vu','tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
 // Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
 const sameItem=(giftId,id)=>giftId===id || id!=='frost' && id in alchemyMaterials && giftId==='alchemy:'+id;
 const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');

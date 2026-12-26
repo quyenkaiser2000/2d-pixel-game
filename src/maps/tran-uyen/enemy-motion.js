@@ -4,7 +4,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const t=clamp(x);return t*t*(3-2*t);};
 const strideLength={'huyet-nga':94,'nhiep-hon':96,'thiet-giap':76,'do-hon':82,'ma-quan':82};
 const flying=k=>k==='nhiep-hon'||k==='ma-quan';
-const gait=m=>(m.stride/strideLength[m.kind])%1;
+export const gait=m=>(m.stride/strideLength[m.kind])%1;
 
 // Render between two authoritative samples. Combat, collision, targeting and the
 // minimap all continue to use the latest server positions.
